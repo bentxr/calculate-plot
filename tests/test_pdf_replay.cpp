@@ -1,6 +1,7 @@
 // The PDF writer against matplotlib's: replaying a trace recorded from matplotlib's PDF renderer
 // (tests/figures/<case>/pdf-trace.json, by tools/oracle/make_figures.py) writes the same bytes as
 // matplotlib wrote (ref.pdf), for every case listed in tests/pdf_cases.txt.
+#include "pdf/pdf_file.h"
 #include "render/pdf_replay.hpp"
 #include "render/replay.hpp"
 #include "support/json.hpp"
@@ -53,6 +54,21 @@ TEST(PdfReplay, EveryListedCaseHasItsReferences) {
         EXPECT_TRUE(fs::exists(figures() / name / "pdf-trace.json")) << name;
         EXPECT_TRUE(fs::exists(figures() / name / "ref.pdf")) << name;
     }
+}
+
+// Text outside ASCII (a title in the metadata, say) as matplotlib 3.11.2's pdfRepr writes it: the lengths of UTF-8
+// at their first and last code points.
+TEST(PdfReplay, StringsAsMatplotlibWritesThem) {
+    using calculate_plot::pdf::reprString;
+    using namespace std::string_literals;
+    EXPECT_EQ(reprString("a(b)\\"), "(a\\(b\\)\\\\)");
+    EXPECT_EQ(reprString("\xc3\xa9"), "(\xfe\xff\x00\xe9)"s);                              // U+00E9
+    EXPECT_EQ(reprString("\xdf\xbf"), "(\xfe\xff\x07\xff)"s);                              // U+07FF
+    EXPECT_EQ(reprString("\xe0\xa0\x80"), "(\xfe\xff\x08\x00)"s);                          // U+0800
+    EXPECT_EQ(reprString("\xe0\xb8\x81" "a"), "(\xfe\xff\x0e\x01\x00" "a)"s);               // U+0E01, a
+    EXPECT_EQ(reprString("\xed\x9f\xbf\n"), "(\xfe\xff\xd7\xff\x00\\n)"s);                 // U+D7FF, a line end
+    EXPECT_EQ(reprString("\xf0\x90\x8c\xb0x"), "(\xfe\xff\xd8\x00\xdf\x30\x00x)"s);         // U+10330, x
+    EXPECT_EQ(reprString("\xf4\x8f\xbf\xbf"), "(\xfe\xff\xdb\xff\xdf\xff)"s);               // U+10FFFF
 }
 
 // A trace may come from anywhere: what is missing or is of another kind is reported, or drawn when it may be left
