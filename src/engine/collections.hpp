@@ -64,6 +64,7 @@ public:
     std::vector<Path> paths;
     std::vector<transforms::Matrix> transforms;  // get_transforms()
     std::vector<std::array<double, 2>> offsets;
+    bool maskedOffsets = false;  // the offsets are a masked array, as scatter's are
     transforms::TransformPtr offsetTransform;
     const Figure* figure = nullptr;
     std::string groupName = "Collection";
@@ -83,6 +84,7 @@ public:
     std::vector<colors::Rgba> hatchcolors() const;  // get_hatchcolor
     // set_hatch: the pattern, or None; an empty one draws no hatch (but is not None)
     std::optional<std::string> hatch;
+    bool hatchNumpy = false;  // the pattern is a np.str_, as stackplot's are: an SVG hatch id prints it so
     double hatchLinewidth;  // rcParams["hatch.linewidth"] when made
     std::optional<std::string> capstyle;  // set_capstyle: 'butt', 'projecting' or 'round'; unset: the GC's
 

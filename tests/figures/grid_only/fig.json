@@ -1,0 +1,5 @@
+{"version": 1, "rc": {"xtick.major.size": 0, "ytick.major.size": 0, "xtick.major.width": 0, "ytick.major.width": 0}, "calls": [
+  {"call": "subplots", "kwargs": {"figsize": {"$tuple": [3.0, 2.0]}}, "as": ["fig", "ax"]},
+  {"on": "ax", "call": "tick_params", "kwargs": {"left": false, "bottom": false, "labelleft": false, "labelbottom": false}},
+  {"on": "ax", "call": "grid"}
+]}

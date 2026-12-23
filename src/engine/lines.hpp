@@ -7,6 +7,7 @@
 #include "engine/artist.hpp"
 #include "support/json.hpp"
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -41,20 +42,18 @@ public:
     bool isNone() const { return marker_ == "none" || marker_ == "None" || marker_ == " " || marker_.empty(); }
     const std::string& marker() const { return marker_; }
     const Path& path() const { return path_; }
-    const transforms::Matrix& transform() const { return transform_; }
+    transforms::Matrix transform() const { return user_ ? transforms::dot(user_(), transform_) : transform_; }
     // the other half of a half-filled marker (get_alt_path, get_alt_transform), drawn in markerfacecoloralt
     const std::optional<Path>& altPath() const { return altPath_; }
-    const transforms::Matrix& altTransform() const { return altTransform_; }
+    transforms::Matrix altTransform() const { return user_ ? transforms::dot(user_(), altTransform_) : altTransform_; }
     std::optional<double> snapThreshold() const { return snapThreshold_; }
     const std::string& joinstyle() const { return joinstyle_; }
     const std::string& capstyle() const { return capstyle_; }
     const std::string& fillstyle() const { return fillstyle_; }
     bool filled() const { return filled_; }
-    // MarkerStyle(marker, transform=user): get_transform() is then (the marker's transform + user).frozen()
-    void setUserTransform(const transforms::Matrix& user) {
-        transform_ = transforms::dot(user, transform_);
-        altTransform_ = transforms::dot(user, altTransform_);
-    }
+    // MarkerStyle(marker, transform=user): get_transform() is then (the marker's transform + user).frozen(), of what
+    // `user` is when it is asked for
+    void setUserTransform(std::function<transforms::Matrix()> user) { user_ = std::move(user); }
 
 private:
     std::string marker_ = "none";
@@ -63,6 +62,7 @@ private:
     transforms::Matrix transform_;
     std::optional<Path> altPath_;
     transforms::Matrix altTransform_;
+    std::function<transforms::Matrix()> user_;
     std::optional<double> snapThreshold_;
     std::string joinstyle_ = "round", capstyle_ = "butt";
     bool filled_ = true;

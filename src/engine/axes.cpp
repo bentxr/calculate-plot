@@ -884,6 +884,10 @@ void Axis::setMinorTickSwitches(const TickSwitches& sw) {
 std::vector<Tick*> Axis::minorTicks(std::size_t count) {
     while (minorTicks_.size() < count) {
         minorTicks_.push_back(std::make_unique<Tick>(rc_, axes_, isX_, false, minorTickKw_));
+        if (minorTicks_.size() > 1) {  // _copy_tick_props: the grid line takes the first one's clip box or path, the same object
+            minorTicks_.back()->gridline.clipBox = minorTicks_[0]->gridline.clipBox;
+            minorTicks_.back()->gridline.clipPath = minorTicks_[0]->gridline.clipPath;
+        }
         if (minorLabelsUpdated_) {  // _copy_tick_props(self.minorTicks[0], tick): the labels
             minorTicks_.back()->label1.updateFrom(minorTicks_[0]->label1);
             minorTicks_.back()->label2.updateFrom(minorTicks_[0]->label2);
@@ -1004,6 +1008,10 @@ void Axis::setTickSwitches(const TickSwitches& sw) {
 std::vector<Tick*> Axis::majorTicks(std::size_t count) {
     while (majorTicks_.size() < count) {
         majorTicks_.push_back(std::make_unique<Tick>(rc_, axes_, isX_, true, majorTickKw_));
+        if (majorTicks_.size() > 1) {  // _copy_tick_props: the grid line takes the first one's clip box or path, the same object
+            majorTicks_.back()->gridline.clipBox = majorTicks_[0]->gridline.clipBox;
+            majorTicks_.back()->gridline.clipPath = majorTicks_[0]->gridline.clipPath;
+        }
         if (majorLabelsUpdated_) {  // _copy_tick_props(self.majorTicks[0], tick): the labels
             majorTicks_.back()->label1.updateFrom(majorTicks_[0]->label1);
             majorTicks_.back()->label2.updateFrom(majorTicks_[0]->label2);

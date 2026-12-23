@@ -1,0 +1,4 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [2, 1], "kwargs": {"figsize": {"$tuple": [4.0, 3.0]}, "layout": "constrained"}, "as": ["fig", "axs"]},
+  {"on": "fig", "call": "suptitle", "args": [""]}
+]}

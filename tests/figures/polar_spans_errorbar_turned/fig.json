@@ -1,0 +1,10 @@
+{"version": 1, "calls": [
+  {"call": "figure", "kwargs": {"figsize": {"$tuple": [7.0, 3.5]}}, "as": "fig"},
+  {"on": "fig", "call": "add_subplot", "args": [121], "kwargs": {"projection": "polar"}, "as": "ax1"},
+  {"on": "ax1", "call": "axvspan", "args": [0.2, 0.3]},
+  {"on": "ax1", "call": "axhspan", "args": [0.8, 0.9, 0.1, 0.4]},
+  {"on": "fig", "call": "add_subplot", "args": [122], "kwargs": {"projection": "polar"}, "as": "ax2"},
+  {"on": "ax2", "call": "errorbar", "args": [[0.0, 1.0, 2.5, 4.0], [0.5, 1.0, 1.25, 0.75]], "kwargs": {"xerr": 0.2, "yerr": 0.1, "capsize": 5, "fmt": "o"}},
+  {"on": "ax2", "call": "set_theta_zero_location", "args": ["N"]},
+  {"on": "ax2", "call": "set_theta_direction", "args": [-1]}
+]}

@@ -3418,6 +3418,7 @@ private:
         collection->setLinewidths(linewidthsGiven ? linewidths : std::vector<double>{});
         const double nan = std::numeric_limits<double>::quiet_NaN();
         for (std::size_t i = 0; i < n; ++i) collection->offsets.push_back(bad[i] ? std::array<double, 2>{nan, nan} : std::array<double, 2>{xs[i], ys[i]});
+        collection->maskedOffsets = true;  // np.ma.column_stack([x, y])
         collection->offsetTransform = ax.transData;
         if (alpha) collection->setAlpha(alpha);
         if (mapped) {  // set_cmap, set_norm(Normalize()), set_array(c), _scale_norm
@@ -3585,6 +3586,15 @@ private:
             above->size() == n)
             return true;
         return false;
+    }
+
+    // The patterns itertools.cycle(np.atleast_1d(hatch)) gives are np.str_, but str when the list has None (it is an
+    // array of objects then)
+    static bool numpyHatches(const std::vector<Json>& hatches) {
+        return std::all_of(hatches.begin(), hatches.end(), [](const Json& h) { return h.isString(); });
+    }
+    static bool numpyHatches(const std::vector<std::optional<std::string>>& hatches) {
+        return std::all_of(hatches.begin(), hatches.end(), [](const auto& h) { return h.has_value(); });
     }
 
     // Axes.errorbar(x, y, yerr=None, xerr=None, fmt='', ecolor=None, elinewidth=None, capsize=None,
@@ -3788,16 +3798,17 @@ private:
             for (std::size_t i = 0; i < capLines.size(); ++i) {
                 const CapData& d = capData[i];
                 for (std::size_t k = 0; k < d.x.size(); ++k) {
-                    transforms::Affine2D rotation;
-                    rotation.rotate(ax.polar->transShift->transform(d.x[k], 0)[0]);
-                    transforms::Matrix user = rotation.matrix();
-                    if (d.radial) {
+                    auto cap = capLine({d.x[k]}, {d.y[k]}, "_");
+                    // (a theta offset or direction set later turns the caps too)
+                    const auto turned = [shift = ax.polar->transShift, theta = d.x[k], radial = d.radial] {
+                        transforms::Affine2D rotation;
+                        rotation.rotate(shift->transform(theta, 0)[0]);
+                        if (!radial) return rotation.matrix();
                         transforms::Affine2D quarter;
                         quarter.rotate(M_PI / 2);
-                        user = transforms::dot(quarter.matrix(), user);
-                    }
-                    auto cap = capLine({d.x[k]}, {d.y[k]}, "_");
-                    cap->markerStyle.setUserTransform(user);
+                        return transforms::dot(quarter.matrix(), rotation.matrix());
+                    };
+                    cap->markerStyle.setUserTransform(turned);
                     ax.addLine(std::move(cap));
                 }
                 container.caplines.push_back(capLines[i].get());
@@ -5487,7 +5498,7 @@ private:
             const Json hatch = hatches[i % hatches.size()];
             const Json label = Json::string(labels[i]);
             if (!patchConstructor(*w, {{"facecolor", &face}}, where, error)) return false;
-            if (hatch.isString()) w->setHatch(hatch.asString(), true);  // (np.atleast_1d of a str: np.str_)
+            if (hatch.isString()) w->setHatch(hatch.asString(), numpyHatches(hatches));
             w->clipOn = false;
             w->label = labels[i];
             Wedge& added = static_cast<Wedge&>(ax.addPatch(std::move(w)));
@@ -6133,6 +6144,8 @@ private:
             for (const auto& [name, items] : cycles) f.kwargs.emplace_back(name, items[i % items.size()]);
             for (const auto& kw : rest) f.kwargs.push_back(kw);
             if (!fillBetween(ax, f, error)) return false;
+            for (const auto& [name, items] : cycles)
+                if (name == "hatch") static_cast<Collection&>(*ax.children.back()).hatchNumpy = numpyHatches(items);
             if (i == 0) ax.children.back()->stickyY = {0.0};  // coll.sticky_edges.y[:] = [0]
         }
         return true;
@@ -9573,7 +9586,15 @@ private:
         }
         rect->transform = horizontal ? ax.yaxisTransform : ax.xaxisTransform;
         rect->transformSet = true;
-        ax.addPatch(std::move(rect));  // (the other direction's limits are kept as they were)
+        // the other direction's limits stay as they were (a polar Axes' transforms are not separable)
+        const std::size_t other = horizontal ? 0 : 1;
+        const auto kept = ax.dataLim->points();
+        const double keptMinpos = ax.minpos[other];
+        ax.addPatch(std::move(rect));
+        auto limits = ax.dataLim->points();
+        limits[other] = kept[other], limits[other + 2] = kept[other + 2];
+        ax.dataLim->setPoints(limits);
+        ax.minpos[other] = keptMinpos;
         *ax.figure.unitRectangleSteps = 180;  // p.get_path()._interpolation_steps = GRIDLINE_INTERPOLATION_STEPS
         ax.requestAutoscaleView(!horizontal, horizontal);
         return true;
@@ -9780,7 +9801,7 @@ private:
             if (edgeGiven) r->setEdgecolor(edges.empty() ? colors::Spec(std::string("none")) : edges[i % edges.size()]);
             r->setFacecolor(faces.empty() ? colors::Spec(std::string("none")) : faces[i % faces.size()]);
             r->setLinewidth(lws[i % lws.size()]);
-            r->setHatch(hatches[i % hatches.size()], true);  // (itertools.cycle(np.atleast_1d(hatch)): np.str_)
+            r->setHatch(hatches[i % hatches.size()], numpyHatches(hatches));
             r->label = labelList ? patchLabels[i] : "_nolegend_";
             for (const auto& [name, value] : rest)
                 if (!patchProperty(*r, name, *value, where, error)) return false;
@@ -10431,7 +10452,7 @@ private:
                     const std::size_t at = i % s.size();
                     if (s.name == "facecolor") r.setFacecolor(s.colours[at]);
                     else if (s.name == "edgecolor") r.setEdgecolor(s.colours[at]);
-                    else if (s.name == "hatch") r.setHatch(s.hatches[at], true);
+                    else if (s.name == "hatch") r.setHatch(s.hatches[at], numpyHatches(s.hatches));
                     else if (s.name == "linewidth") r.setLinewidth(s.linewidths[at]);
                     else r.setDashPattern(s.dashes[at].first, s.dashes[at].second);
                 }

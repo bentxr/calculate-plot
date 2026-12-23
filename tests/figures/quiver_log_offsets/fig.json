@@ -1,0 +1,7 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7.0, 3.0]}}, "as": ["fig", "axs"]},
+  {"on": "axs[0]", "call": "quiver", "args": [[0.1, 1, -2, 10], [1, 2, 3, 4], [1, 1, 1, -1], [0, 1, -1, 1]]},
+  {"on": "axs[0]", "call": "semilogx"},
+  {"on": "axs[1]", "call": "barbs", "args": [[1, 2, 3, 4], [0.1, 1, 0, 10], [10, 20, 30, -40], [0, 10, -10, 10]]},
+  {"on": "axs[1]", "call": "semilogy"}
+]}

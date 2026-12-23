@@ -126,9 +126,9 @@ public:
     }
     const std::optional<std::string>& hatch() const { return hatch_; }
     // What HandlerPolyCollection._update_prop sets directly: the hatch and its resolved colour
-    void setResolvedHatch(const std::optional<std::string>& hatch, const colors::Rgba& color) {
+    void setResolvedHatch(const std::optional<std::string>& hatch, const colors::Rgba& color, bool numpy) {
         hatch_ = hatch;
-        hatchNumpy_ = false;
+        hatchNumpy_ = numpy;
         hatchFollowsEdge_ = false;
         hatchcolor_ = color;
     }

@@ -165,16 +165,17 @@ void Collection::draw(Renderer& renderer) {
     std::vector<std::array<double, 2>> offs = offsets;
     if (!offsetTransform->isAffine())
         for (auto& o : offs) {
-            // The offsets in data coordinates are scatter's, a masked array: what NumPy masks on the way
-            // (the logarithm of a non-positive number, whose mask outlives the -1000 written over it, say)
-            // becomes NaN with filled(np.nan)
-            o = offsetTransform->transformNonAffineMasked(o[0], o[1]);
+            // Of a masked array, what NumPy masks on the way (the logarithm of a non-positive number, whose
+            // mask outlives the -1000 written over it, say) becomes NaN with filled(np.nan)
+            o = maskedOffsets ? offsetTransform->transformNonAffineMasked(o[0], o[1])
+                              : offsetTransform->transformNonAffine(o[0], o[1]);
         }
     GC gc = renderer.newGc();
     setGcClip(gc);
     gc.snap = snap;
     if (hatch && !hatch->empty()) {
         gc.hatch = hatch;
+        gc.hatchNumpy = hatchNumpy;
         gc.hatchLinewidth = hatchLinewidth;
     }
     if (sketch) gc.sketch = sketch;

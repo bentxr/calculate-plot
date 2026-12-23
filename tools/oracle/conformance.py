@@ -504,6 +504,8 @@ def main():
     assert matplotlib.__version__ == "3.11.2", matplotlib.__version__
     tests = pathlib.Path(matplotlib.__file__).parent / "tests"
     link = tests / "baseline_images"  # matplotlib.tests refuses to load without its test data
+    if link.is_symlink() and not link.exists():
+        link.unlink()  # (made for a source distribution that has moved)
     if not link.exists():
         link.symlink_to(a.baselines.resolve(), target_is_directory=True)
     modules = a.modules or sorted(p.stem for p in tests.glob("test_*.py")

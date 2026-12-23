@@ -469,6 +469,7 @@ private:
         if (!fig.suptitle || !fig.suptitleAutopos) return;
         auto& t = static_cast<Text&>(*fig.suptitle);
         t.y = 1 - hPadLocal;
+        if (!t.visible || t.text.empty()) return;  // Text.get_tightbbox: a null box, whose height raises no margin
         const auto box = transformBbox(t.windowExtent(renderer_).points(), *fig.transFigure->inverted());
         figGrids_.at(&fig)->editMarginMin(Top, (box[3] - box[1]) + 2 * hPad);
     }
