@@ -514,6 +514,7 @@ bool Axis::setTicks(const std::vector<double>& ticks, const std::optional<std::v
                     bool minor) {
     Axis& owner = tickerAxis();
     if (!ticks.empty()) {
+        viewInterval();  // (this Axes' limits are read first: a pending autoscale is done with its margins)
         double lo = ticks[0], hi = ticks[0];  // min(ticks), max(ticks)
         for (double v : ticks) {
             if (v < lo) lo = v;
@@ -988,7 +989,8 @@ void Axis::updateOffsetTextPosition(const std::vector<transforms::Bbox>& bboxes,
             offsetText.y = top + kOffsetTextPad * dpi / 72;
         }
     } else {
-        offsetText.y = std::max(box[1], box[3]) + kOffsetTextPad * dpi / 72;
+        const auto over = axes_.outlineExtent();
+        offsetText.y = std::max(over[1], over[3]) + kOffsetTextPad * dpi / 72;
     }
 }
 
@@ -1582,8 +1584,7 @@ void Axes::updateTitlePosition(Renderer& renderer) {
         std::optional<transforms::Bbox> bb;
         const std::string ticks = a->xaxis->ticksPosition();
         if (ticks == "top" || ticks == "unknown" || a->xaxis->labelPosition == "top") bb = a->xaxis->tightbbox(renderer, false);
-        // ax.spines.get("outline", ax).get_window_extent(): the Axes' own box
-        const auto p = bb ? bb->points() : a->bbox->points();
+        const auto p = bb ? bb->points() : a->outlineExtent();
         const double ymax = std::max(p[1], p[3]);
         if (ymax > top) top = ymax;
     }
@@ -2139,6 +2140,8 @@ Axes::TextTransform Axes::yaxisTextTransform(int which, double padPoints) {
     return {transforms::compose(spine(which == 1 ? "left" : "right").spineTransform(), offset), align,
             which == 1 ? "right" : "left"};
 }
+
+std::array<double, 4> Axes::outlineExtent() const { return outline ? outline->windowExtent().points() : bbox->points(); }
 
 void Axes::setSubplotspec(const SubplotSpec& spec) {
     subplotSpec = spec;

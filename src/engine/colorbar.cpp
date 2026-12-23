@@ -138,6 +138,7 @@ public:
         outline->transform = ax_.transAxes;
         outline->transformSet = true;
         outline_ = outline.get();
+        ax_.outline = outline_;
         ax_.extraSpines.push_back(std::move(outline));
         auto dividers = std::make_unique<LineCollection>(ax_.rc(), std::vector<std::vector<std::array<double, 2>>>{});
         dividers->setEdgecolor(ColorArg::of(colors::Spec(ax_.rc().text("axes.edgecolor"))));

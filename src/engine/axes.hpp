@@ -410,6 +410,8 @@ public:
     std::optional<ColorbarInfo> colorbarInfo;
     // spines added to the four (a colorbar's outline), drawn after them
     std::vector<std::unique_ptr<Artist>> extraSpines;
+    const Patch* outline = nullptr;  // spines["outline"]: the colorbar's, one of extraSpines, its extensions included
+    std::array<double, 4> outlineExtent() const;  // spines.get("outline", self).get_window_extent()
     bool aspectFrozen = false;  // (adjust_bbox makes apply_aspect a no-op while a tight save draws)
     std::shared_ptr<transforms::Bbox> originalPosition;  // get_position(original=True)
     // _TransformedBoundsLocator(bounds, transform): the position at draw time, the bounds through the transform

@@ -1,0 +1,7 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [2, 2], "kwargs": {"sharex": true}, "as": ["fig", "axs"]},
+  {"on": "axs[0, 0]", "call": "bar", "args": [[4.869, -0.234, 4], [5, 2.891, 4.5]]},
+  {"on": "axs[0, 1]", "call": "margins", "args": [-0.1]},
+  {"on": "axs[1, 1]", "call": "margins", "args": [0.3]},
+  {"on": "axs[1, 1]", "call": "set_xticks", "args": [[-4.883, -2, 0.5]]}
+]}

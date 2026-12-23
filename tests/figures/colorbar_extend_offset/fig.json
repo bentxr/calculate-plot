@@ -1,0 +1,10 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [1, 4], "kwargs": {"figsize": {"$tuple": [10.0, 4.0]}}, "as": ["fig", "axs"]},
+  {"on": "axs[0]", "call": "imshow", "args": [[[1.0, 2000000.0], [-500000.0, 3.0]]], "as": "a"},
+  {"on": "fig", "call": "colorbar", "args": [{"$ref": "a"}], "kwargs": {"extend": "both", "cax": {"$ref": "axs[3]"}}},
+  {"on": "axs[3]", "call": "set_title", "args": ["over"]},
+  {"on": "axs[1]", "call": "imshow", "args": [[[1.0, 2000000.0], [-500000.0, 3.0]]], "as": "b"},
+  {"on": "fig", "call": "colorbar", "args": [{"$ref": "b"}], "kwargs": {"extend": "min"}},
+  {"on": "axs[2]", "call": "imshow", "args": [[[1.0, 2000000.0], [-500000.0, 3.0]]], "as": "c"},
+  {"on": "fig", "call": "colorbar", "args": [{"$ref": "c"}], "kwargs": {"extend": "both"}}
+]}
