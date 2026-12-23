@@ -185,6 +185,7 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
             axes::MaxNLocator locator;  // MaxNLocator(N + 1, min_n_ticks=1), N 7 for None
             locator.nbins = int(n ? *n : 7) + 1;
             locator.minNTicks = 1;
+            locator.roundNumbers = rc.text("axes.autolimit_mode") == "round_numbers";
             lev = locator.tickValues(c.zmin, c.zmax);
         }
         // the ticks that bound the data, one more on each side unless extended there; all of them when fewer

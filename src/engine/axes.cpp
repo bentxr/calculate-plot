@@ -2146,8 +2146,17 @@ void Axes::setSubplotspec(const SubplotSpec& spec) {
 }
 
 void Axes::setPosition(const transforms::BboxBase& pos) {
-    position->setPoints(pos.points());
-    originalPosition->setPoints(pos.points());
+    const auto points = pos.points();
+    setActivePosition(points);
+    originalPosition->setPoints(points);
+    if (twinned)
+        for (Axes* a : *twinned) a->originalPosition->setPoints(points);
+}
+
+void Axes::setActivePosition(const std::array<double, 4>& points) {
+    position->setPoints(points);
+    if (twinned)
+        for (Axes* a : *twinned) a->position->setPoints(points);
 }
 
 std::array<double, 4> Axes::locatorPosition() const {
@@ -2269,7 +2278,7 @@ void Axes::applyAspect() {
     auto original = locator ? locatorPosition() : originalPosition->points();
     if (colorbarLocator) original = colorbarLocator(original);
     if (!aspect && !boxAspect) {  // 'auto': the original position
-        position->setPoints(original);
+        setActivePosition(original);
         return;
     }
     // fig_aspect: of Bbox.unit() through transSubfigure (BboxTransformTo the figure's box: its corners
@@ -2300,13 +2309,13 @@ void Axes::applyAspect() {
         // aspect * get_data_ratio() (PolarAxes.get_data_ratio: 1)
         const auto tx = bound(*xaxis), ty = bound(*yaxis);
         const double xsize = std::max(std::fabs(tx[1] - tx[0]), 1e-30), ysize = std::max(std::fabs(ty[1] - ty[0]), 1e-30);
-        position->setPoints(shrunk(*aspect * (polar ? 1.0 : ysize / xsize), original));
+        setActivePosition(shrunk(*aspect * (polar ? 1.0 : ysize / xsize), original));
         return;
     }
     // adjustable 'datalim': the box shrinks to the box aspect, if any; then the data limits grow to the aspect
     std::array<double, 4> pos = original;
     if (boxAspect) pos = shrunk(*boxAspect, original);
-    position->setPoints(pos);
+    setActivePosition(pos);
     if (!aspect) return;
     const auto tx = bound(*xaxis), ty = bound(*yaxis);
     const double xmin = tx[0], xmax = tx[1], ymin = ty[0], ymax = ty[1];

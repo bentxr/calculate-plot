@@ -763,9 +763,12 @@ std::array<double, 2> Legend::findBestPosition(double width, double height, Rend
     for (const auto& child : axes_->children) {
         if (auto* line = dynamic_cast<Line2D*>(child.get())) {
             const Path p = line->path();
+            std::string problem;
+            const auto lineTransform = line->displayTransform(&problem);
+            if (!problem.empty()) renderer.unsupported(problem);
             std::vector<double> v = p.vertices ? *p.vertices : std::vector<double>{};
             for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
-                const auto q = line->transform->transform(v[i], v[i + 1]);
+                const auto q = lineTransform->transform(v[i], v[i + 1]);
                 v[i] = q[0], v[i + 1] = q[1];
             }
             lines.push_back({v, p.codes ? *p.codes : std::vector<unsigned char>{}});

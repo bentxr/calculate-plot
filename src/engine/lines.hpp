@@ -74,6 +74,7 @@ public:
     Line2D(const rc::Params& rc, std::vector<double> xdata, std::vector<double> ydata);
 
     bool setMarker(const std::string& marker, std::string* error, text::FontCache* fonts = nullptr);
+    virtual transforms::TransformPtr displayTransform(std::string*) const { return transform; }  // get_transform()
     bool setLinestyle(const std::string& style, std::string* error);
     void setLinewidth(double w);
     // set_linestyle((offset, on-off sequence)): the line then counts as a dashed one ('--'), also
@@ -145,6 +146,7 @@ public:
     AxLine(const rc::Params& rc, std::array<double, 2> xy1, std::optional<std::array<double, 2>> xy2, std::optional<double> slope)
         : Line2D(rc, {0, 1}, {0, 1}), xy1_(xy1), xy2_(xy2), slope_(slope) {}
     void draw(Renderer& renderer) override;
+    transforms::TransformPtr displayTransform(std::string* problem) const override;  // (*problem: two identical points)
 
 private:
     std::array<double, 2> xy1_;

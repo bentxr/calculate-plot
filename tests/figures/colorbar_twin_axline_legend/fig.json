@@ -1,0 +1,15 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [2, 2], "kwargs": {"figsize": {"$tuple": [8.0, 6.0]}}, "as": ["fig", "axs"]},
+  {"on": "axs[0, 0]", "call": "twinx", "as": "tw"},
+  {"on": "axs[0, 0]", "call": "imshow", "args": [[[0.5, 5, -0.6], [-5, -0.1, 3.8]]], "kwargs": {"aspect": "auto"}, "as": "m"},
+  {"on": "fig", "call": "colorbar", "args": [{"$ref": "m"}]},
+  {"on": "axs[0, 1]", "call": "contourf", "args": [[[5, 1, -0.4], [0.0, 10.0, -1], [-2.6, 0.5, 5]]]},
+  {"call": "Polygon", "args": [[[4.7, 5], [5, 5], [4.9, 3]]], "as": "p"},
+  {"on": "axs[0, 1]", "call": "add_patch", "args": [{"$ref": "p"}]},
+  {"on": "axs[1, 0]", "call": "axline", "args": [{"$tuple": [-0.33, 2.82]}], "kwargs": {"slope": 0, "label": "flat"}},
+  {"on": "axs[1, 0]", "call": "pcolor", "args": [[0.8, 4.432, 4.451], [-0.114, 0.558, 2.227], [[0.26, 0.001], [-4.39, -4]]]},
+  {"on": "axs[1, 0]", "call": "legend"},
+  {"on": "axs[1, 1]", "call": "axline", "args": [{"$tuple": [0, 0]}, {"$tuple": [1, 1]}], "kwargs": {"label": "steep"}},
+  {"on": "axs[1, 1]", "call": "plot", "args": [[0, 1, 2], [1, 3, 0]]},
+  {"on": "axs[1, 1]", "call": "legend"}
+]}

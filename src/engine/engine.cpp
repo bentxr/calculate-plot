@@ -7642,6 +7642,7 @@ private:
             locator.nbins = 9;
             locator.setSteps({1, 2, 5, 10});
             locator.integer = true;
+            locator.roundNumbers = rc_.text("axes.autolimit_mode") == "round_numbers";
             axis->tickerAxis().locator = locator;
         }
         return true;
@@ -8203,6 +8204,7 @@ private:
         ax.addCollection(std::move(cs), false);
         ax.updateDatalim({mins, maxs});
         ax.autoscaleViewNow(true);  // autoscale_view(tight=True), at once
+        if (call.method == "contour" || call.method == "contourf") ax.requestAutoscaleView(true, true);  // (not tricontour)
         return true;
     }
 

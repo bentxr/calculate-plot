@@ -5,7 +5,9 @@
 #include "engine/bezier.hpp"
 
 #include "support/blas_dot.hpp"
+#include "support/raised.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace calculate_plot::engine::bezier {
@@ -93,9 +95,13 @@ bool splitPathInout(const Path& path, const Inside& inside, const rc::Params& rc
     for (std::size_t k = 0; k < n;) {
         const unsigned c = code(k);
         const std::size_t count = c == CURVE3 ? 2 : c == CURVE4 ? 3 : 1;
-        segments.push_back({k, count});
+        // (iter_segments leaves out the segments with a vertex that is not finite)
+        bool finite = true;
+        for (std::size_t j = k; j < std::min(k + count, n); ++j) finite = finite && std::isfinite(v[2 * j]) && std::isfinite(v[2 * j + 1]);
+        if (finite) segments.push_back({k, count});
         k += count;
     }
+    if (segments.empty()) return support::noteRaised("StopIteration"), false;  // (next() of an iterator with nothing left)
     const auto last = [&](const Segment& s) { return vertex(s.first + s.count - 1); };
     const bool beginInside = inside(last(segments[0]));
     Segment old = segments[0];

@@ -380,7 +380,8 @@ public:
     // get_tightbbox(renderer, for_layout_only=): the box of the Axes with its decorations; nullopt
     // when the Axes is invisible.
     std::optional<transforms::Bbox> tightbbox(Renderer& renderer, bool forLayoutOnly);
-    void setPosition(const transforms::BboxBase& pos);  // _set_position(pos, which='both')
+    void setPosition(const transforms::BboxBase& pos);  // _set_position(pos, which='both'), of its twins too
+    void setActivePosition(const std::array<double, 4>& points);  // the same with which='active'
     // set_aspect: a number (height of one data unit over its width), or unset for 'auto'; adjustable
     // 'box' (the Axes' box shrinks); anchor: where the shrunk box sits in the original (Bbox.coefs)
     std::optional<double> aspect;

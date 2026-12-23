@@ -487,6 +487,11 @@ std::string toJson(const support::Json& value) {
     case support::Json::Type::String: {
         std::string out = "\"";
         for (const char c : value.asString()) {
+            if (static_cast<unsigned char>(c) < 0x20) {  // a control character: \u00XX
+                static const char hex[] = "0123456789abcdef";
+                out += std::string("\\u00") + hex[c >> 4] + hex[c & 15];
+                continue;
+            }
             if (c == '"' || c == '\\') out += '\\';
             out += c;
         }
