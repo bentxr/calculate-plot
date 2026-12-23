@@ -42,6 +42,9 @@ std::string drawPng(std::string_view figureFile, const std::string& fontDirector
 // Figure.savefig as an SVG: the document.
 std::string drawSvg(std::string_view figureFile, const std::string& fontDirectory, std::string* error);
 
+// Figure.savefig as a PDF: the file's bytes.
+std::string drawPdf(std::string_view figureFile, const std::string& fontDirectory, std::string* error);
+
 // The figure as a plain Python script that draws it with matplotlib.
 std::string exportPython(std::string_view figureFile, std::string* error);
 

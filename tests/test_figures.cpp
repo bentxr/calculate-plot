@@ -13,7 +13,10 @@
 
 #include <gtest/gtest.h>
 
+#include "support/sha256.hpp"
+
 #include <algorithm>
+#include <map>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -145,8 +148,28 @@ TEST_P(Figures, SvgBytesEqualMatplotlibs) {
     EXPECT_TRUE(result.svg == readFile(figures() / GetParam() / "ref.svg")) << result.svg;
 }
 
-// The PDF renderer's calls and the file's bytes, for the cases listed in tests/pdf_cases.txt (those
-// the PDF writer draws so far).
+// The PDF file of every case has the SHA-256 of matplotlib's (tests/pdf_hashes.txt, by tools/oracle/make_figures.py).
+TEST_P(Figures, PdfFilesHashAsMatplotlibs) {
+    static const std::map<std::string, std::string> hashes = [] {
+        std::map<std::string, std::string> out;
+        std::istringstream list(readFile(figures().parent_path() / "pdf_hashes.txt"));
+        for (std::string name, hash; list >> name >> hash;) out[name] = hash;
+        return out;
+    }();
+    const auto want = hashes.find(GetParam());
+    ASSERT_NE(want, hashes.end()) << "no recorded hash";
+    std::string error;
+    const auto figure = calculate_plot::model::parseFigure(readFile(figures() / GetParam() / "fig.json"), &error);
+    ASSERT_TRUE(figure.has_value()) << error;
+    const auto drawing = calculate_plot::engine::drawPdf(*figure, drawOptions());
+    ASSERT_EQ(drawing.error, "");
+    const auto result = calculate_plot::render::replayPdfTrace(drawing.trace, drawOptions().fontDirectory);
+    ASSERT_EQ(result.error, "");
+    EXPECT_EQ(calculate_plot::support::sha256Hex(result.pdf), want->second);
+}
+
+// The PDF renderer's calls and the file's bytes, for the cases listed in tests/pdf_cases.txt: those
+// whose trace and file are kept, to say where a difference is.
 std::vector<std::string> pdfCases() {
     std::istringstream list(readFile(figures().parent_path() / "pdf_cases.txt"));
     std::vector<std::string> names;
@@ -229,6 +252,7 @@ TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
         ASSERT_TRUE(figure.has_value()) << name << ": " << error;
         calculate_plot::engine::drawAgg(*figure, drawOptions());
         calculate_plot::engine::drawSvg(*figure, drawOptions());
+        calculate_plot::engine::drawPdf(*figure, drawOptions());
     }
     Params::logReads(nullptr);
     const auto& inert = Params::inertKeys();
@@ -245,5 +269,5 @@ TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
         EXPECT_FALSE(isInert && isUnsupported) << key;
         honoured += isRead && !isUnsupported;
     }
-    EXPECT_EQ(honoured, 257);  // with the 69 that change nothing and the 13 not supported yet: 339
+    EXPECT_EQ(honoured, 262);  // with the 64 that change nothing and the 13 not supported yet: 339
 }

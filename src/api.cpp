@@ -5,6 +5,7 @@
 #include "model/figure_model.hpp"
 #include "png/png.hpp"
 #include "render/replay.hpp"
+#include "render/pdf_replay.hpp"
 #include "render/svg_replay.hpp"
 #include "support/embedded.hpp"
 #include "support/c_locale.hpp"
@@ -230,6 +231,21 @@ std::string drawSvg(std::string_view figureFile, const std::string& fontDirector
     if (!result.error.empty()) return *error = result.error, std::string();
     error->clear();
     return std::move(result.svg);
+}
+
+std::string drawPdf(std::string_view figureFile, const std::string& fontDirectory, std::string* error) {
+    const support::CLocale cLocale;
+    std::string why;
+    const auto figure = parsed(figureFile, &why);
+    if (!figure) return *error = why, std::string();
+    engine::DrawOptions options;
+    options.fontDirectory = fontDirectory;
+    const auto drawing = engine::drawPdf(*figure, options);
+    if (!drawing.error.empty()) return *error = drawing.error, std::string();
+    auto result = render::replayPdfTrace(drawing.trace, fontDirectory);
+    if (!result.error.empty()) return *error = result.error, std::string();
+    error->clear();
+    return std::move(result.pdf);
 }
 
 std::string exportPython(std::string_view figureFile, std::string* error) {

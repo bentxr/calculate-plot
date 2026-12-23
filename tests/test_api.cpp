@@ -61,6 +61,17 @@ TEST(Api, AnSvgAndAScriptAreTheReferences) {
     }
 }
 
+TEST(Api, APdfIsTheReference) {
+    for (const char* name : {"pdf_text_basic", "pdf_mathtext", "pdf_colorbar"}) {
+        std::string error;
+        EXPECT_TRUE(cp::drawPdf(readFile(kFigures / name / "fig.json"), kFonts, &error) == readFile(kFigures / name / "ref.pdf")) << name;
+        EXPECT_EQ(error, "") << name;
+    }
+    std::string error;
+    EXPECT_EQ(cp::drawPdf("{", kFonts, &error), "");
+    EXPECT_NE(error, "");
+}
+
 TEST(Api, FontsMayComeAsBytes) {
     // the application holds the font files (as resources, say): drawing then needs no directory
     std::map<std::string, std::string> files;

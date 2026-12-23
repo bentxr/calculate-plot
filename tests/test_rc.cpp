@@ -383,12 +383,12 @@ TEST(RcParams, KeysThatAreNotHonouredYetTakeOnlyTheirDefault) {
     EXPECT_TRUE(p.set("date.epoch", json("\"1970-01-01T00:00:00\""), &error)) << error;
 }
 
-// The keys of what is not drawn at all (animations, box plots, images, PDF output, the windows of
+// The keys of what is not drawn at all (animations, box plots, images, PostScript output, the windows of
 // the interactive backends...) take whatever matplotlib takes: they change nothing.
 TEST(RcParams, KeysOfWhatIsNotDrawnTakeWhatMatplotlibTakes) {
     Params p = Params::defaults();
     std::string error;
-    EXPECT_EQ(Params::inertKeys().size(), 69u);
+    EXPECT_EQ(Params::inertKeys().size(), 64u);
     // (boxplot's keys are read now; they still take any value their validators take)
     EXPECT_TRUE(p.set("boxplot.whiskers", json("[5, 95]"), &error)) << error;
     EXPECT_TRUE(p.set("boxplot.whiskers", json("2.5"), &error)) << error;

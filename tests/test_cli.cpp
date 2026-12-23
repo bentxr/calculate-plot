@@ -173,6 +173,22 @@ TEST(Cli, DrawWritesMatplotlibsSvgBytes) {
     std::filesystem::remove(out);
 }
 
+TEST(Cli, DrawWritesMatplotlibsPdfBytes) {
+    const std::string out = tempFile(".pdf");
+    const Outcome r = cplot({"draw", figureFile("pdf_text_basic/fig.json"), out, "--fonts", kFontDir});
+    ASSERT_EQ(r.status, 0) << r.err;
+    EXPECT_TRUE(fileText(out) == fileText(figureFile("pdf_text_basic/ref.pdf")));
+    std::filesystem::remove(out);
+}
+
+TEST(Cli, ReplayPdfWritesMatplotlibsBytes) {
+    const std::string out = tempFile(".pdf");
+    const Outcome r = cplot({"replay-pdf", figureFile("pdf_text_basic/pdf-trace.json"), out, "--fonts", kFontDir});
+    ASSERT_EQ(r.status, 0) << r.err;
+    EXPECT_TRUE(fileText(out) == fileText(figureFile("pdf_text_basic/ref.pdf")));
+    std::filesystem::remove(out);
+}
+
 TEST(Cli, DrawWritesTheDrawCalls) {
     const std::string out = tempFile(".json");
     const Outcome r = cplot({"draw", figureFile("plot_line/fig.json"), out, "--fonts", kFontDir});
@@ -185,15 +201,15 @@ TEST(Cli, DrawWritesTheDrawCalls) {
 }
 
 TEST(Cli, DrawRefusesAnotherKindOfFile) {
-    const Outcome r = cplot({"draw", figureFile("plot_line/fig.json"), tempFile(".pdf"), "--fonts", kFontDir});
+    const Outcome r = cplot({"draw", figureFile("plot_line/fig.json"), tempFile(".eps"), "--fonts", kFontDir});
     EXPECT_EQ(r.status, 2);
-    EXPECT_NE(r.err.find(".png, .svg or .json"), std::string::npos) << r.err;
+    EXPECT_NE(r.err.find(".png, .svg, .pdf or .json"), std::string::npos) << r.err;
 }
 
 TEST(Cli, DrawSaysWhatItCannotDraw) {
     const std::string in = tempFile(".json");
     std::ofstream(in) << R"({"version":1,"calls":[{"call":"subplots","as":["fig","ax"]},{"on":"ax","call":"plot_surface","args":[[1,2]]}]})";
-    for (const char* ending : {".png", ".svg", ".json"}) {
+    for (const char* ending : {".png", ".svg", ".pdf", ".json"}) {
         const std::string out = tempFile(ending);
         const Outcome r = cplot({"draw", in, out, "--fonts", kFontDir});
         EXPECT_EQ(r.status, 1);
@@ -213,7 +229,7 @@ TEST(Cli, DrawRefusesAPngWithoutPixels) {
     EXPECT_EQ(r.status, 1);
     EXPECT_NE(r.err.find("the figure has no pixels: it cannot be written as a PNG"), std::string::npos) << r.err;
     EXPECT_FALSE(std::filesystem::exists(png));
-    for (const char* ending : {".svg", ".json"}) {
+    for (const char* ending : {".svg", ".pdf", ".json"}) {
         const std::string out = tempFile(ending);
         const Outcome ok = cplot({"draw", in, out, "--fonts", kFontDir});
         EXPECT_EQ(ok.status, 0) << ok.err;

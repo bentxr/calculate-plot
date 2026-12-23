@@ -1,0 +1,6 @@
+{"version": 1, "rc": {"pdf.compression": 0, "pdf.inheritcolor": true}, "calls": [
+  {"call": "subplots", "kwargs": {"figsize": {"$tuple": [3.0, 2.0]}}, "as": ["fig", "ax"]},
+  {"on": "ax", "call": "imshow", "args": [[[0.0, 1.0], [2.0, 3.0]]]},
+  {"on": "ax", "call": "plot", "args": [[0, 1], [0, 1], "r-"]},
+  {"on": "ax", "call": "set_title", "args": ["$y$ inherited"]}
+]}
