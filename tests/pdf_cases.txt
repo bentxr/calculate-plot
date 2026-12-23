@@ -5,3 +5,8 @@ pdf_markers_collections
 pdf_hatches
 pdf_gouraud
 pdf_images
+pdf_text_basic
+pdf_text_scripts
+pdf_text_layout
+pdf_mathtext
+pdf_colorbar

@@ -98,6 +98,13 @@ pdf::DrawGc graphicsContext(Reader& in, const Json& g) {
     return gc;
 }
 
+std::vector<std::string> strings(Reader& in, const Json& j) {
+    std::vector<std::string> out;
+    if (!j.isArray()) in.fail("expected a list of strings");
+    for (const Json& item : j.items()) out.push_back(in.text(item));
+    return out;
+}
+
 // An array recorded as {"shape", "data"}, as rows of `width` numbers.
 std::vector<std::vector<double>> rows(Reader& in, const Json& j, std::size_t width) {
     const auto data = in.numbers(in.field(j, "data"));
@@ -187,7 +194,6 @@ pdf::Dict infoDict(Reader& in, const Json& metadata) {
 }  // namespace
 
 PdfReplayResult replayPdfTrace(std::string_view traceJson, const std::string& fontDirectory) {
-    (void)fontDirectory;  // (text comes later)
     PdfReplayResult result;
     support::JsonError jsonError;
     const auto trace = support::parseJson(traceJson, &jsonError);
@@ -210,11 +216,16 @@ PdfReplayResult replayPdfTrace(std::string_view traceJson, const std::string& fo
         return result;
     }
     const Json& begin = events[0];
+    const Json* recordedLocale = trace->find("locale");
+    const std::string locale =
+        recordedLocale && recordedLocale->isString() ? recordedLocale->asString() : text::kReferenceLocale;
+    text::FontCache fonts(fontDirectory);
     pdf::PdfFile file(int(compression), info);
+    file.fonts = &fonts;
     // print_pdf: the page, then the renderer
     file.newPage(in.number(in.field(begin, "width")), in.number(in.field(begin, "height")));
     pdf::RendererPdf r(file, in.number(in.field(begin, "image_dpi")), in.number(in.field(begin, "hatch_linewidth")),
-                       inheritColor);
+                       inheritColor, locale);
     for (std::size_t i = 1; i < events.size() && in.error.empty() && r.error.empty(); ++i) {
         const Json& e = events[i];
         const std::string op = in.text(in.field(e, "op"));
@@ -249,6 +260,41 @@ PdfReplayResult replayPdfTrace(std::string_view traceJson, const std::string& fo
                 if (in.error.empty())
                     r.drawImage(gc, in.number(in.field(e, "x")), in.number(in.field(e, "y")), w, h,
                                 std::vector<unsigned char>(bytes->begin(), bytes->end()), t);
+            }
+        } else if (op == "draw_text") {
+            pdf::DrawGc gc = graphicsContext(in, in.field(e, "gc"));
+            if (in.integer(in.field(*trace, "fonttype")) != 3) in.fail("pdf.fonttype 42 is not supported yet");
+            const std::string s = in.text(in.field(e, "s"));
+            const double x = in.number(in.field(e, "x")), y = in.number(in.field(e, "y"));
+            const double size = in.number(in.field(e, "size")), angle = in.number(in.field(e, "angle"));
+            const Json& ismath = in.field(e, "ismath");
+            if (ismath.isBool() && !ismath.asBool()) {
+                const auto names = strings(in, in.field(e, "fonts"));
+                std::optional<std::vector<std::string>> features;
+                if (!in.field(e, "features").isNull()) features = strings(in, in.field(e, "features"));
+                const auto language = in.language(in.field(e, "language"));
+                if (in.error.empty()) r.drawText(gc, x, y, s, names, size, angle, features, language);
+            } else if (ismath.isBool()) {
+                const Json& math = in.field(e, "math");
+                std::vector<pdf::RendererPdf::MathGlyph> glyphs;
+                const Json& list = in.field(math, "glyphs");
+                if (!list.isArray()) in.fail("expected a list of glyphs");
+                for (const Json& g : list.items()) {
+                    const long long c = in.integer(in.field(g, "char")), index = in.integer(in.field(g, "index"));
+                    if (c < 0 || c > 0x10FFFF || index < 0 || index > 0xFFFF) in.fail("bad glyph");
+                    glyphs.push_back({in.text(in.field(g, "font")), in.number(in.field(g, "size")), char32_t(c),
+                                      unsigned(index), in.number(in.field(g, "ox")), in.number(in.field(g, "oy"))});
+                }
+                std::vector<std::array<double, 4>> rects;
+                const Json& rectList = in.field(math, "rects");
+                if (!rectList.isArray()) in.fail("expected a list of rectangles");
+                for (const Json& rect : rectList.items()) {
+                    const auto v = in.numbers(rect, 4);
+                    rects.push_back({v[0], v[1], v[2], v[3]});
+                }
+                if (in.error.empty()) r.drawMathtext(gc, x, y, angle, glyphs, rects);
+            } else {
+                in.fail("TeX text is not supported");
             }
         } else if (op == "draw_gouraud_triangles") {
             pdf::DrawGc gc = graphicsContext(in, in.field(e, "gc"));

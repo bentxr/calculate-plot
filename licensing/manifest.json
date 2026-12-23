@@ -620,6 +620,8 @@
     "src/rc/styles.hpp",
     "src/pdf/pdf_file.cpp",
     "src/pdf/pdf_file.h",
+    "src/pdf/pdf_fonts.cpp",
+    "src/pdf/pdf_fonts.hpp",
     "src/render/replay.cpp",
     "src/render/resample.cpp",
     "src/render/resample.hpp",
@@ -788,6 +790,35 @@
    ],
    "changes": "licensing/changes/pillow.md",
    "remarks": "What Pillow does with the images matplotlib saves through it (Image.getcolors' order; PNG files of L, RGB, RGBA and palette images), translated to C++ so that images embedded in SVG and PDF files and PNG files equal matplotlib's byte for byte."
+  },
+  {
+   "id": "cpython",
+   "name": "CPython",
+   "version": "3.14.10",
+   "homepage": "https://www.python.org",
+   "use": "runtime",
+   "licence": "PSF-2.0",
+   "licenceFiles": [
+    {
+     "path": "LICENSES/CPython.txt",
+     "upstream": "https://raw.githubusercontent.com/python/cpython/v3.14.10/LICENSE",
+     "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231"
+    }
+   ],
+   "fetch": [],
+   "vendored": [],
+   "derived": [
+    "src/support/set_hash.hpp"
+   ],
+   "header": [
+    "Copyright (c) 2001 Python Software Foundation; All Rights Reserved",
+    "LICENSES/CPython.txt"
+   ],
+   "notices": [
+    "Copyright (c) 2001 Python Software Foundation; All Rights Reserved"
+   ],
+   "changes": "licensing/changes/cpython.md",
+   "remarks": "The hash of a frozenset, translated to C++: matplotlib names the font subsets of a PDF file after it."
   },
   {
    "id": "contourpy",

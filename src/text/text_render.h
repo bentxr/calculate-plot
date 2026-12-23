@@ -85,6 +85,13 @@ inline const char* const kReferenceLocale = "C.UTF-8";
 FT2Font::LanguageType layoutLanguages(const std::optional<Language>& language, std::size_t length,
                                       const std::string& defaultLanguage);
 
+// FT2Font._layout of `text` (UTF-8) with the fonts at a size: its glyphs with their characters, places and kerns.
+std::vector<LayoutItem> layoutItems(FontCache& fonts, const std::vector<std::string>& names, const std::string& text,
+                                    double size, double dpi, FT_Int32 flags,
+                                    const std::optional<std::vector<std::string>>& features,
+                                    const std::optional<Language>& language, std::string& error,
+                                    const std::string& defaultLanguage = kReferenceLocale);
+
 // RendererAgg.draw_text for plain text: lays `text` (UTF-8) out with the fonts and returns its glyphs.
 // `language` is the text's own (Text.set_language); without one, `defaultLanguage` is used.
 std::vector<Glyph> layoutText(FontCache& fonts, const std::vector<std::string>& names, const std::string& text,

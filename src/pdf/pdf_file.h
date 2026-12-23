@@ -4,6 +4,7 @@
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #pragma once
 
+#include "pdf/pdf_fonts.hpp"
 #include "svg/svg_renderer.h"  // PathData, Affine: the trace's paths and matrices
 
 #include <array>
@@ -52,6 +53,11 @@ public:
     void output(const std::vector<std::string>& data);
     void beginStream(int id, std::optional<int> lengthObject, Dict extra = {});
     void endStream();
+    void outputStream(int id, const std::string& data);
+    // fontName: the name's repr (/F1, /F2, ...) of a subset of a font file
+    std::string fontName(const std::string& file, int subset);
+    CharacterTracker characterTracker;
+    text::FontCache* fonts = nullptr;  // where writeFonts finds the fonts used
     std::string alphaState(double strokeAlpha, double fillAlpha);  // the name's repr
     // markerObject: a marker XObject's name. (Its key holds the path operations as a new Verbatim,
     // which compares by identity: every call makes a new marker.)
@@ -81,6 +87,8 @@ private:
     void recordXref(int id);
     void writeXref();
     void writeTrailer();
+    void writeFonts();
+    int embedTTF(const std::string& file, int subset);  // as a Type 3 font; the font dictionary's object
     void writeHatches();
     void writeGouraudTriangles();
     void writeImages();
@@ -99,6 +107,12 @@ private:
     std::size_t startxref_ = 0;
     std::vector<int> pageList_;
     std::vector<int> annotations_;  // each page's annotations object (no annotations are written yet)
+    struct FontName {
+        std::string file;
+        int subset;
+        std::string name;
+    };
+    std::vector<FontName> fontNames_;
     struct AlphaState {
         double stroke, fill;
         std::string name;
@@ -183,7 +197,8 @@ struct DrawGc {
 
 class RendererPdf {
 public:
-    RendererPdf(PdfFile& file, double imageDpi, double hatchLinewidth, bool inheritColor);
+    // `locale`: the language of texts without their own (the locale the figure was made in)
+    RendererPdf(PdfFile& file, double imageDpi, double hatchLinewidth, bool inheritColor, std::string locale);
     // (check_gc's set_foreground of a missing colour stays on the caller's context, as in matplotlib)
     void drawPath(DrawGc& gc, const svg::PathData& path, const svg::Affine& transform,
                   const std::optional<std::vector<double>>& rgbFace);
@@ -195,6 +210,19 @@ public:
                    const std::optional<svg::Affine>& transform);
     void drawGouraudTriangles(DrawGc& gc, const std::vector<std::array<std::array<double, 2>, 3>>& points,
                               const std::vector<std::array<std::array<double, 4>, 3>>& colors, const svg::Affine& trans);
+    void drawText(DrawGc& gc, double x, double y, const std::string& s, const std::vector<std::string>& fonts,
+                  double size, double angle, const std::optional<std::vector<std::string>>& features,
+                  const std::optional<text::Language>& language);
+    // One glyph of a laid-out expression: the font's file, its size, the character and glyph, the place
+    struct MathGlyph {
+        std::string file;
+        double size;
+        char32_t character;
+        unsigned index;
+        double ox, oy;
+    };
+    void drawMathtext(DrawGc& gc, double x, double y, double angle, const std::vector<MathGlyph>& glyphs,
+                      const std::vector<std::array<double, 4>>& rects);
     void finalize();
     std::string error;
 
@@ -210,10 +238,12 @@ private:
     std::vector<std::string> push();
     std::vector<std::string> pop();
     std::string num(double x);
+    void concatRotation(double x, double y, double angle);
 
     PdfFile& file_;
     double imageDpi_;
     bool inheritColor_;
+    std::string locale_;
     GcState gc_;                   // the state the content stream is in
     std::vector<GcState> parents_;  // the states saved by q
 };

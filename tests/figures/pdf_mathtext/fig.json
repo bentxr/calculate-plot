@@ -1,0 +1,8 @@
+{"version": 1, "calls": [
+  {"call": "figure", "kwargs": {"figsize": {"$tuple": [4.0, 3.0]}}, "as": "fig"},
+  {"on": "fig", "call": "text", "args": [0.05, 0.8, "$\\alpha_i^2 + \\frac{x}{y}$"]},
+  {"on": "fig", "call": "text", "args": [0.05, 0.5, "mixed $\\sqrt{x+1}$ text"], "kwargs": {"rotation": 45, "color": "C1"}},
+  {"on": "fig", "call": "text", "args": [0.5, 0.8, "$\\int_0^\\infty e^{-x} dx$"], "kwargs": {"math_fontfamily": "cm", "size": 16}},
+  {"on": "fig", "call": "text", "args": [0.5, 0.5, "$\\mathcal{L} \\hat{\\beta} \\mathbb{R}$"], "kwargs": {"math_fontfamily": "stix"}},
+  {"on": "fig", "call": "text", "args": [0.5, 0.2, "plain alpha a x"]}
+]}

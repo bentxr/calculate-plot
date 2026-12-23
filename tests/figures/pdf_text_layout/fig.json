@@ -1,0 +1,9 @@
+{"version": 1, "calls": [
+  {"call": "figure", "kwargs": {"figsize": {"$tuple": [4.0, 3.0]}}, "as": "fig"},
+  {"on": "fig", "call": "text", "args": [0.1, 0.8, "Serif AV"], "kwargs": {"family": "serif", "size": 14, "rotation": 30}},
+  {"on": "fig", "call": "text", "args": [0.1, 0.6, "Mono"], "kwargs": {"family": "monospace", "rotation": 90, "color": "red"}},
+  {"on": "fig", "call": "text", "args": [0.5, 0.7, "Bold italic"], "kwargs": {"weight": "bold", "style": "italic", "alpha": 0.5}},
+  {"on": "fig", "call": "text", "args": [0.5, 0.5, "two\nlines"], "kwargs": {"family": ["DejaVu Serif", "DejaVu Sans"], "size": 9.5, "bbox": {"$dict": {"facecolor": "yellow"}}}},
+  {"on": "fig", "call": "text", "args": [0.5, 0.2, "Serif again"], "kwargs": {"family": "serif", "color": "C0"}},
+  {"on": "fig", "call": "text", "args": [0.1, 0.2, "italic"], "kwargs": {"style": "italic", "rotation": 180}}
+]}

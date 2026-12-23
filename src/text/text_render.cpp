@@ -171,11 +171,11 @@ FT2Font::LanguageType layoutLanguages(const std::optional<Language>& language, s
     return ranges;
 }
 
-std::vector<Glyph> layoutText(FontCache& fonts, const std::vector<std::string>& names, const std::string& text,
-                              double size, double dpi, FT_Int32 flags,
-                              const std::optional<std::vector<std::string>>& features,
-                              const std::optional<Language>& language, std::string& error,
-                              const std::string& defaultLanguage) {
+std::vector<LayoutItem> layoutItems(FontCache& fonts, const std::vector<std::string>& names, const std::string& text,
+                                    double size, double dpi, FT_Int32 flags,
+                                    const std::optional<std::vector<std::string>>& features,
+                                    const std::optional<Language>& language, std::string& error,
+                                    const std::string& defaultLanguage) {
     // _prepare_font: the font, cleared and set to the size.
     FT2Font* font = fonts.get(names);
     if (!font) {
@@ -185,13 +185,21 @@ std::vector<Glyph> layoutText(FontCache& fonts, const std::vector<std::string>& 
     font->clear();
     font->set_size(size, dpi);
     const std::u32string cps = codepoints(text);
-    const auto items = font->layout_items(cps, flags, features, layoutLanguages(language, cps.size(), defaultLanguage));
+    auto items = font->layout_items(cps, flags, features, layoutLanguages(language, cps.size(), defaultLanguage));
     if (!font->error.empty()) {
         error = font->error;
         return {};
     }
+    return items;
+}
+
+std::vector<Glyph> layoutText(FontCache& fonts, const std::vector<std::string>& names, const std::string& text,
+                              double size, double dpi, FT_Int32 flags,
+                              const std::optional<std::vector<std::string>>& features,
+                              const std::optional<Language>& language, std::string& error,
+                              const std::string& defaultLanguage) {
     std::vector<Glyph> glyphs;
-    for (const auto& item : items)
+    for (const auto& item : layoutItems(fonts, names, text, size, dpi, flags, features, language, error, defaultLanguage))
         glyphs.push_back(Glyph{item.ft_object, size, FT_UInt(item.glyph_index), 0.0, 1.0, item.x, item.y});
     return glyphs;
 }

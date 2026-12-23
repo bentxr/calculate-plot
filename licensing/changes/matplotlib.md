@@ -42,7 +42,10 @@ it comes from in its first lines. The changes, as a whole:
   (imageObject, writeImages, _unpack, _writeImg with Pillow's PNG data, indexed colours and soft masks;
   draw_image), Gouraud
   triangles as type 4 shadings (addGouraudTriangles / writeGouraudTriangles, draw_gouraud_triangles; a varying alpha,
-  which matplotlib writes as a soft mask, is refused for now) and GraphicsContextPdf (delta,
+  which matplotlib writes as a soft mask, is refused for now), text in Type 3 fonts (src/pdf/pdf_fonts:
+  _backend_pdf_ps.py's CharacterTracker and measuring, fontName, writeFonts, embedTTF, _get_pdf_charprocs,
+  _get_subset_prefix, draw_text and draw_mathtext; Type 42 fonts, the 14 core fonts, TeX and links are refused) and
+  GraphicsContextPdf (delta,
   clip_cmd, hatch_cmd, push / pop, finalize), translated to C++; Python's "%.10f" replaced by locale-independent
   std::to_chars; streams deflated by the vendored zlib as zlib.compressobj does. The metadata never names Matplotlib
   as the creator or producer and never writes the current time: Creator, Producer and CreationDate must be given

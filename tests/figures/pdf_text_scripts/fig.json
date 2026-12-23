@@ -1,0 +1,10 @@
+{"version": 1, "calls": [
+  {"call": "figure", "kwargs": {"figsize": {"$tuple": [4.0, 3.0]}}, "as": "fig"},
+  {"on": "fig", "call": "text", "args": [0.05, 0.9, "office fluffy AVATAR To"]},
+  {"on": "fig", "call": "text", "args": [0.05, 0.8, "caf\u00e9 \u00df \u00ff \u03b1\u03b2\u03b3 \u0416\u0434 \u2212\u221e"]},
+  {"on": "fig", "call": "text", "args": [0.05, 0.7, "x\u0323\u0302 e\u0301\u0323 q\u0308"]},
+  {"on": "fig", "call": "text", "args": [0.05, 0.6, "\u4f60 \ud83d\ude00"]},
+  {"on": "fig", "call": "text", "args": [0.05, 0.5, "(a) back\\slash"]},
+  {"on": "fig", "call": "text", "args": [0.05, 0.4, "\u0633\u0644\u0627\u0645 abc"]},
+  {"on": "fig", "call": "text", "args": [0.05, 0.3, "fi off AV"], "kwargs": {"fontfeatures": ["-kern", "-liga"]}}
+]}

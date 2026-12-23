@@ -340,6 +340,12 @@ void PdfFile::endStream() {
     }
 }
 
+void PdfFile::outputStream(int id, const std::string& data) {
+    beginStream(id, std::nullopt);
+    write(data);
+    endStream();
+}
+
 std::string PdfFile::alphaState(double strokeAlpha, double fillAlpha) {
     for (const auto& a : alphaStates_)
         if (a.stroke == strokeAlpha && a.fill == fillAlpha) return a.name;
@@ -637,7 +643,7 @@ void PdfFile::writePathCollectionTemplates() {
 void PdfFile::finalize() {
     endStream();
     for (const int annots : annotations_) writeObject(annots, reprList({}));
-    writeObject(fontObject_, reprDict({}));  // (no fonts yet)
+    writeFonts();
     Dict states;
     for (const auto& a : alphaStates_)
         states.emplace_back(a.name.substr(1), reprDict({{"Type", reprName("ExtGState")},
@@ -690,8 +696,8 @@ void PdfFile::writeTrailer() {
 
 // RendererPdf and its GraphicsContextPdf
 
-RendererPdf::RendererPdf(PdfFile& file, double imageDpi, double hatchLinewidth, bool inheritColor)
-    : file_(file), imageDpi_(imageDpi), inheritColor_(inheritColor) {
+RendererPdf::RendererPdf(PdfFile& file, double imageDpi, double hatchLinewidth, bool inheritColor, std::string locale)
+    : file_(file), imageDpi_(imageDpi), inheritColor_(inheritColor), locale_(std::move(locale)) {
     gc_.hatchLinewidth = hatchLinewidth;
 }
 

@@ -142,6 +142,12 @@ Copyright (c) 1997-2011 by Secret Labs AB; Copyright (c) 1995-2011 by Fredrik Lu
 Copyright (c) 2010 by Jeffrey 'Alex' Clark and contributors. Used under the MIT-CMU licence
 (LICENSES/Pillow.txt; changes: licensing/changes/pillow.md).
 
+CPython 3.14.10
+---------------
+The names of the font subsets in PDF files are made with the hash of a frozenset, translated from CPython:
+Copyright (c) 2001 Python Software Foundation; All Rights Reserved. Used under the Python Software Foundation
+License Version 2 (LICENSES/CPython.txt; changes: licensing/changes/cpython.md).
+
 ContourPy 1.4.0
 ---------------
 Contour lines and filled contours are made by ContourPy's mpl2014 generator:

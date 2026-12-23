@@ -537,12 +537,20 @@ def record_pdf(fig, metadata):
         "transform": matrix(transform)})
 
     def text(self, g, x, y, s, prop, angle, ismath=False, mtext=None):
-        return {"op": "draw_text", "gc": pdf_gc(g), "x": number(x), "y": number(y), "s": s,
-                "fonts": font_paths(prop), "size": number(prop.get_size_in_points()),
-                "angle": number(angle), "ismath": ismath if isinstance(ismath, str) else bool(ismath),
-                "features": None if mtext is None or mtext.get_fontfeatures() is None
-                else list(mtext.get_fontfeatures()),
-                "language": None if mtext is None else mtext.get_language()}
+        event = {"op": "draw_text", "gc": pdf_gc(g), "x": number(x), "y": number(y), "s": s,
+                 "fonts": font_paths(prop), "size": number(prop.get_size_in_points()),
+                 "angle": number(angle), "ismath": ismath if isinstance(ismath, str) else bool(ismath),
+                 "features": None if mtext is None or mtext.get_fontfeatures() is None
+                 else list(mtext.get_fontfeatures()),
+                 "language": None if mtext is None else mtext.get_language()}
+        if ismath is True:
+            # the layout draw_mathtext draws: at the text's own size and 72 dpi
+            width, height, descent, glyphs, rects = self._text2path.mathtext_parser.parse(s, 72, prop)
+            event["math"] = {"glyphs": [{"font": font_name(font.fname), "size": number(fontsize), "char": int(ccode),
+                                         "index": int(index), "ox": number(ox), "oy": number(oy)}
+                                        for font, fontsize, ccode, index, ox, oy in glyphs],
+                             "rects": [numbers(r) for r in rects]}
+        return event
     wrap("draw_text", text)
 
     original_init = RendererPdf.__init__

@@ -1,0 +1,7 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [5.0, 3.0]}, "dpi": 120, "layout": "constrained"}, "as": ["fig", "axs"]},
+  {"on": "axs[0]", "call": "imshow", "args": [[[0.0, 1.0, 2.0], [3.0, 5.0, 4.0]]], "as": "im"},
+  {"on": "fig", "call": "colorbar", "args": [{"$ref": "im"}], "kwargs": {"ax": {"$ref": "axs[0]"}, "label": "value $\\mu$"}},
+  {"on": "axs[1]", "call": "contourf", "args": [[[0.0, 1.0, 2.0], [3.0, 5.0, 4.0], [1.0, 1.5, 0.5]]], "as": "cs"},
+  {"on": "fig", "call": "colorbar", "args": [{"$ref": "cs"}], "kwargs": {"ax": {"$ref": "axs[1]"}, "orientation": "horizontal"}}
+]}

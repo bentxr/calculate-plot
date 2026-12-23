@@ -468,6 +468,40 @@ std::string drawScreenTrace(Figure& figure, double ratio, const std::string& loc
     return renderer.trace();
 }
 
+// MixedModeRenderer's start_rasterizing / stop_rasterizing: a rasterized artist drawn by Agg at the dpi of the
+// save (the figure's dpi switched meanwhile) on a canvas of the figure's size, then the part with any alpha
+// placed as an image of the vector renderer (rows bottom first)
+template <typename VectorRenderer>
+void drawRasterized(Figure& figure, VectorRenderer& final, Artist& a, double imageDpi, const std::string& locale,
+                    const std::string& fontDirectory) {
+    const double figdpi = figure.dpi;
+    figure.setDpi(imageDpi);
+    const auto inches = figure.bboxInches->points();
+    const double width = inches[2] * imageDpi, height = inches[3] * imageDpi;
+    AggTraceRenderer raster(width, height, imageDpi, figure.rc(), locale, fontDirectory);
+    raster.clear();
+    a.draw(raster);
+    figure.setDpi(figdpi);
+    if (!raster.error().empty()) return final.unsupported(raster.error());
+    const auto replayed = render::replayTrace(raster.trace());
+    if (!replayed.error.empty()) return final.unsupported(replayed.error);
+    const png::Image& img = replayed.image;
+    int x0 = img.width, x1 = -1, y0 = img.height, y1 = -1;  // cbook._get_nonzero_slices of the alpha
+    for (int y = 0; y < img.height; ++y)
+        for (int x = 0; x < img.width; ++x)
+            if (img.rgba[(std::size_t(y) * img.width + x) * 4 + 3] != 0) {
+                x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
+            }
+    if (x1 < 0) return;
+    RgbaImage cropped;
+    cropped.width = x1 - x0 + 1;
+    cropped.height = y1 - y0 + 1;
+    for (int y = y1; y >= y0; --y)  // cropped_img[::-1]
+        for (int x = x0; x <= x1; ++x)
+            for (int k = 0; k < 4; ++k) cropped.rgba.push_back(img.rgba[(std::size_t(y) * img.width + x) * 4 + k]);
+    final.drawImage(final.newGc(), x0 * figdpi / imageDpi, (height - (y1 + 1)) * figdpi / imageDpi, cropped, std::nullopt);
+}
+
 std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::string& fontDirectory,
                          const SvgMetadata& metadata, std::string* error) {
     SaveOptions o;
@@ -497,8 +531,11 @@ std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::s
         figure.setDpi(o.dpi);  // print_figure sets the dpi again before printing
     }
     const LayoutOff off(figure);  // (the layout is done)
+    const double imageDpi = figure.dpi;
     PdfTraceRenderer final = renderer();
-    final.rasterize = [&final](Artist&) { final.unsupported("PDF: rasterized artists are not supported yet"); };
+    final.rasterize = [&figure, &final, imageDpi, &locale, &fontDirectory](Artist& a) {
+        drawRasterized(figure, final, a, imageDpi, locale, fontDirectory);
+    };
     figure.draw(final);
     *error = final.error();
     return final.trace();
@@ -537,35 +574,8 @@ std::string drawSvgTrace(Figure& figure, const std::string& locale, const std::s
     const LayoutOff off(figure);  // (the layout is done)
     const double imageDpi = figure.dpi;
     SvgTraceRenderer final = renderer();
-    // a rasterized artist: drawn by Agg at the dpi of the save (the figure's dpi switched meanwhile) on a canvas of
-    // the figure's size, then the part with any alpha placed as an image (rows bottom first)
     final.rasterize = [&figure, &final, imageDpi, &locale, &fontDirectory](Artist& a) {
-        const double figdpi = figure.dpi;
-        figure.setDpi(imageDpi);
-        const auto inches = figure.bboxInches->points();
-        const double width = inches[2] * imageDpi, height = inches[3] * imageDpi;
-        AggTraceRenderer raster(width, height, imageDpi, figure.rc(), locale, fontDirectory);
-        raster.clear();
-        a.draw(raster);
-        figure.setDpi(figdpi);
-        if (!raster.error().empty()) return final.unsupported(raster.error());
-        const auto replayed = render::replayTrace(raster.trace());
-        if (!replayed.error.empty()) return final.unsupported(replayed.error);
-        const png::Image& img = replayed.image;
-        int x0 = img.width, x1 = -1, y0 = img.height, y1 = -1;  // cbook._get_nonzero_slices of the alpha
-        for (int y = 0; y < img.height; ++y)
-            for (int x = 0; x < img.width; ++x)
-                if (img.rgba[(std::size_t(y) * img.width + x) * 4 + 3] != 0) {
-                    x0 = std::min(x0, x), x1 = std::max(x1, x), y0 = std::min(y0, y), y1 = std::max(y1, y);
-                }
-        if (x1 < 0) return;
-        RgbaImage cropped;
-        cropped.width = x1 - x0 + 1;
-        cropped.height = y1 - y0 + 1;
-        for (int y = y1; y >= y0; --y)  // cropped_img[::-1]
-            for (int x = x0; x <= x1; ++x)
-                for (int k = 0; k < 4; ++k) cropped.rgba.push_back(img.rgba[(std::size_t(y) * img.width + x) * 4 + k]);
-        final.drawImage(final.newGc(), x0 * figdpi / imageDpi, (height - (y1 + 1)) * figdpi / imageDpi, cropped, std::nullopt);
+        drawRasterized(figure, final, a, imageDpi, locale, fontDirectory);
     };
     figure.draw(final);
     *error = final.error();

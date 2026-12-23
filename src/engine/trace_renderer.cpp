@@ -853,9 +853,57 @@ void PdfTraceRenderer::drawPathCollection(const GC& gc, const PathCollectionArgs
     events_.endObject();
 }
 
-void PdfTraceRenderer::drawText(const GC&, double, double, const std::string&, const FontSpec&, double, bool,
-                                const TextOptions&) {
-    unsupported("PDF: text is not supported yet");
+void PdfTraceRenderer::drawText(const GC& gc, double x, double y, const std::string& s, const FontSpec& font,
+                                double angle, bool ismath, const TextOptions& mtext) {
+    // (matplotlib sizes the subsets of a PDF's fonts by ps.fonttype)
+    if (rc_.number("pdf.fonttype") != 3 || rc_.number("ps.fonttype") != 3)
+        return unsupported("PDF: pdf.fonttype and ps.fonttype other than 3 are not supported yet");
+    events_.beginObject();
+    events_.key("op").value("draw_text");
+    events_.key("gc");
+    writePdfGc(gc);
+    events_.key("x").value(x);
+    events_.key("y").value(y);
+    events_.key("s").value(s);
+    events_.key("fonts").beginArray();
+    for (const auto& f : font.files) events_.value(f);
+    events_.endArray();
+    events_.key("size").value(font.size);
+    events_.key("angle").value(angle);
+    events_.key("ismath").value(ismath);
+    events_.key("features");
+    if (mtext.features) {
+        events_.beginArray();
+        for (const auto& f : *mtext.features) events_.value(f);
+        events_.endArray();
+    } else {
+        events_.null();
+    }
+    events_.key("language");
+    writeLanguage(mtext.language);
+    if (ismath) {
+        // record_pdf's "math": the layout draw_mathtext draws, at the text's size and 72 dpi
+        std::string error;
+        const auto parse = text::parseMath(fonts_, s, 72.0, font.props, rc_, &error);
+        if (!parse) error_ = error;
+        events_.key("math").beginObject().key("glyphs").beginArray();
+        if (parse)
+            for (const auto& g : parse->glyphs) {
+                events_.beginObject();
+                events_.key("font").value(g.file);
+                events_.key("size").value(g.fontsize);
+                events_.key("char").value(static_cast<long long>(g.num));
+                events_.key("index").value(static_cast<long long>(g.index));
+                events_.key("ox").value(g.ox);
+                events_.key("oy").value(g.oy);
+                events_.endObject();
+            }
+        events_.endArray().key("rects").beginArray();
+        if (parse)
+            for (const auto& r : parse->rects) writeNumbers({r[0], r[1], r[2], r[3]});
+        events_.endArray().endObject();
+    }
+    events_.endObject();
 }
 
 void PdfTraceRenderer::drawImage(const GC& gc, double x, double y, const RgbaImage& im,
@@ -889,9 +937,21 @@ void PdfTraceRenderer::drawGouraudTriangles(const GC& gc, const std::vector<std:
 
 bool PdfTraceRenderer::optionImageNocomposite() const { return !rc_.boolean("image.composite_image"); }
 
-TextMetrics PdfTraceRenderer::textWidthHeightDescent(const std::string&, const FontSpec&, bool) {
-    unsupported("PDF: text is not supported yet");
-    return {};
+TextMetrics PdfTraceRenderer::textWidthHeightDescent(const std::string& s, const FontSpec& font, bool ismath) {
+    // RendererPDFPSBase.get_text_width_height_descent: mathtext parsed at 72 dpi; plain text through the
+    // font at its size and 72 dpi, unhinted
+    std::string error;
+    if (ismath) {
+        const auto parse = text::parseMath(fonts_, s, 72.0, font.props, rc_, &error);
+        if (!parse) {
+            error_ = error;
+            return {};
+        }
+        return {parse->width, parse->height, parse->depth};
+    }
+    const auto e = text::textExtent(fonts_, font.files, s, font.size, 72.0, FT_LOAD_NO_HINTING, error, locale_);
+    if (!error.empty()) error_ = error;
+    return {e.width, e.height, e.descent};
 }
 
 std::string PdfTraceRenderer::trace() {

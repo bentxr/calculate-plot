@@ -184,13 +184,12 @@ TEST_P(PdfFigures, PdfBytesEqualMatplotlibs) {
 
 // What the PDF writer does not draw yet is refused by name, never drawn differently.
 TEST(PdfFigureRefusals, WhatIsNotWrittenYetIsNamed) {
-    const auto draw = [](const std::string& calls) {
-        std::string error;
-        const auto figure = calculate_plot::model::parseFigure(R"({"version": 1, "calls": [)" + calls + "]}", &error);
-        EXPECT_TRUE(figure.has_value()) << error;
-        return figure ? calculate_plot::engine::drawPdf(*figure, drawOptions()).error : error;
-    };
-    EXPECT_EQ(draw(R"({"call": "subplots", "as": ["fig", "ax"]})"), "PDF: text is not supported yet");
+    std::string error;
+    const auto figure = calculate_plot::model::parseFigure(
+        R"({"version": 1, "rc": {"pdf.fonttype": 42}, "calls": [{"call": "subplots", "as": ["fig", "ax"]}]})", &error);
+    ASSERT_TRUE(figure.has_value()) << error;
+    EXPECT_EQ(calculate_plot::engine::drawPdf(*figure, drawOptions()).error,
+              "PDF: pdf.fonttype and ps.fonttype other than 3 are not supported yet");
 }
 
 INSTANTIATE_TEST_SUITE_P(Engine, PdfFigures, testing::ValuesIn(pdfCases()),
