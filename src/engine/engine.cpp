@@ -6213,6 +6213,11 @@ private:
             return *error = where + ": " + name + " must be a colour or a list of colours", false;
         };
         std::vector<colors::Spec> list;
+        const auto argOf = [&](const Json& v, const std::vector<colors::Spec>& given) {  // ('none', in any case: no colour)
+            std::string lower = v.isString() ? v.asString() : "";
+            for (char& ch : lower) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            return lower == "none" ? ColorArg{ColorArg::None, {}} : ColorArg{ColorArg::Colors, given};
+        };
         model::Call rest;
         std::vector<std::pair<std::string, const Json*>> after;
         for (const auto& [name, value] : call.kwargs) {
@@ -6220,7 +6225,7 @@ private:
             if (name == "facecolors") {
                 if (value.isNull()) continue;
                 if (!colours(value, name, &list)) return false;
-                col->setFacecolor(ColorArg{ColorArg::Colors, list});
+                col->setFacecolor(argOf(value, list));
             } else if (name == "hatch") {
                 if (!value.isNull() && !value.isString()) return *error = where + ": hatch must be a string", false;
                 if (value.isString()) col->hatch = value.asString();
@@ -6236,8 +6241,8 @@ private:
         for (const auto& [name, value] : after) {
             if (value->isNull()) continue;
             if (!colours(*value, name, &list)) return false;
-            col->setFacecolor(ColorArg{ColorArg::Colors, list});
-            if (name == "color") col->setEdgecolor(ColorArg{ColorArg::Colors, list});
+            col->setFacecolor(argOf(*value, list));
+            if (name == "color") col->setEdgecolor(argOf(*value, list));
         }
         ax.addCollection(std::move(col), true);
         return true;

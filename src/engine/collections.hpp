@@ -14,6 +14,7 @@
 
 namespace calculate_plot::engine {
 
+class Axes;
 class Figure;
 
 // A colour argument of a collection: None (the default), 'none', 'face', or colours.
@@ -65,6 +66,7 @@ public:
     std::vector<transforms::Matrix> transforms;  // get_transforms()
     std::vector<std::array<double, 2>> offsets;
     bool maskedOffsets = false;  // the offsets are a masked array, as scatter's are
+    const Axes* axes = nullptr;  // the Axes it was added to
     transforms::TransformPtr offsetTransform;
     const Figure* figure = nullptr;
     std::string groupName = "Collection";

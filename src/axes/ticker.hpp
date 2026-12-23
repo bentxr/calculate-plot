@@ -5,6 +5,7 @@
 
 #include "support/pyformat.hpp"
 
+#include <cmath>
 #include <optional>
 #include <string>
 #include <utility>
@@ -56,6 +57,9 @@ struct AutoMinorLocator {
     // ticks are made: more could not be drawn, and a locator of major ticks never asks for them.)
     std::vector<double> operator()(std::vector<double> major, double vmin, double vmax) const;
 };
+
+// np.isclose(a, b, atol=tol, rtol=0) of two numbers: an infinite b is close to itself only
+inline bool isClose(double a, double b, double tol) { return a == b || (std::isfinite(b) && std::abs(a - b) <= tol); }
 
 // Axis.get_minorticklocs on a linear scale: the minor ticks that are not on a major one (within a
 // hundred-thousandth of the view).

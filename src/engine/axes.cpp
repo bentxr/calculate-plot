@@ -1270,7 +1270,7 @@ std::vector<Tick*> Axis::updateTicks() {
         std::vector<double> locs;
         for (double m : owner.symlogMinorLocator.tickValues(ownerView[0], ownerView[1])) {
             bool close = false;
-            for (double M : majorLocs) close = close || std::fabs(scaleForward(m) - scaleForward(M)) <= tol;
+            for (double M : majorLocs) close = close || axes::isClose(scaleForward(m), scaleForward(M), tol);
             if (!close) locs.push_back(m);
         }
         const std::vector<Tick*> minor = minorTicks(locs.size());
@@ -1291,7 +1291,7 @@ std::vector<Tick*> Axis::updateTicks() {
         std::vector<double> locs;
         for (double m : owner.logitMinorLocator.tickValues(ownerView[0], ownerView[1])) {
             bool close = false;
-            for (double M : majorLocs) close = close || std::fabs(scaleForward(m) - scaleForward(M)) <= tol;
+            for (double M : majorLocs) close = close || axes::isClose(scaleForward(m), scaleForward(M), tol);
             if (!close) locs.push_back(m);
         }
         owner.logitMinorFormatter.setLocs(locs);
@@ -1810,6 +1810,7 @@ void Axes::updateDatalim(const std::vector<std::array<double, 2>>& xys, bool upd
 Collection& Axes::addCollection(std::unique_ptr<Collection> c, bool autolim) {
     if (c->label.empty()) c->label = "_child" + std::to_string(children.size());
     c->figure = &figure;
+    c->axes = this;
     if (!c->transformSet) c->transform = transData;  // _set_artist_props
     if (!c->clipPath) clipToPatch(*c);  // set_clip_path(self.patch) unless clipped already
     if (!autolim) {
@@ -1817,15 +1818,16 @@ Collection& Axes::addCollection(std::unique_ptr<Collection> c, bool autolim) {
         children.push_back(std::move(c));
         return ref;
     }
+    // (a pending autoscale runs with the collection among the artists: its sticky edges count)
+    Collection& ref = *c;
+    children.push_back(std::move(c));
     unstaleViewLim();
     // _update_collection_limits: the box's corners and its minpos (when finite)
-    const auto d = c->dataLim(transData);
+    const auto d = ref.dataLim(transData);
     std::vector<std::array<double, 2>> points{{d.points[0], d.points[1]}, {d.points[2], d.points[3]}};
     if (std::isfinite(d.minpos[0]) || std::isfinite(d.minpos[1])) points.push_back(d.minpos);
     updateDatalim(points);
     requestAutoscaleView(true, true);
-    Collection& ref = *c;
-    children.push_back(std::move(c));
     return ref;
 }
 
@@ -1840,6 +1842,7 @@ Artist& Axes::addImage(std::unique_ptr<Artist> im) {
 Collection& Axes::addLinesCollection(std::unique_ptr<Collection> c) {
     if (c->label.empty()) c->label = "_child" + std::to_string(children.size());
     c->figure = &figure;
+    c->axes = this;
     if (!c->transformSet) c->transform = transData;
     clipToPatch(*c);
     Collection& ref = *c;

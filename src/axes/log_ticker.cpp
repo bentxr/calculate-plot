@@ -483,7 +483,7 @@ std::vector<double> withoutMajorTicks(const std::vector<double>& minor, const st
     std::vector<double> out;
     for (double m : minor) {
         bool close = false;
-        for (double M : major) close = close || std::fabs(tr(m) - tr(M)) <= tol;  // np.isclose(atol=tol, rtol=0)
+        for (double M : major) close = close || isClose(tr(m), tr(M), tol);
         if (!close) out.push_back(m);
     }
     return out;

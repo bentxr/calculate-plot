@@ -12,3 +12,4 @@ pdf_mathtext
 pdf_colorbar
 pdf_settings
 grid_only
+pdf_page_edges

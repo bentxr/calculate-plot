@@ -3,6 +3,8 @@
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 
 #include "engine/collections.hpp"
+
+#include "engine/axes.hpp"
 #include "support/histogram.hpp"
 
 #include "engine/figure.hpp"
@@ -163,11 +165,13 @@ void Collection::draw(Renderer& renderer) {
         for (auto& p : drawPaths) p = transformPathNonAffine(p, *transform);
     transforms::Matrix offsetTrf = offsetTransform->matrix();
     std::vector<std::array<double, 2>> offs = offsets;
+    // (_prepare_points makes one of any offsets when an axis has units)
+    const bool masked = maskedOffsets || (axes && (axes->xaxis->dateUnits || axes->yaxis->dateUnits));
     if (!offsetTransform->isAffine())
         for (auto& o : offs) {
             // Of a masked array, what NumPy masks on the way (the logarithm of a non-positive number, whose
             // mask outlives the -1000 written over it, say) becomes NaN with filled(np.nan)
-            o = maskedOffsets ? offsetTransform->transformNonAffineMasked(o[0], o[1])
+            o = masked ? offsetTransform->transformNonAffineMasked(o[0], o[1])
                               : offsetTransform->transformNonAffine(o[0], o[1]);
         }
     GC gc = renderer.newGc();
