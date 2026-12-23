@@ -1,0 +1,5 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "kwargs": {"figsize": {"$tuple": [4.0, 3.0]}}, "as": ["fig", "ax"]},
+  {"on": "ax", "call": "pcolormesh", "args": [[[-3.414, -4, -4]]], "kwargs": {"vmin": 0.5}, "as": "m"},
+  {"on": "fig", "call": "colorbar", "args": [{"$ref": "m"}]}
+]}

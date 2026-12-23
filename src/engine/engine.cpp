@@ -741,6 +741,17 @@ private:
         return setLayoutEngine(nullptr, {}, false, where, error);
     }
 
+    // _check_layout_engines_compat: no change between the constrained layout and another once there is a colorbar
+    // (their colorbars are laid out differently)
+    static bool layoutEngineFits(const Figure& fig, const LayoutEngine& engine, const std::string& where, std::string* error) {
+        if (!fig.layoutEngine || fig.layoutEngine->adjustCompatible == engine.adjustCompatible) return true;
+        const auto axs = fig.figureAxes();
+        if (std::none_of(axs.begin(), axs.end(), [](const Axes* ax) { return ax->hasColorbar; })) return true;
+        *error = where + ": Colorbar layout of new layout engine not compatible with old engine, and a colorbar has been created.  "
+                         "Engine not changed.";
+        return false;
+    }
+
     // Figure.set_layout_engine(layout, **kwargs) (`set`: get_layout_engine().set(**kwargs) on the engine there is,
     // whose kind is `name`); `name` stands for a layout given as text
     bool setLayoutEngine(const Json* layout, const std::vector<std::pair<std::string, const Json*>>& kwargs, bool set,
@@ -823,6 +834,7 @@ private:
         } else {
             return *error = where + ": Invalid value for 'layout': " + repr(*layout), false;
         }
+        if (!layoutEngineFits(fig, e, where, error)) return false;
         fig.layoutEngine = e;
         return true;
     }
@@ -2057,9 +2069,11 @@ private:
                 o.rect = rect;
             }
             if (!fig().subfigs.empty()) return *error = where + ": the tight layout of subfigures is not supported yet", false;
+            const LayoutEngine placeholder{LayoutEngine::Kind::Placeholder, {}, {}, true};
+            if (!layoutEngineFits(fig(), placeholder, where, error)) return false;
             if (!tightLayout(fig(), o, options_.locale, options_.fontDirectory, error)) return *error = where + ": " + *error, false;
             // (the TightLayoutEngine set for it, then set_layout_engine('none'): a placeholder taking subplots_adjust)
-            fig().layoutEngine = LayoutEngine{LayoutEngine::Kind::Placeholder, {}, {}, true};
+            fig().layoutEngine = placeholder;
             return true;
         }
         if (call.method == "set_layout_engine") {
@@ -2450,7 +2464,7 @@ private:
                         ax.autoscaleViewNow(true);
                         autoscaleOn(false);
                         equalBox();
-                    } else {  // square: both spans the larger one, from the lower limits
+                    } else if (option == "square") {  // both spans the larger one, from the lower limits
                         equalBox();
                         autoscaleOn(false);
                         const auto xlim = ax.xaxis->viewInterval(), ylim = ax.yaxis->viewInterval();
@@ -7149,8 +7163,7 @@ private:
         // axis('auto'): autoscaling on, aspect 'auto', autoscale_view(tight=False)
         ax.xaxis->autoscaleOn = ax.yaxis->autoscaleOn = true;
         ax.aspect.reset();
-        ax.tight = false;
-        ax.requestAutoscaleView(true, true);
+        ax.autoscaleViewNow(false);
         return true;
     }
 
@@ -8184,8 +8197,7 @@ private:
         if (call.as.size() == 1) contourSets_[call.as[0]] = {cs.get(), &ax};
         ax.addCollection(std::move(cs), false);
         ax.updateDatalim({mins, maxs});
-        ax.tight = true;  // autoscale_view(tight=True)
-        ax.requestAutoscaleView(true, true);
+        ax.autoscaleViewNow(true);  // autoscale_view(tight=True), at once
         return true;
     }
 

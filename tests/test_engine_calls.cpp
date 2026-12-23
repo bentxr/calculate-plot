@@ -935,6 +935,33 @@ TEST(RcCalls, ALogAxisWithNothingPositiveStopsTheDrawing) {
     EXPECT_EQ(error(plot), "");
 }
 
+// Once a figure has a colorbar, its layout engine cannot change between the constrained layout and another.
+TEST(RcCalls, AColorbarFixesTheKindOfLayoutEngine) {
+    const auto error = [](const std::string& layout, const std::string& calls) {
+        std::string parseError;
+        const auto figure = calculate_plot::model::parseFigure(
+            R"({"version": 1, "calls": [{"call": "subplots", "kwargs": {"layout": )" + layout + R"(}, "as": ["fig", "ax"]},
+                {"on": "ax", "call": "imshow", "args": [[[0, 1], [2, 3]]], "as": "m"})" + calls + "]}", &parseError);
+        EXPECT_TRUE(figure.has_value()) << parseError;
+        if (!figure) return std::string("?");
+        calculate_plot::engine::DrawOptions options;
+        options.fontDirectory = std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf";
+        return calculate_plot::engine::drawAgg(*figure, options).error;
+    };
+    const std::string raised = "Colorbar layout of new layout engine not compatible with old engine, and a colorbar has been created.  Engine not changed.";
+    const std::string colorbar = R"(, {"on": "fig", "call": "colorbar", "args": [{"$ref": "m"}]})";
+    const std::string tight = R"(, {"on": "fig", "call": "tight_layout"})";
+    EXPECT_EQ(error("\"constrained\"", colorbar + tight), "fig.tight_layout: " + raised);
+    EXPECT_EQ(error("\"constrained\"", colorbar + R"(, {"on": "fig", "call": "set_layout_engine", "args": ["tight"]})"),
+              "fig.set_layout_engine: " + raised);
+    EXPECT_EQ(error("\"tight\"", colorbar + R"(, {"on": "fig", "call": "set_layout_engine", "args": ["compressed"]})"),
+              "fig.set_layout_engine: " + raised);
+    EXPECT_EQ(error("\"constrained\"", tight), "");
+    EXPECT_EQ(error("\"constrained\"", colorbar + R"(, {"on": "fig", "call": "set_layout_engine", "args": ["none"]})"), "");
+    EXPECT_EQ(error("\"tight\"", colorbar + tight), "");
+    EXPECT_EQ(error("null", colorbar + tight), "");
+}
+
 // A logit axis whose smallest positive datum is 1 or more: LogitLocator.nonsingular puts the upper limit at
 // 1 - minpos (<= 0), and int() of its logarithm raises (it hung the port: a loop over 2**63 decades).
 TEST(RcCalls, ALogitAxisWithMinposFromOneUpStopsTheDrawing) {

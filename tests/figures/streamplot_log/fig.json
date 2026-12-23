@@ -1,0 +1,10 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7.0, 3.0]}}, "as": ["fig", "axs"]},
+  {"on": "axs[0]", "call": "set_yscale", "args": ["log"]},
+  {"on": "axs[0]", "call": "streamplot", "args": [[0.0, 1.0, 2.0, 3.0], [0.0, 0.5, 1.0],
+    {"$array": {"dtype": "float64", "data": [[1.0, 1.0, 0.5, 1.0], [1.0, -0.3, 1.0, 1.0], [0.5, 1.0, 1.0, -1.0]]}},
+    {"$array": {"dtype": "float64", "data": [[-1.0, 0.5, -0.2, 0.3], [0.4, -0.6, 1.0, 0.2], [-1.0, 0.6, 0.8, 0.1]]}}]},
+  {"on": "axs[1]", "call": "specgram", "args": [[0.1, 0.9, -0.4, 0.3, 1.2, -0.7, 0.2, 0.5, -1.1, 0.6, 0.8, -0.2, 0.4, 1.0, -0.9, 0.7]], "kwargs": {"NFFT": 8, "noverlap": 4}},
+  {"call": "Polygon", "args": [[[9, 2], [12, 2], [12, 3]]], "as": "r"},
+  {"on": "axs[1]", "call": "add_patch", "args": [{"$ref": "r"}]}
+]}

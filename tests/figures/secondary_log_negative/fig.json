@@ -1,0 +1,7 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7.0, 3.0]}}, "as": ["fig", "axs"]},
+  {"on": "axs[0]", "call": "loglog"},
+  {"on": "axs[0]", "call": "secondary_xaxis", "args": [0.5], "kwargs": {"functions": {"$tuple": [{"$lambda": "-x"}, {"$lambda": "-x"}]}}},
+  {"on": "axs[1]", "call": "loglog", "args": [[1, 100], [1, 50]]},
+  {"on": "axs[1]", "call": "secondary_xaxis", "args": ["top"], "kwargs": {"functions": {"$tuple": [{"$lambda": "2*x"}, {"$lambda": "x/2"}]}}}
+]}

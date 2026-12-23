@@ -4,6 +4,7 @@
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #pragma once
 
+#include <functional>
 #include <limits>
 #include <optional>
 #include <set>
@@ -86,6 +87,7 @@ private:
 // Axis.get_minorticklocs for a log scale: the minor ticks not within 1e-5 of the view (in log space)
 // of a major tick.
 std::vector<double> withoutMajorTicks(const std::vector<double>& minor, const std::vector<double>& major,
-                                      double viewMin, double viewMax, double base);
+                                      double viewMin, double viewMax, double base,
+                                      const std::function<double(double)>& scale = {});
 
 }  // namespace calculate_plot::axes

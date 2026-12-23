@@ -397,6 +397,7 @@ public:
     std::function<std::array<double, 4>(const std::array<double, 4>&)> colorbarLocator;
     // set_subplotspec: the Axes moved to these cells (its position follows)
     void setSubplotspec(const SubplotSpec& spec);
+    bool hasColorbar = false;  // a colorbar is drawn in this Axes (_colorbar)
     // the colorbars made beside this Axes (_colorbars), and of a colorbar's Axes what made it (_colorbar_info)
     std::vector<Axes*> colorbars;
     struct ColorbarInfo {

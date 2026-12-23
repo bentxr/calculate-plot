@@ -528,10 +528,10 @@ Collection::DataLim LineCollection::dataLim(const transforms::TransformPtr& tran
             if (!std::isfinite(q[0]) || !std::isfinite(q[1])) continue;
             d.points[0] = std::min(d.points[0], q[0]), d.points[2] = std::max(d.points[2], q[0]);
             d.points[1] = std::min(d.points[1], q[1]), d.points[3] = std::max(d.points[3], q[1]);
+            if (q[0] > 0) d.minpos[0] = std::min(d.minpos[0], q[0]);
+            if (q[1] > 0) d.minpos[1] = std::min(d.minpos[1], q[1]);
         }
     }
-    // (vlines and hlines give update_datalim the corners alone: the smallest positive values of
-    // the box are not used, and not worked out)
     return d;
 }
 

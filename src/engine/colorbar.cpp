@@ -143,6 +143,7 @@ public:
         dividers->setEdgecolor(ColorArg::of(colors::Spec(ax_.rc().text("axes.edgecolor"))));
         dividers->setLinewidths({0.5 * ax_.rc().number("axes.linewidth")});
         dividers->clipOn = false;
+        ax_.hasColorbar = true;
         dividers_ = static_cast<LineCollection*>(&ax_.addCollection(std::move(dividers), false));
         // ticklocation, the label, then the scale (_reset_locator_formatter_scale)
         ticklocation_ = o_.ticklocation != "auto" ? o_.ticklocation : o_.location ? *o_.location : vertical_ ? "right" : "bottom";
@@ -308,6 +309,14 @@ private:
     }
 
     // _process_values: the boundaries of the colours (uniform in the norm's space) and their values
+    // norm.vmin, norm.vmax = nonsingular(norm.vmin, norm.vmax): each assignment that changes a limit calls the
+    // colorbar's update_normal, which does the same with the limits as they are by then, before the next assignment
+    static void settleLimits(colors::Norm& norm) {
+        const auto ns = axes::nonsingular(*norm.vmin(), *norm.vmax(), 0.1);
+        if (*norm.vmin() != ns.first) norm.setVmin(ns.first), settleLimits(norm);
+        if (*norm.vmax() != ns.second) norm.setVmax(ns.second), settleLimits(norm);
+    }
+
     bool processValues(std::string* error) {
         if (o_.values) {
             // values given: the boundaries halfway between them (and extrapolated at the ends), or as given
@@ -340,9 +349,7 @@ private:
         colors::Norm& norm = *m_.norm;
         if (m_.array) norm.autoscaleNone(colors::processValue(*m_.array));
         if (!norm.scaled()) norm.setVmin(0), norm.setVmax(1);
-        const auto ns = axes::nonsingular(*norm.vmin(), *norm.vmax(), 0.1);
-        norm.setVmin(ns.first);
-        norm.setVmax(ns.second);
+        settleLimits(norm);
         boundaries_ = boundaryNorm_ || boundariesGiven_ ? b : inverseOf(norm, b, error);
         if (boundaries_.empty()) return false;
         *boundariesShared_ = boundaries_;

@@ -474,8 +474,9 @@ std::string LogitFormatter::operator()(double x) const {
 }
 
 std::vector<double> withoutMajorTicks(const std::vector<double>& minor, const std::vector<double>& major,
-                                      double viewMin, double viewMax, double base) {
-    const auto tr = [&](double v) { return v <= 0 ? -1000.0 : logB(v, base); };  // LogTransform, nonpositive='clip'
+                                      double viewMin, double viewMax, double base, const std::function<double(double)>& scale) {
+    // the scale's transform: LogTransform, nonpositive='clip', unless given
+    const auto tr = [&](double v) { return scale ? scale(v) : v <= 0 ? -1000.0 : logB(v, base); };
     double lo = tr(viewMin), hi = tr(viewMax);
     if (lo > hi) std::swap(lo, hi);
     const double tol = (hi - lo) * 1e-5;

@@ -1,0 +1,9 @@
+{"version": 1, "calls": [
+  {"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [6.0, 2.5]}}, "as": ["fig", "axs"]},
+  {"on": "axs[0]", "call": "plot", "args": [[0, 1, 2], [0, 5, 3]]},
+  {"on": "axs[0]", "call": "axis", "args": ["equal"]},
+  {"on": "axs[0]", "call": "axis", "args": ["auto"]},
+  {"on": "axs[0]", "call": "plot", "args": [[3, 4], [6, 9]]},
+  {"on": "axs[1]", "call": "specgram", "args": [[0.1, 0.9, -0.4, 0.3, 1.2, -0.7, 0.2, 0.5, -1.1, 0.6, 0.8, -0.2, 0.4, 1.0, -0.9, 0.7]], "kwargs": {"NFFT": 8, "noverlap": 4}},
+  {"on": "axs[1]", "call": "plot", "args": [[0, 6], [0, 2]]}
+]}

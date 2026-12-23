@@ -1249,7 +1249,9 @@ std::vector<Tick*> Axis::updateTicks() {
         // get_minorticklocs: the minor locations a major one covers go (within this axis' limits)
         const auto locs = axes::withoutMajorTicks(logMinorLocator.tickValues(ownerView[0], ownerView[1]),
                                                   owner.fixedLocs ? *owner.fixedLocs : logLocator.tickValues(ownerView[0], ownerView[1]),
-                                                  view[0], view[1], scaleOptions_.base);
+                                                  view[0], view[1], scaleOptions_.base,
+                                                  scale_ == "functionlog" ? [this](double v) { return scaleForward(v); }
+                                                                          : std::function<double(double)>());
         logMinorFormatter.setLocs(ownerView[0], ownerView[1]);
         const std::vector<Tick*> minor = minorTicks(locs.size());
         for (std::size_t i = 0; i < locs.size(); ++i) {
