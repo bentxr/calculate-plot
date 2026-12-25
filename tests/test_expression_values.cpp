@@ -152,6 +152,22 @@ TEST(ExpressionValues, OperatorsAreNumpys) {
     compareAll("operators", [](const std::string& text) { return testing_support::kReferenceLibm || text.find("**") == std::string::npos; });
 }
 
+TEST(ExpressionValues, FunctionsAreNumpys) {
+    compareAll("functions", [](const std::string& text) {
+        const bool hyperbolic = text.find("sinh") != std::string::npos || text.find("cosh") != std::string::npos || text.find("arctanh") != std::string::npos;
+        return testing_support::kReferenceLibm && (!hyperbolic || testing_support::kReferenceGlibc);
+    });
+}
+
+TEST(ExpressionValues, FunctionsSayWhatTheyTake) {
+    EXPECT_EQ(refusal("1 + np.sqrt(name)"), "np.sqrt does not work with a text [4:17]");
+    EXPECT_EQ(refusal("np.sin(flux > 1)"), "np.sin does not work with a condition [0:16]");
+    EXPECT_EQ(refusal("np.round(flux, n)"), "np.round takes a whole number of decimals, written as it is [15:16]");
+    EXPECT_EQ(refusal("np.where(n, 1, 2)"), "np.where takes a condition here, not a whole number [9:10]");
+    EXPECT_EQ(refusal("np.where(n > 0, name, 2)"), "np.where cannot make one column of a text and a whole number [0:24]");
+    EXPECT_EQ(refusal("np.maximum(when, 2)"), "np.maximum does not work with a time and a whole number [0:19]");
+}
+
 TEST(ExpressionValues, RefusalsSayWhatAndWhere) {
     EXPECT_EQ(refusal("1 + (flux + name)"), "'+' does not work with a real number and a text [5:16]");
     EXPECT_EQ(refusal("flux & 1"), "'&' does not work with a real number and a whole number [0:8]");

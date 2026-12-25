@@ -448,6 +448,11 @@ bool evaluate(const Node& n, const std::vector<double>& x, bool masked, Value* o
 
 }  // namespace
 
+double (*numpyFunction(const std::string& name))(double) {
+    const auto f = functions().find(name);
+    return f == functions().end() ? nullptr : f->second;
+}
+
 bool pythonFloatPower(double v, double w, double* out, std::string* error) {
     if (w == 0) return *out = 1.0, true;
     if (std::isnan(v)) return *out = v, true;

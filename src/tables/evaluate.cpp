@@ -138,7 +138,7 @@ private:
         case Kind::GreaterEqual:
         case Kind::Equal:
         case Kind::NotEqual: return comparison(n, std::move(a[0]), std::move(a[1]), out);
-        case Kind::Function: return fail(n, "np." + n.text + " is not supported yet");
+        case Kind::Function: return function(n, std::move(a), out);
         default: return arithmetic(n, std::move(a[0]), std::move(a[1]), out);
         }
     }
@@ -296,8 +296,9 @@ private:
             return true;
         }
         if (a.type == Type::Real || b.type == Type::Real || n.kind == Kind::Divide) return realArithmetic(n.kind, std::move(a), std::move(b), out);
-        // (a condition squared is int8)
-        if (n.kind == Kind::Power && a.type == Type::Boolean && b.python && b.type == Type::Integer && b.integers[0] == 2) return doesNotWork(n, a, b);
+        // (conditions squared are int8)
+        if (n.kind == Kind::Power && a.type == Type::Boolean && !a.single && b.python && b.type == Type::Integer && b.integers[0] == 2)
+            return doesNotWork(n, a, b);
         return integerArithmetic(n, std::move(a), std::move(b), out);
     }
 
@@ -336,6 +337,171 @@ private:
         default:
             if (byOne) return apply(tables::powerOfArray);
             return apply([](double p, double q) { return std::pow(p, q); });
+        }
+    }
+
+    // --- NumPy's functions
+
+    bool doesNotTake(const ExpressionNode& n, const Value& a) { return fail(n, "np." + n.text + " does not work with " + described(a.type)); }
+
+    // f of each value of a
+    template <typename T, typename R, typename F> static void map(const std::vector<T>& a, std::vector<R>* out, F f) {
+        out->resize(a.size());
+        for (std::size_t i = 0; i < a.size(); ++i) (*out)[i] = R(f(a[i]));
+    }
+
+    bool function(const ExpressionNode& n, std::vector<Value> a, Value* out) {
+        const std::string& name = n.text;
+        if (name == "where") return where(n, std::move(a), out);
+        if (name == "clip") return clip(n, std::move(a), out);
+        if (name == "minimum" || name == "maximum") return extreme(n, std::move(a), out);
+        for (std::size_t i = 0; i < (name == "round" ? 1 : a.size()); ++i)
+            if (!isNumeric(a[i].type) && !(name == "isnan" || name == "isfinite" || name == "isinf")) return doesNotTake(n, a[i]);
+        if (a[0].type == Type::Text) return doesNotTake(n, a[0]);
+        if (a.size() == 2 && name != "round") {  // arctan2, hypot
+            if (a[0].type == Type::Boolean && a[1].type == Type::Boolean) return doesNotTake(n, a[0]);  // (float16)
+            *out = resultOf(Type::Real, a[0], a[1]);
+            out->python = false;
+            const std::vector<double> x = converted<double>(std::move(a[0])), y = converted<double>(std::move(a[1]));
+            const bool angle = name == "arctan2";
+            each(x, a[0].single, y, a[1].single, &out->reals, [angle](double p, double q) { return angle ? std::atan2(p, q) : std::hypot(p, q); });
+            return true;
+        }
+        std::int64_t decimals = 0;
+        if (a.size() == 2) {
+            if (!a[1].python || a[1].type != Type::Integer) return fail(e_[n.arguments[1]], "np.round takes a whole number of decimals, written as it is");
+            decimals = a[1].integers[0];
+        }
+        return ofOne(n, std::move(a[0]), decimals, out);
+    }
+
+    bool ofOne(const ExpressionNode& n, Value a, std::int64_t decimals, Value* out) {
+        const std::string& name = n.text;
+        const double power = tables::powerOfTen(decimals < 0 ? tables::wrappedDifference(0, decimals) : decimals);
+        a.python = false;  // (the result is NumPy's, also of a literal)
+        if (name == "isnan" || name == "isfinite" || name == "isinf") {
+            std::vector<std::uint8_t> answers;
+            if (a.type == Type::Real) {
+                if (name == "isnan") map(a.reals, &answers, [](double v) { return std::isnan(v); });
+                else if (name == "isinf") map(a.reals, &answers, [](double v) { return std::isinf(v); });
+                else map(a.reals, &answers, [](double v) { return std::isfinite(v); });
+            } else {
+                answers.assign(a.single ? 1 : rows_, name == "isfinite");
+            }
+            *out = Value();
+            out->type = Type::Boolean;
+            out->single = a.single;
+            out->booleans = std::move(answers);
+            out->missing = std::move(a.missing);
+            return true;
+        }
+        const bool same = name == "floor" || name == "ceil" || name == "trunc";  // (of whole numbers and conditions)
+        if (a.type != Type::Real && (same || name == "abs" || name == "square" || name == "sign" || name == "round")) {
+            if (a.type == Type::Boolean && !same && name != "abs") return doesNotTake(n, a);  // (int8, float16, or no such function)
+            for (std::int64_t& v : a.integers) {
+                if (name == "abs" && v < 0) v = tables::wrappedDifference(0, v);
+                if (name == "square") v = tables::wrappedProduct(v, v);
+                if (name == "sign") v = tables::signOf(v);
+                if (name == "round") v = tables::rounded(v, decimals < 0, power);
+            }
+            *out = std::move(a);
+            return true;
+        }
+        if (a.type == Type::Boolean) return doesNotTake(n, a);  // (float16)
+        out->type = Type::Real;
+        out->single = a.single;
+        out->missing = std::move(a.missing);
+        const std::vector<double> x = converted<double>(std::move(a));
+        if (name == "square") map(x, &out->reals, [](double v) { return v * v; });
+        else if (name == "sign") map(x, &out->reals, tables::signOf<double>);
+        else if (name == "round") map(x, &out->reals, [decimals, power](double v) { return tables::rounded(v, decimals < 0, power); });
+        else if (name == "floor") map(x, &out->reals, [](double v) { return std::floor(v); });
+        else if (name == "ceil") map(x, &out->reals, [](double v) { return std::ceil(v); });
+        else if (name == "trunc") map(x, &out->reals, [](double v) { return std::trunc(v); });
+        else if (name == "arccosh") map(x, &out->reals, [](double v) { return std::acosh(v); });
+        else map(x, &out->reals, support::numpyFunction(name));
+        return true;
+    }
+
+    // The type that values of these two become together; false when there is none
+    static bool commonType(Type a, Type b, Type* out) {
+        if (a == b) return *out = a, true;
+        if (!isNumeric(a) || !isNumeric(b)) return false;
+        return *out = a == Type::Real || b == Type::Real ? Type::Real : Type::Integer, true;
+    }
+
+    // np.minimum and np.maximum
+    bool extreme(const ExpressionNode& n, std::vector<Value> a, Value* out) {
+        Type type = Type::Real;
+        if (!commonType(a[0].type, a[1].type, &type)) return fail(n, "np." + n.text + " does not work with " + described(a[0].type) + " and " + described(a[1].type));
+        if (type == Type::Text) return doesNotTake(n, a[0]);
+        *out = resultOf(type, a[0], a[1]);
+        out->python = false;
+        const auto apply = [&](const auto& x, const auto& y, auto* values) {
+            using T = std::decay_t<decltype(x[0])>;
+            each(x, a[0].single, y, a[1].single, values, n.text == "minimum" ? tables::minimumOf<T> : tables::maximumOf<T>);
+            return true;
+        };
+        if (type == Type::Real) return apply(converted<double>(std::move(a[0])), converted<double>(std::move(a[1])), &out->reals);
+        if (type == Type::Boolean) return apply(a[0].booleans, a[1].booleans, &out->booleans);
+        return apply(converted<std::int64_t>(std::move(a[0])), converted<std::int64_t>(std::move(a[1])), &out->integers);
+    }
+
+    // np.clip(x, low, high)
+    bool clip(const ExpressionNode& n, std::vector<Value> a, Value* out) {
+        Type type = Type::Real;
+        for (const Value& v : a)
+            if (!isNumeric(v.type)) return doesNotTake(n, v);
+        commonType(a[0].type, a[1].type, &type);
+        commonType(type, a[2].type, &type);
+        // between two numbers a value equal to one of them stays as it is (-0.0 beside 0.0); between columns it is the bound
+        const bool fixed = a[1].single && a[2].single;
+        *out = resultOf(type, a[0], a[1]);
+        Value bounds = resultOf(type, *out, a[2]);
+        *out = std::move(bounds);
+        out->python = false;
+        const auto apply = [&](const auto& x, const auto& low, const auto& high, auto* values) {
+            using T = std::decay_t<decltype(x[0])>;
+            values->resize(out->single ? 1 : rows_);
+            for (std::size_t i = 0; i < values->size(); ++i) {
+                const T v = x[a[0].single ? 0 : i], p = low[a[1].single ? 0 : i], q = high[a[2].single ? 0 : i];
+                if (fixed && p == p && q == q) (*values)[i] = v < p ? std::min(p, q) : v > q ? q : v;
+                else (*values)[i] = tables::minimumOf<T>(tables::maximumOf<T>(v, p), q);
+            }
+            return true;
+        };
+        if (type == Type::Real) return apply(converted<double>(std::move(a[0])), converted<double>(std::move(a[1])), converted<double>(std::move(a[2])), &out->reals);
+        if (type == Type::Boolean) return apply(a[0].booleans, a[1].booleans, a[2].booleans, &out->booleans);
+        using I = std::int64_t;
+        return apply(converted<I>(std::move(a[0])), converted<I>(std::move(a[1])), converted<I>(std::move(a[2])), &out->integers);
+    }
+
+    // np.where(condition, x, y): a row is missing when its condition is, or the value chosen
+    bool where(const ExpressionNode& n, std::vector<Value> a, Value* out) {
+        Type type = Type::Real;
+        if (a[0].type != Type::Boolean) return fail(e_[n.arguments[0]], std::string("np.where takes a condition here, not ") + described(a[0].type));
+        if (!commonType(a[1].type, a[2].type, &type))
+            return fail(n, std::string("np.where cannot make one column of ") + described(a[1].type) + " and " + described(a[2].type));
+        *out = Value();
+        out->type = type;
+        out->single = a[0].single && a[1].single && a[2].single;
+        const std::size_t size = out->single ? 1 : rows_;
+        const auto chosen = [&](std::size_t i) { return a[0].booleans[a[0].single ? 0 : i] ? 1 : 2; };
+        if (!a[0].missing.empty() || !a[1].missing.empty() || !a[2].missing.empty()) {
+            const auto isMissing = [&](const Value& v, std::size_t i) { return !v.missing.empty() && v.missing[v.single ? 0 : i]; };
+            out->missing.resize(size);
+            for (std::size_t i = 0; i < size; ++i) out->missing[i] = isMissing(a[0], i) || isMissing(a[chosen(i)], i);
+        }
+        const auto choose = [&](const auto& x, const auto& y, auto* values) {
+            values->resize(size);
+            for (std::size_t i = 0; i < size; ++i) (*values)[i] = chosen(i) == 1 ? x[a[1].single ? 0 : i] : y[a[2].single ? 0 : i];
+            return true;
+        };
+        switch (type) {
+        case Type::Real: return choose(converted<double>(std::move(a[1])), converted<double>(std::move(a[2])), &out->reals);
+        case Type::Boolean: return choose(a[1].booleans, a[2].booleans, &out->booleans);
+        case Type::Text: return choose(a[1].texts, a[2].texts, &out->texts);
+        default: return choose(converted<std::int64_t>(std::move(a[1])), converted<std::int64_t>(std::move(a[2])), &out->integers);
         }
     }
 

@@ -112,8 +112,25 @@ def condition(v):
     return v
 
 
+def function(name, a):
+    kinds = {kind(v) for v in a}
+    if name == "where":
+        if kind(a[0]) != "bool":
+            raise Refused  # (NumPy takes numbers for conditions, NaN as a true one)
+        kinds = {kind(v) for v in a[1:]}
+    if len(kinds) > 1 and kinds & {"text", "datetime64[ns]"}:
+        raise Refused  # (np.where makes texts of the numbers)
+    if name == "round" and len(a) == 2 and (type(a[1]) is not int):
+        raise Refused
+    return getattr(np, name)(*a)
+
+
 def evaluate(n):
     match n:
+        case ast.Attribute(attr=name):
+            return getattr(np, name)
+        case ast.Call(func=ast.Attribute(attr=name), args=args):
+            return check(function(name, [evaluate(a) for a in args]))
         case ast.Constant(value=v):
             return check(v)
         case ast.Name(id="index"):
@@ -143,17 +160,23 @@ def evaluate(n):
     raise Refused
 
 
-def used(n):
-    return [m.id for m in ast.walk(n) if isinstance(m, ast.Name) and m.id in COLUMNS]
+def missing_rows(n):
+    """Where a column that a part uses has no value; of np.where, only the condition and the one chosen count."""
+    match n:
+        case ast.Name(id=name) if name in COLUMNS:
+            return MISSING[name]
+        case ast.Call(func=ast.Attribute(attr="where"), args=[c, a, b]):
+            return missing_rows(c) | np.where(evaluate(c), missing_rows(a), missing_rows(b))
+    out = np.zeros(ROWS, dtype=bool)
+    for child in ast.iter_child_nodes(n):
+        out = out | missing_rows(child)
+    return out
 
 
 def answer(text):
     body = ast.parse(text, mode="eval").body
     try:
-        missing = np.zeros(ROWS, dtype=bool)
-        for name in used(body):
-            missing |= MISSING[name]
-        value = evaluate(body)
+        value, missing = evaluate(body), missing_rows(body)
     except (Refused, TypeError, ValueError, ZeroDivisionError, OverflowError):
         return None
     return written(np.broadcast_to(np.asarray(value), ROWS), missing)
@@ -187,6 +210,39 @@ def tree(depth):
     return f"{rng.choice(['-', '+', '~', 'not '])}({a})"
 
 
+UNARY = ("abs sqrt square cbrt exp exp2 expm1 log log2 log10 log1p sin cos tan arcsin arccos arctan sinh cosh arcsinh arccosh arctanh deg2rad rad2deg "
+         "radians degrees floor ceil trunc round sign isnan isfinite isinf").split()
+
+
+def function_texts():
+    arguments = ["i", "j", "k", "f", "g", "f / 20", "1 + f * f", "f * 1e-9", "f * 30", "b", "c", "s", "t", "2", "0.5", "-1", "True", "'a'", "index"]
+    yield from (f"np.{name}({a})" for name in UNARY for a in arguments)
+    two = ["i", "j", "k", "f", "g", "b", "c", "s", "t", "v", "2", "0.0", "-0.0", "-1", "2.5", "True", "np.nan", "'a'"]
+    yield from (f"np.{name}({a}, {b})" for name in ("arctan2", "hypot", "minimum", "maximum") for a in two for b in two)
+    yield from (f"np.round({a}, {d})" for a in ("i", "k", "f", "g", "b", "s", "2.675", "25", "f * 1000", "k * 1.5")
+                for d in ("0", "1", "2", "3", "9", "20", "300", "400", "-1", "-2", "-17", "-18", "-19", "-20", "2.0", "i", "1 + 1"))
+    yield from (f"np.clip({a}, {low}, {high})" for a in ("i", "k", "f", "g", "b", "s", "t", "2.5") for low in ("0", "-0.0", "0.0", "i", "g", "f", "-1.5", "np.nan")
+                for high in ("2", "1.5", "g", "j", "-5", "np.nan"))
+    yield from (f"np.where({c}, {a}, {b})" for c in ("b", "c", "f > 0", "g > 0", "i", "f", "True", "s") for a in two for b in two if a <= b or c == "c")
+    yield from ("np.sqrt(4) ** 2", "np.sqrt(3) ** 2", "np.sqrt(3) ** 0.5", "f ** np.sqrt(4)", "np.minimum(1, 2) // 0", "np.sqrt(1) // 0", "np.minimum(1, 2) / 0",
+                "2 ** np.minimum(-1, 2)", "np.minimum(1, 2) ** -1", "np.isnan(1) ** 2", "np.isnan(b) ** 2", "~np.isnan(1)", "-np.isnan(1)", "np.isnan(1) + True",
+                "np.isnan(1) + 1", "np.minimum(9223372036854775807, 1) + 9223372036854775807", "np.pi * f", "np.e ** f", "f == np.inf", "np.nan == np.nan")
+
+
+def function_tree(depth):
+    if depth == 0:
+        return rng.choice(["i", "j", "f", "g", "b", "c", "index", "2", "0.5", "np.pi"])
+    a, b, c = (function_tree(depth - 1) for _ in range(3))
+    r = rng.random()
+    if r < 0.4:
+        return f"np.{rng.choice(UNARY)}({a})"
+    if r < 0.55:
+        return f"np.{rng.choice(['arctan2', 'hypot', 'minimum', 'maximum'])}({a}, {b})"
+    if r < 0.7:
+        return f"np.where({a} {rng.choice(['<', '>='])} {b}, {b}, {c})"
+    return f"({a}) {rng.choice(['+', '-', '*', '/', '<', '=='])} ({b})"
+
+
 def main():
     pairs = [f"{a} {op} {b}" if not a.startswith("-") or op != "**" else f"({a}) {op} {b}" for a in ATOMS for b in ATOMS
              for op in ("+", "-", "*", "/", "//", "%", "**", "&", "|", "<", "==", "and")]
@@ -202,10 +258,13 @@ def main():
         else:
             continue
         texts.append(text)
+    functions = [*function_texts(), *(function_tree(rng.randrange(2, 4)) for _ in range(1500))]
+    functions = [{"text": t, "column": answer(t)} for t in dict.fromkeys(functions)]
     columns = [{"name": name, **written(a, MISSING[name])} for name, a in COLUMNS.items()]
     cases = [{"text": t, "column": answer(t)} for t in dict.fromkeys(texts)]
-    OUT.write_text(json.dumps({"columns": columns, "operators": cases}, separators=(",", ":"), ensure_ascii=False) + "\n")
-    print(len(cases), "expressions,", sum(c["column"] is not None for c in cases), "taken")
+    OUT.write_text(json.dumps({"columns": columns, "operators": cases, "functions": functions}, separators=(",", ":"), ensure_ascii=False) + "\n")
+    print(len(cases), "expressions,", sum(c["column"] is not None for c in cases), "taken;",
+          len(functions), "with functions,", sum(c["column"] is not None for c in functions), "taken")
 
 
 main()

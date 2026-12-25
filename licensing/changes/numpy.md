@@ -52,5 +52,6 @@ where the bin rules treat them otherwise):
   transform at a time over the vendored pocketfft.
 - **elementwise arithmetic** (src/tables/numpy_arithmetic.hpp): npy_floor_divide, npy_remainder and npy_divmod from
   npy_math_internal.h.src for float64, the int64 loops of floor_divide, remainder and power (0 for a division by 0,
-  wrapping) and fast_scalar_power from number.c, translated to C++ one value at a time, for expressions over the
-  columns of a table.
+  wrapping), fast_scalar_power from number.c, PyArray_Round and power_of_ten from calculation.c, and the order of
+  the comparisons of np.minimum, np.maximum, np.sign and np.clip (clip.cpp), which decides on NaN and the sign of
+  zero, translated to C++ one value at a time, for expressions over the columns of a table.
