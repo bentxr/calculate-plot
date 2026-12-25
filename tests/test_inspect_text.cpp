@@ -1,0 +1,130 @@
+// What inspectText finds out about files as spreadsheets, instruments and people write them.
+#include "calculate-plot/tables.hpp"
+
+#include <gtest/gtest.h>
+
+#include <string>
+#include <vector>
+
+using namespace calculate_plot;
+using Names = std::vector<std::string>;
+using Types = std::vector<ColumnType>;
+using Encoding = TextFormat::Encoding;
+constexpr ColumnType I = ColumnType::Integer, R = ColumnType::Real, B = ColumnType::Boolean, S = ColumnType::Text, T = ColumnType::Time;
+
+TEST(InspectText, APlainCsv) {
+    const auto p = inspectText("name,n,flux,seen,day\nVega,1,0.5,true,2026-12-25\nM31,2,3,false,2026-12-26\n");
+    EXPECT_EQ(p.format.delimiter, ',');
+    EXPECT_EQ(p.format.encoding, Encoding::Utf8);
+    EXPECT_TRUE(p.format.header);
+    EXPECT_FALSE(p.headerAssumed);
+    EXPECT_EQ(p.names, (Names{"name", "n", "flux", "seen", "day"}));
+    EXPECT_EQ(p.types, (Types{S, I, R, B, T}));
+    EXPECT_EQ(p.rows, (std::vector<Names>{{"Vega", "1", "0.5", "true", "2026-12-25"}, {"M31", "2", "3", "false", "2026-12-26"}}));
+}
+
+TEST(InspectText, TheDelimiter) {
+    EXPECT_EQ(inspectText("a\tb\n1\t2\n").format.delimiter, '\t');
+    EXPECT_EQ(inspectText("a|b\n1|2\n").format.delimiter, '|');
+    EXPECT_EQ(inspectText("a;b\n1;2\n").format.delimiter, ';');
+    EXPECT_EQ(inspectText("  x   y\n 1.0  2.0\n 10.5 3.25\n").format.delimiter, ' ');
+    // a delimiter inside quotes or text does not count
+    EXPECT_EQ(inspectText("name;v\n\"a,b\";1\n\"c,d\";2\n").format.delimiter, ';');
+    EXPECT_EQ(inspectText("place,v\nNew York,1\nRome,2\n").format.delimiter, ',');
+    // one column: numbers, or texts with spaces in them
+    EXPECT_EQ(inspectText("flux\n1.5\n2.5\n").names, (Names{"flux"}));
+    EXPECT_EQ(inspectText("who\nAda Lovelace\nEmmy Noether\n").names, (Names{"who"}));
+    // a row cut short does not hide it
+    EXPECT_EQ(inspectText("a,b,c\n1,2,3\n4,5\n6,7,8\n9,10,11\n12,13,14\n").format.delimiter, ',');
+}
+
+TEST(InspectText, ADecimalComma) {
+    const auto p = inspectText("x;y\n1,5;2\n3,25;4\n");
+    EXPECT_EQ(p.format.delimiter, ';');
+    EXPECT_EQ(p.format.decimalMark, ',');
+    EXPECT_EQ(p.types, (Types{R, I}));
+    EXPECT_EQ(inspectText("x\ty\n1,5\t2\n").format.decimalMark, ',');
+    EXPECT_EQ(inspectText("x;y\n1.5;2\n").format.decimalMark, '.');
+    // aligned with spaces: the comma does not part the columns, though each row has as many
+    const auto q = inspectText("# x y\n1,5 2\n2,5 -9\n");
+    EXPECT_EQ(q.format.delimiter, ' ');
+    EXPECT_EQ(q.format.decimalMark, ',');
+    EXPECT_EQ(q.names, (Names{"x", "y"}));
+    EXPECT_EQ(inspectText("1,5 m\n2,7 m\n").format.delimiter, ',');
+    EXPECT_EQ(inspectText("x;y\n1;2\n").format.decimalMark, '.');
+}
+
+TEST(InspectText, TheHeader) {
+    const auto none = inspectText("1,2\n3,4\n");
+    EXPECT_FALSE(none.format.header);
+    EXPECT_EQ(none.names, (Names{"column 1", "column 2"}));
+    EXPECT_EQ(none.rows.size(), 2u);
+    // texts over texts: taken as a header, and said
+    const auto texts = inspectText("name,kind\nVega,star\n");
+    EXPECT_TRUE(texts.format.header);
+    EXPECT_TRUE(texts.headerAssumed);
+    // a missing value in the first row is no name
+    EXPECT_FALSE(inspectText("1,NA\n3,4\n5,6\n").format.header);
+    EXPECT_FALSE(inspectText("1,\n3,4\n5,6\n").format.header);
+    // names that are numbers beside one that is not
+    EXPECT_EQ(inspectText("t,2019,2020\n0,1,2\n1,3,4\n").names, (Names{"t", "2019", "2020"}));
+    // a lone line
+    EXPECT_TRUE(inspectText("a,b\n").format.header);
+    EXPECT_FALSE(inspectText("1,2\n").format.header);
+}
+
+TEST(InspectText, NamesAreMadeUnique) {
+    EXPECT_EQ(inspectText("x,,x, y ,x_2\n1,2,3,4,5\n").names, (Names{"x", "column 2", "x_3", "y", "x_2"}));
+    // a row longer than the header has its values in columns of their own
+    EXPECT_EQ(inspectText("a,b\n1,2,3\n4,5,6\n").names, (Names{"a", "b", "column 3"}));
+}
+
+TEST(InspectText, CommentsAndAHeaderInOne) {
+    const auto p = inspectText("# Observed at night\n# ra dec  mag\n 1.5  2.5 3\n 4.5 5.5 6\n");
+    EXPECT_EQ(p.format.comment, "#");
+    EXPECT_EQ(p.format.delimiter, ' ');
+    EXPECT_TRUE(p.format.header);
+    EXPECT_EQ(p.names, (Names{"ra", "dec", "mag"}));
+    EXPECT_EQ(p.rows.size(), 2u);
+    // a comment that is not the names
+    const auto q = inspectText("# made by hand\nx,y\n1,2\n");
+    EXPECT_EQ(q.names, (Names{"x", "y"}));
+    // a # further down is data
+    EXPECT_EQ(inspectText("id,v\n#1,2\n#2,3\n").format.comment, "");
+}
+
+TEST(InspectText, Encodings) {
+    const std::string utf8 = "n\xC3\xB1,b\n1,2\n";
+    EXPECT_EQ(inspectText(utf8).names[0], "n\xC3\xB1");
+    EXPECT_EQ(inspectText("\xEF\xBB\xBF" + utf8).names[0], "n\xC3\xB1");
+    const auto windows = inspectText("\x93n\xF1\x94,b\n1,2\n");
+    EXPECT_EQ(windows.format.encoding, Encoding::Windows1252);
+    EXPECT_EQ(windows.names[0], "\xE2\x80\x9Cn\xC3\xB1\xE2\x80\x9D");
+    // UTF-16 with its byte order mark; U+1D49C takes two units
+    const std::string little("\xFF\xFE" "a\0,\0\x35\xD8\x9C\xDC\n\0" "1\0,\0" "2\0", 18), big("\xFE\xFF\0a\0,\xD8\x35\xDC\x9C\0\n\0" "1\0,\0" "2", 18);
+    EXPECT_EQ(inspectText(little).format.encoding, Encoding::Utf16LittleEndian);
+    EXPECT_EQ(inspectText(little).names, (Names{"a", "\xF0\x9D\x92\x9C"}));
+    EXPECT_EQ(inspectText(big).format.encoding, Encoding::Utf16BigEndian);
+    EXPECT_EQ(inspectText(big).names, (Names{"a", "\xF0\x9D\x92\x9C"}));
+}
+
+TEST(InspectText, MissingValuesDoNotDecideAType) {
+    const auto p = inspectText("a,b,c,d\n1,NA,-,\n,2.5,x,\nnull,?,y,\n");
+    EXPECT_EQ(p.types, (Types{I, R, S, S}));
+}
+
+TEST(InspectText, NothingToRead) {
+    for (const char* text : {"", "\n\n", "# only a comment\n"}) {
+        const auto p = inspectText(text);
+        EXPECT_TRUE(p.names.empty()) << text;
+        EXPECT_TRUE(p.rows.empty()) << text;
+    }
+}
+
+TEST(InspectText, ShowsTheFirst200Rows) {
+    std::string text = "x\n";
+    for (int i = 0; i < 1000; ++i) text += std::to_string(i) + "\n";
+    const auto p = inspectText(text);
+    ASSERT_EQ(p.rows.size(), 200u);
+    EXPECT_EQ(p.rows[199][0], "199");
+}

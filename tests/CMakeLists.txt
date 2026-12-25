@@ -25,6 +25,7 @@ add_executable(calculate-plot-tests
     test_transform_str.cpp
     test_savefig.cpp
     test_font_manager.cpp
+    test_csv.cpp
     test_cycler.cpp
     test_glob.cpp
     test_gridspec.cpp
@@ -33,6 +34,10 @@ add_executable(calculate-plot-tests
     test_violin.cpp
     test_bezier.cpp
     test_symlog.cpp
+    test_inspect_text.cpp
+    test_tables.cpp
+    test_read_text.cpp
+    test_table_values.cpp
     test_pylambda.cpp
     test_logit.cpp
     test_dates.cpp

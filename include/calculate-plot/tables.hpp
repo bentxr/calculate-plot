@@ -1,0 +1,142 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace calculate_plot {
+
+// Tables of data: named columns of equal length, each of one type, stored column by column.
+
+enum class ColumnType {
+    Integer,  // 64 bits, as NumPy's int64
+    Real,     // as float64
+    Boolean,
+    Text,  // UTF-8
+    Time,  // nanoseconds since 1970-01-01 UTC, as NumPy's datetime64[ns]
+};
+
+// A column. Any row may be missing: it has no value, which is not the same as holding NaN.
+class Column {
+public:
+    explicit Column(ColumnType type) : type_(type) {}
+
+    ColumnType type() const { return type_; }
+    std::size_t size() const { return size_; }
+
+    // Each adds a row, or returns false and adds nothing when the column is of another type.
+    bool appendInteger(std::int64_t value);
+    bool appendReal(double value);
+    bool appendBoolean(bool value);
+    bool appendText(std::string_view value);
+    bool appendTime(std::int64_t nanoseconds);
+    void appendMissing();
+
+    bool missing(std::size_t row) const { return missingCount_ > 0 && !(valid_[row / 64] >> (row % 64) & 1); }
+    std::size_t missingCount() const { return missingCount_; }
+
+    // The value of a row, by the function of the column's type; `row` must be less than size(). A missing row
+    // reads as 0, NaN, false or "".
+    std::int64_t integer(std::size_t row) const { return integers_[row]; }
+    double real(std::size_t row) const { return reals_[row]; }
+    bool boolean(std::size_t row) const { return booleans_[row] != 0; }
+    std::string_view text(std::size_t row) const;
+    std::int64_t time(std::size_t row) const { return integers_[row]; }
+
+    // The rows where `mask` is true, or nothing when it has not one value for each row.
+    std::optional<Column> slice(const std::vector<bool>& mask) const;
+
+    std::string unit, description;
+
+private:
+    void addRow(bool valid);
+    void appendFrom(const Column& other, std::size_t row);
+
+    ColumnType type_;
+    std::size_t size_ = 0, missingCount_ = 0;
+    // The values, in the one that `type_` uses
+    std::vector<std::int64_t> integers_;  // Integer and Time
+    std::vector<double> reals_;
+    std::vector<std::uint8_t> booleans_;
+    std::string bytes_;              // the texts one after another,
+    std::vector<std::size_t> ends_;  // and where each one ends
+    std::vector<std::uint64_t> valid_;  // a bit for each row, 0 where missing; empty while no row is missing
+};
+
+class Table {
+public:
+    std::string name;
+
+    std::size_t rows() const { return columns_.empty() ? 0 : columns_[0].column.size(); }
+    std::vector<std::string> columnNames() const;
+
+    // Adds a column after the last. False, with the reason in *error, when the name is empty or taken or the
+    // column has not as many rows as the table's others.
+    bool addColumn(const std::string& columnName, Column column, std::string* error);
+
+    // The column of that exact name, or nullptr. It stays valid until a column is added.
+    const Column* column(std::string_view columnName) const;
+    // Sets a column's unit and description; false when there is no such column.
+    bool describeColumn(std::string_view columnName, const std::string& unit, const std::string& description);
+
+    // The rows where `mask` is true, or nothing when it has not one value for each row.
+    std::optional<Table> slice(const std::vector<bool>& mask) const;
+
+private:
+    std::size_t indexOf(std::string_view columnName) const;  // (the number of columns when there is none)
+
+    struct Named {
+        std::string name;
+        Column column;
+    };
+    std::vector<Named> columns_;
+};
+
+// How a text file holds a table.
+struct TextFormat {
+    enum class Encoding { Utf8, Utf16LittleEndian, Utf16BigEndian, Windows1252 } encoding = Encoding::Utf8;
+    char delimiter = ',';      // ' ': the columns are aligned with runs of spaces and tabs
+    char quote = '"';          // '\0': none
+    std::string comment;       // lines that begin with it are skipped; empty: none
+    char decimalMark = '.';    // '.' or ','
+    bool header = true;        // the names come first: in the first row,
+    bool headerInComment = false;  // or in the comment line just above the data
+    // Texts that stand for a missing value in a column of numbers, times or booleans. (In a column of text only an
+    // empty field is missing: "NA" and "-" may be what it says.)
+    std::vector<std::string> missing = {"NA", "N/A", "n/a", "null", "NULL", "None", "-", "?"};
+};
+
+// What a text file seems to hold, to show before reading it.
+struct TextPreview {
+    TextFormat format;
+    bool headerAssumed = false;  // the first row is all text over columns of text: names, or data
+    std::vector<std::string> names;  // of the columns: made unique, "column 3" where there is none
+    std::vector<ColumnType> types;   // by the rows shown (reading decides them by every row)
+    std::vector<std::vector<std::string>> rows;  // the first 200, without the names; a short row has fewer fields
+};
+TextPreview inspectText(std::string_view bytes);
+
+// Something about a file that whoever reads it should know. `lines` are the first places, at most ten, by the line of
+// the file (from 1) where the row begins; `count` is how many there are.
+struct ImportNote {
+    enum class Kind {
+        MixedColumn,      // `column` is text because `count` of its values are not of `type`, which the others are
+        RoundedIntegers,  // `column` is real because whole numbers in it need more than 64 bits: they lose digits
+        ShortRows,        // rows with fewer fields than columns: the rest are missing
+        LongRows,         // rows with more fields than names: "column N" holds them
+        UnclosedQuote,    // the row's last field took the rest of the file
+    } kind = Kind::MixedColumn;
+    std::string column;
+    ColumnType type = ColumnType::Text;
+    std::size_t count = 0;
+    std::vector<std::size_t> lines;
+};
+
+// The table a text file holds. A column's type is decided by all its values: Integer, Real, Boolean or Time when every one that
+// is not missing can be read as one, else Text (as it stands in the file, spaces included). Rows without fields are skipped.
+Table readText(std::string_view bytes, const TextFormat& format, std::vector<ImportNote>* notes);
+
+}  // namespace calculate_plot

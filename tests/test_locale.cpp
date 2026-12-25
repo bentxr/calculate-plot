@@ -2,6 +2,7 @@
 // does, from the environment), but figure files, style sheets, SVG and Python are written with a point, as
 // Python reads and writes them. Every call of the public API must give the same result under such a locale.
 #include "calculate-plot/calculate-plot.hpp"
+#include "calculate-plot/tables.hpp"
 
 #include <gtest/gtest.h>
 
@@ -103,4 +104,19 @@ TEST(Locale, AnswersUnderALocaleWithADecimalCommaEqualAnswersUnderC) {
     }
     EXPECT_FALSE(schemaInC.empty());
     EXPECT_TRUE(schemaInComma == schemaInC);
+}
+
+TEST(Locale, TablesAreReadTheSameUnderADecimalComma) {
+    const locale_t comma = commaLocale();
+    if (!comma) GTEST_SKIP() << "no locale with a decimal comma here";
+    const std::string text = "x\n1.2345678901234567890123\n2.5e-300\n";  // (too many digits and too small for the short way)
+    const locale_t before = uselocale(comma);
+    std::vector<cp::ImportNote> notes;
+    const cp::Table t = cp::readText(text, cp::inspectText(text).format, &notes);
+    uselocale(before);
+    freelocale(comma);
+    ASSERT_NE(t.column("x"), nullptr);
+    ASSERT_EQ(t.column("x")->type(), cp::ColumnType::Real);
+    EXPECT_EQ(t.column("x")->real(0), 1.2345678901234567890123);
+    EXPECT_EQ(t.column("x")->real(1), 2.5e-300);
 }
