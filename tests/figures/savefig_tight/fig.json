@@ -1,10 +1,5 @@
-{"version": 1,
- "rc": {"savefig.bbox": "tight"},
- "calls": [
-  {"call": "subplots", "kwargs": {"figsize": {"$tuple": [4.0, 3.0]}}, "as": ["fig", "ax"]},
-  {"on": "ax", "call": "plot", "args": [[0, 1, 2], [0, 1000, 4000]]},
-  {"on": "ax", "call": "set_xlabel", "args": ["time (s)"]},
-  {"on": "ax", "call": "set_ylabel", "args": ["counts"]},
-  {"on": "ax", "call": "set_title", "args": ["A title"]},
-  {"on": "fig", "call": "suptitle", "args": ["Above everything"], "kwargs": {"y": 1.05}}
-]}
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [5, 3]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[1, 2, 5], [1, 3, 2]]},
+ {"on": "axs[0]", "call": "set_title", "args": ["a title"]},
+ {"on": "axs[0]", "call": "set_ylabel", "args": ["y"]},
+ {"call": "savefig", "args": ["figure.pdf"], "kwargs": {"bbox_inches": "tight", "pad_inches": 0.4, "dpi": 120}}]}

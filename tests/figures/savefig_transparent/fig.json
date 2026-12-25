@@ -1,7 +1,5 @@
-{"version": 1,
- "rc": {"savefig.transparent": true, "savefig.facecolor": "green"},
- "calls": [
-  {"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [4.0, 2.0]}}, "as": ["fig", "axs"]},
-  {"on": "axs[0]", "call": "plot", "args": [[0, 1], [0, 1]]},
-  {"on": "axs[1]", "call": "axhspan", "args": [0.2, 0.6]}
-]}
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [5, 3]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[1, 2, 5], [1, 3, 2]]},
+ {"on": "axs[0]", "call": "set_title", "args": ["a title"]},
+ {"on": "axs[0]", "call": "set_ylabel", "args": ["y"]},
+ {"on": "fig", "call": "savefig", "args": ["figure.svg"], "kwargs": {"transparent": true}}]}

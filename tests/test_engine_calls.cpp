@@ -1935,6 +1935,19 @@ TEST(PlacementCalls, FigurePropertiesSayWhatTheyCannotTake) {
     EXPECT_EQ(error("set", R"("kwargs": {"figwidth": 3, "facecolor": "r"})"), "");
 }
 
+// savefig says how the figure is saved, and ends the file
+TEST(PlacementCalls, SavefigSaysWhatItCannotDo) {
+    const auto error = [](const std::string& rest) { return draw(kSubplots + R"({"on": "fig", "call": "savefig", )" + rest).error; };
+    EXPECT_EQ(error(R"("args": ["a.png"]})"), "");
+    EXPECT_EQ(error(R"("args": []})"), "fig.savefig: give the name of a file, then keywords");
+    EXPECT_EQ(error(R"("args": ["a.png"], "kwargs": {"dpi": 0}})"), "fig.savefig: dpi must be positive, 'figure' or None");
+    EXPECT_EQ(error(R"("args": ["a.png"], "kwargs": {"bbox_inches": "standard"}})"),
+              "fig.savefig: bbox_inches must be 'tight' or None (a Bbox is not supported yet)");
+    EXPECT_EQ(error(R"("args": ["a.png"], "kwargs": {"metadata": null}})"), "fig.savefig: the keyword metadata is not supported yet");
+    EXPECT_EQ(error(R"("args": ["a.png"]}, {"call": "plot", "args": [[1, 2]]})"),
+              "a call after savefig is not supported yet: savefig must be the last one");
+}
+
 // A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
 TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
     const auto cycle = [](const std::string& value) {

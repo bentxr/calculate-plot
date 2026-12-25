@@ -9,13 +9,11 @@ try:
 except locale.Error:
     locale.setlocale(locale.LC_CTYPE, "C")
 
-plt.rcParams.update({
-    'savefig.transparent': True,
-    'savefig.facecolor': 'green',
-})
-fig, axs = plt.subplots(1, 2, figsize=(4.0, 2.0))
-axs[0].plot([0, 1], [0, 1])
-axs[1].axhspan(0.2, 0.6)
+fig, axs = plt.subplots(1, 2, figsize=(5, 3))
+axs[0].plot([1, 2, 5], [1, 3, 2])
+axs[0].set_title('a title')
+axs[0].set_ylabel('y')
+fig.savefig('figure.svg', transparent=True)
 
 if __name__ == "__main__":
     plt.show()

@@ -9,6 +9,7 @@ svg-trace.json, ref.svg and the hash of the PDF file (tests/pdf_hashes.txt), as 
 
 With --pdf-hashes instead of the program, only tests/pdf_hashes.txt is written.
 """
+import functools
 import hashlib
 import io
 import json
@@ -28,6 +29,7 @@ import matplotlib  # noqa: E402
 
 matplotlib.use("agg")
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.path import Path  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -56,8 +58,18 @@ def run_script(path):
     Path.hatch.cache_clear()  # (lru_cache: a hatch path keeps the simplification settings of its first use)
     # to_rgba keeps what it has converted by (colour, alpha), and -0.0 finds what 0.0 left there
     matplotlib.colors._colors_full_map.cache.clear()
-    namespace = runpy.run_path(str(path), run_name="calculate_plot_oracle")
+    # A script's savefig writes no file here: its keywords go to the saves that record the figure.
+    given = {}
+    savefig = Figure.savefig
+    Figure.savefig = lambda self, fname, **kwargs: given.update(kwargs)
+    try:
+        namespace = runpy.run_path(str(path), run_name="calculate_plot_oracle")
+    finally:
+        Figure.savefig = savefig
     fig = namespace.get("fig") or plt.gcf()
+    given.pop("format", None)
+    if given:
+        fig.savefig = functools.partial(fig.savefig, **given)
     return fig
 
 

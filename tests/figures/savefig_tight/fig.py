@@ -9,15 +9,11 @@ try:
 except locale.Error:
     locale.setlocale(locale.LC_CTYPE, "C")
 
-plt.rcParams.update({
-    'savefig.bbox': 'tight',
-})
-fig, ax = plt.subplots(figsize=(4.0, 3.0))
-ax.plot([0, 1, 2], [0, 1000, 4000])
-ax.set_xlabel('time (s)')
-ax.set_ylabel('counts')
-ax.set_title('A title')
-fig.suptitle('Above everything', y=1.05)
+fig, axs = plt.subplots(1, 2, figsize=(5, 3))
+axs[0].plot([1, 2, 5], [1, 3, 2])
+axs[0].set_title('a title')
+axs[0].set_ylabel('y')
+plt.savefig('figure.pdf', bbox_inches='tight', pad_inches=0.4, dpi=120)
 
 if __name__ == "__main__":
     plt.show()

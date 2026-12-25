@@ -81,6 +81,19 @@ public:
     // _original_dpi: the one it was made with. A save uses it (savefig.dpi 'figure'), as a screen with more than one
     // pixel per logical pixel does: set_dpi changes neither.
     double originalDpi;
+    // The keywords of the savefig call that ends the figure file, for every format drawn (not for a screen); what it
+    // does not give comes from rcParams["savefig.*"]
+    struct SaveCall {
+        std::optional<double> dpi;
+        bool figureDpi = false;  // dpi='figure'
+        // the colours given; inside, none is 'auto', the figure's own
+        std::optional<std::optional<colors::Spec>> facecolor, edgecolor;
+        std::optional<bool> transparent;
+        bool tight = false;
+        std::optional<double> pad;
+        bool layoutPad = false;  // pad_inches='layout': the constrained layout's own pads
+    };
+    std::optional<SaveCall> saveCall;
     std::shared_ptr<transforms::Bbox> bboxInches;
     std::shared_ptr<transforms::Affine2D> dpiScaleTrans;
     // the _interpolation_steps of Path.unit_rectangle() (shared by every Rectangle): what bar and the spans set

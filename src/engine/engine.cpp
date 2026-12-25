@@ -132,6 +132,7 @@ public:
     Executor(rc::Params rc, DrawOptions options) : rc_(std::move(rc)), options_(std::move(options)) {}
 
     bool run(const model::Call& call, std::string* error) {
+        if (figure_ && figure_->saveCall) return *error = "a call after savefig is not supported yet: savefig must be the last one", false;
         if (!positionalArguments(call, error)) return false;
         // dates go only to the Axes' calls (datesTaken says which of those take them)
         std::size_t dates = 0;
@@ -207,7 +208,7 @@ public:
             const auto& ofAxes = pyplotOfAxes();
             static const std::map<std::string, std::string> ofFigure = {
                 {"suptitle", "suptitle"}, {"figtext", "text"}, {"subplots_adjust", "subplots_adjust"}, {"tight_layout", "tight_layout"},
-                {"figimage", "figimage"}, {"colorbar", "colorbar"}, {"figlegend", "legend"}, {"clf", "clear"}};
+                {"figimage", "figimage"}, {"colorbar", "colorbar"}, {"figlegend", "legend"}, {"clf", "clear"}, {"savefig", "savefig"}};
             const auto a = ofAxes.find(call.method);
             const auto f = ofFigure.find(call.method);
             if (a != ofAxes.end() || f != ofFigure.end()) {
@@ -2049,6 +2050,7 @@ private:
             return true;
         }
         if (call.method == "set") return figureSet(call, error);
+        if (call.method == "savefig") return savefig(call, error);
         if (figureSetters().count(call.method)) return figureProperty(call, error);
         if (call.method == "text") return figureText(call, error);
         if (call.method == "figimage") return figimage(call, error);
@@ -2143,6 +2145,55 @@ private:
         static const std::set<std::string> names = {"set_size_inches", "set_figwidth", "set_figheight", "set_dpi", "set_linewidth", "set_frameon",
                                                     "set_constrained_layout", "set_constrained_layout_pads", "set_tight_layout"};
         return names;
+    }
+
+    // Figure.savefig(fname, *, transparent=None, **kwargs): how the figure is saved, whatever the format drawn. The file is
+    // written by the exported script, not here.
+    bool savefig(const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".savefig";
+        const Json* fname = argument(call, 0, "fname");
+        if (call.args.size() > 1 || !fname || !fname->isString()) return *error = where + ": give the name of a file, then keywords", false;
+        Figure::SaveCall save;
+        for (const auto& [name, value] : call.kwargs) {
+            if (name == "fname") continue;
+            if (name == "format") {
+                if (!value.isNull() && !value.isString()) return *error = where + ": format must be a string or None", false;
+            } else if (name == "orientation") {  // (PostScript's only)
+                if (!value.isString() || (value.asString() != "landscape" && value.asString() != "portrait"))
+                    return *error = where + ": orientation must be 'landscape' or 'portrait'", false;
+            } else if (name == "dpi") {
+                if (value.isNull()) continue;
+                double dpi = 0;
+                if (value.isString() && value.asString() == "figure") save.figureDpi = true;
+                else if (!readFinite(value, &dpi) || !(dpi > 0)) return *error = where + ": dpi must be positive, 'figure' or None", false;
+                else save.dpi = dpi;
+            } else if (name == "facecolor" || name == "edgecolor") {
+                auto& given = name == "facecolor" ? save.facecolor : save.edgecolor;
+                const Json& c = value.isNull() ? rc_.value("savefig." + name) : value;
+                colors::Spec spec;
+                if (c.isString() && c.asString() == "auto") given.emplace(std::nullopt);
+                else if (!color(c, &spec)) return *error = where + ": bad " + name + " " + repr(c), false;
+                else given.emplace(spec);
+            } else if (name == "transparent") {
+                if (value.isNull()) continue;
+                if (!value.isBool()) return *error = where + ": transparent must be True, False or None", false;
+                save.transparent = value.asBool();
+            } else if (name == "bbox_inches") {
+                if (value.isNull()) continue;
+                if (!value.isString() || value.asString() != "tight") return *error = where + ": bbox_inches must be 'tight' or None (a Bbox is not supported yet)", false;
+                save.tight = true;
+            } else if (name == "pad_inches") {
+                if (value.isNull()) continue;
+                double pad = 0;
+                if (value.isString() && value.asString() == "layout") save.layoutPad = true;
+                else if (!readFinite(value, &pad)) return *error = where + ": pad_inches must be a finite number, 'layout' or None", false;
+                else save.pad = pad;
+            } else {
+                return *error = where + ": the keyword " + name + " is not supported yet", false;
+            }
+        }
+        fig().saveCall = save;
+        return true;
     }
 
     // Artist.set of a figure: each property through its setter, in the order given

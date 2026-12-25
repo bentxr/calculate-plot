@@ -337,9 +337,10 @@ namespace {
 // What rcParams["savefig.*"] ask of a save (Figure.savefig and FigureCanvasBase.print_figure).
 struct SaveOptions {
     double dpi = 0;
-    std::optional<std::string> facecolor, edgecolor;  // unset: 'auto', the figure's own
+    std::optional<colors::Spec> facecolor, edgecolor;  // unset: 'auto', the figure's own
+    bool faceGiven = false, edgeGiven = false;         // by the savefig call: a transparent save keeps them
     bool transparent = false, tight = false;
-    double pad = 0;  // inches around the tight box
+    double wPad = 0, hPad = 0;  // inches around the tight box
 };
 
 bool saveOptions(const Figure& figure, SaveOptions* o, std::string* error) {
@@ -350,11 +351,22 @@ bool saveOptions(const Figure& figure, SaveOptions* o, std::string* error) {
     for (const bool face : {true, false}) {
         const std::string key = face ? "savefig.facecolor" : "savefig.edgecolor";
         const std::string color = rc.text(key);
-        if (color != "auto") (face ? o->facecolor : o->edgecolor) = color;
+        if (color != "auto") (face ? o->facecolor : o->edgecolor) = colors::Spec(color);
     }
     o->transparent = rc.boolean("savefig.transparent");
     o->tight = rc.value("savefig.bbox").isString();  // 'tight', or None ('standard' is stored as None)
-    o->pad = rc.number("savefig.pad_inches");
+    o->wPad = o->hPad = rc.number("savefig.pad_inches");
+    if (const auto& call = figure.saveCall) {
+        if (call->figureDpi) o->dpi = figure.originalDpi;
+        if (call->dpi) o->dpi = *call->dpi;
+        if (call->facecolor) o->facecolor = *call->facecolor, o->faceGiven = true;
+        if (call->edgecolor) o->edgecolor = *call->edgecolor, o->edgeGiven = true;
+        if (call->transparent) o->transparent = *call->transparent;
+        o->tight = o->tight || call->tight;
+        if (call->pad) o->wPad = o->hPad = *call->pad;
+        if (call->layoutPad && figure.layoutEngine && figure.layoutEngine->kind == LayoutEngine::Kind::Constrained)
+            o->wPad = figure.layoutEngine->constrained.wPad, o->hPad = figure.layoutEngine->constrained.hPad;
+    }
     return true;
 }
 
@@ -363,7 +375,7 @@ class Saving {
 public:
     Saving(Figure& figure, const SaveOptions& o) : figure_(figure), dpi_(figure.dpi), patch_(figure.patch->colorState()) {
         figure.setDpi(o.dpi);
-        std::optional<std::string> face = o.facecolor, edge = o.edgecolor;
+        std::optional<colors::Spec> face = o.facecolor, edge = o.edgecolor;
         if (o.transparent) {
             // Figure.savefig(transparent=True): the Axes' patches lose their colours for the save, and
             // so does the figure's (facecolor and edgecolor default to 'none', before the rcParams)
@@ -385,7 +397,8 @@ public:
                 axes_.push_back(ax->patch->colorState());
                 ax->patch->setFacecolor(std::string("none"));  // (its edge has no colour as it is)
             }
-            face = edge = std::string("none");
+            if (!o.faceGiven) face = colors::Spec(std::string("none"));
+            if (!o.edgeGiven) edge = colors::Spec(std::string("none"));
         }
         if (face) figure.patch->setFacecolor(face);
         if (edge) figure.patch->setEdgecolor(edge);
@@ -461,9 +474,9 @@ private:
 };
 
 // The tight box of the figure as `renderer` measures it, grown by the pad (Bbox.padded), in inches.
-std::array<double, 4> paddedTightBbox(Figure& figure, Renderer& renderer, double pad) {
+std::array<double, 4> paddedTightBbox(Figure& figure, Renderer& renderer, const SaveOptions& o) {
     const auto p = figure.tightbbox(renderer).points();
-    return {p[0] + -pad, p[1] + -pad, p[2] + pad, p[3] + pad};
+    return {p[0] + -o.wPad, p[1] + -o.hPad, p[2] + o.wPad, p[3] + o.hPad};
 }
 
 }  // namespace
@@ -487,7 +500,7 @@ std::string drawAggTrace(Figure& figure, const std::string& locale, const std::s
         if (!layout.error().empty()) return *error = layout.error(), std::string();
         if (!support::raised().empty()) return *error = support::raised(), std::string();
         if (o.tight) {
-            const auto inches = paddedTightBbox(figure, layout, o.pad);
+            const auto inches = paddedTightBbox(figure, layout, o);
             if (!layout.error().empty()) return *error = layout.error(), std::string();
             adjusted.emplace(figure, inches);
         }
@@ -572,7 +585,7 @@ std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::s
         if (!layout.error().empty()) return *error = layout.error(), std::string();
         if (!support::raised().empty()) return *error = support::raised(), std::string();
         if (o.tight) {
-            const auto inches = paddedTightBbox(figure, layout, o.pad);
+            const auto inches = paddedTightBbox(figure, layout, o);
             if (!layout.error().empty()) return *error = layout.error(), std::string();
             adjusted.emplace(figure, inches);
         }
@@ -614,7 +627,7 @@ std::string drawSvgTrace(Figure& figure, const std::string& locale, const std::s
         if (!layout.error().empty()) return *error = layout.error(), std::string();
         if (!support::raised().empty()) return *error = support::raised(), std::string();
         if (o.tight) {
-            const auto inches = paddedTightBbox(figure, layout, o.pad);
+            const auto inches = paddedTightBbox(figure, layout, o);
             if (!layout.error().empty()) return *error = layout.error(), std::string();
             adjusted.emplace(figure, inches);
         }
