@@ -3151,6 +3151,14 @@ private:
             call.method == "set_subplotspec")
             return placeAxes(ax, call, error);
         if (call.method == "set_prop_cycle") return setPropCycle(ax, call, error);
+        if (artistSetters().count(call.method)) return setArtistState(ax, call, error);
+        if (call.method == "xaxis_date" || call.method == "yaxis_date") {  // axis_date(tz=None): a date of 2009 gives the axis its units
+            static const std::vector<const char*> names = {"tz"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            if (namedArgument(call, names, "tz")) return *error = where + ": a time zone is not supported yet", false;
+            (call.method == "xaxis_date" ? *ax.xaxis : *ax.yaxis).setDateUnits();
+            return true;
+        }
         if (call.method == "sharex" || call.method == "sharey") return shareAxis(ax, call, error);
         if (call.method == "set_facecolor" || call.method == "set_fc") {
             static const std::vector<const char*> names = {"color"};
@@ -3186,7 +3194,9 @@ private:
             static const char* const setters[] = {"title", "xlabel", "ylabel", "xlim", "ylim", "xscale", "yscale", "aspect",
                                                   "xticks", "yticks", "frame_on", "facecolor", "fc", "box_aspect", "anchor", "axisbelow",
                                                   "xbound", "ybound", "xinverted", "yinverted", "xticklabels", "yticklabels", "position",
-                                                  "subplotspec", "prop_cycle", "adjustable", "autoscale_on", "autoscalex_on", "autoscaley_on"};
+                                                  "subplotspec", "prop_cycle", "adjustable", "autoscale_on", "autoscalex_on", "autoscaley_on", "visible", "zorder", "alpha",
+                                                  "in_layout", "gid", "url", "snap", "sketch_params", "clip_on", "clip_box", "clip_path",
+                                                  "rasterized"};
             if (keyword(call, "fc") && keyword(call, "facecolor"))
                 return *error = where + ": Got both 'fc' and 'facecolor', which are aliases of one another", false;
             for (const auto& [name, value] : call.kwargs) {
@@ -7509,6 +7519,62 @@ private:
     }
 
     // set_adjustable(adjustable): 'box' or 'datalim'; not 'datalim' for an Axes whose data ratio is its own (polar)
+    // The setters every artist has, called on an Axes, with their parameters
+    static const std::map<std::string, std::vector<const char*>>& artistSetters() {
+        static const std::map<std::string, std::vector<const char*>> setters = {
+            {"set_visible", {"b"}},     {"set_zorder", {"level"}},    {"set_alpha", {"alpha"}},          {"set_in_layout", {"in_layout"}},
+            {"set_gid", {"gid"}},       {"set_url", {"url"}},         {"set_snap", {"snap"}},            {"set_clip_on", {"b"}},
+            {"set_clip_box", {"clipbox"}}, {"set_clip_path", {"path"}}, {"set_rasterized", {"rasterized"}},
+            {"set_sketch_params", {"scale", "length", "randomness"}}};
+        return setters;
+    }
+    // Of these the drawing of an Axes reads its visibility, zorder, group id and place in the layout; the rest are
+    // checked and change nothing (its artists do not take them from it)
+    bool setArtistState(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const auto& names = artistSetters().at(call.method);
+        if (!onlyNamed(call, names, where, error)) return false;
+        const Json* v = rawArgument(call, names, names[0]);
+        if (!v && call.method != "set_sketch_params")
+            return *error = where + ": missing 1 required positional argument: '" + names[0] + "'", false;
+        // bool(v), as `if not self.get_visible()` reads it: a text or a list that is not empty is true
+        const auto truth = [&]() {
+            double n = 0;
+            if (v->isNull()) return false;
+            if (v->isBool()) return v->asBool();
+            if (v->isString()) return !v->asString().empty();
+            if (const Json* seq = sequence(*v)) return seq->size() > 0;
+            return !readNumber(*v, &n) || n != 0;
+        };
+        double n = 0;
+        if (call.method == "set_visible") {
+            ax.visible = truth();
+        } else if (call.method == "set_in_layout") {
+            ax.inLayout = truth();
+        } else if (call.method == "set_zorder") {  // (None: the class's, 0)
+            if (!v->isNull() && !readNumber(*v, &n)) return *error = where + ": level must be a number", false;
+            if (!std::isfinite(n)) return *error = where + ": a zorder that is not finite is not supported yet", false;
+            ax.zorder = n;
+            ax.updateTwinnedPatchVisibility();
+        } else if (call.method == "set_gid") {
+            if (!v->isNull() && !v->isString()) return *error = where + ": gid must be a string or None", false;
+            ax.gid = v->isNull() ? std::nullopt : std::optional<std::string>(v->asString());
+        } else if (call.method == "set_alpha") {
+            if (v->isBool()) n = v->asBool() ? 1 : 0;
+            else if (!v->isNull() && !readNumber(*v, &n)) return *error = where + ": alpha must be numeric or None, not " + pythonClass(*v), false;
+            if (!(0 <= n && n <= 1)) return *error = where + ": alpha (" + repr(*v) + ") is outside 0-1 range", false;
+        } else if (call.method == "set_clip_box" || call.method == "set_clip_path") {
+            if (!v->isNull()) return *error = where + ": " + names[0] + " other than None is not supported yet", false;
+        } else if (call.method == "set_rasterized") {
+            if (truth()) return *error = where + ": a rasterized Axes is not supported yet", false;
+        }
+        return true;
+    }
+    static std::string pythonClass(const Json& v) {
+        const std::string name = v.isString() ? "str" : v.isArray() ? "list" : pythonTypeName(v);
+        return "<class '" + name + "'>";
+    }
+
     // An anchor: a name of Bbox.coefs, or a tuple of two numbers
     bool anchorOf(const Json& v, std::array<double, 2>* out, const std::string& where, std::string* error) {
         static const std::pair<const char*, std::array<double, 2>> coefs[] = {

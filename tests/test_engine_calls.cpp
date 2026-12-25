@@ -1867,6 +1867,26 @@ TEST(PlacementCalls, ReadTheirArgumentsAsMatplotlibDoes) {
               "axs[0].sharex: x-axis is already shared");
 }
 
+// The setters every artist has, on an Axes
+TEST(PlacementCalls, ArtistSettersOnAnAxesReadTheirArguments) {
+    const auto error = [](const std::string& method, const std::string& args) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": ")" + method + R"(", "args": )" + args + "}").error;
+    };
+    EXPECT_EQ(error("set_visible", "[]"), "axs[0].set_visible: missing 1 required positional argument: 'b'");
+    EXPECT_EQ(error("set_visible", "[null, 1]"), "axs[0].set_visible: too many positional arguments");
+    EXPECT_EQ(error("set_alpha", "[null]"), "");
+    EXPECT_EQ(error("set_alpha", "[2]"), "axs[0].set_alpha: alpha (2) is outside 0-1 range");
+    EXPECT_EQ(error("set_alpha", R"(["a"])"), "axs[0].set_alpha: alpha must be numeric or None, not <class 'str'>");
+    EXPECT_EQ(error("set_alpha", "[[0.1]]"), "axs[0].set_alpha: alpha must be numeric or None, not <class 'list'>");
+    EXPECT_EQ(error("set_zorder", R"(["a"])"), "axs[0].set_zorder: level must be a number");
+    EXPECT_EQ(error("set_gid", "[3]"), "axs[0].set_gid: gid must be a string or None");
+    EXPECT_EQ(error("set_sketch_params", "[]"), "");
+    EXPECT_EQ(error("set_clip_box", "[3]"), "axs[0].set_clip_box: clipbox other than None is not supported yet");
+    EXPECT_EQ(error("set_rasterized", "[false]"), "");
+    EXPECT_EQ(error("set_rasterized", "[true]"), "axs[0].set_rasterized: a rasterized Axes is not supported yet");
+    EXPECT_EQ(error("xaxis_date", R"(["Europe/Madrid"])"), "axs[0].xaxis_date: a time zone is not supported yet");
+}
+
 // A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
 TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
     const auto cycle = [](const std::string& value) {

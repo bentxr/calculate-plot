@@ -436,6 +436,9 @@ it comes from in its first lines. The changes, as a whole:
   set_box_aspect, set_anchor, set_position, reset_position, set_subplotspec, set_facecolor, set_axisbelow,
   set_prop_cycle, sharex and sharey, artist.py's get_in_layout for an Axes placed by hand, and rcsetup.py's cycler
   (src/rc/cycler_text.cpp) for the cycles given to a call.
+- **An Axes as an artist** (src/engine/engine.cpp, src/engine/axes.cpp): artist.py's set_visible, set_zorder, set_in_layout,
+  set_gid, set_alpha and the setters that change nothing in an Axes' drawing; axis.py's axis_date and the date formatter that
+  _update_axisinfo gives to an axis with a FixedLocator.
 - **Tick calls** (src/engine/engine.cpp, src/engine/axes.cpp): axes/_base.py's ticklabel_format, minorticks_on /
   minorticks_off and label_outer, axis.py's set_ticklabels, get_majorticklocs and get_minorticklocs, pyplot.py's xticks and
   yticks, and ticker.py's ScalarFormatter setters.

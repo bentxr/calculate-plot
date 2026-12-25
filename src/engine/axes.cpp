@@ -529,6 +529,7 @@ bool Axis::setTicks(const std::vector<double>& ticks, const std::optional<std::v
         return !labels || setTickLabels(*labels, error, true);
     }
     owner.fixedLocs = ticks;
+    owner.dateFormatterAlone = false;
     return !labels || setTickLabels(*labels, error);
 }
 
@@ -585,7 +586,8 @@ void Axis::setDateUnits() {
     if (dateUnits) return;  // (the converter is there: nothing new)
     dateUnits = true;
     Axis& owner = tickerAxis();  // set_major_locator / set_major_formatter: the tickers this axis shares
-    if (owner.fixedLocs) return;  // (isDefault_majloc: a FixedLocator someone set stays)
+    // (isDefault_majloc: a FixedLocator someone set stays, and the formatter reads the unit of a date locator of its own)
+    owner.dateFormatterAlone = owner.fixedLocs.has_value();
     owner.dateTickers = true;
     owner.dateLocator = axes::dates::AutoDateLocator();
     owner.dateLocator.intervalMultiples = rc_.boolean("date.interval_multiples");
@@ -1066,7 +1068,7 @@ std::optional<std::string> Axis::formatDataShort(double value) const {
     }
     if (owner.dateTickers) {  // AutoDateFormatter.__call__(x): its format for the locator's scale
         std::string text, error;
-        const double unit = owner.fixedLocs ? 1.0 : owner.dateLocator.unit();
+        const double unit = owner.fixedLocs && !owner.dateFormatterAlone ? 1.0 : owner.dateLocator.unit();
         if (!owner.dateFormatter.format(value, unit, &text, &error)) return std::nullopt;
         return text;
     }
@@ -1293,7 +1295,7 @@ std::vector<Tick*> Axis::updateTicks() {
             for (double v : locs) {
                 std::string text, error;
                 // (set_ticks gave the formatter the FixedLocator, which has no unit: _get_unit raises, the unit is a day)
-                const double unit = owner.fixedLocs ? 1.0 : owner.dateLocator.unit();
+                const double unit = owner.fixedLocs && !owner.dateFormatterAlone ? 1.0 : owner.dateLocator.unit();
                 if (!owner.dateFormatter.format(v, unit, &text, &error)) support::noteRaised(error);
                 labels.push_back(text);
             }

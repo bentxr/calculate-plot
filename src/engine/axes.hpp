@@ -207,6 +207,7 @@ public:
     // Date units (the DateConverter's axisinfo): AutoDateLocator and AutoDateFormatter as the major tickers
     // until a scale is set; `dateUnits` stays (the converter) once datetimes have come
     bool dateUnits = false, dateTickers = false;
+    bool dateFormatterAlone = false;  // the date formatter came to an axis with a FixedLocator: its own locator is never asked for ticks
     axes::dates::AutoDateLocator dateLocator;
     axes::dates::AutoDateFormatter dateFormatter;
     void setDateUnits();  // update_units with datetimes: the first time, _update_axisinfo
