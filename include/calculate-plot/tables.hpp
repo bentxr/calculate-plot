@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace calculate_plot {
@@ -66,6 +67,21 @@ private:
     std::vector<std::uint64_t> valid_;  // a bit for each row, 0 where missing; empty while no row is missing
 };
 
+// Why an expression is refused, and the part of its text, in bytes, that is to blame (empty, at the end, when more was
+// expected there).
+struct ExpressionError {
+    std::string message;
+    std::size_t begin = 0, end = 0;
+};
+
+// Some of a table's rows, by a name that expressions can use as a condition: "bright & (flux < 100)".
+struct Subset {
+    std::string name;
+    std::string expression;  // the condition that a row meets, or "" when the rows were given one by one:
+    std::vector<bool> rows;
+    int depth = 0;  // how many subsets it is made of, one within another
+};
+
 class Table {
 public:
     std::string name;
@@ -82,7 +98,15 @@ public:
     // Sets a column's unit and description; false when there is no such column.
     bool describeColumn(std::string_view columnName, const std::string& unit, const std::string& description);
 
-    // The rows where `mask` is true, or nothing when it has not one value for each row.
+    // Adds a subset: the rows that meet a condition over the columns and the subsets already there, or those where `rows` is
+    // true. Its name is a plain Python one, not taken by a column. False, with the reason in *error, when it cannot be.
+    bool addSubset(const std::string& subsetName, const std::string& expression, ExpressionError* error);
+    bool addSubset(const std::string& subsetName, const std::vector<bool>& rows, ExpressionError* error);
+    std::vector<std::string> subsetNames() const;
+    // The subset of that exact name, or nullptr. It stays valid until one is added.
+    const Subset* subset(std::string_view subsetName) const;
+
+    // The rows where `mask` is true, without the subsets, or nothing when it has not one value for each row.
     std::optional<Table> slice(const std::vector<bool>& mask) const;
 
 private:
@@ -93,6 +117,8 @@ private:
         Column column;
     };
     std::vector<Named> columns_;
+    std::vector<Subset> subsets_;
+    bool subsetNameIsFree(const std::string& subsetName, ExpressionError* error) const;
 };
 
 // How a text file holds a table.
@@ -139,13 +165,6 @@ struct ImportNote {
 // is not missing can be read as one, else Text (as it stands in the file, spaces included). Rows without fields are skipped.
 Table readText(std::string_view bytes, const TextFormat& format, std::vector<ImportNote>* notes);
 
-// Why an expression is refused, and the part of its text, in bytes, that is to blame (empty, at the end, when more was
-// expected there).
-struct ExpressionError {
-    std::string message;
-    std::size_t begin = 0, end = 0;
-};
-
 // The column an expression over `table` makes, or nothing, with the reason in *error. It is written as Python writes it with
 // NumPy ("np.where(flux > 10, np.log10(flux), 0)", col("any name") for a column whose name is not a Python one, index for
 // the number of the row from 0) and its values and types are NumPy's. What differs, by design:
@@ -158,9 +177,18 @@ std::optional<Column> evaluateExpression(std::string_view text, const Table& tab
 // The type of that column, without computing its values (which may still fail: whole numbers to a negative power)
 std::optional<ColumnType> checkExpression(std::string_view text, const Table& table, ExpressionError* error);
 
-// What an expression over `table` may name, to complete what is being typed: the columns first, then the rest.
+// The rows that meet a condition over `table` (its columns and its subsets), or nothing, with the reason in *error. A row
+// where the condition is missing, because a column it uses is, does not meet it, and does not meet "not" of it either.
+std::optional<std::vector<bool>> subsetRows(const Table& table, std::string_view condition, ExpressionError* error);
+
+// The conditions for the points (x, y) in a box, its edges included, and in a polygon (of at least three finite points, closed
+// by itself; as matplotlib's Path.contains_points tells them). x and y are expressions.
+std::string boxExpression(const std::string& x, double x0, double x1, const std::string& y, double y0, double y1);
+std::string polygonExpression(const std::string& x, const std::string& y, const std::vector<std::pair<double, double>>& points);
+
+// What an expression over `table` may name, to complete what is being typed: the columns and the subsets, then the rest.
 struct ExpressionName {
-    enum class Kind { Column, Function, Constant } kind = Kind::Column;
+    enum class Kind { Column, Subset, Function, Constant } kind = Kind::Column;
     std::string text;       // as an expression writes it: flux, col("my flux"), np.sqrt, np.pi, index
     std::string arguments;  // of a function: "x", "condition, x, y"
 };

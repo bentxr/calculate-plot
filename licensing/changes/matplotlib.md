@@ -468,6 +468,8 @@ it comes from in its first lines. The changes, as a whole:
   text: _mouse_event_to_message, FigureCanvasBase.inaxes, format_coord and the formatters' format_data_short
   (ScalarFormatter with cbook._g_sig_digits, LogFormatter, LogitFormatter; AutoDateFormatter, NullFormatter,
   FixedFormatter and FuncFormatter through __call__ without a position) in src/engine/axes.cpp.
+- **Regions of a table's rows** (src/tables/polygon.hpp): src/_path.h's point_in_path_impl for one point and one closed
+  polygon of finite corners, without the path's codes, curves and transform, translated to one loop over its sides.
 - File names drop the leading underscore (e.g. src/_backend_agg.h is src/agg/backend_agg.h); includes follow.
 - RendererAgg's rasterizer takes Matplotlib's 32 768 blocks of cells on 64-bit targets and 4 096 on 32-bit ones
   (WebAssembly), which have no memory for more: a path that needs more is refused there with the same

@@ -2,16 +2,29 @@
 #include "support/pylambda.hpp"
 #include "tables/expression.hpp"
 #include "tables/numpy_arithmetic.hpp"
+#include "tables/polygon.hpp"
 #include "tables/values.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <utility>
 
 namespace calculate_plot {
 
+const char* tables::described(ColumnType type) {
+    switch (type) {
+    case ColumnType::Integer: return "a whole number";
+    case ColumnType::Real: return "a real number";
+    case ColumnType::Boolean: return "a condition";
+    case ColumnType::Text: return "a text";
+    default: return "a time";
+    }
+}
+
 namespace {
 
+using tables::described;
 using tables::Expression;
 using tables::ExpressionNode;
 using Kind = ExpressionNode::Kind;
@@ -31,16 +44,6 @@ struct Value {
 
 };
 
-
-const char* described(Type type) {
-    switch (type) {
-    case Type::Integer: return "a whole number";
-    case Type::Real: return "a real number";
-    case Type::Boolean: return "a condition";
-    case Type::Text: return "a text";
-    default: return "a time";
-    }
-}
 
 bool isNumeric(Type t) { return t == Type::Integer || t == Type::Real || t == Type::Boolean; }
 
@@ -78,11 +81,14 @@ const char* signOf(const ExpressionNode& n) {
 
 constexpr std::int64_t kExact = std::int64_t(1) << 53;  // a double holds every whole number up to here
 
+// The values of the subsets that an expression uses, each computed once
+using SubsetValues = std::map<std::string, Value, std::less<>>;
+
 class Evaluator {
 public:
     // Without `values` the table's columns are taken as if they had no rows: enough to know the type of the result
-    Evaluator(const Expression& e, const Table& table, bool values, ExpressionError* error)
-        : e_(e), table_(table), rows_(values ? table.rows() : 0), checking_(!values), error_(error) {}
+    Evaluator(const Expression& e, const Table& table, bool values, SubsetValues* subsets, ExpressionError* error)
+        : e_(e), table_(table), rows_(values ? table.rows() : 0), checking_(!values), subsets_(subsets), error_(error) {}
 
     std::optional<Value> run() {
         // each value is let go after its last use
@@ -103,6 +109,7 @@ private:
     const Table& table_;
     std::size_t rows_;
     bool checking_;
+    SubsetValues* subsets_;
     ExpressionError* error_;
     std::vector<Value> results_;
 
@@ -138,6 +145,8 @@ private:
         case Kind::GreaterEqual:
         case Kind::Equal:
         case Kind::NotEqual: return comparison(n, std::move(a[0]), std::move(a[1]), out);
+        case Kind::Subset: return subset(n, out);
+        case Kind::Region: return region(n, std::move(a[0]), std::move(a[1]), out);
         case Kind::Function: return function(n, std::move(a), out);
         default: return arithmetic(n, std::move(a[0]), std::move(a[1]), out);
         }
@@ -338,6 +347,39 @@ private:
             if (byOne) return apply(tables::powerOfArray);
             return apply([](double p, double q) { return std::pow(p, q); });
         }
+    }
+
+    // The value of a subset: a condition for each row
+    bool subset(const ExpressionNode& n, Value* out) {
+        const auto known = subsets_->find(n.text);
+        if (known != subsets_->end()) return *out = known->second, true;
+        const Subset& s = *table_.subset(n.text);
+        Value v;
+        v.type = Type::Boolean;
+        if (s.expression.empty()) {
+            v.booleans.assign(s.rows.begin(), s.rows.begin() + std::ptrdiff_t(rows_));
+        } else {
+            ExpressionError inside;
+            const auto e = tables::parseExpression(s.expression, table_, &inside);
+            auto computed = e ? Evaluator(*e, table_, !checking_, subsets_, &inside).run() : std::nullopt;
+            if (!computed) return fail(n, "in the subset '" + s.name + "': " + inside.message);
+            v = std::move(*computed);
+            if (v.single) v.booleans.assign(rows_, v.booleans[0]);
+            v.single = v.python = false;
+        }
+        *out = v;
+        subsets_->emplace(n.text, std::move(v));
+        return true;
+    }
+
+    bool region(const ExpressionNode& n, Value x, Value y, Value* out) {
+        for (const Value* v : {&x, &y})
+            if (!isNumeric(v->type)) return fail(n, std::string("a region is of numbers, not ") + described(v->type));
+        *out = resultOf(Type::Boolean, x, y);
+        out->python = false;
+        each(converted<double>(std::move(x)), x.single, converted<double>(std::move(y)), y.single, &out->booleans,
+             [&n](double px, double py) { return tables::isInside(n.points, px, py); });
+        return true;
     }
 
     // --- NumPy's functions
@@ -568,7 +610,8 @@ private:
 std::optional<Value> evaluated(std::string_view text, const Table& table, bool values, ExpressionError* error) {
     const support::CLocale numbersWithPoints;
     const auto e = tables::parseExpression(text, table, error);
-    return e ? Evaluator(*e, table, values, error).run() : std::nullopt;
+    SubsetValues subsets;
+    return e ? Evaluator(*e, table, values, &subsets, error).run() : std::nullopt;
 }
 
 }  // namespace
@@ -587,6 +630,18 @@ std::optional<Column> evaluateExpression(std::string_view text, const Table& tab
         else out.appendTime(v->integers[i]);
     }
     return out;
+}
+
+std::optional<std::vector<bool>> subsetRows(const Table& table, std::string_view condition, ExpressionError* error) {
+    const auto v = evaluated(condition, table, true, error);
+    if (!v) return std::nullopt;
+    if (v->type != Type::Boolean) return *error = {std::string("a subset needs a condition, not ") + described(v->type), 0, condition.size()}, std::nullopt;
+    std::vector<bool> rows(table.rows());
+    for (std::size_t row = 0; row < rows.size(); ++row) {
+        const std::size_t i = v->single ? 0 : row;
+        rows[row] = v->booleans[i] && (v->missing.empty() || !v->missing[i]);
+    }
+    return rows;
 }
 
 std::optional<ColumnType> checkExpression(std::string_view text, const Table& table, ExpressionError* error) {

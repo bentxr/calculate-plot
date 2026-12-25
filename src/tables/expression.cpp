@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <initializer_list>
 #include <iterator>
 #include <limits>
 
@@ -48,7 +49,13 @@ const Constant* constantNamed(std::string_view name) {
     return c == std::end(kConstants) ? nullptr : c;
 }
 
-// Words that an expression cannot take for a column's name: Python's, and those that mean something else here
+bool isDigit(char c) { return c >= '0' && c <= '9'; }
+bool isWordCharacter(char c) {
+    return isDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || static_cast<unsigned char>(c) >= 0x80;
+}
+
+}  // namespace
+
 bool isReserved(std::string_view word) {
     static const char* const kWords[] = {
         "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally",
@@ -57,16 +64,12 @@ bool isReserved(std::string_view word) {
     return std::find(std::begin(kWords), std::end(kWords), word) != std::end(kWords);
 }
 
-bool isDigit(char c) { return c >= '0' && c <= '9'; }
-bool isWordCharacter(char c) {
-    return isDigit(c) || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || static_cast<unsigned char>(c) >= 0x80;
-}
-
-// Whether a column of that name can be written as it is, without col()
 bool isPlainName(std::string_view name) {
     return !name.empty() && !isDigit(name[0]) && !isReserved(name) &&
            std::all_of(name.begin(), name.end(), [](char c) { return isWordCharacter(c) && static_cast<unsigned char>(c) < 0x80; });
 }
+
+namespace {
 
 // col("name")
 std::string quotedColumn(std::string_view name) {
@@ -368,6 +371,13 @@ private:
     Part word(const Token& t) {
         if (t.source == "np") return numpy(t);
         if (t.source == "col") return quotedName(t);
+        if (t.source == "Path" && s_.find_first_not_of(" \t", at_) != s_.npos && s_[s_.find_first_not_of(" \t", at_)] == '(') return region(t);
+        if (!isReserved(t.source) && !table_.column(t.source) && table_.subset(t.source)) {
+            next();
+            const Part out = add(Kind::Subset, {}, t.begin, t.end);
+            nodes_.back().text = t.source;
+            return out;
+        }
         const bool isColumn = !isReserved(t.source);
         if (!isColumn && t.source != "index" && t.source != "True" && t.source != "False") return unexpected();
         if (isColumn && !table_.column(t.source)) {
@@ -409,6 +419,49 @@ private:
         if (!close(open)) return {};
         const Part out = add(Kind::Column, {}, t.begin, end);
         nodes_.back().text = name.text;
+        return out;
+    }
+
+    // The next tokens, which must be these
+    bool take(std::initializer_list<std::string_view> tokens) {
+        for (const std::string_view expected : tokens) {
+            if ((token_.kind != Token::Kind::Sign && token_.kind != Token::Kind::Word) || token_.source != expected) return unexpected(), false;
+            next();
+        }
+        return !failed_;
+    }
+
+    // One coordinate of a region's point: a number, perhaps with a sign
+    bool coordinate(std::vector<double>* points) {
+        const bool negative = isSign("-");
+        if (negative || isSign("+")) next();
+        if (token_.kind != Token::Kind::Integer && token_.kind != Token::Kind::Real) return unexpected(), false;
+        const double v = token_.kind == Token::Kind::Integer ? double(token_.integer) : token_.real;
+        if (std::isinf(v)) return fail("a region's points must be finite", token_.begin, token_.end), false;
+        points->push_back(negative ? -v : v);
+        next();
+        return !failed_;
+    }
+
+    // Path([(0, 0), (1, 0), (1, 1)]).contains_points(np.column_stack((x, y)))
+    Part region(const Token& t) {
+        std::vector<double> points;
+        if (!take({"Path", "(", "["})) return {};
+        while (points.empty() || !isSign("]")) {
+            if (!take({"("}) || !coordinate(&points) || !take({","}) || !coordinate(&points) || !take({")"})) return {};
+            if (!isSign(",")) break;
+            next();
+        }
+        if (!take({"]", ")", ".", "contains_points", "(", "np", ".", "column_stack", "(", "("})) return {};
+        const Part x = expression(kOr);
+        if (x.node < 0 || !take({","})) return {};
+        const Part y = expression(kOr);
+        if (y.node < 0 || !take({")", ")"})) return {};
+        const std::size_t end = token_.end;
+        if (!take({")"})) return {};
+        if (points.size() < 6) return fail("a region needs at least three points", t.begin, end);
+        const Part out = add(Kind::Region, {x.node, y.node}, t.begin, end);
+        nodes_.back().points = std::move(points);
         return out;
     }
 
@@ -462,6 +515,7 @@ std::vector<ExpressionName> expressionNames(const Table& table) {
     using NameKind = ExpressionName::Kind;
     std::vector<ExpressionName> names;
     for (const std::string& c : table.columnNames()) names.push_back({NameKind::Column, tables::isPlainName(c) ? c : tables::quotedColumn(c), ""});
+    for (const std::string& s : table.subsetNames()) names.push_back({NameKind::Subset, s, ""});
     names.push_back({NameKind::Constant, "index", ""});
     for (const auto& c : tables::kConstants) names.push_back({NameKind::Constant, std::string("np.") + c.name, ""});
     for (const auto& f : tables::kFunctions) names.push_back({NameKind::Function, std::string("np.") + f.name, f.arguments});

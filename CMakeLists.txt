@@ -99,6 +99,7 @@ add_library(calculate-plot STATIC
     src/tables/csv.cpp
     src/tables/evaluate.cpp
     src/tables/expression.cpp
+    src/tables/subsets.cpp
     src/tables/table.cpp
     src/tables/text_file.cpp
     src/tables/values.cpp

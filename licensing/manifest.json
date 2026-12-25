@@ -643,7 +643,8 @@
     "src/text/text_render.cpp",
     "src/text/text_render.h",
     "src/transforms/transforms.cpp",
-    "src/transforms/transforms.hpp"
+    "src/transforms/transforms.hpp",
+    "src/tables/polygon.hpp"
    ],
    "header": [
     "Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved",

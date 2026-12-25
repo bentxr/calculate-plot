@@ -98,6 +98,7 @@ std::vector<std::string> Table::columnNames() const {
 bool Table::addColumn(const std::string& columnName, Column added, std::string* error) {
     if (columnName.empty()) return *error = "a column needs a name", false;
     if (column(columnName)) return *error = "the table already has a column '" + columnName + "'", false;
+    if (subset(columnName)) return *error = "the table already has a subset '" + columnName + "'", false;
     if (!columns_.empty() && added.size() != rows())
         return *error = "column '" + columnName + "' has " + std::to_string(added.size()) + " rows, the table has " + std::to_string(rows()), false;
     columns_.push_back({columnName, std::move(added)});
