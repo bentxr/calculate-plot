@@ -101,6 +101,17 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
             }
             return validValue(*data, known, error);
         }
+        if (v.members()[0].first == "$column" || v.members()[0].first == "$expr") {
+            // a table's column, or an expression over its columns (resolveTables)
+            const std::string kind = v.members()[0].first, what = kind == "$column" ? "column" : "expression";
+            const Json& r = v.members()[0].second;
+            bool valid = v.members().size() == 1 && r.isObject() && r.find("table") && r.find(what);
+            for (const auto& [key, value] : r.members()) valid = valid && value.isString() && (key == "table" || key == what || key == "subset");
+            if (!valid && error)
+                *error = "{\"" + kind + "\": ...} must be {\"table\": name, \"" + what + "\": " + (what == "column" ? "name" : "text") +
+                         "}, perhaps with \"subset\": a condition";
+            return valid;
+        }
         if (v.members()[0].first == "$new") {
             const Json& cls = v.members()[0].second;
             if (v.members().size() == 1 && cls.isString() && isIdentifier(cls.asString())) return true;

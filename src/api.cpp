@@ -21,9 +21,10 @@ namespace calculate_plot {
 
 namespace {
 
-std::optional<model::Figure> parsed(std::string_view figureFile, std::string* error) {
+std::optional<model::Figure> parsed(std::string_view figureFile, const std::vector<Table>* tables, std::string* error) {
     std::string why;
     auto figure = model::parseFigure(figureFile, &why);
+    if (figure && !model::resolveTables(&*figure, tables, &why)) figure.reset();
     if (!figure && error) *error = why;
     return figure;
 }
@@ -203,10 +204,10 @@ std::string schema(const std::string& fontDirectory) {
 
 void useFontBytes(std::function<std::string_view(std::string_view fileName)> bytes) { text::setFontBytes(std::move(bytes)); }
 
-std::string drawPng(std::string_view figureFile, const std::string& fontDirectory, std::string* error) {
+std::string drawPng(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, &why);
+    const auto figure = parsed(figureFile, tables, &why);
     if (!figure) return *error = why, std::string();
     engine::DrawOptions options;
     options.fontDirectory = fontDirectory;
@@ -218,10 +219,10 @@ std::string drawPng(std::string_view figureFile, const std::string& fontDirector
     return png::encodePng(*image, {{"Software", "calculate-plot " + std::string(versionString())}});
 }
 
-std::string drawSvg(std::string_view figureFile, const std::string& fontDirectory, std::string* error) {
+std::string drawSvg(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, &why);
+    const auto figure = parsed(figureFile, tables, &why);
     if (!figure) return *error = why, std::string();
     engine::DrawOptions options;
     options.fontDirectory = fontDirectory;
@@ -233,10 +234,10 @@ std::string drawSvg(std::string_view figureFile, const std::string& fontDirector
     return std::move(result.svg);
 }
 
-std::string drawPdf(std::string_view figureFile, const std::string& fontDirectory, std::string* error) {
+std::string drawPdf(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, &why);
+    const auto figure = parsed(figureFile, tables, &why);
     if (!figure) return *error = why, std::string();
     engine::DrawOptions options;
     options.fontDirectory = fontDirectory;
@@ -248,19 +249,19 @@ std::string drawPdf(std::string_view figureFile, const std::string& fontDirector
     return std::move(result.pdf);
 }
 
-std::string exportPython(std::string_view figureFile, std::string* error) {
+std::string exportPython(std::string_view figureFile, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, &why);
+    const auto figure = parsed(figureFile, tables, &why);
     if (!figure) return *error = why, std::string();
     error->clear();
     return model::exportPython(*figure, versionString());
 }
 
-Image drawScreen(std::string_view figureFile, double devicePixelRatio, const std::string& fontDirectory, std::string* error) {
+Image drawScreen(std::string_view figureFile, double devicePixelRatio, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, &why);
+    const auto figure = parsed(figureFile, tables, &why);
     if (!figure) return *error = why, Image{};
     if (!(devicePixelRatio > 0) || devicePixelRatio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", Image{};
     engine::DrawOptions options;
@@ -272,10 +273,10 @@ Image drawScreen(std::string_view figureFile, double devicePixelRatio, const std
 }
 
 std::string navigate(std::string_view figureFile, const Canvas& canvas, const Gesture& gesture, const std::string& fontDirectory,
-                     std::string* error) {
+                     std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, &why);
+    const auto figure = parsed(figureFile, tables, &why);
     if (!figure) return *error = why, std::string();
     const double ratio = canvas.devicePixelRatio;
     if (!(ratio > 0) || ratio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", std::string();
@@ -316,10 +317,10 @@ std::string navigate(std::string_view figureFile, const Canvas& canvas, const Ge
 }
 
 std::vector<std::string> pointerTexts(std::string_view figureFile, const Canvas& canvas, const std::vector<std::pair<double, double>>& points,
-                                      const std::string& fontDirectory, std::string* error) {
+                                      const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, &why);
+    const auto figure = parsed(figureFile, tables, &why);
     if (!figure) return *error = why, std::vector<std::string>();
     const double ratio = canvas.devicePixelRatio;
     if (!(ratio > 0) || ratio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", std::vector<std::string>();
@@ -335,10 +336,10 @@ std::vector<std::string> pointerTexts(std::string_view figureFile, const Canvas&
     return std::move(result.texts);
 }
 
-Image drawCanvas(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error) {
+Image drawCanvas(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, &why);
+    const auto figure = parsed(figureFile, tables, &why);
     if (!figure) return *error = why, Image{};
     const double ratio = canvas.devicePixelRatio;
     if (!(ratio > 0) || ratio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", Image{};

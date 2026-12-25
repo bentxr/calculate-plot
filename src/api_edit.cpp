@@ -226,11 +226,11 @@ std::string setStyle(std::string_view figureFile, const std::string& style, std:
     return close(styled, d->calls, error);
 }
 
-std::vector<std::string> axesNames(std::string_view figureFile, const std::string& fontDirectory, std::string* error) {
+std::vector<std::string> axesNames(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = model::parseFigure(figureFile, &why);
-    if (!figure) return *error = why, std::vector<std::string>();
+    auto figure = model::parseFigure(figureFile, &why);
+    if (!figure || !model::resolveTables(&*figure, tables, &why)) return *error = why, std::vector<std::string>();
     engine::DrawOptions options;
     options.fontDirectory = fontDirectory;
     auto names = engine::axesNames(*figure, options, error);
@@ -238,11 +238,11 @@ std::vector<std::string> axesNames(std::string_view figureFile, const std::strin
     return names;
 }
 
-std::string checkFigure(std::string_view figureFile, const std::string& fontDirectory) {
+std::string checkFigure(std::string_view figureFile, const std::string& fontDirectory, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = model::parseFigure(figureFile, &why);
-    if (!figure) return why;
+    auto figure = model::parseFigure(figureFile, &why);
+    if (!figure || !model::resolveTables(&*figure, tables, &why)) return why;
     engine::DrawOptions options;
     options.fontDirectory = fontDirectory;
     return engine::runCalls(*figure, options);

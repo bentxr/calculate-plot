@@ -1,5 +1,6 @@
 #pragma once
 
+#include "calculate-plot/tables.hpp"
 #include "support/json.hpp"
 
 #include <optional>
@@ -34,6 +35,11 @@ struct Figure {
 };
 
 std::optional<Figure> parseFigure(std::string_view json, std::string* error);
+
+// The columns and expressions of tables that the figure's calls refer to, replaced by their values: {"$column": {"table":
+// name, "column": name}} and {"$expr": {"table": name, "expression": text}}, each perhaps with "subset": a condition (the
+// name of one, or an expression). False and why when one is not there or cannot be computed.
+bool resolveTables(Figure* figure, const std::vector<Table>* tables, std::string* error);
 
 // A plain Python script that draws the same figure with matplotlib.
 std::string exportPython(const Figure& figure, std::string_view version);

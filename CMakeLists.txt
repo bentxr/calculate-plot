@@ -112,6 +112,7 @@ add_library(calculate-plot STATIC
     src/engine/trace_renderer.cpp
     src/agg/backend_agg.cpp
     src/model/figure_model.cpp
+    src/model/tables_in_figures.cpp
     src/png/png.cpp
     src/png/pillow_png.cpp
     src/rc/cycler.cpp

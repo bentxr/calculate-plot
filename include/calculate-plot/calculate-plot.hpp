@@ -1,5 +1,7 @@
 #pragma once
 
+#include "calculate-plot/tables.hpp"
+
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -28,6 +30,10 @@ std::vector<LicenceText> licenceTexts();
 // The fonts are matplotlib's (fonts/ttf of the source tree): they are read from `fontDirectory`, or
 // from the bytes useFontBytes gives for a file name.
 //
+// An argument may be a column of a table or an expression over its columns (tables.hpp), of all its rows or of those
+// that meet a condition: {"$column": {"table": "stars", "column": "flux", "subset": "bright"}} and
+// {"$expr": {"table": "stars", "expression": "np.log10(flux)"}}. The tables are found by their names in `tables`.
+//
 // Every function may be called from several threads at once, and gives the same answer whatever locale the
 // application set (numbers are read and written with a decimal point, as Python does).
 
@@ -37,16 +43,16 @@ std::vector<LicenceText> licenceTexts();
 void useFontBytes(std::function<std::string_view(std::string_view fileName)> bytes);
 
 // Figure.savefig as a PNG (rcParams savefig.*): the file's bytes.
-std::string drawPng(std::string_view figureFile, const std::string& fontDirectory, std::string* error);
+std::string drawPng(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 
 // Figure.savefig as an SVG: the document.
-std::string drawSvg(std::string_view figureFile, const std::string& fontDirectory, std::string* error);
+std::string drawSvg(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 
 // Figure.savefig as a PDF: the file's bytes.
-std::string drawPdf(std::string_view figureFile, const std::string& fontDirectory, std::string* error);
+std::string drawPdf(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 
 // The figure as a plain Python script that draws it with matplotlib.
-std::string exportPython(std::string_view figureFile, std::string* error);
+std::string exportPython(std::string_view figureFile, std::string* error, const std::vector<Table>* tables = nullptr);
 
 // The calls a figure file can make, as matplotlib defines them (data/schema.json, derived from
 // matplotlib 3.11.2): for each call ("on": plt, figure, axes or axis), its parameters (name,
@@ -67,7 +73,7 @@ struct Image {
 // The figure on a screen with `devicePixelRatio` device pixels per logical pixel, as matplotlib's Qt
 // canvas draws it: at the figure's dpi times the ratio, without the savefig settings.
 Image drawScreen(std::string_view figureFile, double devicePixelRatio, const std::string& fontDirectory,
-                 std::string* error);
+                 std::string* error, const std::vector<Table>* tables = nullptr);
 
 // A widget the figure is shown in: its size in logical pixels and the screen's device pixels per logical pixel.
 struct Canvas {
@@ -80,7 +86,7 @@ struct Canvas {
 // resized to the widget (Figure.set_size_inches(width * ratio / dpi, height * ratio / dpi)), then drawn without the
 // savefig settings. A layout engine places the Axes again at that size; what tight_layout() or subplots_adjust()
 // placed stays where it is in figure fractions. Sizes and ratios must be positive and finite.
-Image drawCanvas(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error);
+Image drawCanvas(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 
 // A gesture of matplotlib's navigation toolbar (NavigationToolbar2) on a canvas, from the press to the release, in
 // logical pixels from the widget's top-left. Pan: the left button moves the view, the right one zooms it about the
@@ -98,13 +104,13 @@ struct Gesture {
 // of its calls (by the names the file gives the Axes). The same file when the toolbar would do nothing (a press
 // outside every Axes, a zoom of less than 5 pixels, the middle button).
 std::string navigate(std::string_view figureFile, const Canvas& canvas, const Gesture& gesture, const std::string& fontDirectory,
-                     std::string* error);
+                     std::string* error, const std::vector<Table>* tables = nullptr);
 
 // What matplotlib's toolbar shows for the pointer at each point (logical pixels from the canvas' top-left): the
 // coordinates under it as the Axes' format_coord writes them ("(x, y) = (1.25, 3.0)", the twins of an Axes
 // joined by " | "), "" outside every Axes. Each call draws the figure once, so ask for several points at a time.
 std::vector<std::string> pointerTexts(std::string_view figureFile, const Canvas& canvas, const std::vector<std::pair<double, double>>& points,
-                                      const std::string& fontDirectory, std::string* error);
+                                      const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 
 // Editing a figure file. Values are JSON text as figure files write them; whatever is not edited keeps its exact
 // text. Each edit returns the new file, or "" and why when the result would not be a figure file (a call that is
@@ -129,12 +135,12 @@ std::string setArgument(std::string_view figureFile, std::size_t call, std::size
 std::string appendCall(std::string_view figureFile, const std::string& call, std::string* error);
 std::string removeCall(std::string_view figureFile, std::size_t call, std::string* error);
 // The figure's Axes (Figure.axes, in order) by the names the file gives them ("" for an Axes it does not name).
-std::vector<std::string> axesNames(std::string_view figureFile, const std::string& fontDirectory, std::string* error);
+std::vector<std::string> axesNames(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 // matplotlib's bundled style sheets by name (without "default", the defaults themselves).
 std::vector<std::string> styleNames();
 // The figure file's style (plt.style.use's argument: a name or a list of names as JSON text), or none when empty.
 std::string setStyle(std::string_view figureFile, const std::string& style, std::string* error);
 // The figure's calls run without drawing: what they refuse, or "" (what only a drawing finds is not seen).
-std::string checkFigure(std::string_view figureFile, const std::string& fontDirectory);
+std::string checkFigure(std::string_view figureFile, const std::string& fontDirectory, const std::vector<Table>* tables = nullptr);
 
 }  // namespace calculate_plot
