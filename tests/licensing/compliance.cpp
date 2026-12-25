@@ -7,7 +7,6 @@
 #include <fstream>
 #include <map>
 #include <optional>
-#include <regex>
 #include <set>
 #include <sstream>
 
@@ -398,6 +397,22 @@ Problems checkIgnoredPaths(const Tree& tree) {
     return problems;
 }
 
+// Whether a text has a copyright or licence mark, in any case: "copyright", "SPDX-License-Identifier", or "(c)", perhaps
+// some space, and a year. (Plain searches: a regular expression takes 20 s over the tree.)
+static bool hasCopyrightMark(std::string text) {
+    for (char& c : text)
+        if (c >= 'A' && c <= 'Z') c = char(c - 'A' + 'a');
+    if (text.find("copyright") != std::string::npos || text.find("spdx-license-identifier") != std::string::npos) return true;
+    for (std::size_t at = text.find("(c)"); at != std::string::npos; at = text.find("(c)", at + 1)) {
+        const std::size_t year = text.find_first_not_of(" \t\n\v\f\r", at + 3);
+        if (year == std::string::npos) continue;
+        std::size_t digits = 0;
+        while (digits < 4 && year + digits < text.size() && text[year + digits] >= '0' && text[year + digits] <= '9') ++digits;
+        if (digits == 4) return true;
+    }
+    return false;
+}
+
 Problems checkOwnFiles(const Tree& tree) {
     LOAD_OR_RETURN(tree);
     Problems problems;
@@ -406,7 +421,6 @@ Problems checkOwnFiles(const Tree& tree) {
     for (const Json& component : components(manifest))
         if (const Json* list = component.find("licenceFiles"))
             for (const Json& file : list->items()) licenceFiles.insert(text(file, "path"));
-    static const std::regex marks(R"(copyright|\(c\)\s*[0-9]{4}|spdx-license-identifier)", std::regex::icase);
     for (const auto& path : files(tree, manifest, false)) {
         if (path == kManifest || licenceFiles.count(path) || matchesAny(allowed, path)) continue;
         bool claimed = false;
@@ -414,19 +428,34 @@ Problems checkOwnFiles(const Tree& tree) {
         if (claimed) continue;
         const std::string contents = readFile(tree.root / path).value_or("");
         if (contents.find('\0') != std::string::npos) continue;  // binary: images, fonts
-        if (std::regex_search(contents, marks))
+        if (hasCopyrightMark(contents))
             problems.push_back(path + " is listed as ours but carries a copyright or licence mark: "
                                "declare where it comes from, or list it under mayMentionCopyright");
     }
     return problems;
 }
 
+const std::vector<Check>& checks() {
+    static const std::vector<Check> all{
+        {"Manifest", checkManifest},
+        {"LicenceTexts", checkLicenceTexts},
+        {"EveryFileAccounted", checkEveryFileAccounted},
+        {"ProvenanceHeaders", checkProvenanceHeaders},
+        {"Notice", checkNotice},
+        {"ChangeSummaries", checkChangeSummaries},
+        {"ForbiddenFiles", checkForbiddenFiles},
+        {"FetchedDependencies", checkFetchedDependencies},
+        {"VendoredFiles", checkVendoredFiles},
+        {"IgnoredPaths", checkIgnoredPaths},
+        {"OwnFiles", checkOwnFiles},
+    };
+    return all;
+}
+
 Problems checkAll(const Tree& tree) {
     Problems all;
-    for (auto check : {checkManifest, checkLicenceTexts, checkEveryFileAccounted, checkProvenanceHeaders, checkNotice,
-                       checkChangeSummaries, checkForbiddenFiles, checkFetchedDependencies, checkVendoredFiles,
-                       checkIgnoredPaths, checkOwnFiles})
-        for (auto& problem : check(tree)) all.push_back(std::move(problem));
+    for (const Check& check : checks())
+        for (auto& problem : check.run(tree)) all.push_back(std::move(problem));
     return all;
 }
 

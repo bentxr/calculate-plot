@@ -239,22 +239,50 @@ TEST(FigureComparison, NamesTheFirstDifferingField) {
 
 }  // namespace
 
-// No rcParam is taken and then ignored: each is read by the engine when it draws the figures of
+// No rcParam is taken and then ignored: each is read by the engine when it draws figures of
 // tests/figures, or is listed as changing nothing in what calculate-plot draws (Params::inertKeys),
 // or as not supported yet (Params::unsupportedKeys, which take their default value only).
-TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
+namespace {
+
+// The rcParams read while drawing these cases in every format
+std::set<std::string> keysRead(const std::vector<std::string>& names) {
     using calculate_plot::rc::Params;
     std::set<std::string> read;
     Params::logReads(&read);
-    for (const std::string& name : cases()) {
+    for (const std::string& name : names) {
         std::string error;
         const auto figure = calculate_plot::model::parseFigure(readFile(figures() / name / "fig.json"), &error);
-        ASSERT_TRUE(figure.has_value()) << name << ": " << error;
+        EXPECT_TRUE(figure.has_value()) << name << ": " << error;
+        if (!figure) continue;
         calculate_plot::engine::drawAgg(*figure, drawOptions());
         calculate_plot::engine::drawSvg(*figure, drawOptions());
         calculate_plot::engine::drawPdf(*figure, drawOptions());
     }
     Params::logReads(nullptr);
+    return read;
+}
+
+// No figure of the corpus reads a key listed as inert: every case is in one of the parts.
+class RcParamsInertKeys : public testing::TestWithParam<std::size_t> {};
+constexpr std::size_t kInertParts = 12;
+
+TEST_P(RcParamsInertKeys, AreNeverRead) {
+    std::vector<std::string> part;
+    const auto all = cases();
+    for (std::size_t i = GetParam(); i < all.size(); i += kInertParts) part.push_back(all[i]);
+    const auto read = keysRead(part);
+    for (const std::string& key : calculate_plot::rc::Params::inertKeys()) EXPECT_EQ(read.count(key), 0u) << key << " is read: it is not inert";
+}
+
+INSTANTIATE_TEST_SUITE_P(Engine, RcParamsInertKeys, testing::Range(std::size_t(0), kInertParts));
+
+}  // namespace
+
+TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
+    using calculate_plot::rc::Params;
+    // These cases read every key that some case of the corpus reads. When a new key is honoured, add its case.
+    const auto read = keysRead({"boxplot_rc", "colorbar_constrained", "contour_classic", "dates_minor_ticks", "hatch_list_with_none", "markers_mathtext",
+                                "rc_cycle_properties", "rc_grid_axis_x", "subfigures_constrained", "text_family_generic", "text_math_fontfamily"});
     const auto& inert = Params::inertKeys();
     const auto& unsupported = Params::unsupportedKeys();
     EXPECT_TRUE(std::is_sorted(inert.begin(), inert.end()));

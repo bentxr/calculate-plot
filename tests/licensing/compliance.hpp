@@ -30,6 +30,12 @@ Problems checkVendoredFiles(const Tree& tree);         // vendored copies are pr
 Problems checkIgnoredPaths(const Tree& tree);          // the walk skips exactly what git ignores
 Problems checkOwnFiles(const Tree& tree);              // our own files carry no one else's copyright
 
+// Every check above, by name; checkAll runs them all.
+struct Check {
+    const char* name;
+    Problems (*run)(const Tree& tree);
+};
+const std::vector<Check>& checks();
 Problems checkAll(const Tree& tree);
 
 }  // namespace calculate_plot::licensing

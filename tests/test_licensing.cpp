@@ -318,13 +318,28 @@ TEST(LicensingChecks, ACopyrightLineInOurOwnFileIsAProblem) {
     EXPECT_TRUE(mentions(lic::checkOwnFiles(t.tree()), "src/sneaky.cpp"));
 }
 
+// "(c)" is a mark only with a year after it: code and prose have it for other reasons
+TEST(LicensingChecks, ACInParenthesesIsAMarkOnlyBeforeAYear) {
+    FakeTree t;
+    for (const char* text : {"int f(c);", "part (c) of step 12", "f(c) 199", "(c)", "(c)\t", "x = (c) + 1999"}) {
+        t.write("src/sneaky.cpp", text);
+        EXPECT_FALSE(mentions(lic::checkOwnFiles(t.tree()), "src/sneaky.cpp")) << text;
+    }
+    for (const char* text : {"(C)1999", "f(c); (c) \n 2001 X", "(c) 199 (c) 1999", "COPYRIGHT", "spdx-License-identifier"}) {
+        t.write("src/sneaky.cpp", text);
+        EXPECT_TRUE(mentions(lic::checkOwnFiles(t.tree()), "src/sneaky.cpp")) << text;
+    }
+}
+
 TEST(LicensingChecks, ListedFilesMayMentionCopyrights) {
     FakeTree t;  // NOTICE quotes other people's copyrights on purpose
     EXPECT_TRUE(lic::checkOwnFiles(t.tree()).empty()) << joined(lic::checkOwnFiles(t.tree()));
 }
 
-// The real thing: this repository honours every licence it declares.
-TEST(Licensing, ThisRepositoryIsCompliant) {
+// The real thing: this repository honours every licence it declares (each check of checkAll a test).
+class LicensingOfThisRepository : public testing::TestWithParam<lic::Check> {};
+
+TEST_P(LicensingOfThisRepository, IsCompliant) {
     Tree tree{CALCULATE_PLOT_SOURCE_DIR};
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator(fs::path(CALCULATE_PLOT_BINARY_DIR) / "_deps", ec)) {
@@ -332,6 +347,9 @@ TEST(Licensing, ThisRepositoryIsCompliant) {
         if (name.size() > 4 && name.compare(name.size() - 4, 4, "-src") == 0) tree.fetchedSources.push_back(entry.path());
     }
     EXPECT_FALSE(tree.fetchedSources.empty());
-    const Problems problems = lic::checkAll(tree);
+    const Problems problems = GetParam().run(tree);
     EXPECT_TRUE(problems.empty()) << joined(problems);
 }
+
+INSTANTIATE_TEST_SUITE_P(Licensing, LicensingOfThisRepository, testing::ValuesIn(lic::checks()),
+                         [](const testing::TestParamInfo<lic::Check>& param) { return std::string(param.param.name); });

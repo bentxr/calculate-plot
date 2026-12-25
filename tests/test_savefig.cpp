@@ -1,5 +1,6 @@
 // Saving changes the figure only for the save (its dpi, its colours, its box when the bounding box
 // is tight): afterwards the figure is as it was, as after matplotlib's Figure.savefig.
+#include "support/raised.hpp"
 #include "engine/axes.hpp"
 #include "engine/figure.hpp"
 #include "rc/rc_params.hpp"
@@ -61,6 +62,7 @@ calculate_plot::rc::Params saveRc() {
 const std::string kFonts = std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf";
 
 TEST(Savefig, TheFigureIsAsItWasAfterAPng) {
+    calculate_plot::support::raised().clear();  // (whoever runs a drawing clears it first: another test may have left a message)
     const auto rc = saveRc();
     Figure figure(rc, {});
     figure.subplots(1, 1);
@@ -75,6 +77,7 @@ TEST(Savefig, TheFigureIsAsItWasAfterAPng) {
 }
 
 TEST(Savefig, TheFigureIsAsItWasAfterAnSvg) {
+    calculate_plot::support::raised().clear();  // (whoever runs a drawing clears it first: another test may have left a message)
     const auto rc = saveRc();
     Figure figure(rc, {});
     figure.subplots(1, 1);

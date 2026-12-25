@@ -418,7 +418,7 @@ it comes from in its first lines. The changes, as a whole:
 - **Delaunay triangulation** (src/tri/delaunay.cpp): src/_qhull_wrapper.cpp's delaunay and delaunay_impl with its
   helpers, without pybind11: the arrays are vectors, the exceptions return values; Qhull's messages go to /dev/null as
   when Python is not verbose. tri/_triangulation.py's Triangulation and src/tri/_tri.cpp's Triangulation
-  (calculate_edges, calculate_neighbors, calculate_boundaries, calculate_plane_coefficients, correct_triangles) are one
+  (calculate_edges, calculate_neighbors, calculate_boundaries, correct_triangles) are one
   class (src/tri/triangulation.cpp) without pybind11; tri/_triplot.py's triplot and tri/_tripcolor.py's tripcolor
   are in src/engine/engine.cpp, collections.py's TriMesh in src/engine/collections.cpp. src/tri/_tri.cpp's
   TriContourGenerator is src/tri/tri_contour.cpp (vectors for the NumPy arrays); tri/_tricontour.py's TriContourSet

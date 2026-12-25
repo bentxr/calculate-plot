@@ -51,9 +51,6 @@ public:
     // .edges: each edge of the unmasked triangles once, (start, end) with start > end, sorted
     const std::vector<std::array<int, 2>>& edges();
     const Triangles& neighbors();  // .neighbors (-1: none)
-    // calculate_plane_coefficients(z): of each triangle a, b, c of z = a x + b y + c (zeros where masked); false and
-    // matplotlib's message when z does not match the points
-    bool planeCoefficients(const std::vector<double>& z, std::vector<std::array<double, 3>>* out, std::string* error);
 
     // the C++ triangulation's own parts, as TriContourGenerator uses them
     int npoints() const { return int(x_.size()); }

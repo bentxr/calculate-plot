@@ -30,15 +30,28 @@ const std::string kFonts = (kSource / "fonts/ttf").string();
 
 }  // namespace
 
-TEST(Navigation, PansAndZoomsAsMatplotlibsToolbar) {
+// The oracle's gestures, shared among the parts (each one in exactly one part)
+class NavigationGestures : public testing::TestWithParam<std::size_t> {};
+constexpr std::size_t kGestureParts = 8;
+
+TEST_P(NavigationGestures, PanAndZoomAsMatplotlibsToolbar) {
     calculate_plot::support::JsonError jsonError;
     const auto oracle = calculate_plot::support::parseJson(readFile(kSource / "tests/oracle/navigation.json"), &jsonError);
     ASSERT_TRUE(oracle.has_value()) << jsonError.message;
     // Each gesture draws the figure twice: by default one gesture in five is checked (CALCULATE_PLOT_FULL=1: all)
     const std::size_t stride = std::getenv("CALCULATE_PLOT_FULL") ? 1 : 5;
-    std::size_t checked = 0, ignored = 0, index = 0;
-    for (const Json& c : oracle->find("cases")->items()) {
-        if (index++ % stride != 0) continue;
+    const auto& all = oracle->find("cases")->items();
+    ASSERT_EQ(all.size(), 928u);
+    std::size_t ignored = 0, expected = 0;  // (over the gestures of every part)
+    for (std::size_t i = 0; i < all.size(); i += stride) expected += all[i].find("ignored") != nullptr;
+    EXPECT_GT(expected, 0u);
+    if (stride == 1) {
+        EXPECT_EQ(expected, 62u);
+    }
+    expected = 0;  // (over this part's)
+    for (std::size_t i = GetParam() * stride; i < all.size(); i += kGestureParts * stride) {
+        const Json& c = all[i];
+        expected += c.find("ignored") != nullptr;
         const auto number = [&c](const char* key) { return c.find(key)->asNumber(); };
         const std::string name = c.find("case")->asString();
         const std::string figure = readFile(kSource / "tests/figures" / name / "fig.json");
@@ -71,14 +84,11 @@ TEST(Navigation, PansAndZoomsAsMatplotlibsToolbar) {
         }
         EXPECT_EQ(calculate_plot::support::sha256Hex(bytes), c.find("sha256")->asString())
             << where << "\nours: ..." << after.substr(after.size() > 400 ? after.size() - 400 : 0) << "\nmatplotlib's limits:" << limits;
-        ++checked;
     }
-    EXPECT_EQ(checked + ignored, (928u + stride - 1) / stride);
-    if (stride == 1) {
-        EXPECT_EQ(ignored, 62u);
-    }
-    EXPECT_GT(ignored, 0u);
+    EXPECT_EQ(ignored, expected);
 }
+
+INSTANTIATE_TEST_SUITE_P(Toolbar, NavigationGestures, testing::Range(std::size_t(0), kGestureParts));
 
 TEST(Navigation, WhatCannotBeNavigatedSaysWhy) {
     const std::string figure = readFile(kSource / "tests/figures/corpus_legend_box/fig.json");

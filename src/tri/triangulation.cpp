@@ -1,5 +1,5 @@
 // Derived from Matplotlib 3.11.2: lib/matplotlib/tri/_triangulation.py (Triangulation) and src/tri/_tri.cpp
-// (Triangulation: calculate_boundaries, calculate_edges, calculate_neighbors, calculate_plane_coefficients,
+// (Triangulation: calculate_boundaries, calculate_edges, calculate_neighbors,
 // correct_triangles and the accessors).
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
@@ -196,38 +196,6 @@ void Triangulation::boundaryEdge(const TriEdge& triEdge, int* boundary, int* edg
     const auto it = triEdgeToBoundary_.find(triEdge);
     *boundary = it->second.first;
     *edge = it->second.second;
-}
-
-bool Triangulation::planeCoefficients(const std::vector<double>& z, std::vector<std::array<double, 3>>* out, std::string* error) {
-    if (z.size() != x_.size())
-        return *error = "z must be a 1D array with the same length as the triangulation x and y arrays", false;
-    cpp();
-    out->assign(triangles_.size(), {0.0, 0.0, 0.0});
-    for (int tri = 0; tri < ntri(); ++tri) {
-        if (isMasked(tri)) continue;
-        const auto at = [&](int k) {
-            const auto p = std::size_t(trianglePoint(tri, k));
-            return std::array<double, 3>{x_[p], y_[p], z[p]};
-        };
-        const auto p0 = at(0), q1 = at(1), q2 = at(2);
-        const std::array<double, 3> s01{q1[0] - p0[0], q1[1] - p0[1], q1[2] - p0[2]};
-        const std::array<double, 3> s02{q2[0] - p0[0], q2[1] - p0[1], q2[2] - p0[2]};
-        // XYZ::cross
-        const std::array<double, 3> normal{s01[1] * s02[2] - s01[2] * s02[1], s01[2] * s02[0] - s01[0] * s02[2],
-                                           s01[0] * s02[1] - s01[1] * s02[0]};
-        auto& plane = (*out)[std::size_t(tri)];
-        if (normal[2] == 0.0) {
-            // colinear points: the Moore-Penrose pseudo-inverse
-            const double sum2 = (s01[0] * s01[0] + s01[1] * s01[1] + s02[0] * s02[0] + s02[1] * s02[1]);
-            const double a = (s01[0] * s01[2] + s02[0] * s02[2]) / sum2;
-            const double b = (s01[1] * s01[2] + s02[1] * s02[2]) / sum2;
-            plane = {a, b, p0[2] - a * p0[0] - b * p0[1]};
-        } else {
-            const double dot = normal[0] * p0[0] + normal[1] * p0[1] + normal[2] * p0[2];  // XYZ::dot
-            plane = {-normal[0] / normal[2], -normal[1] / normal[2], dot / normal[2]};
-        }
-    }
-    return true;
 }
 
 }  // namespace calculate_plot::tri

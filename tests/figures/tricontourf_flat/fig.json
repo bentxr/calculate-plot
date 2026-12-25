@@ -1,0 +1,1 @@
+{"version": 1, "calls": [{"call": "subplots", "kwargs": {"figsize": {"$tuple": [4.0, 3.0]}}, "as": ["fig", "ax"]}, {"on": "ax", "call": "tricontourf", "args": [[0, 1, 2, 0, 1, 2, 0, 1, 2], [0, 0, 0, 1, 1.2, 1, 2, 2, 2], [1, 1, 1, 1, 1, 1, 1, 1, 1]], "kwargs": {"levels": [0, 1, 2]}}]}
