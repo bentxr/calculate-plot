@@ -1,5 +1,6 @@
 #include "model/figure_model.hpp"
 
+#include "support/base64.hpp"
 #include "support/pylambda.hpp"
 
 #include "axes/dates.hpp"
@@ -113,6 +114,13 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
                          "}, perhaps with \"subset\": a condition";
             return valid;
         }
+        if (v.members()[0].first == "$bytes") {
+            // {"$bytes": base64}: a file kept in the figure file, as plt.imread takes it (io.BytesIO)
+            const Json& text = v.members()[0].second;
+            if (v.members().size() == 1 && text.isString() && support::decodeBase64(text.asString())) return true;
+            if (error) *error = "{\"$bytes\": ...} must be base64 text, and nothing else";
+            return false;
+        }
         if (v.members()[0].first == "$new") {
             const Json& cls = v.members()[0].second;
             if (v.members().size() == 1 && cls.isString() && isIdentifier(cls.asString())) return true;
@@ -203,6 +211,7 @@ std::string python(const Json& v) {
     }
     case Json::Type::Object: {
         if (v.members()[0].first == "$float") return "float('" + v.members()[0].second.asString() + "')";
+        if (v.members()[0].first == "$bytes") return "BytesIO(b64decode('" + v.members()[0].second.asString() + "'))";
         if (v.members()[0].first == "$new") return "plt." + v.members()[0].second.asString() + "()";
         if (v.members()[0].first == "$array") {
             const Json& a = v.members()[0].second;
@@ -277,7 +286,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     if (!calls || !calls->isArray()) return fail("\"calls\" must be a list");
     // the modules the script imports: calls may be on "colors" (matplotlib.colors) and "mtri" (matplotlib.tri), and no
     // result takes their names
-    static const std::set<std::string> modules = {"plt", "np", "colors", "mtri", "mlab", "locale", "datetime", "cycler"};
+    static const std::set<std::string> modules = {"plt", "np", "colors", "mtri", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
     std::set<std::string> known = {"colors", "mtri"};
     for (const Json& c : calls->items()) {
         if (!c.isObject()) return fail("each call is an object");
@@ -350,12 +359,13 @@ bool uses(const Json& v, bool datetime) {
     return false;
 }
 
-// Whether a value holds a {"$cycler": ...} anywhere
-bool usesCycler(const Json& v) {
-    if (v.isArray()) return std::any_of(v.items().begin(), v.items().end(), usesCycler);
+// Whether a value holds an object of this key anywhere: {"$cycler": ...}, {"$bytes": ...}
+bool holds(const Json& v, const char* key) {
+    if (v.isArray()) return std::any_of(v.items().begin(), v.items().end(), [&](const Json& item) { return holds(item, key); });
     if (!v.isObject()) return false;
-    return std::any_of(v.members().begin(), v.members().end(), [](const auto& m) { return m.first == "$cycler" || usesCycler(m.second); });
+    return std::any_of(v.members().begin(), v.members().end(), [&](const auto& m) { return m.first == key || holds(m.second, key); });
 }
+bool usesCycler(const Json& v) { return holds(v, "$cycler"); }
 
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
     bool datetimes = false, numpy = false, colorsModule = false, triModule = false, mlabModule = false;
@@ -373,11 +383,13 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         }
         return false;
     };
-    bool cyclers = false;
+    bool cyclers = false, bytes = false;
     for (const auto& entry : figure.rc) cyclers = cyclers || usesCycler(entry.second);
     for (const auto& call : figure.calls) {
         cyclers = cyclers || std::any_of(call.args.begin(), call.args.end(), usesCycler) ||
                   std::any_of(call.kwargs.begin(), call.kwargs.end(), [](const auto& kw) { return usesCycler(kw.second); });
+        for (const auto& a : call.args) bytes = bytes || holds(a, "$bytes");
+        for (const auto& kw : call.kwargs) bytes = bytes || holds(kw.second, "$bytes");
         for (const auto& a : call.args) mlabModule = mlabModule || mlabUsed(a);
         for (const auto& kw : call.kwargs) mlabModule = mlabModule || mlabUsed(kw.second);
         colorsModule = colorsModule || call.on == "colors";
@@ -391,7 +403,8 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
     std::string out = "# Written by calculate-plot " + std::string(version) +
                       ": this script draws the same figure with Matplotlib 3.11.2.\n" +
                       std::string(files ? "import csv\n" : "") + std::string(datetimes ? "import datetime\n" : "") +
-                      "import locale\n" + std::string(files ? "import pathlib\n" : "") + "\n"
+                      "import locale\n" + std::string(files ? "import pathlib\n" : "") +
+                      std::string(bytes ? "from base64 import b64decode\nfrom io import BytesIO\n" : "") + "\n"
                       "import matplotlib.pyplot as plt\n" + std::string(cyclers ? "from cycler import cycler\n" : "") + std::string(colorsModule ? "from matplotlib import colors\n" : "") +
                       std::string(mlabModule ? "from matplotlib import mlab\n" : "") +
                       std::string(triModule ? "import matplotlib.tri as mtri\n" : "") + (tables ? tables->pathImport() : "") +

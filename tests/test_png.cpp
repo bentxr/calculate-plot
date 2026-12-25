@@ -101,3 +101,45 @@ TEST(Png, RefusesFormatsItDoesNotRead) {
     EXPECT_FALSE(decodePng(png, &error).has_value());
     EXPECT_NE(error.find("bit depth"), std::string::npos) << error;
 }
+
+// The chunks of a PNG with this header and data, their CRCs right
+std::string pngOf(int width, int height, int depth, int colour, const std::string& raw, const std::string& palette = "") {
+    const auto number = [](unsigned long v) {
+        std::string out;
+        for (int i = 3; i >= 0; --i) out += static_cast<char>(v >> (8 * i) & 0xff);
+        return out;
+    };
+    const auto chunk = [&](const std::string& typeAndData) {
+        return number(typeAndData.size() - 4) + typeAndData +
+               number(crc32(0L, reinterpret_cast<const Bytef*>(typeAndData.data()), uInt(typeAndData.size())));
+    };
+    std::string packed(compressBound(uLong(raw.size())), '\0');
+    uLongf size = uLongf(packed.size());
+    compress(reinterpret_cast<Bytef*>(packed.data()), &size, reinterpret_cast<const Bytef*>(raw.data()), uLong(raw.size()));
+    packed.resize(size);
+    const std::string kind{static_cast<char>(depth), static_cast<char>(colour), '\0', '\0', '\0'};
+    return std::string("\x89PNG\r\n\x1a\n", 8) + chunk("IHDR" + number(width) + number(height) + kind) +
+           (palette.empty() ? "" : chunk("PLTE" + palette)) + chunk("IDAT" + packed) + chunk("IEND");
+}
+
+TEST(Png, ReadsSamplesAsFloats) {
+    std::string error;
+    const auto grey = calculate_plot::png::readPng(pngOf(3, 1, 2, 0, std::string("\0\x6c", 2)), &error);  // 1, 2, 3 of 3
+    ASSERT_TRUE(grey.has_value()) << error;
+    EXPECT_EQ(grey->channels, 1);
+    EXPECT_EQ(grey->data, (std::vector<float>{1.0f / 3.0f, 2.0f / 3.0f, 1.0f}));
+}
+
+TEST(Png, ReadsNoSamplesOfDamagedFiles) {
+    const auto why = [](const std::string& file) {
+        std::string error;
+        EXPECT_FALSE(calculate_plot::png::readPng(file, &error).has_value());
+        return error;
+    };
+    EXPECT_EQ(why(pngOf(65536, 65536, 16, 6, "abc")), "damaged image data");  // (nothing of that size is allocated)
+    EXPECT_EQ(why(pngOf(2, 2, 8, 0, std::string("\0ab", 3))), "damaged image data");
+    EXPECT_EQ(why(pngOf(1, 1, 8, 0, "\x09" "a")), "unknown row filter");
+    EXPECT_EQ(why(pngOf(1, 1, 8, 3, std::string("\0\x02", 2), "abcdef")), "a colour is not in the palette");
+    EXPECT_EQ(why(pngOf(1, 1, 4, 2, "ab")), "unsupported bit depth 4");
+    EXPECT_EQ(why(pngOf(1, 1, 8, 5, "ab")), "unsupported colour type 5");
+}

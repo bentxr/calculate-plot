@@ -8,6 +8,7 @@
 #include "engine/axes.hpp"
 #include "engine/colorbar.hpp"
 #include "engine/contour_labels.hpp"
+#include "support/base64.hpp"
 #include "support/log10.hpp"
 #include "engine/contour_set.hpp"
 #include "engine/table.hpp"
@@ -23,6 +24,7 @@
 #include "engine/legend.hpp"
 #include "engine/tight_layout.hpp"
 #include "engine/violin.hpp"
+#include "png/png.hpp"
 #include "rc/rc_params.hpp"
 #include "rc/rc_validate.hpp"
 #include "rc/styles.hpp"
@@ -170,6 +172,7 @@ public:
             }
             if (call.method == "clim" || call.method == "sci" || call.method == "gci" || call.method == "set_cmap" || colormapShortcuts().count(call.method))
                 return currentImageCall(call, error);
+            if (call.method == "imread") return imread(call, error);
             if (call.method == "rgrids" || call.method == "thetagrids") {
                 if (!gca().polar) return *error = "plt." + call.method + ": " + call.method + " only defined for polar Axes", false;
                 if (call.args.empty() && call.kwargs.empty()) return true;  // (it returns the lines and labels there are)
@@ -8485,6 +8488,40 @@ private:
         return true;
     }
 
+    // plt.imread(fname, format=None) of a PNG file inside the figure file ({"$bytes": base64}): its "as" name is the array
+    bool imread(const model::Call& call, std::string* error) {
+        const std::string where = "plt.imread";
+        if (!keywords(call, {"fname", "format"}, error)) return false;
+        if (call.args.size() > 2) return *error = where + ": too many positional arguments", false;
+        const Json* file = argument(call, 0, "fname");
+        if (!file || !file->isObject() || file->members()[0].first != "$bytes")
+            return *error = where + ": fname must be the file itself ({\"$bytes\": base64}): reading files by name is not supported", false;
+        const Json* format = argument(call, 1, "format");
+        if (format && !format->isNull() && !(format->isString() && format->asString() == "png"))
+            return *error = where + ": formats other than 'png' are not supported yet", false;
+        const auto image = png::readPng(*support::decodeBase64(file->members()[0].second.asString()), error);
+        if (!image) return *error = where + ": " + *error, false;
+        if (call.as.empty()) return true;
+        if (call.as.size() != 1) return *error = where + " returns one array: name it once", false;
+        ImageArray a;
+        a.rows = image->height, a.cols = image->width;
+        a.channels = image->channels == 1 ? 0 : image->channels;
+        a.dtype = colors::DType::Float32;
+        a.data.assign(image->data.begin(), image->data.end());
+        arrays_[call.as[0]] = std::move(a);
+        return true;
+    }
+
+    // readArray, and the arrays imread gave ({"$ref": name})
+    bool arrayOf(const Json& v, ImageArray* out, std::string* error) const {
+        if (v.isObject() && v.members().size() == 1 && v.members()[0].first == "$ref") {
+            const auto it = arrays_.find(v.members()[0].second.asString());
+            if (it == arrays_.end()) return *error = v.members()[0].second.asString() + " is not an array that imread gave", false;
+            return *out = it->second, true;
+        }
+        return readArray(v, out, error);
+    }
+
     // Figure._gci: the current Axes' current image, else the one of the latest Axes that has one; nullptr when none does
     const Mappable* gci() {
         const Figure& fig = gcf();
@@ -8778,7 +8815,7 @@ private:
             return true;
         }
         ImageArray al;
-        if (alpha->isString() || !readArray(*alpha, &al, error) || al.channels != 0)
+        if (alpha->isString() || !arrayOf(*alpha, &al, error) || al.channels != 0)
             return *error = where + ": alpha must be a float, two-dimensional array, or None", false;
         const auto [mn, mx] = std::minmax_element(al.data.begin(), al.data.end());
         if (!(0 <= *mn && *mx <= 1)) return *error = where + ": alpha must be between 0 and 1, inclusive", false;
@@ -8854,7 +8891,7 @@ private:
         const Json* X = argument(call, 0, "X");
         if (!X) return *error = where + ": missing 1 required positional argument: 'X'", false;
         ImageArray data;
-        if (!readArray(*X, &data, error)) return *error = where + ": " + *error, false;
+        if (!arrayOf(*X, &data, error)) return *error = where + ": " + *error, false;
         auto im = std::make_unique<AxesImage>(rc_, ax);
         bool normObject = false;
         if (!colorizer(&im->cmap, &im->norm, argument(call, 1, "cmap"), argument(call, 2, "norm"), cmapDefault, noNorm, where, &normObject, error))
@@ -8989,7 +9026,7 @@ private:
         if (origin != "upper" && origin != "lower")
             return *error = where + ": that is not a valid value for origin; supported values are 'upper', 'lower'", false;
         ImageArray z;
-        if (!readArray(*Z, &z, error) || z.channels != 0) return *error = where + ": Z must be a 2-D array", false;
+        if (!arrayOf(*Z, &z, error) || z.channels != 0) return *error = where + ": Z must be a 2-D array", false;
         std::vector<std::pair<std::string, Json>> rest;
         for (const auto& [name, value] : call.kwargs)
             if (std::find(std::begin(own), std::end(own), name) == std::end(own)) rest.emplace_back(name, value);
@@ -9064,7 +9101,7 @@ private:
         if (const Json* v = argument(call, 1, "xo"); v && !readNumber(*v, &xo)) return *error = where + ": xo must be a number", false;
         if (const Json* v = argument(call, 2, "yo"); v && !readNumber(*v, &yo)) return *error = where + ": yo must be a number", false;
         ImageArray data;
-        if (!readArray(*X, &data, error)) return *error = where + ": " + *error, false;
+        if (!arrayOf(*X, &data, error)) return *error = where + ": " + *error, false;
         Figure& fig = *figure_;
         const Json* resize = argument(call, 9, "resize");
         if (resize && !resize->isNull() && !resize->isBool()) return *error = where + ": resize must be True or False", false;
@@ -9175,7 +9212,7 @@ private:
         std::vector<std::vector<double>>& Y = *Yout;
         ImageArray& C = *Cout;
         std::string& shading = *shadingOut;
-        if (!readArray(call.args.back(), &C, error)) return *error = where + ": " + *error, false;
+        if (!arrayOf(call.args.back(), &C, error)) return *error = where + ": " + *error, false;
         if (C.channels != 0 && C.channels != 3 && C.channels != 4) return *error = where + ": C must be (M, N), (M, N, 3) or (M, N, 4)", false;
         shading = rc_.text("pcolor.shading");
         if (const Json* sh = keyword(call, "shading"); sh && !sh->isNull()) {
@@ -9355,7 +9392,7 @@ private:
         const std::size_t zIndex = nargs <= 2 ? 0 : 2;
         const Json& zJson = call.args[zIndex];
         if (const int d = dims(zJson); d == 1 || d == 3) return *error = where + ": Input z must be 2D, not " + std::to_string(d) + "D", false;
-        if (!readArray(zJson, &a.z, error)) return *error = where + ": " + *error, false;
+        if (!arrayOf(zJson, &a.z, error)) return *error = where + ": " + *error, false;
         if (zIndex == 2) {
             a.xDims = dims(call.args[0]), a.yDims = dims(call.args[1]);
             std::vector<std::vector<double>> x, y;
@@ -10171,7 +10208,7 @@ private:
         const auto gridArray_ = [&](const Json& value, const std::string& message, std::vector<double>* out) {
             if (!isArray(value)) return *error = where + ": 'list' object has no attribute 'shape'", false;
             ImageArray a;
-            if (!readArray(value, &a, error)) return *error = where + ": " + *error, false;
+            if (!arrayOf(value, &a, error)) return *error = where + ": " + *error, false;
             if (a.channels != 0 || a.rows != grid.ny || a.cols != grid.nx) return *error = where + ": " + message, false;
             out->resize(cells);
             for (std::size_t i = 0; i < cells; ++i)
@@ -10555,7 +10592,7 @@ private:
             return *error = where + ": pcolorfast() takes 1 or 3 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
         if (!call.as.empty()) return *error = where + ": naming pcolorfast's result is not supported yet", false;
         ImageArray C;
-        if (!readArray(call.args.back(), &C, error)) return *error = where + ": " + *error, false;
+        if (!arrayOf(call.args.back(), &C, error)) return *error = where + ": " + *error, false;
         const int nr = C.rows, nc = C.cols;
         std::string style;
         std::vector<std::vector<double>> X, Y;
@@ -12190,6 +12227,7 @@ private:
     std::map<std::string, std::unique_ptr<Polygon>> patches_;
     std::map<std::string, std::shared_ptr<colors::Norm>> norms_;  // the norms colors.* calls made
     std::map<std::string, std::shared_ptr<tri::Triangulation>> triangulations_;  // the mtri.Triangulation calls'
+    std::map<std::string, ImageArray> arrays_;               // the arrays plt.imread gave, by name
     std::map<std::string, Mappable> mappables_;             // the images and collections named by "as"
     std::map<std::string, std::pair<ContourSet*, Axes*>> contourSets_;  // the contour sets named by "as", and their Axes
     // the quivers named by "as", and the PolyCollection keywords they were made with (polykw, for their keys)

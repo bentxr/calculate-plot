@@ -1,0 +1,7 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 3], "kwargs": {"figsize": {"$tuple": [8, 3]}}, "as": ["fig", "axs"]},
+ {"call": "imread", "args": [{"$bytes": "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAICAYAAADN5B7xAAABCklEQVR4nGNgUPXKn7LzHrOGb9H0PQ/ZtANKZ+1/wqkXXDH30HMew7DqBUdf8ZtE1i0+8VbIPKZx2WnG6N79H0+QAJiiM0qb+ues3Hb4wt1X31kE5bQtXIPicyrbJi9Yu+v4lYfvfnOIKunbeIYlF9R2TV+ycR/ztsf9ex48yy3+xdDOKyKlqK5nYu3ocS40+tGL/NI/TJ38YjKLNQ3MbJ29LoTHprwqLGcB2ZCSkrItJeVuirpJCsSGFDDYlZIimKJtAbUBKDA9JWUfw3HdyT/jj2pP/B57WLP/a/RB9d7PkftVuz+G71XufB+6W7H9bfBO+dbXgdtlm1/6b5VuZFSaylF9hgRAsqcBmMHPoPJy12sAAAAASUVORK5CYII="}], "kwargs": {"format": "png"}, "as": ["rgba"]},
+ {"call": "imread", "args": [{"$bytes": "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAIEAAAAAC4H51uAAAAsElEQVR4nGNgYFBV9fLKz58yZefOe/dYmDU1/HyLi2ZMZ4yONgIDYyMYgLCYoqMzMspKm5v6++fMWbVy+7Yjhy9cuHf39Svm7dtu30pMTE/Pz/v6pbq6qZGDg59v2lQZaZbo6MjIqMjz5/r7oyK/fd22LSpSVubu3ahIhhPH9XWnTv79Myn+xFF97akTf39Pij1xWF+TUUWpuLikGARKUDDY8tLSpqYJYMu3QS1/9QoAa3tbfX5FsXsAAAAASUVORK5CYII="}], "as": ["grey"]},
+ {"on": "fig", "call": "figimage", "args": [{"$ref": "rgba"}, 20, 10]},
+ {"on": "axs[0]", "call": "imshow", "args": [{"$ref": "rgba"}]},
+ {"on": "axs[1]", "call": "pcolormesh", "args": [{"$ref": "grey"}]},
+ {"on": "axs[2]", "call": "contourf", "args": [{"$ref": "grey"}]}]}

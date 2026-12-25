@@ -1978,6 +1978,18 @@ TEST(PlacementCalls, CurrentImageCallsSayWhatTheyCannotTake) {
               "plt.sci: Argument must be an image or collection in this Axes");
 }
 
+// plt.imread takes a PNG file that is in the figure file
+TEST(PlacementCalls, ImreadSaysWhatItCannotRead) {
+    const auto error = [](const std::string& args) { return draw(kSubplots + R"({"call": "imread", "args": [)" + args + R"(], "as": ["a"]})").error; };
+    EXPECT_EQ(error(R"("photo.png")"), "plt.imread: fname must be the file itself ({\"$bytes\": base64}): reading files by name is not supported");
+    EXPECT_EQ(error(R"({"$bytes": "AAAA"})"), "plt.imread: not a PNG file (bad signature)");
+    EXPECT_EQ(error(R"({"$bytes": "AAAA"}, "jpg")"), "plt.imread: formats other than 'png' are not supported yet");
+    // base64 that is none: refused when the figure file is read
+    std::string why;
+    EXPECT_FALSE(calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"call": "imread", "args": [{"$bytes": "A"}]}]})", &why).has_value());
+    EXPECT_NE(why.find("must be base64 text, and nothing else"), std::string::npos) << why;
+}
+
 // A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
 TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
     const auto cycle = [](const std::string& value) {

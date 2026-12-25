@@ -449,6 +449,8 @@ it comes from in its first lines. The changes, as a whole:
 - **The current image** (src/engine/engine.cpp, src/engine/colorbar.cpp, src/engine/contour_set.cpp): pyplot.py's clim, sci, gci, set_cmap
   and its shortcuts. The 'changed' callbacks of colorizer.py are one function that updates the colorbars, the labels of contour sets and
   the marginals of a hexbin; a colorbar keeps the artists and the tickers of its drawing for update_normal.
+- **imread** (src/engine/engine.cpp, src/png/png.cpp): image.py's imread of PNG files only, given as bytes in the figure file; the
+  conversion of _pil_png_to_float_array on samples that our own reader gives, with Pillow's reading of each colour type and depth.
 - **savefig as a call** (src/engine/engine.cpp, src/engine/figure.cpp): the keywords of figure.py's savefig and backend_bases.py's
   print_figure over the rcParams; the drawing program writes its own file, not the one named.
 - **Labels of a figure** (src/engine/engine.cpp, src/engine/figure.cpp, src/engine/axes.cpp, src/engine/constrained_layout.cpp,
