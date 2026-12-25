@@ -666,12 +666,22 @@ void ImageBase::draw(Renderer& renderer) {
     }
 }
 
+void Renderer::drawArtist(Artist& artist, bool rasterized) {
+    if (rasterized && rasterize) return waiting_.push_back(&artist);
+    stopRasterizing();
+    artist.draw(*this);
+}
+
+void Renderer::stopRasterizing() {
+    if (waiting_.empty()) return;
+    const std::vector<Artist*> artists = std::move(waiting_);
+    waiting_.clear();
+    rasterize(artists);
+}
+
 void drawListCompositingImages(Renderer& renderer, const transforms::BboxPtr& parentBbox, const std::vector<Artist*>& artists) {
     const bool hasImages = std::any_of(artists.begin(), artists.end(), [](Artist* a) { return dynamic_cast<ImageBase*>(a); });
-    const auto drawOne = [&renderer](Artist* a) {
-        if (a->rasterized && renderer.rasterize) renderer.rasterize(*a);
-        else a->draw(renderer);
-    };
+    const auto drawOne = [&renderer](Artist* a) { renderer.drawArtist(*a, a->rasterized); };
     if (renderer.optionImageNocomposite() || !hasImages) {
         for (Artist* a : artists) drawOne(a);
         return;
@@ -680,8 +690,9 @@ void drawListCompositingImages(Renderer& renderer, const transforms::BboxPtr& pa
     const double mag = renderer.imageMagnification();
     const auto flush = [&]() {
         if (group.size() == 1) {
-            group[0]->draw(renderer);
+            drawOne(group[0]);
         } else if (group.size() > 1) {
+            if (renderer.rasterizing()) renderer.unsupported("images composited after a rasterized artist are not supported yet");
             // composite_images: each image made at the magnification, put on one canvas by nearest resampling
             struct Part {
                 ImageBase::Made made;

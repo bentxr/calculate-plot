@@ -1883,7 +1883,9 @@ TEST(PlacementCalls, ArtistSettersOnAnAxesReadTheirArguments) {
     EXPECT_EQ(error("set_sketch_params", "[]"), "");
     EXPECT_EQ(error("set_clip_box", "[3]"), "axs[0].set_clip_box: clipbox other than None is not supported yet");
     EXPECT_EQ(error("set_rasterized", "[false]"), "");
-    EXPECT_EQ(error("set_rasterized", "[true]"), "axs[0].set_rasterized: a rasterized Axes is not supported yet");
+    EXPECT_EQ(error("set_rasterized", "[true]"), "");
+    EXPECT_EQ(error("set_rasterization_zorder", "[null]"), "");
+    EXPECT_EQ(error("set_rasterization_zorder", R"(["a"])"), "axs[0].set_rasterization_zorder: z must be a finite number or None");
     EXPECT_EQ(error("xaxis_date", R"(["Europe/Madrid"])"), "axs[0].xaxis_date: a time zone is not supported yet");
 }
 

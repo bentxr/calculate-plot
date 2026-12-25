@@ -1,0 +1,11 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 3], "kwargs": {"figsize": {"$tuple": [9, 3]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[0, 1, 2], [1, 3, 2]]},
+ {"on": "axs[1]", "call": "plot", "args": [[0, 1, 2], [1, 3, 2]]},
+ {"on": "axs[2]", "call": "plot", "args": [[0, 1, 2], [1, 3, 2]]},
+ {"on": "axs[0]", "call": "fill_between", "args": [[0, 1, 2], [1, 2, 1]], "kwargs": {"zorder": -3}},
+ {"on": "axs[0]", "call": "scatter", "args": [[0, 1], [1, 2]], "kwargs": {"zorder": -1}},
+ {"on": "axs[0]", "call": "set_rasterization_zorder", "args": [0]},
+ {"on": "axs[1]", "call": "set_rasterization_zorder", "args": [2]},
+ {"on": "axs[1]", "call": "grid", "args": [true]},
+ {"on": "axs[2]", "call": "set_rasterization_zorder", "args": [10]},
+ {"on": "axs[2]", "call": "set_title", "args": ["all"]}]}

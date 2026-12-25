@@ -439,6 +439,9 @@ it comes from in its first lines. The changes, as a whole:
 - **An Axes as an artist** (src/engine/engine.cpp, src/engine/axes.cpp): artist.py's set_visible, set_zorder, set_in_layout,
   set_gid, set_alpha and the setters that change nothing in an Axes' drawing; axis.py's axis_date and the date formatter that
   _update_axisinfo gives to an axis with a FixedLocator.
+- **Rasterized artists** (src/engine/renderer.hpp, src/engine/image.cpp, src/engine/figure.cpp, src/engine/axes.cpp): artist.py's
+  allow_rasterization and _finalize_rasterization as a list of artists that wait for one raster image; Axes.draw's
+  rasterization zorder.
 - **Tick calls** (src/engine/engine.cpp, src/engine/axes.cpp): axes/_base.py's ticklabel_format, minorticks_on /
   minorticks_off and label_outer, axis.py's set_ticklabels, get_majorticklocs and get_minorticklocs, pyplot.py's xticks and
   yticks, and ticker.py's ScalarFormatter setters.

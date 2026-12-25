@@ -114,8 +114,21 @@ public:
     GC newGc() const { return GC(rc()); }
     // MixedModeRenderer's start_rasterizing / stop_rasterizing (the SVG backend): a rasterized artist drawn by Agg
     // and placed as an image. Unset where rasterizing changes nothing (Agg draws the artist as any other).
-    std::function<void(Artist&)> rasterize;
+    std::function<void(const std::vector<Artist*>&)> rasterize;
+    // allow_rasterization: a rasterized artist waits with those before it, which share one image; any other artist
+    // first ends the rasterizing
+    void drawArtist(Artist& artist, bool rasterized);
+    void stopRasterizing();
+    bool rasterizing() const { return !waiting_.empty(); }
+    // close_group of an artist whose last child may have been rasterized: it goes to the raster renderer then, which
+    // has no groups, and the group stays open
+    void closeGroupAfterChildren(const std::string& name) {
+        if (!rasterizing()) closeGroup(name);
+    }
     double pointsToPixels(double points) const { return points * dpi() / 72; }
+
+private:
+    std::vector<Artist*> waiting_;  // the rasterized artists since the last start_rasterizing
 };
 
 }  // namespace calculate_plot::engine

@@ -3151,6 +3151,16 @@ private:
             call.method == "set_subplotspec")
             return placeAxes(ax, call, error);
         if (call.method == "set_prop_cycle") return setPropCycle(ax, call, error);
+        if (call.method == "set_rasterization_zorder") {
+            static const std::vector<const char*> names = {"z"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json* z = argument(call, 0, "z");
+            double v = 0;
+            if (!z) return *error = where + ": missing 1 required positional argument: 'z'", false;
+            if (!z->isNull() && !readFinite(*z, &v)) return *error = where + ": z must be a finite number or None", false;
+            ax.rasterizationZorder = z->isNull() ? std::nullopt : std::optional<double>(v);
+            return true;
+        }
         if (artistSetters().count(call.method)) return setArtistState(ax, call, error);
         if (call.method == "xaxis_date" || call.method == "yaxis_date") {  // axis_date(tz=None): a date of 2009 gives the axis its units
             static const std::vector<const char*> names = {"tz"};
@@ -3196,7 +3206,7 @@ private:
                                                   "xbound", "ybound", "xinverted", "yinverted", "xticklabels", "yticklabels", "position",
                                                   "subplotspec", "prop_cycle", "adjustable", "autoscale_on", "autoscalex_on", "autoscaley_on", "visible", "zorder", "alpha",
                                                   "in_layout", "gid", "url", "snap", "sketch_params", "clip_on", "clip_box", "clip_path",
-                                                  "rasterized"};
+                                                  "rasterized", "rasterization_zorder"};
             if (keyword(call, "fc") && keyword(call, "facecolor"))
                 return *error = where + ": Got both 'fc' and 'facecolor', which are aliases of one another", false;
             for (const auto& [name, value] : call.kwargs) {
@@ -7528,7 +7538,7 @@ private:
             {"set_sketch_params", {"scale", "length", "randomness"}}};
         return setters;
     }
-    // Of these the drawing of an Axes reads its visibility, zorder, group id and place in the layout; the rest are
+    // Of these the drawing of an Axes reads its visibility, zorder, group id, rasterizing and place in the layout; the rest are
     // checked and change nothing (its artists do not take them from it)
     bool setArtistState(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
@@ -7566,7 +7576,7 @@ private:
         } else if (call.method == "set_clip_box" || call.method == "set_clip_path") {
             if (!v->isNull()) return *error = where + ": " + names[0] + " other than None is not supported yet", false;
         } else if (call.method == "set_rasterized") {
-            if (truth()) return *error = where + ": a rasterized Axes is not supported yet", false;
+            ax.rasterized = truth();
         }
         return true;
     }

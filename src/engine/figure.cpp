@@ -213,7 +213,7 @@ void Figure::draw(Renderer& renderer) {
         renderer.openGroup("subfigure", gid);
         patch->draw(renderer);
         drawListCompositingImages(renderer, bbox, artists);
-        renderer.closeGroup("subfigure");
+        renderer.closeGroupAfterChildren("subfigure");
         return;
     }
     renderer.openGroup("figure", gid);
@@ -232,7 +232,7 @@ void Figure::draw(Renderer& renderer) {
     }
     patch->draw(renderer);
     drawListCompositingImages(renderer, bbox, artists);
-    renderer.closeGroup("figure");
+    renderer.closeGroupAfterChildren("figure");
 }
 
 void Figure::setDpi(double value) {
@@ -449,6 +449,7 @@ std::string drawAggTrace(Figure& figure, const std::string& locale, const std::s
     AggTraceRenderer final = renderer();
     final.clear();
     figure.draw(final);
+    final.stopRasterizing();  // _finalize_rasterization
     *error = final.error();
     return final.trace();
 }
@@ -468,11 +469,11 @@ std::string drawScreenTrace(Figure& figure, double ratio, const std::string& loc
     return renderer.trace();
 }
 
-// MixedModeRenderer's start_rasterizing / stop_rasterizing: a rasterized artist drawn by Agg at the dpi of the
+// MixedModeRenderer's start_rasterizing / stop_rasterizing: the rasterized artists drawn by Agg at the dpi of the
 // save (the figure's dpi switched meanwhile) on a canvas of the figure's size, then the part with any alpha
 // placed as an image of the vector renderer (rows bottom first)
 template <typename VectorRenderer>
-void drawRasterized(Figure& figure, VectorRenderer& final, Artist& a, double imageDpi, const std::string& locale,
+void drawRasterized(Figure& figure, VectorRenderer& final, const std::vector<Artist*>& artists, double imageDpi, const std::string& locale,
                     const std::string& fontDirectory) {
     const double figdpi = figure.dpi;
     figure.setDpi(imageDpi);
@@ -480,7 +481,7 @@ void drawRasterized(Figure& figure, VectorRenderer& final, Artist& a, double ima
     const double width = inches[2] * imageDpi, height = inches[3] * imageDpi;
     AggTraceRenderer raster(width, height, imageDpi, figure.rc(), locale, fontDirectory);
     raster.clear();
-    a.draw(raster);
+    for (Artist* a : artists) a->draw(raster);
     figure.setDpi(figdpi);
     if (!raster.error().empty()) return final.unsupported(raster.error());
     const auto replayed = render::replayTrace(raster.trace());
@@ -533,10 +534,11 @@ std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::s
     const LayoutOff off(figure);  // (the layout is done)
     const double imageDpi = figure.dpi;
     PdfTraceRenderer final = renderer();
-    final.rasterize = [&figure, &final, imageDpi, &locale, &fontDirectory](Artist& a) {
-        drawRasterized(figure, final, a, imageDpi, locale, fontDirectory);
+    final.rasterize = [&figure, &final, imageDpi, &locale, &fontDirectory](const std::vector<Artist*>& artists) {
+        drawRasterized(figure, final, artists, imageDpi, locale, fontDirectory);
     };
     figure.draw(final);
+    final.stopRasterizing();  // _finalize_rasterization
     *error = final.error();
     return final.trace();
 }
@@ -574,10 +576,11 @@ std::string drawSvgTrace(Figure& figure, const std::string& locale, const std::s
     const LayoutOff off(figure);  // (the layout is done)
     const double imageDpi = figure.dpi;
     SvgTraceRenderer final = renderer();
-    final.rasterize = [&figure, &final, imageDpi, &locale, &fontDirectory](Artist& a) {
-        drawRasterized(figure, final, a, imageDpi, locale, fontDirectory);
+    final.rasterize = [&figure, &final, imageDpi, &locale, &fontDirectory](const std::vector<Artist*>& artists) {
+        drawRasterized(figure, final, artists, imageDpi, locale, fontDirectory);
     };
     figure.draw(final);
+    final.stopRasterizing();  // _finalize_rasterization
     *error = final.error();
     return final.trace();
 }

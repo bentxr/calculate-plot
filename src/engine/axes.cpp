@@ -2535,9 +2535,20 @@ void Axes::draw(Renderer& renderer) {
     for (auto& child : childAxes) artists.push_back(child.get());
     if (legend) artists.push_back(legend.get());
     std::stable_sort(artists.begin(), artists.end(), [](const Artist* a, const Artist* b) { return a->zorder < b->zorder; });
-    if (axisOn && frameOn) artists.insert(artists.begin(), patch.get());
+    std::vector<Artist*> rasterizedOnes;
+    if (rasterizationZorder && !artists.empty() && artists[0]->zorder < *rasterizationZorder) {
+        const auto split = std::upper_bound(artists.begin(), artists.end(), *rasterizationZorder,
+                                            [](double z, const Artist* a) { return z < a->zorder; });
+        rasterizedOnes.assign(artists.begin(), split);
+        artists.erase(artists.begin(), split);
+    }
+    if (axisOn && frameOn) {
+        auto& first = rasterizedOnes.empty() ? artists : rasterizedOnes;
+        first.insert(first.begin(), patch.get());
+    }
+    for (Artist* a : rasterizedOnes) renderer.drawArtist(*a, true);  // _draw_rasterized
     drawListCompositingImages(renderer, bbox, artists);
-    renderer.closeGroup("axes");
+    renderer.closeGroupAfterChildren("axes");
 }
 
 }  // namespace calculate_plot::engine
