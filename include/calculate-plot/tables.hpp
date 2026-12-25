@@ -170,6 +170,23 @@ Table readText(std::string_view bytes, const TextFormat& format, std::vector<Imp
 // and False, and a missing value as an empty field. The subsets, units and descriptions are not written.
 std::string writeCsv(const Table& table);
 
+// A document of an application: tables with their subsets, and figures that may refer to them.
+struct Project {
+    std::vector<Table> tables;
+    struct Figure {
+        std::string name;
+        std::string file;  // as calculate-plot.hpp's functions take it; kept byte by byte, and not checked
+    };
+    std::vector<Figure> figures;
+    std::string application;  // what the application keeps beside them, in its own form
+};
+// The project as one file, a zip archive: document.json, which describes it, a file for each column (its values as they are
+// in memory, little-endian), the figures. Nothing, with the reason in *error, when it is too large (1 GiB of data).
+std::string writeProject(const Project& project, std::string* error);
+// The project that such a file holds, or nothing, with the reason in *error: the file may come from anywhere, and is
+// checked throughout. A file written again by another zip program is read too.
+std::optional<Project> readProject(std::string_view bytes, std::string* error);
+
 // The column an expression over `table` makes, or nothing, with the reason in *error. It is written as Python writes it with
 // NumPy ("np.where(flux > 10, np.log10(flux), 0)", col("any name") for a column whose name is not a Python one, index for
 // the number of the row from 0) and its values and types are NumPy's. What differs, by design:

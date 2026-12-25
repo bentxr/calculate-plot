@@ -33,6 +33,8 @@ std::size_t utf8Length(std::string_view s) {
     return n;
 }
 
+}  // namespace
+
 bool isUtf8(std::string_view s) {
     while (!s.empty()) {
         const std::size_t n = utf8Length(s);
@@ -41,6 +43,8 @@ bool isUtf8(std::string_view s) {
     }
     return true;
 }
+
+namespace {
 
 void appendUtf8(std::string* out, std::uint32_t c) {
     if (c < 0x80) {

@@ -42,6 +42,8 @@ private:
 
 // Whether a text can stand in a column of that type (an integer's column takes reals: it would become one)
 bool fits(std::string_view text, ColumnType type, char decimalMark);
+// Whether the bytes are UTF-8 (without surrogates)
+bool isUtf8(std::string_view s);
 bool isMissing(std::string_view text, const TextFormat& format);
 
 // Names for `count` columns: those given, trimmed, "column N" for those that lack one, and "_2", "_3" ... after a repeated one
