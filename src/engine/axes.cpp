@@ -606,6 +606,18 @@ void Axis::takeScale(const Axis& other) {
     logitFormatter = other.logitFormatter, logitMinorFormatter = other.logitMinorFormatter;
 }
 
+void Axis::takeTickers(const Axis& other) {
+    takeScale(other);
+    dateTickers = other.dateTickers, dateFormatterAlone = other.dateFormatterAlone;
+    dateLocator = other.dateLocator, dateFormatter = other.dateFormatter;
+    minorLocator = other.minorLocator, nullMinorLocator = other.nullMinorLocator, indexLocator = other.indexLocator;
+    nullMajorFormatter = other.nullMajorFormatter, nullMinorFormatter = other.nullMinorFormatter;
+    strFormat = other.strFormat, strFormatMethod = other.strFormatMethod;
+    fixedLocs = other.fixedLocs, fixedNbins = other.fixedNbins, fixedMinorLocs = other.fixedMinorLocs;
+    fixedLabels = other.fixedLabels, fixedMinorLabels = other.fixedMinorLabels;
+    dictLabels = other.dictLabels, minorDictLabels = other.minorDictLabels;
+}
+
 void Axis::setScale(const std::string& name, const ScaleOptions& options) {
     scale_ = name;
     scaleOptions_ = options;
@@ -1450,25 +1462,7 @@ Axes::Axes(const rc::Params& rc, Figure& fig, std::shared_ptr<transforms::Bbox> 
     shared_[1] = std::make_shared<SharedAxes>(SharedAxes{{this}, yaxis.get()});
 
     // clear(): the titles and the patch; the view limits (0, 1) stay.
-    const double titleSize = fontSizeOf(rc, "axes.titlesize");
-    const text::FontValue titleWeight = rc.value("axes.titleweight").isNumber()
-                                            ? text::FontValue(int(rc.number("axes.titleweight")))
-                                            : text::FontValue(rc.text("axes.titleweight"));
-    autotitlepos_ = rc.value("axes.titley").isNull();
-    const double titleY = autotitlepos_ ? 1.0 : rc.number("axes.titley");
-    const double xs[3] = {0.5, 0.0, 1.0};
-    const char* has[3] = {"center", "left", "right"};
-    std::unique_ptr<Text>* titles[3] = {&title, &leftTitle, &rightTitle};
-    for (int i = 0; i < 3; ++i) {
-        auto t = std::make_unique<Text>(rc, xs[i], titleY, "");
-        t->font.size = titleSize;
-        t->font.weight = titleWeight;
-        t->verticalAlignment = "baseline";
-        t->horizontalAlignment = has[i];
-        t->figure = &fig;
-        *titles[i] = std::move(t);
-    }
-    setTitleOffsetTrans(rc.number("axes.titlepad"));
+    makeTitles();
     if (polar)
         patch = std::make_unique<Wedge>(rc, 0.5, 0.5, 0.5, 0.0, 360.0);  // PolarAxes._gen_axes_patch
     else
@@ -1530,6 +1524,99 @@ Axes::Axes(const rc::Params& rc, Figure& fig, std::shared_ptr<transforms::Bbox> 
     if (!polar)
         for (const char* side : {"bottom", "top", "left", "right"}) spine(side).spineTransform();
     if (polar) clearPolar(*this);
+}
+
+void Axes::makeTitles() {
+    const rc::Params& rc = rc_;
+    const double titleSize = fontSizeOf(rc, "axes.titlesize");
+    const text::FontValue titleWeight = rc.value("axes.titleweight").isNumber()
+                                            ? text::FontValue(int(rc.number("axes.titleweight")))
+                                            : text::FontValue(rc.text("axes.titleweight"));
+    autotitlepos_ = rc.value("axes.titley").isNull();
+    const double titleY = autotitlepos_ ? 1.0 : rc.number("axes.titley");
+    const double xs[3] = {0.5, 0.0, 1.0};
+    const char* has[3] = {"center", "left", "right"};
+    std::unique_ptr<Text>* titles[3] = {&title, &leftTitle, &rightTitle};
+    for (int i = 0; i < 3; ++i) {
+        auto t = std::make_unique<Text>(rc, xs[i], titleY, "");
+        t->font.size = titleSize;
+        t->font.weight = titleWeight;
+        t->verticalAlignment = "baseline";
+        t->horizontalAlignment = has[i];
+        t->figure = &figure;
+        *titles[i] = std::move(t);
+    }
+    setTitleOffsetTrans(rc.number("axes.titlepad"));
+}
+
+void Axes::clear() {
+    // Axis.clear: a new one, with what tick_params, set_visible and set_axisbelow set on the old
+    const auto grid = [&](bool isX, const char* which) {  // grid(False), then grid(rcParams["axes.grid"], which=, axis=)
+        const std::string axis = rc_.text("axes.grid.axis"), rcWhich = rc_.text("axes.grid.which");
+        const bool major = std::string(which) == "major";
+        return rc_.boolean("axes.grid") && (rcWhich == "both" || rcWhich == which) && (!major || axis == "both" || axis == (isX ? "x" : "y"));
+    };
+    // the artists go, but the calls after this one may still name them
+    for (auto& c : children) detached.push_back(std::move(c));
+    children.clear();
+    if (legend) detached.push_back(std::move(legend));
+    for (auto& c : childAxes) detached.push_back(std::move(c));
+    childAxes.clear();
+    containers.clear();
+    for (const bool x : {true, false}) {
+        std::unique_ptr<Axis>& mine = x ? xaxis : yaxis;
+        auto fresh = std::make_unique<Axis>(rc_, *this, x);
+        TickSwitches major = mine->tickSwitches(true), minor = mine->tickSwitches(false);
+        major.gridOn = grid(x, "major"), minor.gridOn = grid(x, "minor");
+        fresh->setTickSwitches(major);
+        fresh->setMinorTickSwitches(minor);
+        fresh->zorder = mine->zorder, fresh->visible = mine->visible, fresh->gid = mine->gid;
+        fresh->autoscaleOn = mine->autoscaleOn;
+        for (auto& sp : spines)
+            if (sp->axis == mine.get()) sp->axis = fresh.get();
+        // the scale goes linear on every Axes sharing the axis, the tickers then belong to the last one; the others'
+        // transforms to pixels keep the scale they had
+        SharedAxes& group = *shared_[x ? 0 : 1];
+        detached.push_back(std::move(mine));
+        mine = std::move(fresh);
+        group.tickerAxis = mine.get();
+        for (Axes* other : group.members) {
+            if (other == this) continue;
+            Axis& theirs = x ? *other->xaxis : *other->yaxis;
+            theirs.setScale("linear");
+            group.tickerAxis = &theirs;
+        }
+    }
+    ignoreExistingDataLimits_ = true;
+    xmargin = rc_.number("axes.xmargin"), ymargin = rc_.number("axes.ymargin");
+    tight = false;
+    setPropCycle(std::nullopt);
+    makeTitles();
+    axisOn = true;
+    if (!sharedWith[0] && !sharedWith[1]) patch->visible = true;
+    for (const bool x : {true, false}) {
+        if (Axes* other = sharedWith[x ? 0 : 1]) shareAfter(x, *other);
+        else (x ? *xaxis : *yaxis).setLim(0, 1, true);
+    }
+    updateTransScale();
+}
+
+void Axes::leaveGroups() {
+    for (const bool x : {true, false}) {
+        std::shared_ptr<SharedAxes> group = shared_[x ? 0 : 1];
+        Axis& mine = x ? *xaxis : *yaxis;
+        if (group->members.size() == 1) continue;
+        group->members.erase(std::find(group->members.begin(), group->members.end(), this));
+        Axes& first = *group->members.front();
+        Axis& theirs = x ? *first.xaxis : *first.yaxis;
+        if (group->tickerAxis != &theirs) theirs.takeTickers(*group->tickerAxis);
+        group->tickerAxis = &theirs;
+        shared_[x ? 0 : 1] = std::make_shared<SharedAxes>(SharedAxes{{this}, &mine});
+    }
+    if (twinned) {
+        twinned->erase(std::find(twinned->begin(), twinned->end(), this));  // (the last one left still counts as twinned)
+        twinned.reset();
+    }
 }
 
 void Axes::setTitleOffsetTrans(double points) {

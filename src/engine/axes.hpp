@@ -184,6 +184,7 @@ public:
     void setScale(const std::string& name, const ScaleOptions& options = ScaleOptions());
     // The scale of the axis this one joins (Axes.sharex), with its locators and formatters
     void takeScale(const Axis& other);
+    void takeTickers(const Axis& other);  // and with every locator and formatter set on it
     const ScaleOptions& scaleOptions() const { return scaleOptions_; }
     const std::string& scale() const { return scale_; }
     bool logScale() const { return scale_ == "log" || scale_ == "functionlog"; }  // a LogScale (FuncScaleLog is one)
@@ -380,6 +381,11 @@ public:
     // The Axes whose x (y) axis this one shares (_sharex, _sharey): the one it was made with or joined to, itself
     // after sharex(itself); none before
     Axes* sharedWith[2] = {nullptr, nullptr};
+    // clear(): the artists, titles, labels, limits, scales, ticks, margins and cycle of a new Axes; its place, aspect,
+    // colours, tick parameters and shared axes stay (not for a polar Axes)
+    void clear();
+    // Figure._remove_axes: out of the Axes it shares an axis with, or is a twin of; the first of those left takes the tickers
+    void leaveGroups();
     // twinx() (`x`: the twin shares x) / twiny(): an Axes in the same cells sharing that axis, its other one on
     // the right (top), with no patch of its own; false and why when this Axes has no subplot spec
     Axes* twin(bool x, std::string* error);
@@ -473,6 +479,7 @@ public:
 
 private:
     void setLimAndTransforms();
+    void makeTitles();  // the three empty titles
     void setTitleOffsetTrans(double points);
     void updateTitlePosition(Renderer& renderer);
     void autoscaleView(bool scalex, bool scaley);

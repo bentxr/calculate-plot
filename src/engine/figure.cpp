@@ -133,6 +133,18 @@ Axes* Figure::adopt(std::unique_ptr<Axes> ax) {
     return axes.back().get();
 }
 
+bool Figure::remove(Axes& ax) {
+    Figure& fig = ax.figure;
+    const auto it = std::find_if(fig.axes.begin(), fig.axes.end(), [&](const auto& a) { return a.get() == &ax; });
+    if (it == fig.axes.end()) return false;
+    fig.removed_.push_back(std::move(*it));
+    fig.axes.erase(it);
+    std::vector<Axes*>& stack = fig.root().axstack;
+    stack.erase(std::find(stack.begin(), stack.end(), &ax));
+    ax.leaveGroups();
+    return true;
+}
+
 const GridSpec* Figure::existingGrid(int nrows, int ncols) const {
     for (const Axes* a : figureAxes())
         if (a->subplotSpec && a->subplotSpec->gridspec->nrows == nrows && a->subplotSpec->gridspec->ncols == ncols)

@@ -119,7 +119,11 @@ public:
     Axes* addAxes(double left, double bottom, double width, double height, bool polar = false);
     Axes* addAxesBox(const std::array<double, 4>& points);  // add_axes(Bbox): the box itself as the position
 
+    // delaxes(ax): the Axes leaves the figure, kept for the names that calls gave it; false if it is not in it
+    static bool remove(Axes& ax);
+
 private:
+    std::vector<std::unique_ptr<Axes>> removed_;
     // _add_axes_internal: the Axes is the figure's (_localaxes) and the root's (_axstack)
     Axes* adopt(std::unique_ptr<Axes> ax);
     // add_subplot(nrows, ncols, index)'s grid: _check_gridspec_exists over fig.axes

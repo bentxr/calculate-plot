@@ -256,7 +256,7 @@ public:
             {"hlines", "hlines"}, {"vlines", "vlines"}, {"grid", "grid"}, {"legend", "legend"}, {"text", "text"},
             {"title", "set_title"}, {"xlabel", "set_xlabel"}, {"ylabel", "set_ylabel"}, {"xlim", "set_xlim"},
             {"ylim", "set_ylim"}, {"xscale", "set_xscale"}, {"yscale", "set_yscale"}, {"bar", "bar"}, {"barh", "barh"},
-            {"hist", "hist"}, {"fill", "fill"}, {"step", "step"}, {"stairs", "stairs"}, {"stem", "stem"}, {"boxplot", "boxplot"}, {"violinplot", "violinplot"}, {"pie", "pie"}, {"pie_label", "pie_label"}, {"grouped_bar", "grouped_bar"}, {"hist2d", "hist2d"}, {"annotate", "annotate"}, {"bar_label", "bar_label"}, {"loglog", "loglog"}, {"semilogx", "semilogx"}, {"semilogy", "semilogy"}, {"imshow", "imshow"}, {"matshow", "matshow"}, {"spy", "spy"}, {"pcolormesh", "pcolormesh"}, {"pcolor", "pcolor"}, {"contour", "contour"}, {"contourf", "contourf"}, {"clabel", "clabel"}, {"hexbin", "hexbin"}, {"quiver", "quiver"}, {"quiverkey", "quiverkey"}, {"barbs", "barbs"}, {"streamplot", "streamplot"}, {"triplot", "triplot"}, {"tripcolor", "tripcolor"}, {"tricontour", "tricontour"}, {"tricontourf", "tricontourf"}, {"stackplot", "stackplot"}, {"broken_barh", "broken_barh"}, {"axline", "axline"}, {"eventplot", "eventplot"}, {"arrow", "arrow"}, {"table", "table"}, {"ecdf", "ecdf"}, {"xcorr", "xcorr"}, {"acorr", "acorr"}, {"margins", "margins"}, {"autoscale", "autoscale"}, {"minorticks_on", "minorticks_on"}, {"minorticks_off", "minorticks_off"}, {"ticklabel_format", "ticklabel_format"}, {"tick_params", "tick_params"}, {"locator_params", "locator_params"}, {"axis", "axis"}, {"psd", "psd"}, {"csd", "csd"}, {"cohere", "cohere"}, {"specgram", "specgram"}, {"magnitude_spectrum", "magnitude_spectrum"}, {"angle_spectrum", "angle_spectrum"}, {"phase_spectrum", "phase_spectrum"}};
+            {"hist", "hist"}, {"fill", "fill"}, {"step", "step"}, {"stairs", "stairs"}, {"stem", "stem"}, {"boxplot", "boxplot"}, {"violinplot", "violinplot"}, {"pie", "pie"}, {"pie_label", "pie_label"}, {"grouped_bar", "grouped_bar"}, {"hist2d", "hist2d"}, {"annotate", "annotate"}, {"bar_label", "bar_label"}, {"loglog", "loglog"}, {"semilogx", "semilogx"}, {"semilogy", "semilogy"}, {"imshow", "imshow"}, {"matshow", "matshow"}, {"spy", "spy"}, {"pcolormesh", "pcolormesh"}, {"pcolor", "pcolor"}, {"contour", "contour"}, {"contourf", "contourf"}, {"clabel", "clabel"}, {"hexbin", "hexbin"}, {"quiver", "quiver"}, {"quiverkey", "quiverkey"}, {"barbs", "barbs"}, {"streamplot", "streamplot"}, {"triplot", "triplot"}, {"tripcolor", "tripcolor"}, {"tricontour", "tricontour"}, {"tricontourf", "tricontourf"}, {"stackplot", "stackplot"}, {"broken_barh", "broken_barh"}, {"axline", "axline"}, {"eventplot", "eventplot"}, {"arrow", "arrow"}, {"table", "table"}, {"ecdf", "ecdf"}, {"xcorr", "xcorr"}, {"acorr", "acorr"}, {"margins", "margins"}, {"cla", "cla"}, {"autoscale", "autoscale"}, {"minorticks_on", "minorticks_on"}, {"minorticks_off", "minorticks_off"}, {"ticklabel_format", "ticklabel_format"}, {"tick_params", "tick_params"}, {"locator_params", "locator_params"}, {"axis", "axis"}, {"psd", "psd"}, {"csd", "csd"}, {"cohere", "cohere"}, {"specgram", "specgram"}, {"magnitude_spectrum", "magnitude_spectrum"}, {"angle_spectrum", "angle_spectrum"}, {"phase_spectrum", "phase_spectrum"}};
         return ofAxes;
     }
 
@@ -3151,6 +3151,25 @@ private:
             call.method == "set_subplotspec")
             return placeAxes(ax, call, error);
         if (call.method == "set_prop_cycle") return setPropCycle(ax, call, error);
+        if (call.method == "clear" || call.method == "cla") {
+            if (!noArguments(call, error)) return false;
+            if (ax.polar || ax.secondary || ax.hasColorbar)
+                return *error = where + ": clearing a polar, secondary or colorbar Axes is not supported yet", false;
+            ax.clear();
+            currentImages_.erase(&ax);
+            return true;
+        }
+        if (call.method == "remove") {
+            if (!noArguments(call, error)) return false;
+            if (ax.hasColorbar || !ax.colorbars.empty()) return *error = where + ": removing an Axes with a colorbar is not supported yet", false;
+            const auto& stack = ax.figure.allAxes();
+            if (std::find(stack.begin(), stack.end(), &ax) == stack.end())
+                return *error = where + ": the Axes is not in the figure (removed before, or an inset, whose removal is not supported yet)", false;
+            current_.remove(ax);
+            currentImages_.erase(&ax);
+            Figure::remove(ax);
+            return true;
+        }
         if (call.method == "set_rasterization_zorder") {
             static const std::vector<const char*> names = {"z"};
             if (!onlyNamed(call, names, where, error)) return false;
@@ -11734,7 +11753,34 @@ private:
         return *fonts_;
     }
     std::map<std::string, GridSpec*> gridspecs_;  // the grids named by "as" (fig.add_gridspec, ss.subgridspec)
-    Axes* current_ = nullptr;            // the figure's current Axes (gca), if any
+    // The figure's current Axes (gca), if any, and those that were it before (_AxesStack: the last added or made current
+    // is the current one)
+    class CurrentAxes {
+    public:
+        CurrentAxes& operator=(Axes* ax) {
+            if (!ax) return order_.clear(), *this;
+            addNew(*ax);
+            order_.erase(std::remove(order_.begin(), order_.end(), ax), order_.end());
+            order_.push_back(ax);
+            return *this;
+        }
+        operator Axes*() const { return order_.empty() ? nullptr : order_.back(); }
+        Axes* operator->() const { return order_.back(); }
+        Axes& operator*() const { return *order_.back(); }
+        void remove(Axes& ax) {  // (before it leaves the figure)
+            addNew(ax);
+            order_.erase(std::remove(order_.begin(), order_.end(), &ax), order_.end());
+        }
+
+    private:
+        // The Axes made since the last change: each was the current one for a moment
+        void addNew(const Axes& of) {
+            for (Axes* a : of.figure.allAxes())
+                if (std::find(order_.begin(), order_.end(), a) == order_.end()) order_.insert(order_.empty() ? order_.end() : order_.end() - 1, a);
+        }
+        std::vector<Axes*> order_;
+    };
+    CurrentAxes current_;
 
 public:
     // A name the figure file gives the Axes (the first in order), or "".

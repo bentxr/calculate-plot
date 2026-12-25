@@ -1889,6 +1889,20 @@ TEST(PlacementCalls, ArtistSettersOnAnAxesReadTheirArguments) {
     EXPECT_EQ(error("xaxis_date", R"(["Europe/Madrid"])"), "axs[0].xaxis_date: a time zone is not supported yet");
 }
 
+// clear, cla and remove
+TEST(PlacementCalls, ClearAndRemoveSayWhatTheyCannotDo) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const std::string remove = R"({"on": "axs[0]", "call": "remove"})";
+    EXPECT_EQ(error(remove), "");
+    EXPECT_NE(error(remove + ", " + remove).find("the Axes is not in the figure"), std::string::npos);
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "remove", "args": [1]})"), "axs[0].remove takes no arguments");
+    // with every Axes gone the next pyplot call makes one
+    EXPECT_EQ(error(remove + R"(, {"on": "axs[1]", "call": "remove"}, {"call": "plot", "args": [[1, 2]]})"), "");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "clear", "args": [1]})"), "axs[0].clear takes no arguments");
+    EXPECT_EQ(error(R"({"call": "subplot", "kwargs": {"projection": "polar"}, "as": "p"}, {"on": "p", "call": "cla"})"),
+              "p.cla: clearing a polar, secondary or colorbar Axes is not supported yet");
+}
+
 // A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
 TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
     const auto cycle = [](const std::string& value) {

@@ -439,6 +439,9 @@ it comes from in its first lines. The changes, as a whole:
 - **An Axes as an artist** (src/engine/engine.cpp, src/engine/axes.cpp): artist.py's set_visible, set_zorder, set_in_layout,
   set_gid, set_alpha and the setters that change nothing in an Axes' drawing; axis.py's axis_date and the date formatter that
   _update_axisinfo gives to an axis with a FixedLocator.
+- **Clearing and removing Axes** (src/engine/axes.cpp, src/engine/figure.cpp, src/engine/engine.cpp): axes/_base.py's
+  __clear with axis.py's Axis.clear, and figure.py's _remove_axes and _AxesStack; what is cleared or removed is kept in
+  memory for the names that a figure file gave it.
 - **Rasterized artists** (src/engine/renderer.hpp, src/engine/image.cpp, src/engine/figure.cpp, src/engine/axes.cpp): artist.py's
   allow_rasterization and _finalize_rasterization as a list of artists that wait for one raster image; Axes.draw's
   rasterization zorder.
