@@ -287,7 +287,10 @@ private:
             const Kind kind = isSign("-") ? Kind::Negate : isSign("+") ? Kind::Plus : Kind::Not;
             next();
             const Part operand = expression(isNot ? kNot : kUnary);
-            return operand.node < 0 ? operand : add(kind, {operand.node}, begin, operand.end);
+            if (operand.node < 0) return operand;
+            const Part out = add(kind, {operand.node}, begin, operand.end);
+            nodes_.back().ofConditions = isNot;
+            return out;
         }
         const Part base = primary();
         if (base.node < 0 || !isSign("**")) return base;
@@ -306,6 +309,7 @@ private:
             operands.push_back(last.node);
         } while (op.level <= kAnd && isWord(op.source));  // (a and b and c is one)
         Part out = add(op.kind, std::move(operands), first.begin, last.end);
+        nodes_.back().ofConditions = op.level <= kAnd;
         out.bareMask = op.level == kMaskOr || op.level == kMaskAnd;
         return out;
     }

@@ -25,6 +25,7 @@ struct ExpressionNode {
     std::int64_t integer = 0;
     double real = 0;
     bool boolean = false;
+    bool ofConditions = false;   // And, Or, Not: written as a word (or by a < b < c), which takes only true and false
     std::string text;            // a literal's, or the name of a column or function
     std::vector<int> arguments;  // indices of nodes, all before this one
     std::size_t begin = 0, end = 0;  // its place in the text, in bytes

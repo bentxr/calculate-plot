@@ -50,3 +50,7 @@ where the bin rules treat them otherwise):
 - **np.fft** (src/support/npy_fft.cpp): _pocketfft_umath.cpp's fft_loop and rfft_impl (copy_input, the plan's exec
   with the factor of norm=None, rfft's R0 from I0) and _pocketfft.py's _raw_fft, translated to C++ for one
   transform at a time over the vendored pocketfft.
+- **elementwise arithmetic** (src/tables/numpy_arithmetic.hpp): npy_floor_divide, npy_remainder and npy_divmod from
+  npy_math_internal.h.src for float64, the int64 loops of floor_divide, remainder and power (0 for a division by 0,
+  wrapping) and fast_scalar_power from number.c, translated to C++ one value at a time, for expressions over the
+  columns of a table.

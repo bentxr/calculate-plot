@@ -146,6 +146,18 @@ struct ExpressionError {
     std::size_t begin = 0, end = 0;
 };
 
+// The column an expression over `table` makes, or nothing, with the reason in *error. It is written as Python writes it with
+// NumPy ("np.where(flux > 10, np.log10(flux), 0)", col("any name") for a column whose name is not a Python one, index for
+// the number of the row from 0) and its values and types are NumPy's. What differs, by design:
+//  - a row where a column that the expression uses is missing is missing in the result;
+//  - "and", "or" and "not" work on each row, and so does a < b < c;
+//  - a text written beside a time is read as one: t > "2026-02-01";
+//  - refused: what no column can hold, arithmetic with times, and == between a text and a number.
+std::optional<Column> evaluateExpression(std::string_view text, const Table& table, ExpressionError* error);
+
+// The type of that column, without computing its values (which may still fail: whole numbers to a negative power)
+std::optional<ColumnType> checkExpression(std::string_view text, const Table& table, ExpressionError* error);
+
 // What an expression over `table` may name, to complete what is being typed: the columns first, then the rest.
 struct ExpressionName {
     enum class Kind { Column, Function, Constant } kind = Kind::Column;

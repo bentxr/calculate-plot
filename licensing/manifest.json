@@ -687,7 +687,8 @@
     "src/support/numpy_str.hpp",
     "src/support/pylambda.cpp",
     "src/support/pylambda.hpp",
-    "src/support/pynum.cpp"
+    "src/support/pynum.cpp",
+    "src/tables/numpy_arithmetic.hpp"
    ],
    "header": [
     "Copyright (c) 2005-2025, NumPy Developers.",

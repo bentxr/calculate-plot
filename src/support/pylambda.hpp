@@ -39,4 +39,8 @@ private:
     std::shared_ptr<const Node> root_;
 };
 
+// v ** w as Python computes it for two floats (its special cases first, then the C library's pow); false, with the
+// reason, where Python raises an error or answers with a complex number, and for infinities, not supported yet.
+bool pythonFloatPower(double v, double w, double* out, std::string* error);
+
 }  // namespace calculate_plot::support

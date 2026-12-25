@@ -271,31 +271,6 @@ Value floatValue(double v, VK k = VK::Float) {
     return r;
 }
 
-// float ** float as Python computes it (its special cases first, then the C library's pow)
-bool pythonFloatPower(double v, double w, double* out, std::string* error) {
-    if (w == 0) return *out = 1.0, true;
-    if (std::isnan(v)) return *out = v, true;
-    if (std::isnan(w)) return *out = v == 1.0 ? 1.0 : w, true;
-    if (std::isinf(v) || std::isinf(w)) return *error = "infinities in a power are not supported yet", false;
-    const auto odd = [](double t) { return std::fmod(std::fabs(t), 2.0) == 1.0; };
-    if (v == 0.0) {
-        if (w < 0.0) return *error = "ZeroDivisionError: zero to a negative power", false;
-        return *out = odd(w) ? v : 0.0, true;
-    }
-    bool negate = false;
-    if (v < 0.0) {
-        if (w != std::floor(w)) return *error = "a negative number to a fractional power is complex: not supported", false;
-        v = -v;
-        negate = odd(w);
-    }
-    if (v == 1.0) return *out = negate ? -1.0 : 1.0, true;
-    const double r = std::pow(v, w);
-    // (pow's ERANGE on overflow; an underflow is taken as it comes)
-    if (std::isinf(r))
-        return *error = "OverflowError: (34, 'Numerical result out of range')", false;
-    return *out = negate ? -r : r, true;
-}
-
 bool intFits(long long v) { return v >= -kLargestInt && v <= kLargestInt; }
 
 bool binary(Kind op, const Value& a, const Value& b, Value* out, std::string* error) {
@@ -472,6 +447,30 @@ bool evaluate(const Node& n, const std::vector<double>& x, bool masked, Value* o
 }
 
 }  // namespace
+
+bool pythonFloatPower(double v, double w, double* out, std::string* error) {
+    if (w == 0) return *out = 1.0, true;
+    if (std::isnan(v)) return *out = v, true;
+    if (std::isnan(w)) return *out = v == 1.0 ? 1.0 : w, true;
+    if (std::isinf(v) || std::isinf(w)) return *error = "infinities in a power are not supported yet", false;
+    const auto odd = [](double t) { return std::fmod(std::fabs(t), 2.0) == 1.0; };
+    if (v == 0.0) {
+        if (w < 0.0) return *error = "ZeroDivisionError: zero to a negative power", false;
+        return *out = odd(w) ? v : 0.0, true;
+    }
+    bool negate = false;
+    if (v < 0.0) {
+        if (w != std::floor(w)) return *error = "a negative number to a fractional power is complex: not supported", false;
+        v = -v;
+        negate = odd(w);
+    }
+    if (v == 1.0) return *out = negate ? -1.0 : 1.0, true;
+    const double r = std::pow(v, w);
+    // (pow's ERANGE on overflow; an underflow is taken as it comes)
+    if (std::isinf(r))
+        return *error = "OverflowError: (34, 'Numerical result out of range')", false;
+    return *out = negate ? -r : r, true;
+}
 
 std::optional<PyLambda> PyLambda::parse(const std::string& text, std::string* error) {
     if (text.find_first_of("\n\r") != std::string::npos) return *error = "the function must be on one line", std::nullopt;
