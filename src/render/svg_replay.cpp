@@ -242,6 +242,8 @@ SvgReplayResult replaySvgTrace(std::string_view traceJson, const std::string& fo
             if (tris.size() != cols.size()) in.fail("points and colors differ in length");
             if (in.error.empty()) r.drawGouraudTriangles(gc, tris, cols, t);
         } else if (op == "draw_image") {
+            if (const Json* inside = trace->find("image_inline"); inside && inside->isBool() && !inside->asBool())
+                in.fail("svg.image_inline False (images in files of their own) is not supported");
             const Json& image = in.field(e, "image");
             const Json& shape = in.field(image, "shape");
             const auto bytes = support::decodeBase64(withoutNewlines(in.text(in.field(image, "base64"))));

@@ -1,0 +1,1 @@
+{"version": 1, "calls": [{"call": "rc_context", "args": [{"$dict": {"savefig.facecolor": "0.8", "axes.unicode_minus": false, "font.family": "monospace"}}], "calls": [{"call": "figure", "kwargs": {"figsize": {"$tuple": [4, 3]}}}, {"call": "plot", "args": [[-1, 2]]}, {"call": "savefig", "args": ["out.png"], "kwargs": {"dpi": 80}}]}]}

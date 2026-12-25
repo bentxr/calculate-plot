@@ -136,3 +136,13 @@ TEST(Edit, StylesAreNamedAndSet) {
     EXPECT_EQ(cp::setStyle(kFigure, R"("no such style")", &error), "");
     EXPECT_NE(error, "");
 }
+
+TEST(Edit, WithBlocksKeepTheirCalls) {
+    const std::string figure = R"({"version":1,"calls":[{"call":"rc_context","args":[{"$dict":{"font.size":8}}],"calls":[{"call":"subplots","as":["fig","ax"]}]},)"
+                               R"({"on":"ax","call":"set_title","args":["a"]},{"on":"plt.rcParams","call":"update","args":[{"$dict":{"font.size":9}}]}]})";
+    std::string error;
+    const std::string edited = cp::setArgument(figure, 1, 0, R"("b")", &error);
+    ASSERT_EQ(error, "");
+    EXPECT_NE(edited.find(R"("calls":[{"call":"subplots","as":["fig","ax"]}]})"), std::string::npos) << edited;
+    EXPECT_NE(edited.find(R"("args":["b"])"), std::string::npos) << edited;
+}

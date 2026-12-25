@@ -1,0 +1,7 @@
+{"version": 1, "calls": [{"call": "figure", "kwargs": {"figsize": {"$tuple": [7, 3]}}},
+ {"on": "plt.style", "call": "use", "args": ["ggplot"]},
+ {"call": "subplot", "args": [1, 2, 1]},
+ {"call": "plot", "args": [[1, 3, 2]]},
+ {"call": "hist", "args": [[1, 1, 2, 3]]},
+ {"on": "plt.style", "call": "context", "args": [["dark_background", "fast"]], "kwargs": {"after_reset": true}, "calls": [{"call": "subplot", "args": [1, 2, 2]}, {"call": "plot", "args": [[1, 3, 2]]}, {"call": "title", "args": ["dark"]}]},
+ {"call": "ylabel", "args": ["after"]}]}

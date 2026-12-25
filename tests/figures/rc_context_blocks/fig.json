@@ -1,0 +1,5 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7, 3]}}, "as": ["fig", "axs"]},
+ {"call": "rc_context", "args": [{"$dict": {"lines.linewidth": 5, "patch.facecolor": "g"}}], "calls": [{"on": "axs[0]", "call": "plot", "args": [[1, 2]]}, {"call": "rc_context", "kwargs": {"rc": {"$dict": {"lines.color": "r", "lines.linewidth": 1}}}, "calls": [{"on": "axs[0]", "call": "plot", "args": [[2, 1]]}, {"call": "rc", "args": [{"$tuple": ["xtick", "ytick"]}], "kwargs": {"color": "b"}}, {"on": "axs[0]", "call": "axhline", "args": [1.5]}]}, {"on": "axs[0]", "call": "plot", "args": [[1.5, 1.7]]}]},
+ {"on": "axs[1]", "call": "plot", "args": [[1, 2]]},
+ {"call": "rc_context", "calls": [{"call": "rc", "args": ["text"], "kwargs": {"color": "r"}}, {"on": "axs[1]", "call": "text", "args": [0.2, 1.5, "red"]}]},
+ {"on": "axs[1]", "call": "text", "args": [0.6, 1.2, "black"]}]}

@@ -1,0 +1,10 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7, 3]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[-1, 3, 2], "C1o--"], "kwargs": {"label": "a"}},
+ {"on": "axs[0]", "call": "minorticks_on"},
+ {"on": "axs[0]", "call": "grid", "args": [true]},
+ {"on": "axs[0]", "call": "legend"},
+ {"on": "axs[1]", "call": "stem", "args": [[1, 3, 2]]},
+ {"on": "axs[1]", "call": "fill_between", "args": [[0, 1, 2], [1, 2, 1]], "kwargs": {"hatch": "x"}},
+ {"on": "axs[1]", "call": "set_yscale", "args": ["log"]},
+ {"on": "axs[1]", "call": "set_title", "args": ["log"]},
+ {"on": "plt.rcParams", "call": "update", "args": [{"$dict": {"xtick.color": "r", "xtick.direction": "in", "xtick.major.size": 9, "xtick.labelsize": 6, "xtick.alignment": "left", "ytick.labelcolor": "b", "ytick.major.pad": 9, "ytick.minor.ndivs": 3, "grid.color": "g", "grid.linestyle": ":", "grid.alpha": 0.4, "font.weight": "bold", "font.style": "italic", "hatch.color": "m", "lines.markerfacecolor": "y", "axes.prop_cycle": {"$cycler": {"color": ["m", "c"]}}, "axes.autolimit_mode": "round_numbers", "axes.unicode_minus": false, "mathtext.fontset": "cm", "figure.facecolor": "0.8", "savefig.facecolor": "0.9"}}]}]}

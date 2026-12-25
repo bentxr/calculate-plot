@@ -93,6 +93,7 @@ public:
     void updatePosition(double loc);
     void applySwitches(const TickSwitches& switches);
     void applyParams(const TickParams& params);  // Tick._apply_params
+    void copyFrom(const Tick& first);            // Axis._copy_tick_props
     void draw(Renderer& renderer) override;
     double loc() const { return loc_; }
     double size() const { return size_; }
@@ -150,7 +151,8 @@ public:
     Axis& tickerAxis() const;
     void setLabelText(const std::string& text, const std::string& loc);  // set_xlabel / set_ylabel
     std::vector<Tick*> updateTicks();  // Axis._update_ticks: the ticks to draw, labelled
-    void resetTicks();                 // reset_ticks: the ticks are made again when next needed
+    // reset_ticks: the first tick of each list is made again, with the rcParams of the moment; the others copy it
+    void resetTicks();
     static std::vector<double> fixedLocatorValues(const std::vector<double>& locs, std::optional<int> nbins);
     std::vector<double> indexLocatorValues(const std::array<double, 2>& baseOffset) const;
     // The major formatter's format_data_short(value): the pointer's coordinate as the toolbar shows it; nothing
@@ -254,7 +256,6 @@ public:
     bool updateTickLabels(bool minor, std::size_t count, Update update) {
         for (Tick* t : minor ? minorTicks(count) : majorTicks(count))
             if (!update(t->label1) || !update(t->label2)) return false;
-        (minor ? minorLabelsUpdated_ : majorLabelsUpdated_) = count > 0;
         return true;
     }
     // set_view_interval(vmin, vmax) without ignore: the view only grows, keeping its direction
@@ -278,7 +279,6 @@ private:
     std::string tickPosition_ = "bottom";  // XAxis._tick_position: where the offset text goes
     TickSwitches majorTickKw_, minorTickKw_;
     std::vector<std::unique_ptr<Tick>> majorTicks_, minorTicks_;
-    bool majorLabelsUpdated_ = false, minorLabelsUpdated_ = false;  // (see updateTickLabels)
 };
 
 // The Axes sharing one direction's view limits (Axes._shared_axes[name].get_siblings), in the order

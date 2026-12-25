@@ -3026,3 +3026,28 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].table: Unrecognized location 'middle'. Valid locations are\n\tbest\n\tupper right\n\tupper left\n\tlower left\n\t"
                 "lower right\n\tcenter left\n\tcenter right\n\tlower center\n\tupper center\n\tcenter\n\ttop right\n\ttop left\n\t"
                 "bottom left\n\tbottom right\n\tright\n\tleft\n\ttop\n\tbottom"}));
+
+// The rcParams changed between calls: what these calls refuse, with matplotlib's words where it has them
+TEST(PlacementCalls, RcCallsSayWhatTheyCannotTake) {
+    const auto error = [](const std::string& call) { return draw(kSubplots + call).error; };
+    EXPECT_EQ(error(R"({"call": "rc", "args": ["lines"], "kwargs": {"width": 2}})"),
+              "plt.rc: Unrecognized key \"lines.width\" for group \"lines\" and name \"width\"");
+    EXPECT_EQ(error(R"({"call": "rc", "kwargs": {"lw": 2}})"), "plt.rc: group must be a name or several");
+    EXPECT_EQ(error(R"({"call": "rc", "args": [["lines", 1]], "kwargs": {"lw": 2}})"), "plt.rc: group must be a name or several");
+    EXPECT_NE(error(R"({"call": "rc", "args": ["lines"], "kwargs": {"lw": "wide"}})").find("plt.rc: "), std::string::npos);
+    EXPECT_NE(error(R"({"call": "rcdefaults", "args": [1]})"), "");
+    EXPECT_EQ(error(R"({"on": "plt.rcParams", "call": "update", "args": [3]})"), "plt.rcParams.update: rc must be a dict of rcParams");
+    EXPECT_EQ(error(R"({"on": "plt.rcParams", "call": "clear"})"), "unsupported call: plt.rcParams.clear");
+    EXPECT_EQ(error(R"({"on": "plt.style", "call": "reload_library"})"), "unsupported call: plt.style.reload_library");
+    EXPECT_EQ(error(R"({"on": "plt.style", "call": "use"})"), "plt.style.use: takes a style");
+    EXPECT_EQ(error(R"({"on": "plt.style", "call": "context", "args": ["ggplot", 1], "calls": []})"),
+              "plt.style.context: after_reset must be True or False");
+    EXPECT_NE(error(R"({"on": "plt.style", "call": "use", "args": ["no such style"]})").find("plt.style.use: "), std::string::npos);
+    EXPECT_EQ(error(R"({"call": "rc_context", "kwargs": {"fname": "a"}, "calls": []})"),
+              "plt.rc_context: takes one argument, rc (files are not read)");
+    // a marker no line can take, set for the lines to come
+    EXPECT_NE(error(R"({"call": "rc", "args": ["lines"], "kwargs": {"marker": "nothing"}})").find("lines.marker"), std::string::npos);
+    // an error within a block is that call's
+    EXPECT_EQ(error(R"({"call": "rc_context", "calls": [{"call": "clim", "args": [0, 1]}]})"),
+              "plt.clim: You must first define an image, e.g., with imshow");
+}

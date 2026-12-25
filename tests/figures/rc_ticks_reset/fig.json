@@ -1,0 +1,9 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7, 3]}}, "as": ["fig", "axs"]},
+ {"on": "plt.rcParams", "call": "update", "args": [{"$dict": {"xtick.color": "r", "ytick.labelsize": 15, "grid.color": "b"}}]},
+ {"on": "axs[0]", "call": "tick_params", "kwargs": {"axis": "x", "reset": true}},
+ {"on": "axs[0]", "call": "plot", "args": [[1, 2]]},
+ {"on": "axs[0]", "call": "grid", "args": [true]},
+ {"on": "axs[1]", "call": "plot", "args": [[1, 2]]},
+ {"on": "axs[1]", "call": "cla"},
+ {"on": "axs[1]", "call": "plot", "args": [[2, 1]]},
+ {"on": "axs[1]", "call": "grid", "args": [true], "kwargs": {"color": "c"}}]}

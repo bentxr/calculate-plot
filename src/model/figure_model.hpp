@@ -21,13 +21,17 @@ namespace calculate_plot::model {
 // values; {"$tuple": [...]} is a Python tuple, {"$float": "nan" | "inf" | "-inf"} a float JSON cannot
 // write, {"$new": "NullFormatter"} a new object of a class pyplot holds, made without arguments, and
 // {"$ref": "tri"} the object an earlier call named (exported as the bare name). {"$cycler": {"color": ["r", "g"]}}
-// is a property cycle (exported as cycler(color=['r', 'g'])).
+// is a property cycle (exported as cycler(color=['r', 'g'])). A call may be on "plt.rcParams" ("update") or "plt.style"
+// ("use"), and those that return a context (plt.rc_context, plt.style.context) have the calls made in it as "calls": a
+// with block.
 struct Call {
     std::string on;      // the object called ("fig", "ax", "axs[1]"), or empty for pyplot
     std::string method;
     std::vector<support::Json> args;
     std::vector<std::pair<std::string, support::Json>> kwargs;
     std::vector<std::string> as;
+    std::vector<Call> calls;  // the calls of a with block
+    bool isBlock() const { return method == "rc_context" || (on == "plt.style" && method == "context"); }
 };
 
 struct Figure {

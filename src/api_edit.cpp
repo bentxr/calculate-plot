@@ -10,6 +10,7 @@
 #include "support/json_writer.hpp"
 
 #include <algorithm>
+#include <functional>
 #include <set>
 
 namespace calculate_plot {
@@ -59,20 +60,27 @@ std::string close(const Document& d, const std::vector<Json>& calls, std::string
     const std::string text = support::toJsonText(Json::object(std::move(members)));
     std::string why;
     if (!model::parseFigure(text, &why)) return *error = why, std::string();
-    std::set<std::string> named;
-    for (std::size_t i = 0; i < calls.size(); ++i) {
-        const Json* on = calls[i].find("on");
+    std::set<std::string> named = {"colors", "mtri", "plt"};  // (the modules calls may be on)
+    // the names a call uses that no earlier one gives, the calls of a with block in their order; then its own names
+    const std::function<std::string(const Json&)> unknown = [&](const Json& call) {
         std::vector<std::string> used;
-        if (on && on->isString() && !on->asString().empty()) used.push_back(rootName(on->asString()));
-        if (const Json* a = calls[i].find("args")) namesOf(*a, &used);
-        if (const Json* k = calls[i].find("kwargs")) namesOf(*k, &used);
+        if (const Json* on = call.find("on"); on && on->isString() && !on->asString().empty()) used.push_back(rootName(on->asString()));
+        if (const Json* a = call.find("args")) namesOf(*a, &used);
+        if (const Json* k = call.find("kwargs")) namesOf(*k, &used);
         for (const std::string& name : used)
-            if (!named.count(name)) return *error = "call " + std::to_string(i) + " uses " + name + ", which no earlier call names", std::string();
-        if (const Json* as = calls[i].find("as")) {
+            if (!named.count(name)) return name;
+        if (const Json* inside = call.find("calls"))
+            for (const Json& c : inside->items())
+                if (const std::string name = unknown(c); !name.empty()) return name;
+        if (const Json* as = call.find("as")) {
             if (as->isString()) named.insert(as->asString());
             for (const Json& n : as->items()) named.insert(n.asString());
         }
-    }
+        return std::string();
+    };
+    for (std::size_t i = 0; i < calls.size(); ++i)
+        if (const std::string name = unknown(calls[i]); !name.empty())
+            return *error = "call " + std::to_string(i) + " uses " + name + ", which no earlier call names", std::string();
     error->clear();
     return text;
 }

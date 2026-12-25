@@ -506,6 +506,11 @@ it comes from in its first lines. The changes, as a whole:
   FixedFormatter and FuncFormatter through __call__ without a position) in src/engine/axes.cpp.
 - **Regions of a table's rows** (src/tables/polygon.hpp): src/_path.h's point_in_path_impl for one point and one closed
   polygon of finite corners, without the path's codes, curves and transform, translated to one loop over its sides.
+- **rcParams between calls** (src/engine/engine.cpp rcCall): __init__.py's rc() with its aliases, rcdefaults,
+  rc_context and rcParams.update, and style/__init__.py's use and context, translated to C++ as calls of a figure
+  file; axis.py's _copy_tick_props and reset_ticks (src/engine/axes.cpp: the first tick of an axis keeps the rcParams
+  of its making and the others copy it), collections.py's _set_hatchcolor, and _tight_bbox.py's
+  process_figure_for_rasterizing (src/engine/figure.cpp).
 - File names drop the leading underscore (e.g. src/_backend_agg.h is src/agg/backend_agg.h); includes follow.
 - RendererAgg's rasterizer takes Matplotlib's 32 768 blocks of cells on 64-bit targets and 4 096 on 32-bit ones
   (WebAssembly), which have no memory for more: a path that needs more is refused there with the same

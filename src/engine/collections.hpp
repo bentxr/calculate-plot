@@ -100,10 +100,13 @@ protected:
 private:
     void applyFacecolor();
     void applyEdgecolor();
+    void applyHatchcolor();
     std::vector<colors::Rgba> toRgbaArray(const ColorArg& c) const;
 
     CollectionDefaults defaults_;
     ColorArg originalFacecolor_, originalEdgecolor_, originalHatchcolor_;
+    std::vector<colors::Rgba> hatchcolors_;
+    bool hatchIsEdge_ = false;
     std::vector<colors::Rgba> facecolors_, edgecolors_;
     bool edgeIsFace_ = false;
     std::vector<double> linewidths_, unscaledLinewidths_;

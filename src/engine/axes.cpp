@@ -342,6 +342,17 @@ void Tick::placeLabels() {
     }
 }
 
+void Tick::copyFrom(const Tick& first) {
+    label1.updateFrom(first.label1), label2.updateFrom(first.label2);
+    tick1line.updateFrom(first.tick1line), tick2line.updateFrom(first.tick2line);
+    gridline.updateFrom(first.gridline);
+    visible = first.visible, alpha = first.alpha, zorder = first.zorder;
+    size_ = first.size_, width_ = first.width_, basePad_ = first.basePad_;
+    tickdir_ = first.tickdir_;
+    label1.transform = first.label1.transform, label2.transform = first.label2.transform;
+    if (text1Translate) placeLabels();  // (ThetaAxis._copy_tick_props: each tick's own transforms)
+}
+
 void Tick::applyParams(const TickParams& p) {
     if (p.gridOn) gridline.visible = *p.gridOn;
     if (p.tick1On) tick1line.visible = *p.tick1On;
@@ -674,7 +685,6 @@ void Axis::setScale(const std::string& name, const ScaleOptions& options) {
             locator.nbins = 9;
             locator.setSteps({1, 2, 5, 10});
         }
-        locator.roundNumbers = rc_.text("axes.autolimit_mode") == "round_numbers";
         // ScalarFormatter()
         axes::ScalarFormatter::Settings settings;
         settings.useOffset = rc_.boolean("axes.formatter.useoffset");
@@ -685,7 +695,8 @@ void Axis::setScale(const std::string& name, const ScaleOptions& options) {
         settings.unicodeMinus = rc_.boolean("axes.unicode_minus");
         formatter = axes::ScalarFormatter(settings);
         // the minor locator: AutoMinorLocator() if rcParams["xtick.minor.visible"], else NullLocator()
-        if (rc_.boolean(std::string(isX_ ? "xtick" : "ytick") + ".minor.visible")) setAutoMinorLocator();
+        // (LinearScale asks for the axes named x and y: a polar Axes' are theta and radius)
+        if (!axes_.polar && rc_.boolean(std::string(isX_ ? "xtick" : "ytick") + ".minor.visible")) setAutoMinorLocator();
     }
 }
 
@@ -775,6 +786,7 @@ std::pair<double, double> Axis::baseViewLimits(double v0, double v1) {
     }
     locator.tickSpace = tickerAxis().tickSpace();  // the locator's axis
     if (tickerAxis().fixedLocs) return axes::nonsingular(v0, v1);  // Locator.view_limits: _nonsingular
+    locator.roundNumbers = rc_.text("axes.autolimit_mode") == "round_numbers";
     return locator.viewLimits(v0, v1);
 }
 
@@ -786,9 +798,17 @@ void Axis::grid(std::optional<bool> on, const std::string& which, const TickSwit
         if (style.gridLinestyle) kw.gridLinestyle = style.gridLinestyle;
         if (style.gridLinewidth) kw.gridLinewidth = style.gridLinewidth;
         if (style.gridAlpha) kw.gridAlpha = style.gridAlpha;
-        // existing ticks: _apply_params(gridOn=..., grid_*=...); new ones are made with the keywords.
-        // (Ticks are made when drawn, so none exist yet.)
-        (void)ticks;
+        // the ticks there are: _apply_params(gridOn=..., grid_*=...); the call has split a colour with an alpha already
+        // (only one given as `color`, not as `c`)
+        std::string error;
+        for (auto& tick : ticks) {
+            Line2D& line = tick->gridline;
+            line.visible = kw.gridOn;
+            if (style.gridColor) line.color = *style.gridColor;
+            if (style.gridAlpha) line.alpha = *style.gridAlpha;
+            if (style.gridLinestyle) line.setLinestyle(*style.gridLinestyle, &error);
+            if (style.gridLinewidth) line.setLinewidth(*style.gridLinewidth);
+        }
     };
     if (which == "minor" || which == "both") apply(minorTickKw_, minorTicks_);
     if (which == "major" || which == "both") apply(majorTickKw_, majorTicks_);
@@ -805,13 +825,14 @@ void Axis::setTickParams(const std::string& which, bool reset, const TickParams&
             const std::string w = rc_.text("axes.grid.which");
             kw.gridOn = rc_.boolean("axes.grid") && (w == "both" || w == (major ? "major" : "minor"));
             p.mergeInto(&kw);
-            ticks.clear();
         } else {
             p.mergeInto(&kw);
             for (auto& tick : ticks) tick->applyParams(p);
         }
     }
-    if (!reset) {
+    if (reset) {
+        resetTicks();
+    } else {
         // the labels' switches and colour reach the offset text too
         if (p.label1On || p.label2On) offsetText.visible = majorTickKw_.label1On || majorTickKw_.label2On;
         if (p.labelcolor) offsetText.color = *colors::toRgba(*p.labelcolor, std::nullopt, rc_, nullptr);
@@ -887,14 +908,7 @@ void Axis::setMinorTickSwitches(const TickSwitches& sw) {
 std::vector<Tick*> Axis::minorTicks(std::size_t count) {
     while (minorTicks_.size() < count) {
         minorTicks_.push_back(std::make_unique<Tick>(rc_, axes_, isX_, false, minorTickKw_));
-        if (minorTicks_.size() > 1) {  // _copy_tick_props: the grid line takes the first one's clip box or path, the same object
-            minorTicks_.back()->gridline.clipBox = minorTicks_[0]->gridline.clipBox;
-            minorTicks_.back()->gridline.clipPath = minorTicks_[0]->gridline.clipPath;
-        }
-        if (minorLabelsUpdated_) {  // _copy_tick_props(self.minorTicks[0], tick): the labels
-            minorTicks_.back()->label1.updateFrom(minorTicks_[0]->label1);
-            minorTicks_.back()->label2.updateFrom(minorTicks_[0]->label2);
-        }
+        if (minorTicks_.size() > 1) minorTicks_.back()->copyFrom(*minorTicks_[0]);
     }
     std::vector<Tick*> out;
     for (std::size_t i = 0; i < count; ++i) out.push_back(minorTicks_[i].get());
@@ -1016,14 +1030,7 @@ void Axis::setTickSwitches(const TickSwitches& sw) {
 std::vector<Tick*> Axis::majorTicks(std::size_t count) {
     while (majorTicks_.size() < count) {
         majorTicks_.push_back(std::make_unique<Tick>(rc_, axes_, isX_, true, majorTickKw_));
-        if (majorTicks_.size() > 1) {  // _copy_tick_props: the grid line takes the first one's clip box or path, the same object
-            majorTicks_.back()->gridline.clipBox = majorTicks_[0]->gridline.clipBox;
-            majorTicks_.back()->gridline.clipPath = majorTicks_[0]->gridline.clipPath;
-        }
-        if (majorLabelsUpdated_) {  // _copy_tick_props(self.majorTicks[0], tick): the labels
-            majorTicks_.back()->label1.updateFrom(majorTicks_[0]->label1);
-            majorTicks_.back()->label2.updateFrom(majorTicks_[0]->label2);
-        }
+        if (majorTicks_.size() > 1) majorTicks_.back()->copyFrom(*majorTicks_[0]);
     }
     std::vector<Tick*> out;
     for (std::size_t i = 0; i < count; ++i) out.push_back(majorTicks_[i].get());
@@ -1187,6 +1194,7 @@ std::vector<double> Axis::majorTickLocs() {
         thetaTicks(owner, &locs, nullptr);
     } else {
         locator.tickSpace = owner.tickSpace();
+        locator.roundNumbers = rc_.text("axes.autolimit_mode") == "round_numbers";
         locs = locator.tickValues(ownerView[0], ownerView[1]);
     }
     if (axes_.polar && !isX_) locs = radialTicks(axes_, locs);  // RadialLocator, whatever its base
@@ -1232,6 +1240,11 @@ std::vector<double> Axis::minorTickLocs() {
     }
     // AutoMinorLocator, where the axis has one
     if (!owner.minorLocator) return {};
+    if (!owner.minorLocator->ndivsRead) {  // the first call reads the rcParam: 'auto', or the divisions
+        owner.minorLocator->ndivsRead = true;
+        const auto& ndivs = rc_.value(std::string(isX_ || axes_.polar ? "xtick" : "ytick") + ".minor.ndivs");
+        if (ndivs.isNumber()) owner.minorLocator->ndivs = int(ndivs.asNumber());
+    }
     return apart((*owner.minorLocator)(majorTickLocs(), ownerView[0], ownerView[1]));
 }
 
@@ -1245,8 +1258,7 @@ void Axis::minorticksOn() {
 
 void Axis::setAutoMinorLocator() {
     minorLocator = axes::AutoMinorLocator();
-    const auto& ndivs = rc_.value(std::string(isX_ ? "xtick" : "ytick") + ".minor.ndivs");  // 'auto', or the divisions
-    if (ndivs.isNumber()) minorLocator->ndivs = int(ndivs.asNumber());
+    minorLocator->ndivsRead = false;
 }
 
 void Axis::minorticksOff() { tickerAxis().nullMinorLocator = true; }  // NullLocator
@@ -1327,7 +1339,9 @@ std::vector<Tick*> Axis::updateTicks() {
         } else if (axes_.polar && isX_) {  // ThetaFormatter
             thetaTicks(owner, &locs, &labels);
         } else {
-            formatter.setSettings(owner.formatter.settings());  // (the shared one's: ticklabel_format)
+            auto settings = owner.formatter.settings();  // (the shared one's: ticklabel_format)
+            settings.unicodeMinus = rc_.boolean("axes.unicode_minus");
+            formatter.setSettings(settings);
             formatter.setViewInterval(ownerView[0], ownerView[1]);
             formatter.setLocs(locs);
             for (double v : locs) labels.push_back(formatter(v));
@@ -1377,7 +1391,7 @@ std::vector<Tick*> Axis::updateTicks() {
 void Axis::resetTicks() {
     majorTicks_.clear();
     minorTicks_.clear();
-    majorLabelsUpdated_ = minorLabelsUpdated_ = false;
+    majorTicks(1), minorTicks(1);  // (set_clip_path goes over both lists)
 }
 
 void Axis::draw(Renderer& renderer) {
@@ -1531,6 +1545,9 @@ Axes::Axes(const rc::Params& rc, Figure& fig, std::shared_ptr<transforms::Bbox> 
     if (!polar)
         for (const char* side : {"bottom", "top", "left", "right"}) spine(side).spineTransform();
     if (polar) clearPolar(*this);
+    // the first ticks keep the rcParams of now (a polar Axes is cleared twice: its limits are set then)
+    xaxis->resetTicks();
+    yaxis->resetTicks();
 }
 
 void Axes::makeTitles() {
@@ -1587,6 +1604,7 @@ void Axes::clear() {
         detached.push_back(std::move(mine));
         mine = std::move(fresh);
         group.tickerAxis = mine.get();
+        mine->resetTicks();
         for (Axes* other : group.members) {
             if (other == this) continue;
             Axis& theirs = x ? *other->xaxis : *other->yaxis;

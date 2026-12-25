@@ -288,52 +288,65 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     // result takes their names
     static const std::set<std::string> modules = {"plt", "np", "colors", "mtri", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
     std::set<std::string> known = {"colors", "mtri"};
-    for (const Json& c : calls->items()) {
-        if (!c.isObject()) return fail("each call is an object");
-        Call call;
-        const Json* method = c.find("call");
-        if (!method || !method->isString() || !isIdentifier(method->asString()))
-            return fail("a call needs a method name, a plain identifier: " +
-                        (method && method->isString() ? method->asString() : std::string("(none)")));
-        call.method = method->asString();
-        if (const Json* on = c.find("on")) {
-            std::string name;
-            if (!on->isString() || !isObjectReference(on->asString(), name))
-                return fail("\"on\" must name an object, e.g. ax or axs[1]");
-            if (!known.count(name)) return fail("unknown object " + on->asString() + " in a call to " + call.method);
-            call.on = on->asString();
-        }
-        if (const Json* args = c.find("args")) {
-            if (!args->isArray()) return fail("\"args\" must be a list");
-            for (const Json& a : args->items()) {
-                std::string valueError;
-                if (!validValue(a, known, &valueError)) return fail(call.method + ": " + valueError);
-                call.args.push_back(a);
+    std::string why;
+    const std::function<bool(const Json&, std::vector<Call>*)> read = [&](const Json& list, std::vector<Call>* out) {
+        const auto refuse = [&](const std::string& message) { return why = message, false; };
+        for (const Json& c : list.items()) {
+            if (!c.isObject()) return refuse("each call is an object");
+            Call call;
+            const Json* method = c.find("call");
+            if (!method || !method->isString() || !isIdentifier(method->asString()))
+                return refuse("a call needs a method name, a plain identifier: " +
+                            (method && method->isString() ? method->asString() : std::string("(none)")));
+            call.method = method->asString();
+            if (const Json* on = c.find("on")) {
+                std::string name;
+                if (!on->isString() || !isObjectReference(on->asString(), name))
+                    return refuse("\"on\" must name an object, e.g. ax or axs[1]");
+                if (!known.count(name) && on->asString() != "plt.rcParams" && on->asString() != "plt.style")
+                    return refuse("unknown object " + on->asString() + " in a call to " + call.method);
+                call.on = on->asString();
             }
-        }
-        if (const Json* kwargs = c.find("kwargs")) {
-            if (!kwargs->isObject()) return fail("\"kwargs\" must be an object");
-            for (const auto& [key, value] : kwargs->members()) {
-                if (!isIdentifier(key)) return fail("a keyword argument needs a plain name, not " + key);
-                std::string valueError;
-                if (!validValue(value, known, &valueError)) return fail(call.method + " " + key + ": " + valueError);
-                call.kwargs.emplace_back(key, value);
+            if (const Json* args = c.find("args")) {
+                if (!args->isArray()) return refuse("\"args\" must be a list");
+                for (const Json& a : args->items()) {
+                    std::string valueError;
+                    if (!validValue(a, known, &valueError)) return refuse(call.method + ": " + valueError);
+                    call.args.push_back(a);
+                }
             }
-        }
-        if (const Json* as = c.find("as")) {
-            std::vector<std::string> names;
-            if (as->isString()) names.push_back(as->asString());
-            else if (as->isArray())
-                for (const Json& n : as->items()) names.push_back(n.isString() ? n.asString() : "");
-            for (const auto& n : names) {
-                if (!isIdentifier(n)) return fail("\"as\" needs plain names, not " + n);
-                if (modules.count(n)) return fail("\"as\" cannot name " + n + ": the script imports a module by that name");
-                known.insert(n);
+            if (const Json* kwargs = c.find("kwargs")) {
+                if (!kwargs->isObject()) return refuse("\"kwargs\" must be an object");
+                for (const auto& [key, value] : kwargs->members()) {
+                    if (!isIdentifier(key)) return refuse("a keyword argument needs a plain name, not " + key);
+                    std::string valueError;
+                    if (!validValue(value, known, &valueError)) return refuse(call.method + " " + key + ": " + valueError);
+                    call.kwargs.emplace_back(key, value);
+                }
             }
-            call.as = names;
+            if (const Json* as = c.find("as")) {
+                std::vector<std::string> names;
+                if (as->isString()) names.push_back(as->asString());
+                else if (as->isArray())
+                    for (const Json& n : as->items()) names.push_back(n.isString() ? n.asString() : "");
+                for (const auto& n : names) {
+                    if (!isIdentifier(n)) return refuse("\"as\" needs plain names, not " + n);
+                    if (modules.count(n)) return refuse("\"as\" cannot name " + n + ": the script imports a module by that name");
+                    known.insert(n);
+                }
+                call.as = names;
+            }
+            const Json* block = c.find("calls");
+            if (call.isBlock() != (block && block->isArray()))
+                return refuse(call.isBlock() ? call.method + " needs \"calls\", the list of calls made in it"
+                                             : "\"calls\" goes with rc_context and plt.style.context only");
+            if (block && !call.as.empty()) return refuse(call.method + " returns nothing to name");
+            if (block && !read(*block, &call.calls)) return false;
+            out->push_back(std::move(call));
         }
-        figure.calls.push_back(std::move(call));
-    }
+        return true;
+    };
+    if (!read(*calls, &figure.calls)) return fail(why);
     return figure;
 }
 
@@ -385,7 +398,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
     };
     bool cyclers = false, bytes = false;
     for (const auto& entry : figure.rc) cyclers = cyclers || usesCycler(entry.second);
-    for (const auto& call : figure.calls) {
+    const std::function<void(const Call&)> scan = [&](const Call& call) {
         cyclers = cyclers || std::any_of(call.args.begin(), call.args.end(), usesCycler) ||
                   std::any_of(call.kwargs.begin(), call.kwargs.end(), [](const auto& kw) { return usesCycler(kw.second); });
         for (const auto& a : call.args) bytes = bytes || holds(a, "$bytes");
@@ -396,7 +409,9 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         triModule = triModule || call.on == "mtri";
         for (const auto& a : call.args) datetimes = datetimes || uses(a, true), numpy = numpy || uses(a, false);
         for (const auto& kw : call.kwargs) datetimes = datetimes || uses(kw.second, true), numpy = numpy || uses(kw.second, false);
-    }
+        for (const Call& inside : call.calls) scan(inside);
+    };
+    for (const Call& call : figure.calls) scan(call);
     const std::string columns = tables ? tables->lines() : "";
     const bool files = tables && tables->readsFiles();
     numpy = numpy || !columns.empty();
@@ -424,10 +439,10 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         for (const auto& [key, value] : figure.rc) out += "    " + svg::pythonStrRepr(key) + ": " + python(value) + ",\n";
         out += "})\n";
     }
-    for (const auto& call : figure.calls) {
-        std::string line;
+    const std::function<void(const Call&, const std::string&)> write = [&](const Call& call, const std::string& indent) {
+        std::string line = indent + (call.isBlock() ? "with " : "");
         for (std::size_t i = 0; i < call.as.size(); ++i) line += (i ? ", " : "") + call.as[i];
-        if (!line.empty()) line += " = ";
+        if (!call.as.empty()) line += " = ";
         line += (call.on.empty() ? std::string("plt") : call.on) + "." + call.method + "(";
         bool first = true;
         for (const auto& a : call.args) {
@@ -438,8 +453,11 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
             line += (first ? "" : ", ") + key + "=" + python(value);
             first = false;
         }
-        out += line + ")\n";
-    }
+        out += line + (call.isBlock() ? "):\n" : ")\n");
+        for (const Call& inside : call.calls) write(inside, indent + "    ");
+        if (call.isBlock() && call.calls.empty()) out += indent + "    pass\n";
+    };
+    for (const Call& call : figure.calls) write(call, "");
     out += "\nif __name__ == \"__main__\":\n    plt.show()\n";
     return out;
 }

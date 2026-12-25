@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <map>
 
 namespace calculate_plot::model {
@@ -39,13 +40,14 @@ template <typename Replace> bool replaceReferences(Json* v, const Replace& repla
     return true;
 }
 
-template <typename Replace> bool replaceInCalls(Figure* figure, const Replace& replace, std::string* error) {
+template <typename Replace> bool replaceInCalls(std::vector<Call>* calls, const Replace& replace, std::string* error) {
     std::string why;
-    for (Call& call : figure->calls) {
+    for (Call& call : *calls) {
         for (Json& a : call.args)
             if (!replaceReferences(&a, replace, &why)) return *error = call.method + ": " + why, false;
         for (auto& [key, value] : call.kwargs)
             if (!replaceReferences(&value, replace, &why)) return *error = call.method + " " + key + ": " + why, false;
+        if (!replaceInCalls(&call.calls, replace, error)) return false;
     }
     return true;
 }
@@ -156,12 +158,15 @@ private:
 
 bool resolveTables(Figure* figure, const std::vector<Table>* tables, std::string* error) {
     Resolver resolver(tables);
-    return replaceInCalls(figure, [&](Json* v, std::string* why) { return resolver.replace(v, why); }, error);
+    return replaceInCalls(&figure->calls, [&](Json* v, std::string* why) { return resolver.replace(v, why); }, error);
 }
 
 tables::TableCode codeOfTables(Figure* figure, const std::vector<Table>& tables, TableData data) {
     std::set<std::string> names;
-    for (const Call& call : figure->calls) names.insert(call.as.begin(), call.as.end());
+    const std::function<void(const std::vector<Call>&)> collect = [&](const std::vector<Call>& calls) {
+        for (const Call& call : calls) names.insert(call.as.begin(), call.as.end()), collect(call.calls);
+    };
+    collect(figure->calls);
     tables::TableCode code(data, std::move(names));
     const auto replace = [&](Json* v, std::string*) {
         const Json& reference = v->members()[0].second;
@@ -174,7 +179,7 @@ tables::TableCode codeOfTables(Figure* figure, const std::vector<Table>& tables,
         return true;
     };
     std::string none;
-    replaceInCalls(figure, replace, &none);
+    replaceInCalls(&figure->calls, replace, &none);
     return code;
 }
 

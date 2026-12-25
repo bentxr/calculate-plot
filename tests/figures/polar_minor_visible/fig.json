@@ -1,0 +1,9 @@
+{"version": 1, "calls": [{"call": "rc", "args": [{"$tuple": ["xtick.minor", "ytick.minor"]}], "kwargs": {"visible": true}},
+ {"call": "rc", "args": ["xtick.minor"], "kwargs": {"ndivs": 2}},
+ {"call": "figure", "kwargs": {"figsize": {"$tuple": [6, 3]}}},
+ {"call": "subplot", "args": [1, 2, 1], "kwargs": {"projection": "polar"}, "as": "p"},
+ {"on": "p", "call": "plot", "args": [[0, 1, 2], [1, 2, 3]]},
+ {"call": "subplot", "args": [1, 2, 2], "kwargs": {"projection": "polar"}, "as": "q"},
+ {"on": "q", "call": "plot", "args": [[0, 1, 2], [1, 2, 3]]},
+ {"on": "q", "call": "minorticks_on"},
+ {"on": "q", "call": "grid", "args": [true], "kwargs": {"which": "both"}}]}

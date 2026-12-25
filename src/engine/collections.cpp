@@ -35,6 +35,7 @@ Collection::Collection(const rc::Params& rc, CollectionDefaults defaults) : Arti
     hatchLinewidth = rc.number("hatch.linewidth");
     setFacecolor(ColorArg{});
     setEdgecolor(ColorArg{});
+    setHatchcolor(ColorArg{});
     setLinewidths({});
     antialiaseds_ = {rc.boolean(defaults_.antialiasedKey)};
     offsetTransform = std::make_shared<transforms::IdentityTransform>();
@@ -64,7 +65,10 @@ void Collection::setEdgecolor(const ColorArg& c) {
     applyEdgecolor();
 }
 
-void Collection::setHatchcolor(const ColorArg& c) { originalHatchcolor_ = c; }
+void Collection::setHatchcolor(const ColorArg& c) {
+    originalHatchcolor_ = c;
+    applyHatchcolor();
+}
 
 void Collection::applyEdgecolor() {
     ColorArg c = originalEdgecolor_;
@@ -127,6 +131,7 @@ void Collection::setAlpha(std::optional<double> a) {
     alpha = a;
     applyFacecolor();
     applyEdgecolor();
+    applyHatchcolor();
 }
 
 Collection::DataLim Collection::dataLim(const transforms::TransformPtr&) const {
@@ -252,17 +257,22 @@ void Collection::draw(Renderer& renderer) {
     renderer.closeGroup(groupName);
 }
 
-std::vector<colors::Rgba> Collection::hatchcolors() const {
-    // get_hatchcolor(): the colour given (set_color), else hatch.color; 'edge' follows the edges, or
-    // the kind's default edge colour without them (a colour takes the collection's alpha; 'none' is no colour)
+void Collection::applyHatchcolor() {
+    // _set_hatchcolor: the colour given (set_color), else hatch.color; 'edge' is kept as such (a colour takes the
+    // collection's alpha; 'none' is no colour)
     ColorArg h = originalHatchcolor_;
-    bool followsEdge = false;
+    hatchIsEdge_ = false;
     if (h.kind == ColorArg::Default) {
         const std::string named = rc_.text("hatch.color");
-        followsEdge = named == "edge";
-        if (!followsEdge) h = ColorArg::of(named);
+        hatchIsEdge_ = named == "edge";
+        if (!hatchIsEdge_) h = ColorArg::of(named);
     }
-    if (!followsEdge) return toRgbaArray(h);
+    if (!hatchIsEdge_) hatchcolors_ = toRgbaArray(h);
+}
+
+std::vector<colors::Rgba> Collection::hatchcolors() const {
+    // get_hatchcolor(): 'edge' follows the edges, or the kind's default edge colour without them
+    if (!hatchIsEdge_) return hatchcolors_;
     const auto edges = edgecolors();
     if (edges.empty()) return {*colors::toRgba(rc_.text(defaults_.edgecolorKey), alpha, rc_, nullptr)};
     return edges;
@@ -292,6 +302,8 @@ void Collection::updateFrom(const Collection& o) {
     norm = o.norm;
     cmap = o.cmap;
     hatch = o.hatch;
+    hatchcolors_ = o.hatchcolors_;
+    hatchIsEdge_ = o.hatchIsEdge_;
 }
 
 bool Collection::updateScalarMappable(std::string* error) {

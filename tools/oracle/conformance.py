@@ -5,9 +5,8 @@ Phase 1: every image_comparison test of matplotlib 3.11.2 with a PNG baseline ru
 matplotlib runs it (its fixtures, styles and test settings), one test module per process. A recorder
 notes the calls the test makes on pyplot, on figures, axes and axes' axis, and on the artists those
 calls return, and writes them as a figure file with the rcParams the test draws with (savefig's
-keywords as savefig.* settings). What the recorder cannot write (a call on an object no recorded call
-made, an argument that is no plain value, a change of the rcParams between calls, several figures) makes
-the test "not recorded".
+keywords as savefig.* settings), and its changes of the rcParams between calls. What the recorder cannot write (a call on an object no recorded call
+made, an argument that is no plain value, several figures) makes the test "not recorded".
 Phase 2: each figure file is drawn by cplot and, as a check of the recording, by matplotlib from the
 exported script; both are compared at tolerance 0 (matplotlib.testing.compare.compare_images) with the
 image matplotlib drew for the test, and cplot's also with the baseline (which matplotlib itself may
@@ -105,7 +104,8 @@ class Recorder:
         self.used = set()     # names a call was made on
         self.counter = collections.Counter()
         self.problem = None
-        self.rc = None
+        self.rc = None        # the rcParams as the last call found them
+        self.first_rc = None  # and the first one
 
     def fail(self, why):
         if self.problem is None:
@@ -120,16 +120,20 @@ class Recorder:
         self.keep.append(obj)
         return n
 
+    def note_rc(self):
+        """What changed in the rcParams since the last call, as a call of its own."""
+        rc = rc_now()
+        if self.rc is None:
+            self.first_rc = rc
+        elif rc != self.rc:
+            changed = {k: rc[k] for k in rc if rc[k] != self.rc[k]}
+            self.calls.append({"on": "plt.rcParams", "call": "update", "args": [{"$dict": changed}], "kwargs": {}})
+        self.rc = rc
+
     def before(self, name, receiver, args, kwargs):
         if self.problem:
             return None
-        rc = rc_now()
-        if self.rc is None:
-            self.rc = rc
-        elif rc != self.rc:
-            changed = sorted(k for k in rc if rc[k] != self.rc[k])
-            self.fail("rcParams changed between calls: " + ", ".join(changed[:5]))
-            return None
+        self.note_rc()
         call = {}
         if receiver is not None:
             on = self.names.get(id(receiver))
@@ -188,7 +192,8 @@ class Recorder:
         import matplotlib
         rc = {}
         defaults = {k: rc_value(k, matplotlib.rcParamsDefault[k]) for k in matplotlib.rcParamsDefault if k != "backend"}
-        for k, v in (self.rc or rc_now()).items():
+        self.note_rc()  # (the figure is saved with the rcParams of now)
+        for k, v in self.first_rc.items():
             if v != defaults.get(k):
                 rc[k] = v
         to_rc = {"dpi": "savefig.dpi", "facecolor": "savefig.facecolor", "edgecolor": "savefig.edgecolor",

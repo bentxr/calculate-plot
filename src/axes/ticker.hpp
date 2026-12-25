@@ -51,6 +51,7 @@ struct MaxNLocator {
 // ticker.AutoMinorLocator: the minor ticks of a linear axis, which divide the step between its major
 // ticks.
 struct AutoMinorLocator {
+    bool ndivsRead = true;     // false: the first use still reads the rcParam into ndivs
     std::optional<int> ndivs;  // rcParams["xtick.minor.ndivs"]: the divisions; unset for 'auto' (4 or 5)
 
     // __call__ for the major tick locations `major` and the view (vmin, vmax). (At most a million

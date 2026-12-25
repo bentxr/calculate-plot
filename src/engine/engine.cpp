@@ -133,7 +133,30 @@ class Executor {
 public:
     Executor(rc::Params rc, DrawOptions options) : rc_(std::move(rc)), options_(std::move(options)) {}
 
+    // The calls in their order: false and why at the first that fails, by itself or by what it left behind
+    bool runAll(const std::vector<model::Call>& calls, std::string* error) {
+        for (const model::Call& call : calls) {
+            if (!run(call, error)) return false;
+            const std::string where = (call.on.empty() ? "plt" : call.on) + "." + call.method + ": ";
+            if (transforms::singularMatrixSeen()) return *error = where + "Singular matrix", false;
+            if (!support::raised().empty()) return *error = where + support::raised(), false;
+        }
+        return true;
+    }
+
+    // Whether figures can be drawn with these rcParams: a line made without a marker takes rcParams["lines.marker"], and
+    // matplotlib breaks there if it is not one (or the engine, if it is one it does not draw yet)
+    static bool usable(const rc::Params& rc, std::string* error) {
+        MarkerStyle probe;
+        std::string marker;
+        if (markerFromJson(rc.value("lines.marker"), &marker, error) && probe.set(marker, std::string("full"), rc, error)) return true;
+        return *error = "rc lines.marker: " + *error, false;
+    }
+
     bool run(const model::Call& call, std::string* error) {
+        if (call.isBlock() || call.on == "plt.rcParams" || call.on == "plt.style" ||
+            (call.on.empty() && (call.method == "rc" || call.method == "rcdefaults")))
+            return rcCall(call, error);
         if (figure_ && figure_->saveCall) return *error = "a call after savefig is not supported yet: savefig must be the last one", false;
         if (!positionalArguments(call, error)) return false;
         // dates go only to the Axes' calls (datesTaken says which of those take them)
@@ -3904,7 +3927,8 @@ private:
                 std::size_t j = i + 1;
                 while (j < fmt.size() && std::isdigit(static_cast<unsigned char>(fmt[j]))) ++j;
                 if (j == i + 1) return *error = "'" + fmt + "' is not a valid format string ('C' must be followed by a number)", false;
-                *colorOut = colors::Spec(fmt.substr(i, j - i));
+                const auto rgba = colors::toRgba(fmt.substr(i, j - i), std::nullopt, rc_, nullptr);  // (the cycle of now)
+                *colorOut = colors::Spec(std::vector<double>(rgba->begin(), rgba->end()));
                 i = j;
             } else {
                 // (the whole character, of several bytes in UTF-8)
@@ -8522,6 +8546,69 @@ private:
         return readArray(v, out, error);
     }
 
+    // rcParams.update of a dict: each value through its validator, in the dict's order
+    bool updateRc(const Json& dict, const std::string& where, std::string* error) {
+        const bool isDict = dict.isObject() && dict.members().size() == 1 && dict.members()[0].first == "$dict";
+        if (!isDict) return *error = where + ": rc must be a dict of rcParams", false;
+        for (const auto& [key, value] : dict.members()[0].second.members())
+            if (!rc_.set(key, value, error)) return *error = where + ": " + *error, false;
+        return true;
+    }
+
+    // The rcParams changed between calls: plt.rc(group, **kwargs), plt.rcdefaults(), plt.rcParams.update(dict),
+    // plt.style.use(style), and for the calls of a with block plt.rc_context(rc=None) and
+    // plt.style.context(style, after_reset=False). What was made keeps what it read; the rest reads the new ones.
+    bool rcCall(const model::Call& call, std::string* error) {
+        const std::string where = (call.on.empty() ? "plt" : call.on) + "." + call.method;
+        if (figure_ && figure_->saveCall) return *error = "a call after savefig is not supported yet: savefig must be the last one", false;
+        if (!call.as.empty()) return *error = where + " returns nothing to name", false;
+        const rc::Params before = rc_;
+        bool ok = true;
+        if (call.on.empty() && call.method == "rc") {
+            static const std::map<std::string, std::string> aliases = {{"lw", "linewidth"}, {"ls", "linestyle"}, {"c", "color"}, {"fc", "facecolor"},
+                                                                       {"ec", "edgecolor"}, {"mew", "markeredgewidth"}, {"aa", "antialiased"}, {"sans", "sans-serif"}};
+            const Json* group = call.args.size() == 1 ? &call.args[0] : nullptr;
+            const Json* several = group ? sequence(*group) : nullptr;
+            if (!group || !(group->isString() || several)) return *error = where + ": group must be a name or several", false;
+            for (std::size_t i = 0; i < (several ? several->size() : 1); ++i) {
+                const Json& g = several ? (*several)[i] : *group;
+                if (!g.isString()) return *error = where + ": group must be a name or several", false;
+                for (const auto& [k, value] : call.kwargs) {
+                    const auto alias = aliases.find(k);
+                    const std::string name = alias == aliases.end() ? k : alias->second, key = g.asString() + "." + name;
+                    if (!rc_.has(key))
+                        return *error = where + ": Unrecognized key \"" + key + "\" for group \"" + g.asString() + "\" and name \"" + name + "\"", false;
+                    if (!rc_.set(key, value, error)) return *error = where + ": " + *error, false;
+                }
+            }
+        } else if (call.on.empty() && call.method == "rcdefaults") {
+            if (!noArguments(call, error)) return false;
+            ok = rc::useStyle(rc_, Json::string("default"), error);
+        } else if (call.on.empty()) {  // rc_context
+            const Json* rc = argument(call, 0, "rc");
+            if (call.args.size() + call.kwargs.size() > (rc ? 1u : 0u)) return *error = where + ": takes one argument, rc (files are not read)", false;
+            if (rc && !rc->isNull() && !updateRc(*rc, where, error)) return false;
+        } else if (call.on == "plt.rcParams") {
+            if (call.method != "update") return *error = "unsupported call: " + where, false;
+            if (call.args.size() != 1 || !call.kwargs.empty()) return *error = where + ": takes one dict", false;
+            if (!updateRc(call.args[0], where, error)) return false;
+        } else {
+            if (call.method != "use" && call.method != "context") return *error = "unsupported call: " + where, false;
+            const Json* style = argument(call, 0, "style");
+            const Json* reset = call.isBlock() ? argument(call, 1, "after_reset") : nullptr;
+            if (!style || call.args.size() + call.kwargs.size() != (reset ? 2u : 1u)) return *error = where + ": takes a style" + (call.isBlock() ? " and after_reset" : ""), false;
+            if (reset && !reset->isBool()) return *error = where + ": after_reset must be True or False", false;
+            if (reset && reset->asBool()) ok = rc::useStyle(rc_, Json::string("default"), error);
+            ok = ok && rc::useStyle(rc_, *style, error);
+        }
+        if (!ok || !usable(rc_, error)) return *error = where + ": " + *error, false;
+        if (!call.isBlock()) return true;
+        if (!runAll(call.calls, error)) return false;
+        // (a savefig in the block saved with the rcParams as they are in it)
+        if (!figure_ || !figure_->saveCall) rc_ = before;
+        return true;
+    }
+
     // Figure._gci: the current Axes' current image, else the one of the latest Axes that has one; nullptr when none does
     const Mappable* gci() {
         const Figure& fig = gcf();
@@ -12316,14 +12403,7 @@ std::string runFigure(const model::Figure& model, const DrawOptions& options, Dr
         std::string error;
         if (!rc.set(key, value, &error)) return "rc " + key + ": " + error;
     }
-    // A line made without a marker takes rcParams["lines.marker"], and matplotlib breaks there if it is
-    // not one (or the engine, if it is one it does not draw yet): no figure is drawn with such a setting.
-    {
-        MarkerStyle probe;
-        std::string error, marker;
-        if (!markerFromJson(rc.value("lines.marker"), &marker, &error) || !probe.set(marker, std::string("full"), rc, &error))
-            return "rc lines.marker: " + error;
-    }
+    if (std::string error; !Executor::usable(rc, &error)) return error;
     // A transform that cannot be inverted (an Axes of no width, say) ends the drawing in matplotlib
     // where its inverse is first asked for ("Singular matrix").
     // The same for what else matplotlib raises while it draws (support::raised).
@@ -12331,13 +12411,7 @@ std::string runFigure(const model::Figure& model, const DrawOptions& options, Dr
     support::raised().clear();
     const char* const singular = "Singular matrix";
     Executor executor(std::move(rc), options);
-    for (const auto& call : model.calls) {
-        std::string error;
-        if (!executor.run(call, &error)) return error;
-        const std::string where = (call.on.empty() ? "plt" : call.on) + "." + call.method + ": ";
-        if (transforms::singularMatrixSeen()) return where + singular;
-        if (!support::raised().empty()) return where + support::raised();
-    }
+    if (std::string error; !executor.runAll(model.calls, &error)) return error;
     Figure* figure = executor.currentFigure();
     if (!figure) return "the figure file makes no figure";
     std::string error;

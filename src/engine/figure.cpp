@@ -534,15 +534,22 @@ std::string drawScreenTrace(Figure& figure, double ratio, const std::string& loc
 // placed as an image of the vector renderer (rows bottom first)
 template <typename VectorRenderer>
 void drawRasterized(Figure& figure, VectorRenderer& final, const std::vector<Artist*>& artists, double imageDpi, const std::string& locale,
-                    const std::string& fontDirectory) {
+                    const std::string& fontDirectory, std::optional<AdjustedBbox>* tight, const std::array<double, 4>& tightInches) {
     const double figdpi = figure.dpi;
-    figure.setDpi(imageDpi);
     const auto inches = figure.bboxInches->points();
+    // process_figure_for_rasterizing: a tight box is put back and set again for the other dpi
+    const auto setDpi = [&](double dpi) {
+        const bool again = tight->has_value();
+        figure.setDpi(dpi);
+        tight->reset();
+        if (again) tight->emplace(figure, tightInches);
+    };
+    setDpi(imageDpi);
     const double width = inches[2] * imageDpi, height = inches[3] * imageDpi;
     AggTraceRenderer raster(width, height, imageDpi, figure.rc(), locale, fontDirectory);
     raster.clear();
     for (Artist* a : artists) a->draw(raster);
-    figure.setDpi(figdpi);
+    setDpi(figdpi);
     if (!raster.error().empty()) return final.unsupported(raster.error());
     const auto replayed = render::replayTrace(raster.trace());
     if (!replayed.error.empty()) return final.unsupported(replayed.error);
@@ -577,6 +584,7 @@ std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::s
         return PdfTraceRenderer(inches[2], inches[3], dpi, figure.rc(), locale, fontDirectory, metadata);
     };
     std::optional<AdjustedBbox> adjusted;
+    std::array<double, 4> tightInches{};
     if (figure.layoutEngine || o.tight) {
         // as print_svg: the layout is done with drawing disabled on the renderer print_pdf makes, at 72 dpi
         // (FigureCanvasPdf.fixed_dpi)
@@ -585,17 +593,17 @@ std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::s
         if (!layout.error().empty()) return *error = layout.error(), std::string();
         if (!support::raised().empty()) return *error = support::raised(), std::string();
         if (o.tight) {
-            const auto inches = paddedTightBbox(figure, layout, o);
+            tightInches = paddedTightBbox(figure, layout, o);
             if (!layout.error().empty()) return *error = layout.error(), std::string();
-            adjusted.emplace(figure, inches);
+            adjusted.emplace(figure, tightInches);
         }
         figure.setDpi(o.dpi);  // print_figure sets the dpi again before printing
     }
     const LayoutOff off(figure);  // (the layout is done)
     const double imageDpi = figure.dpi;
     PdfTraceRenderer final = renderer();
-    final.rasterize = [&figure, &final, imageDpi, &locale, &fontDirectory](const std::vector<Artist*>& artists) {
-        drawRasterized(figure, final, artists, imageDpi, locale, fontDirectory);
+    final.rasterize = [&](const std::vector<Artist*>& artists) {
+        drawRasterized(figure, final, artists, imageDpi, locale, fontDirectory, &adjusted, tightInches);
     };
     figure.draw(final);
     final.stopRasterizing();  // _finalize_rasterization
@@ -618,6 +626,7 @@ std::string drawSvgTrace(Figure& figure, const std::string& locale, const std::s
         return SvgTraceRenderer(inches[2] * 72, inches[3] * 72, dpi, figure.rc(), locale, fontDirectory, metadata, hashsalt);
     };
     std::optional<AdjustedBbox> adjusted;
+    std::array<double, 4> tightInches{};
     if (figure.layoutEngine || o.tight) {
         // print_figure gets its renderer from print_svg, which leaves the figure at 72 dpi: the
         // figure is drawn with drawing disabled (its layout engine placing the Axes) and measured there
@@ -627,17 +636,17 @@ std::string drawSvgTrace(Figure& figure, const std::string& locale, const std::s
         if (!layout.error().empty()) return *error = layout.error(), std::string();
         if (!support::raised().empty()) return *error = support::raised(), std::string();
         if (o.tight) {
-            const auto inches = paddedTightBbox(figure, layout, o);
+            tightInches = paddedTightBbox(figure, layout, o);
             if (!layout.error().empty()) return *error = layout.error(), std::string();
-            adjusted.emplace(figure, inches);
+            adjusted.emplace(figure, tightInches);
         }
         figure.setDpi(o.dpi);  // print_figure sets the dpi again before printing
     }
     const LayoutOff off(figure);  // (the layout is done)
     const double imageDpi = figure.dpi;
     SvgTraceRenderer final = renderer();
-    final.rasterize = [&figure, &final, imageDpi, &locale, &fontDirectory](const std::vector<Artist*>& artists) {
-        drawRasterized(figure, final, artists, imageDpi, locale, fontDirectory);
+    final.rasterize = [&](const std::vector<Artist*>& artists) {
+        drawRasterized(figure, final, artists, imageDpi, locale, fontDirectory, &adjusted, tightInches);
     };
     figure.draw(final);
     final.stopRasterizing();  // _finalize_rasterization

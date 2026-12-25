@@ -69,6 +69,34 @@ TEST(FigureModel, ExportsAPlainMatplotlibScript) {
               "    plt.show()\n");
 }
 
+TEST(FigureModel, WithBlocksHoldTheirCalls) {
+    const auto f = parsed(R"({"version":1,"calls":[{"call":"rc_context","args":[{"$dict":{"lines.linewidth":3}}],"calls":[
+        {"call":"subplots","as":["fig","ax"]},
+        {"on":"plt.style","call":"context","args":["ggplot"],"calls":[]}]},
+        {"on":"ax","call":"plot","args":[[1,2]]}]})");
+    ASSERT_EQ(f.calls.size(), 2u);
+    ASSERT_EQ(f.calls[0].calls.size(), 2u);
+    EXPECT_TRUE(f.calls[0].isBlock());
+    EXPECT_TRUE(f.calls[0].calls[1].isBlock());
+    const std::string script = m::exportPython(f, "0.1.0");
+    EXPECT_NE(script.find("with plt.rc_context({'lines.linewidth': 3}):\n"
+                          "    fig, ax = plt.subplots()\n"
+                          "    with plt.style.context('ggplot'):\n"
+                          "        pass\n"
+                          "ax.plot([1, 2])\n"),
+              std::string::npos)
+        << script;
+    const auto error = [](const std::string& calls) {
+        std::string why;
+        EXPECT_FALSE(m::parseFigure(R"({"version":1,"calls":[)" + calls + "]}", &why));
+        return why;
+    };
+    EXPECT_NE(error(R"({"call":"rc_context"})").find("rc_context needs \"calls\""), std::string::npos);
+    EXPECT_NE(error(R"({"call":"figure","calls":[]})").find("\"calls\" goes with"), std::string::npos);
+    EXPECT_NE(error(R"({"call":"rc_context","as":"c","calls":[]})").find("returns nothing to name"), std::string::npos);
+    EXPECT_NE(error(R"({"call":"rc_context","calls":[{"on":"ax","call":"plot"}]})").find("unknown object ax"), std::string::npos);
+}
+
 TEST(FigureModel, AStyleIsUsedBeforeTheRcParams) {
     const auto f = parsed(R"({"version":1,"style":["ggplot","dark_background"],"rc":{"lines.linewidth":2.5},
         "calls":[{"call":"figure"}]})");

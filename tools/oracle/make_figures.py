@@ -61,13 +61,20 @@ def run_script(path):
     # A script's savefig writes no file here: its keywords go to the saves that record the figure.
     given = {}
     savefig = Figure.savefig
-    Figure.savefig = lambda self, fname, **kwargs: given.update(kwargs)
+    rc = {}
+
+    def keep(self, fname, **kwargs):
+        given.update(kwargs)
+        rc.update(matplotlib.rcParams.copy())  # (a savefig in a with block saves with the rcParams there)
+
+    Figure.savefig = keep
     try:
         namespace = runpy.run_path(str(path), run_name="calculate_plot_oracle")
     finally:
         Figure.savefig = savefig
     fig = namespace.get("fig") or plt.gcf()
     given.pop("format", None)
+    matplotlib.rcParams._update_raw(rc)
     if given:
         fig.savefig = functools.partial(fig.savefig, **given)
     return fig
