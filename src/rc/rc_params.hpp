@@ -11,6 +11,14 @@ namespace calculate_plot::rc {
 
 // matplotlib's rcParams: every setting with its default from matplotlib 3.11.2 (data/rcdefaults.json,
 // embedded in the library), changed with set().
+// A property cycle entry by entry (list(cycler)): the properties each one sets, in alphabetical order, with
+// their values (a colour is a text or RGB(A) numbers).
+using CycleEntries = std::vector<std::vector<std::pair<std::string, support::Json>>>;
+CycleEntries cycleEntries(const support::Json& cycler);
+// Whether the engine goes through a cycle ({"$cycler": ...}, validated): one with entries, its colours texts or
+// RGB(A) numbers (not a colour with an alpha apart), its line styles and markers names, its numbers finite.
+bool cycleIsRead(const support::Json& cycler);
+
 class Params {
 public:
     static Params defaults();
@@ -25,9 +33,7 @@ public:
     std::string text(const std::string& key) const;
     std::vector<double> numbers(const std::string& key) const;
     std::vector<std::string> strings(const std::string& key) const;
-    // rcParams["axes.prop_cycle"] entry by entry (list(cycler)): the properties each one sets, in
-    // alphabetical order, with their values (a colour is a text or RGB(A) numbers).
-    std::vector<std::vector<std::pair<std::string, support::Json>>> propCycle() const;
+    CycleEntries propCycle() const { return cycleEntries(value("axes.prop_cycle")); }
     // Its colours, by_key().get("color", ["k"]): what "C0", "C1" ... stand for.
     std::vector<support::Json> colorCycle() const;
 

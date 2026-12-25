@@ -68,6 +68,12 @@ TEST(RcParams, APropertyCycleIsSetAsText) {
         << error;
     EXPECT_EQ(p.propCycle().size(), 4u);
     EXPECT_EQ(p.propCycle()[0].size(), 11u);
+    // a Cycler object
+    ASSERT_TRUE(p.set("axes.prop_cycle", json(R"({"$cycler": {"lw": [1, 2], "color": ["r", "g"]}})"), &error)) << error;
+    EXPECT_EQ(p.propCycle().size(), 2u);
+    EXPECT_EQ(p.propCycle()[1][1].first, "linewidth");
+    EXPECT_FALSE(p.set("axes.prop_cycle", json(R"({"$cycler": {"colour": ["r"]}})"), &error));
+    ASSERT_TRUE(p.set("axes.prop_cycle", json("\"cycler(color='rgbk')\""), &error)) << error;
     // what matplotlib takes and the engine does not go through yet
     for (const char* text : {"cycler(color=[])", "cycler(color='rg') * 0", "cycler(color=[('red', 0.5)])", "cycler(mfc=[('red', 0.5)])",
                              "cycler(ls=[(0, (1, 2))])", "cycler(marker=[1, 2])", "cycler(lw=['inf'])", "cycler(alpha=['nan'])",

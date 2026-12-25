@@ -4,16 +4,23 @@
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #pragma once
 
+#include "rc/cycler.hpp"
 #include "rc/rc_validate.hpp"
 
 #include <functional>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace calculate_plot::rc {
 
 // The validator of the values of one property of a cycle (rcsetup._prop_validators), called with the
 // property's full name: Taken with the list of values as they are stored.
 using CycleValues = std::function<Validated(const std::string& property, const support::Json& values)>;
+
+// cycler(property=values, ...): the properties by their full names, the values validated, the lists added pair by
+// pair. Taken: *out is the cycle.
+Validated cyclerOfPairs(const std::vector<std::pair<std::string, support::Json>>& pairs, const CycleValues& values, Cycler* out);
 
 // validate_cycler(text): the cycle that a text makes, as a style sheet writes
 // rcParams["axes.prop_cycle"] ("cycler('color', ['r', 'g'])", "cycler(c='rgb') + cycler(lw=[1, 2, 3])").

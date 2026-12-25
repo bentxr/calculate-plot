@@ -409,7 +409,7 @@ private:
             grids_.at(ss.gridspec)->editOuterMarginMins(margins, rowspan(ss), colspan(ss));
         }
         for (auto& ax : fig.axes) {
-            if (!ax->subplotSpec) continue;
+            if (!ax->subplotSpec || !ax->inLayout) continue;
             auto margin = marginFromPadding(*ax->subplotSpec, wPad, hPad, hspace, wspace);
             const auto [pos, bbox] = posAndBbox(*ax);
             margin[Left] += pos[0] - bbox[0];
@@ -483,7 +483,7 @@ private:
         }
         std::vector<Axes*> axs;  // fig.get_axes() (the root's: every Axes) less those done in the subfigures
         for (Axes* ax : fig.figureAxes())
-            if (ax->subplotSpec && std::find(done.begin(), done.end(), ax) == done.end()) axs.push_back(ax);
+            if (ax->subplotSpec && ax->inLayout && std::find(done.begin(), done.end(), ax) == done.end()) axs.push_back(ax);
         const auto values = [](const LayoutGrid& lg, Side s, int from, int to) {  // margin_vals[s][from:to]
             std::vector<double> v;
             for (int i = from; i < to; ++i) v.push_back(lg.marginVal(s, i));
@@ -566,7 +566,7 @@ private:
             repositionAxes(*sfig, compress);
         }
         for (auto& ax : fig.axes) {
-            if (!ax->subplotSpec) continue;
+            if (!ax->subplotSpec || !ax->inLayout) continue;
             const auto b = gridOf(*ax).innerBbox(rowspan(*ax->subplotSpec), colspan(*ax->subplotSpec));
             ax->setPosition(transforms::Bbox(transformBbox(b, *figToSubfig)));
             // the colorbars of which this Axes is the first parent, the last made first
@@ -714,7 +714,7 @@ private:
     void resetMargins(Figure& fig) {
         for (auto& sfig : fig.subfigs) resetMargins(*sfig);
         for (Axes* ax : fig.figureAxes())
-            if (ax->subplotSpec) gridOf(*ax).resetMargins();
+            if (ax->subplotSpec && ax->inLayout) gridOf(*ax).resetMargins();
         figGrids_.at(&fig)->resetMargins();
     }
 

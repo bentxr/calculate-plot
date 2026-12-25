@@ -663,8 +663,12 @@ Validated apply(const std::string& key, const std::string& name, const Json& s) 
         {"whiskers", validateWhiskers},
         {"hist_bins", validateHistBins},
         {"ps_distiller", validatePsDistiller},
-        // validate_cycler: a Cycler object, which a figure file cannot hold, or the text that makes one
-        {"cycler", [](const Json& v) { return v.isString() ? cyclerFromText(v.asString(), cycleValues) : refused("the value is not a cycler"); }},
+        // validate_cycler: a Cycler object ({"$cycler": {property: [values]}}), or the text that makes one
+        {"cycler", [](const Json& v) {
+             if (v.isString()) return cyclerFromText(v.asString(), cycleValues);
+             const Json* cycler = v.isObject() ? v.find("$cycler") : nullptr;
+             return cycler && cycler->isObject() ? validateCycle(cycler->members()) : refused("the value is not a cycler");
+         }},
         // numpy reads the date; the names of the backends are those of the Python modules there are
         // _validate_date: np.datetime64(s) parses it (not ported); the default epoch is taken as it is written
         {"date", [](const Json& v) {
@@ -693,6 +697,11 @@ const std::map<std::string, std::string>& validatorNames() {
 }
 
 }  // namespace
+
+Validated validateCycle(const std::vector<std::pair<std::string, Json>>& pairs) {
+    Cycler unused;
+    return cyclerOfPairs(pairs, cycleValues, &unused);
+}
 
 Validated validate(const std::string& key, const Json& value) {
     const auto& names = validatorNames();

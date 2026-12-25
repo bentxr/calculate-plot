@@ -484,40 +484,22 @@ private:
             return args[0];  // (validate_cycler: its values were validated when it was made)
         }
         if (args.size() > 2) return refusal("cycler() takes 0-2 arguments");
-        std::vector<std::pair<std::string, const Result*>> pairs;
+        std::vector<std::pair<std::string, Json>> pairs;
+        // (a cycler as the values is gone through like any iterable: its entries are no values)
         if (args.size() == 2) {
             if (args[0].isCycle || !args[0].literal.isString()) return refusal("Unknown artist property");
-            pairs.emplace_back(args[0].literal.asString(), &args[1]);
+            if (args[1].isCycle) return refusal("the values of " + args[0].literal.asString() + " are not valid");
+            pairs.emplace_back(args[0].literal.asString(), args[1].literal);
         }
-        for (const auto& [keyword, value] : kwargs) pairs.emplace_back(keyword, &value);
-        std::optional<Cycler> made;
-        for (const auto& [given, value] : pairs) {
-            static const std::pair<const char*, const char*> aliases[] = {
-                {"c", "color"},  {"lw", "linewidth"},        {"ls", "linestyle"},        {"fc", "facecolor"},  {"ec", "edgecolor"},
-                {"mfc", "markerfacecolor"}, {"mec", "markeredgecolor"}, {"mew", "markeredgewidth"}, {"ms", "markersize"}};
-            static const char* const properties[] = {"color",      "linewidth",       "linestyle",  "facecolor",       "edgecolor",       "joinstyle",
-                                                     "capstyle",   "fillstyle",       "markerfacecolor", "markersize", "markeredgewidth",
-                                                     "markeredgecolor", "markevery",  "alpha",      "marker",          "hatch",           "dashes"};
-            std::string property = given;
-            for (const auto& [alias, full] : aliases)
-                if (given == alias) property = full;
-            if (std::find_if(std::begin(properties), std::end(properties), [&](const char* p) { return property == p; }) == std::end(properties))
-                return refusal("Unknown artist property: " + given);
-            // (a cycler as the values is gone through like any iterable: its entries are no values)
-            if (value->isCycle) return refusal("the values of " + given + " are not valid");
-            const Validated list = values_(property, value->literal);
-            if (list.state == State::Refused) return refusal(list.error);
-            if (list.state == State::Unsupported) return unsupportedAs(list.error);
-            const Cycler one = Cycler::of(property, list.value.items());
-            if (!made) {
-                made = one;
-                continue;
-            }
-            std::string error;
-            made = Cycler::add(*made, one, &error);
-            if (!made) return refusal(error);
+        for (const auto& [keyword, value] : kwargs) {
+            if (value.isCycle) return refusal("the values of " + keyword + " are not valid");
+            pairs.emplace_back(keyword, value.literal);
         }
-        return cycleOf(*made);
+        Cycler made;
+        const Validated read = cyclerOfPairs(pairs, values_, &made);
+        if (read.state == State::Refused) return refusal(read.error);
+        if (read.state == State::Unsupported) return unsupportedAs(read.error);
+        return cycleOf(made);
     }
 
     // cycler.concat(left, right)
@@ -544,6 +526,38 @@ private:
 };
 
 }  // namespace
+
+Validated cyclerOfPairs(const std::vector<std::pair<std::string, Json>>& pairs, const CycleValues& values, Cycler* out) {
+    static const std::pair<const char*, const char*> aliases[] = {
+        {"c", "color"},  {"lw", "linewidth"},        {"ls", "linestyle"},        {"fc", "facecolor"},  {"ec", "edgecolor"},
+        {"mfc", "markerfacecolor"}, {"mec", "markeredgecolor"}, {"mew", "markeredgewidth"}, {"ms", "markersize"}};
+    static const char* const properties[] = {"color",      "linewidth",       "linestyle",  "facecolor",       "edgecolor",       "joinstyle",
+                                             "capstyle",   "fillstyle",       "markerfacecolor", "markersize", "markeredgewidth",
+                                             "markeredgecolor", "markevery",  "alpha",      "marker",          "hatch",           "dashes"};
+    const auto refused = [](const std::string& why) { return Validated{State::Refused, Json(), why}; };
+    std::optional<Cycler> made;
+    for (const auto& [given, value] : pairs) {
+        std::string property = given;
+        for (const auto& alias : aliases)
+            if (given == alias.first) property = alias.second;
+        if (std::find_if(std::begin(properties), std::end(properties), [&](const char* p) { return property == p; }) == std::end(properties))
+            return refused("Unknown artist property: " + given);
+        const Validated list = values(property, value);
+        if (list.state != State::Taken) return list;
+        if (list.value.size() > kLongest) return Validated{State::Unsupported, Json(), "a cycle of more than 10000 entries is not supported yet"};
+        const Cycler one = Cycler::of(property, list.value.items());
+        if (!made) {
+            made = one;
+            continue;
+        }
+        std::string error;
+        made = Cycler::add(*made, one, &error);
+        if (!made) return refused(error);
+    }
+    if (!made) return refused("cycler() must have positional OR keyword arguments");
+    *out = *made;
+    return Validated{State::Taken, made->toJson(), std::string()};
+}
 
 Validated cyclerFromText(const std::string& text, const CycleValues& values) {
     const auto failed = [&](State state, const std::string& why) { return Validated{state, Json(), why}; };

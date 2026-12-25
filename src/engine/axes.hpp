@@ -13,6 +13,7 @@
 #include "engine/lines.hpp"
 #include "engine/polar.hpp"
 #include "engine/text.hpp"
+#include "rc/rc_params.hpp"
 
 #include <array>
 #include <functional>
@@ -181,6 +182,8 @@ public:
     // formatters.
     using ScaleOptions = AxisScaleOptions;
     void setScale(const std::string& name, const ScaleOptions& options = ScaleOptions());
+    // The scale of the axis this one joins (Axes.sharex), with its locators and formatters
+    void takeScale(const Axis& other);
     const ScaleOptions& scaleOptions() const { return scaleOptions_; }
     const std::string& scale() const { return scale_; }
     bool logScale() const { return scale_ == "log" || scale_ == "functionlog"; }  // a LogScale (FuncScaleLog is one)
@@ -342,6 +345,9 @@ public:
     // leaves one of those unset; else nothing, and the cycle stays.
     std::vector<std::pair<std::string, support::Json>> patchDefaults(const std::vector<std::string>& given,
                                                                      const std::vector<std::string>& ignore);
+    // set_prop_cycle: the Axes' own cycle ({"$cycler": ...}), or unset for rcParams["axes.prop_cycle"]; both the
+    // lines' and the patches' start again
+    void setPropCycle(const std::optional<support::Json>& cycler);
     // The patches' own cycle (_get_patches_for_fill.get_next_color), used by scatter and fills.
     colors::Spec nextPatchColor() { return nextColor(&patchCycleIndex_); }
     // The lines' cycle (_get_lines.get_next_color), used by hist.
@@ -367,9 +373,12 @@ public:
     void clearStale(bool x) { (x ? staleX_ : staleY_) = false; }
     // Axes.sharex / sharey: this Axes joins `other`'s group, uses its tickers and takes its limits.
     void share(bool x, Axes& other);
-    // sharex(other) / sharey(other) of an Axes already made: share, then other's limits (emit=False) and
-    // autoscaling (the scale is taken as it is: both are the linear one where this is used)
+    // sharex(other) / sharey(other) of an Axes already made: share, then other's limits (emit=False), autoscaling
+    // and scale. The transform to pixels keeps the scale it had, as matplotlib's does, until a scale is set.
     void shareAfter(bool x, Axes& other);
+    // The Axes whose x (y) axis this one shares (_sharex, _sharey): the one it was made with or joined to, itself
+    // after sharex(itself); none before
+    Axes* sharedWith[2] = {nullptr, nullptr};
     // twinx() (`x`: the twin shares x) / twiny(): an Axes in the same cells sharing that axis, its other one on
     // the right (top), with no patch of its own; false and why when this Axes has no subplot spec
     Axes* twin(bool x, std::string* error);
@@ -470,6 +479,7 @@ private:
     bool ignoreExistingDataLimits_ = true;
     bool staleX_ = false, staleY_ = false;
     std::shared_ptr<SharedAxes> shared_[2];  // x, y
+    rc::CycleEntries propCycle_;  // the cycle in use
     std::size_t cycleIndex_ = 0, patchCycleIndex_ = 0;
     colors::Spec nextColor(std::size_t* index);
     void updateFromPath(const std::vector<double>& xy, bool updatex, bool updatey);

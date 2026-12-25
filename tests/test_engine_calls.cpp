@@ -1589,7 +1589,10 @@ TEST(AxesCalls, SetGoesThroughTheSetters) {
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set", "kwargs": {"xlim": [0, 1], "title": "t"}})"), "");
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set", "args": [1]})"), "axs[0].set: set() takes 1 positional argument but 2 were given");
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set", "kwargs": {"aspect": "equal"}})"), "");
-    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set", "kwargs": {"facecolor": "r"}})"), "axs[0].set: set(facecolor=...) is not supported yet");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set", "kwargs": {"facecolor": "r"}})"), "");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set", "kwargs": {"fc": "r", "facecolor": "g"}})"),
+              "axs[0].set: Got both 'fc' and 'facecolor', which are aliases of one another");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set", "kwargs": {"navigate": true}})"), "axs[0].set: set(navigate=...) is not supported yet");
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_aspect", "args": [-1]})"), "axs[0].set_aspect: aspect must be finite and positive ");
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_aspect", "args": [1, "datalim"]})"), "");
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_aspect", "args": [1, "data"]})"),
@@ -1813,6 +1816,69 @@ TEST(LimitCalls, DirectionBoundsAndAutoscaleReadTheirArguments) {
     EXPECT_EQ(error("autoscale", "[]", R"({"enabled": true})"), "axs[0].autoscale: got an unexpected keyword argument 'enabled'");
     EXPECT_EQ(error("autoscale_view", R"(["a"])"), "axs[0].autoscale_view: tight must be True or False");
     EXPECT_EQ(error("relim", "[true, 1]"), "axs[0].relim: too many positional arguments");
+}
+
+// The calls that place an Axes, colour it, order its grid, set its cycle and share its axes
+TEST(PlacementCalls, ReadTheirArgumentsAsMatplotlibDoes) {
+    const auto error = [](const std::string& method, const std::string& args, const std::string& kwargs = "{}", const std::string& before = "") {
+        return draw(kSubplots + before + R"({"on": "axs[0]", "call": ")" + method + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(error("set_box_aspect", "[]"), "");
+    EXPECT_EQ(error("set_box_aspect", "[true]"), "");
+    EXPECT_EQ(error("set_box_aspect", R"(["x"])"), "axs[0].set_box_aspect: could not convert 'x' to float");
+    EXPECT_NE(error("set_box_aspect", "[-1]").find("'box_aspect' and 'fig_aspect' must be positive"), std::string::npos);
+    EXPECT_EQ(error("set_box_aspect", R"([{"$float": "nan"}])"), "axs[0].set_box_aspect: an aspect that is not finite is not supported yet");
+    for (const char* bad : {R"("X")", "null", "3", R"({"$tuple": [1, 2, 3]})"})
+        EXPECT_EQ(error("set_anchor", std::string("[") + bad + "]"), "axs[0].set_anchor: argument must be among C, SW, S, SE, E, NE, N, NW, W");
+    EXPECT_EQ(error("set_anchor", "[[0.1, 0.2]]"), "axs[0].set_anchor: an anchor given by two numbers must be a tuple");
+    EXPECT_EQ(error("set_anchor", "[]"), "axs[0].set_anchor: missing 1 required positional argument: 'anchor'");
+    for (const char* bad : {"[1, 2, 3]", "3", R"(["a", 0, 1, 1])"})
+        EXPECT_EQ(error("set_position", std::string("[") + bad + "]"), "axs[0].set_position: pos must be [left, bottom, width, height]");
+    EXPECT_EQ(error("set_position", R"([[0, 0, 1, 1], "neither"])"), "");
+    EXPECT_EQ(error("reset_position", "[1]"), "axs[0].reset_position takes no arguments");
+    EXPECT_EQ(error("set_subplotspec", "[3]"),
+              "axs[0].set_subplotspec: subplotspec must be cells of a grid the figure file named ({\"$ref\": \"gs[0, 0]\"})");
+    EXPECT_EQ(error("set_facecolor", R"([{"$tuple": ["red", 2]}])"), "axs[0].set_facecolor: 'alpha' must be between 0 and 1, inclusive");
+    EXPECT_NE(error("set_facecolor", "[0.5]"), "");
+    EXPECT_EQ(error("set_fc", R"([{"$tuple": ["red", null]}])"), "");
+    EXPECT_EQ(error("set_axisbelow", R"(["yes"])"), "");
+    EXPECT_EQ(error("set_axisbelow", "[2]"), "axs[0].set_axisbelow: 2 cannot be interpreted as True, False, or \"line\"");
+
+    EXPECT_EQ(error("set_prop_cycle", "[null]"), "");
+    EXPECT_EQ(error("set_prop_cycle", "[]"), "axs[0].set_prop_cycle: cycler() must have positional OR keyword arguments");
+    EXPECT_EQ(error("set_prop_cycle", "[null]", R"({"color": "r"})"),
+              "axs[0].set_prop_cycle: Cannot supply both positional and keyword arguments to this method.");
+    EXPECT_EQ(error("set_prop_cycle", R"(["color"])"),
+              "axs[0].set_prop_cycle: If only one positional argument given, it must be a Cycler instance.");
+    EXPECT_EQ(error("set_prop_cycle", R"(["color", ["r"], 1])"), "axs[0].set_prop_cycle: cycler() takes 0-2 positional arguments but 3 were given");
+    EXPECT_EQ(error("set_prop_cycle", "[]", R"({"foo": [1]})"), "axs[0].set_prop_cycle: Unknown artist property: foo");
+    EXPECT_EQ(error("set_prop_cycle", "[]", R"({"color": ["r", "g"], "lw": [1]})"),
+              "axs[0].set_prop_cycle: Can only add equal length cycles, not 2 and 1");
+    EXPECT_EQ(error("set_prop_cycle", "[]", R"({"c": ["r"], "color": ["g"]})"), "axs[0].set_prop_cycle: Can not compose overlapping cycles");
+    EXPECT_EQ(error("set_prop_cycle", "[]", R"({"color": []})"), "axs[0].set_prop_cycle: this cycle is not supported yet");
+
+    const std::string shared = R"({"on": "axs[0]", "call": "sharex", "args": [{"$ref": "axs[1]"}]}, )";
+    const std::string third = R"({"on": "fig", "call": "add_subplot", "as": "c"}, )";
+    EXPECT_EQ(error("sharex", R"([{"$ref": "axs[1]"}])", "{}", shared), "");
+    EXPECT_EQ(error("sharex", R"([{"$ref": "c"}])", "{}", shared + third), "axs[0].sharex: x-axis is already shared");
+    EXPECT_EQ(error("sharey", R"([{"$ref": "c"}])", "{}", shared + third), "");
+    EXPECT_EQ(error("sharex", "[3]"), "axs[0].sharex: 'other' must be an Axes of the figure ({\"$ref\": name})");
+    EXPECT_EQ(error("sharex", R"([{"$ref": "axs[1]"}])", "{}", R"({"on": "axs[0]", "call": "sharex", "args": [{"$ref": "axs[0]"}]}, )"),
+              "axs[0].sharex: x-axis is already shared");
+}
+
+// A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
+TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
+    const auto cycle = [](const std::string& value) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "set_prop_cycle", "args": [{"$cycler": )" + value + "}]}").error;
+    };
+    EXPECT_EQ(cycle(R"({"color": ["r", "g"], "lw": [1, 2]})"), "");
+    for (const char* bad : {"{}", "3", R"({"color": "rg"})", R"({"color": []})", R"({"color": ["r"], "lw": [1, 2]})"}) {
+        std::string error;
+        const std::string file = std::string(R"({"version": 1, "calls": [{"call": "plot", "args": [{"$cycler": )") + bad + "}]}]}";
+        EXPECT_FALSE(calculate_plot::model::parseFigure(file, &error)) << bad;
+        EXPECT_EQ(error, "plot: {\"$cycler\": ...} must be {property: [values], ...}, the lists of one length, and nothing else") << bad;
+    }
 }
 
 // The calls that format, label and place the ticks

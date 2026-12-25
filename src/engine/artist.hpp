@@ -44,6 +44,7 @@ public:
     // set_rasterized: drawn as an image by renderers that mix vector and raster output (SVG)
     bool rasterized = false;
     transforms::TransformPtr transform = std::make_shared<transforms::IdentityTransform>();
+    bool inLayout = true;  // get_in_layout()
     bool transformSet = false;  // is_transform_set()
     // sticky_edges: data values autoscaling margins do not cross (bars stand on their base)
     std::vector<double> stickyX, stickyY;

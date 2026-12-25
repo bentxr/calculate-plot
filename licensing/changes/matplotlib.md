@@ -432,6 +432,10 @@ it comes from in its first lines. The changes, as a whole:
 - **Statistics given, grouped bars, 2-D histograms** (src/engine/engine.cpp): axes/_axes.py's bxp and violin called with
   the statistics (as boxplot and violinplot call them), with the property dictionaries (cbook.normalize_kwargs);
   grouped_bar with _style_helpers.py's style_generator; pie_label with container.py's PieContainer; hist2d.
+- **Placement calls** (src/engine/engine.cpp, src/engine/axes.cpp, src/engine/constrained_layout.cpp): axes/_base.py's
+  set_box_aspect, set_anchor, set_position, reset_position, set_subplotspec, set_facecolor, set_axisbelow,
+  set_prop_cycle, sharex and sharey, artist.py's get_in_layout for an Axes placed by hand, and rcsetup.py's cycler
+  (src/rc/cycler_text.cpp) for the cycles given to a call.
 - **Tick calls** (src/engine/engine.cpp, src/engine/axes.cpp): axes/_base.py's ticklabel_format, minorticks_on /
   minorticks_off and label_outer, axis.py's set_ticklabels, get_majorticklocs and get_minorticklocs, pyplot.py's xticks and
   yticks, and ticker.py's ScalarFormatter setters.

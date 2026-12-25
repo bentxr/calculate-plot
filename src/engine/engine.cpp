@@ -24,6 +24,7 @@
 #include "engine/tight_layout.hpp"
 #include "engine/violin.hpp"
 #include "rc/rc_params.hpp"
+#include "rc/rc_validate.hpp"
 #include "rc/styles.hpp"
 #include "support/histogram.hpp"
 #include "support/pyformat.hpp"
@@ -65,6 +66,7 @@ std::string pythonTypeName(const Json& v) {
         if (key == "$dict") return "dict";
         if (key == "$float") return "float";
         if (key == "$datetime") return "datetime";
+        if (key == "$cycler") return "Cycler";
         if (key == "$lambda" || key == "$func") return "function";
     }
     return "object";
@@ -3141,21 +3143,35 @@ private:
             const Json* adj = argument(call, 1, "adjustable");
             if (!setAdjustable(ax, adj && !adj->isNull() ? *adj : Json::string(ax.adjustable), where, error)) return false;
             if (const Json* anc = argument(call, 2, "anchor"); anc && !anc->isNull()) {
-                // Bbox.coefs, or a pair
-                static const std::pair<const char*, std::array<double, 2>> coefs[] = {
-                    {"C", {0.5, 0.5}}, {"SW", {0, 0}}, {"S", {0.5, 0}}, {"SE", {1.0, 0}}, {"E", {1.0, 0.5}},
-                    {"NE", {1.0, 1.0}}, {"N", {0.5, 1.0}}, {"NW", {0, 1.0}}, {"W", {0, 0.5}}};
-                const Json* pair = sequence(*anc);
-                bool found = false;
-                for (const auto& [name, at] : coefs)
-                    if (anc->isString() && anc->asString() == name) ax.anchor = at, found = true;
-                if (!found) {
-                    double px = 0, py = 0;
-                    if (!pair || pair->size() != 2 || !readNumber((*pair)[0], &px) || !readNumber((*pair)[1], &py))
-                        return *error = where + ": argument must be among C, SW, S, SE, E, NE, N, NW, W", false;
-                    ax.anchor = {px, py};
-                }
+                if (!anchorOf(*anc, &ax.anchor, where, error)) return false;
             }
+            return true;
+        }
+        if (call.method == "set_box_aspect" || call.method == "set_anchor" || call.method == "set_position" || call.method == "reset_position" ||
+            call.method == "set_subplotspec")
+            return placeAxes(ax, call, error);
+        if (call.method == "set_prop_cycle") return setPropCycle(ax, call, error);
+        if (call.method == "sharex" || call.method == "sharey") return shareAxis(ax, call, error);
+        if (call.method == "set_facecolor" || call.method == "set_fc") {
+            static const std::vector<const char*> names = {"color"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json* c = argument(call, 0, "color");
+            if (!c) return *error = where + ": missing 1 required positional argument: 'color'", false;
+            std::optional<colors::Spec> face;
+            std::string why;
+            if (!c->isNull() && !colorAndAlpha(*c, &face, &why)) return *error = where + ": " + why, false;
+            ax.patch->setFacecolor(face);
+            return true;
+        }
+        if (call.method == "set_axisbelow") {
+            static const std::vector<const char*> names = {"b"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json* b = argument(call, 0, "b");
+            if (!b) return *error = where + ": missing 1 required positional argument: 'b'", false;
+            const rc::Validated below = rc::validate("axes.axisbelow", *b);
+            if (below.state != rc::Validated::State::Taken)
+                return *error = where + ": " + repr(*b) + " cannot be interpreted as True, False, or \"line\"", false;
+            ax.xaxis->zorder = ax.yaxis->zorder = below.value.isString() ? 1.5 : below.value.asBool() ? 0.5 : 2.5;
             return true;
         }
         if (call.method == "set_axis_off" || call.method == "set_axis_on") {
@@ -3168,7 +3184,11 @@ private:
             if (!call.args.empty())
                 return *error = where + ": set() takes 1 positional argument but " + std::to_string(call.args.size() + 1) + " were given", false;
             static const char* const setters[] = {"title", "xlabel", "ylabel", "xlim", "ylim", "xscale", "yscale", "aspect",
-                                                  "xticks", "yticks", "frame_on"};
+                                                  "xticks", "yticks", "frame_on", "facecolor", "fc", "box_aspect", "anchor", "axisbelow",
+                                                  "xbound", "ybound", "xinverted", "yinverted", "xticklabels", "yticklabels", "position",
+                                                  "subplotspec", "prop_cycle", "adjustable", "autoscale_on", "autoscalex_on", "autoscaley_on"};
+            if (keyword(call, "fc") && keyword(call, "facecolor"))
+                return *error = where + ": Got both 'fc' and 'facecolor', which are aliases of one another", false;
             for (const auto& [name, value] : call.kwargs) {
                 if (std::find(std::begin(setters), std::end(setters), name) == std::end(setters))
                     return *error = where + ": set(" + name + "=...) is not supported yet", false;
@@ -7489,6 +7509,164 @@ private:
     }
 
     // set_adjustable(adjustable): 'box' or 'datalim'; not 'datalim' for an Axes whose data ratio is its own (polar)
+    // An anchor: a name of Bbox.coefs, or a tuple of two numbers
+    bool anchorOf(const Json& v, std::array<double, 2>* out, const std::string& where, std::string* error) {
+        static const std::pair<const char*, std::array<double, 2>> coefs[] = {
+            {"C", {0.5, 0.5}}, {"SW", {0, 0}}, {"S", {0.5, 0}}, {"SE", {1.0, 0}}, {"E", {1.0, 0.5}},
+            {"NE", {1.0, 1.0}}, {"N", {0.5, 1.0}}, {"NW", {0, 1.0}}, {"W", {0, 0.5}}};
+        for (const auto& [name, at] : coefs)
+            if (v.isString() && v.asString() == name) return *out = at, true;
+        if (v.isArray()) return *error = where + ": an anchor given by two numbers must be a tuple", false;  // (a list is no key of coefs)
+        const Json* pair = sequence(v);
+        double x = 0, y = 0;
+        if (!pair || pair->size() != 2 || !readNumber((*pair)[0], &x) || !readNumber((*pair)[1], &y))
+            return *error = where + ": argument must be among C, SW, S, SE, E, NE, N, NW, W", false;
+        if (!std::isfinite(x) || !std::isfinite(y)) return *error = where + ": an anchor that is not finite is not supported yet", false;
+        *out = {x, y};
+        return true;
+    }
+
+    // A colour as to_rgba takes it, or a colour with its alpha: (colour, alpha)
+    bool colorAndAlpha(const Json& v, std::optional<colors::Spec>* out, std::string* why) {
+        colors::Spec c;
+        const Json* pair = sequence(v);
+        if (!pair || pair->size() != 2) {
+            if (!color(v, &c, {}, why)) {
+                if (why->empty()) *why = "Invalid RGBA argument: " + repr(v);
+                return false;
+            }
+            return *out = c, true;
+        }
+        double alpha = 1;
+        if (!color((*pair)[0], &c, {}, why)) {
+            if (why->empty()) *why = "Invalid RGBA argument: " + repr((*pair)[0]);
+            return false;
+        }
+        if ((*pair)[1].isNull()) return *out = c, true;
+        if (!readNumber((*pair)[1], &alpha)) return *why = "alpha must be a number or None", false;
+        const auto rgba = colors::toRgba(c, alpha, rc_, why);
+        if (!rgba) return false;
+        *out = colors::Spec(std::vector<double>(rgba->begin(), rgba->end()));
+        return true;
+    }
+
+    // set_box_aspect, set_anchor, set_position, reset_position, set_subplotspec
+    bool placeAxes(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const std::vector<Axes*> twins = ax.twinned ? *ax.twinned : std::vector<Axes*>{&ax};
+        if (call.method == "reset_position") {
+            if (!noArguments(call, error)) return false;
+            ax.setActivePosition(ax.originalPosition->points());
+            for (Axes* a : twins) a->inLayout = false;
+            return true;
+        }
+        if (call.method == "set_box_aspect") {  // set_box_aspect(aspect=None): float(aspect); of the twins too
+            static const std::vector<const char*> names = {"aspect"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            std::optional<double> aspect;
+            if (const Json* a = namedArgument(call, names, "aspect")) {
+                double v = 0;
+                if (a->isBool()) aspect = a->asBool() ? 1.0 : 0.0;
+                else if (a->isString()) aspect = support::pythonFloat(a->asString());
+                else if (readNumber(*a, &v)) aspect = v;
+                if (!aspect) return *error = where + ": could not convert " + repr(*a) + " to float", false;
+                if (!std::isfinite(*aspect)) return *error = where + ": an aspect that is not finite is not supported yet", false;
+                for (Axes* t : twins)
+                    if (!setAdjustable(*t, Json::string("datalim"), where, error)) return false;
+            }
+            for (Axes* t : twins) t->boxAspect = aspect;
+            return true;
+        }
+        if (call.method == "set_anchor") {  // set_anchor(anchor, share=False)
+            static const std::vector<const char*> names = {"anchor", "share"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json* a = argument(call, 0, "anchor");
+            if (!a) return *error = where + ": missing 1 required positional argument: 'anchor'", false;
+            std::array<double, 2> anchor{};
+            bool share = false;
+            if (!anchorOf(*a, &anchor, where, error) || !truthOf(call, names, "share", where, &share, error)) return false;
+            ax.anchor = anchor;
+            if (share)
+                for (const bool x : {true, false})
+                    for (Axes* s : ax.shared(x).members) s->anchor = anchor;
+            return true;
+        }
+        if (call.method == "set_position") {  // set_position(pos, which='both'): the Axes leaves the layout
+            static const std::vector<const char*> names = {"pos", "which"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json* pos = argument(call, 0, "pos");
+            const Json* seq = pos ? sequence(*pos) : nullptr;
+            double v[4] = {0, 0, 0, 0};
+            bool read = seq && seq->size() == 4;
+            for (std::size_t i = 0; read && i < 4; ++i) read = readNumber((*seq)[i], &v[i]);
+            if (!read) return *error = where + ": pos must be [left, bottom, width, height]", false;
+            if (!std::all_of(std::begin(v), std::end(v), [](double x) { return std::isfinite(x); }))
+                return *error = where + ": a position that is not finite is not supported yet", false;
+            const Json* w = argument(call, 1, "which");
+            const std::string which = !w ? "both" : w->isString() ? w->asString() : "";  // (any other: neither)
+            const auto box = transforms::Bbox::fromBounds(v[0], v[1], v[2], v[3])->points();
+            if (which == "both" || which == "active") ax.setActivePosition(box);
+            if (which == "both" || which == "original")
+                for (Axes* t : twins) t->originalPosition->setPoints(box);
+            ax.inLayout = false;
+            return true;
+        }
+        // set_subplotspec(subplotspec)
+        std::optional<SubplotSpec> spec;
+        model::Call c = call;
+        if (c.args.empty() && c.kwargs.size() == 1 && c.kwargs[0].first == "subplotspec") c.args = {c.kwargs[0].second}, c.kwargs.clear();
+        if (!c.kwargs.empty() || !subplotSpecArgument(c, &spec, where, error))
+            return *error = where + ": subplotspec must be cells of a grid the figure file named ({\"$ref\": \"gs[0, 0]\"})", false;
+        if (!spec || !gridParamsValid(*spec->gridspec, where, error)) return false;
+        ax.setSubplotspec(*spec);
+        return true;
+    }
+
+    // set_prop_cycle(cycler), (label, values), (property=values, ...) or (None): as rcsetup.cycler reads them
+    bool setPropCycle(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (!call.args.empty() && !call.kwargs.empty())
+            return *error = where + ": Cannot supply both positional and keyword arguments to this method.", false;
+        if (call.args.size() == 1 && call.args[0].isNull()) return ax.setPropCycle(std::nullopt), true;
+        std::vector<std::pair<std::string, Json>> pairs = call.kwargs;
+        if (call.args.size() == 1) {
+            const Json* cycler = call.args[0].isObject() ? call.args[0].find("$cycler") : nullptr;
+            if (!cycler) return *error = where + ": If only one positional argument given, it must be a Cycler instance.", false;
+            pairs = cycler->members();
+        } else if (call.args.size() == 2) {
+            if (!call.args[0].isString()) return *error = where + ": Unknown artist property: " + repr(call.args[0]), false;
+            pairs = {{call.args[0].asString(), call.args[1]}};
+        } else if (call.args.size() > 2) {
+            return *error = where + ": cycler() takes 0-2 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
+        }
+        const rc::Validated cycle = rc::validateCycle(pairs);
+        if (cycle.state != rc::Validated::State::Taken) return *error = where + ": " + cycle.error, false;
+        if (!rc::cycleIsRead(cycle.value)) return *error = where + ": this cycle is not supported yet", false;
+        ax.setPropCycle(cycle.value);
+        return true;
+    }
+
+    // sharex(other) / sharey(other)
+    bool shareAxis(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const bool x = call.method == "sharex";
+        static const std::vector<const char*> names = {"other"};
+        if (!onlyNamed(call, names, where, error)) return false;
+        const Json* o = argument(call, 0, "other");
+        if (!o) return *error = where + ": missing 1 required positional argument: 'other'", false;
+        Axes* other = axesOf(*o);
+        if (!other) return *error = where + ": 'other' must be an Axes of the figure ({\"$ref\": name})", false;
+        const Axes* before = ax.sharedWith[x ? 0 : 1];
+        if (before && before != other) return *error = where + ": " + (x ? "x" : "y") + "-axis is already shared", false;
+        const auto& mine = ax.shared(x).members;
+        if (mine.size() > 1 && std::find(mine.begin(), mine.end(), other) == mine.end())
+            return *error = where + ": sharing an axis that others share already is not supported yet", false;
+        if (bool(ax.polar) != bool(other->polar)) return *error = where + ": sharing between polar and other Axes is not supported yet", false;
+        if (ax.secondary || other->secondary) return *error = where + ": sharing a secondary axis is not supported yet", false;
+        ax.shareAfter(x, *other);
+        return true;
+    }
+
     bool setAdjustable(Axes& ax, const Json& a, const std::string& where, std::string* error) {
         const std::string v = a.isString() ? a.asString() : "";
         if (v != "box" && v != "datalim")

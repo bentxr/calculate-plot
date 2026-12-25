@@ -53,24 +53,6 @@ bool fitsInt(const Json& v) {
     return true;
 }
 
-// Whether the engine goes through a property cycle: one with entries, its colours texts or RGB(A)
-// numbers (not a colour with an alpha apart), its line styles and markers names, its numbers finite.
-bool cycleIsRead(const Json& value) {
-    for (const auto& [property, values] : value.find("$cycler")->members()) {
-        if (values.size() == 0) return false;
-        const bool isColor = property.size() >= 5 && property.compare(property.size() - 5, 5, "color") == 0;
-        const bool isName = property == "linestyle" || property == "marker";
-        for (const Json& v : values.items()) {
-            if (isColor) {
-                if (!v.isString() && !(v.isArray() && v[0].isNumber())) return false;
-            } else if (isName ? !v.isString() : !std::isfinite(v.asNumber())) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 // Whether the engine reads a value of kind `got` for a key whose default is of kind `want`: the
 // same kind as the default, anything where the default is None, and for a few keys whose default is
 // a name a number as well (savefig.dpi: 'figure'; the font sizes: 'medium', 'large'; the font
@@ -144,9 +126,25 @@ std::vector<std::string> Params::strings(const std::string& key) const {
     return out;
 }
 
-std::vector<std::vector<std::pair<std::string, Json>>> Params::propCycle() const {
-    std::vector<std::vector<std::pair<std::string, Json>>> out;
-    for (const auto& [property, values] : value("axes.prop_cycle").find("$cycler")->members()) {
+bool cycleIsRead(const Json& value) {
+    for (const auto& [property, values] : value.find("$cycler")->members()) {
+        if (values.size() == 0) return false;
+        const bool isColor = property.size() >= 5 && property.compare(property.size() - 5, 5, "color") == 0;
+        const bool isName = property == "linestyle" || property == "marker";
+        for (const Json& v : values.items()) {
+            if (isColor) {
+                if (!v.isString() && !(v.isArray() && v[0].isNumber())) return false;
+            } else if (isName ? !v.isString() : !std::isfinite(v.asNumber())) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+CycleEntries cycleEntries(const Json& cycler) {
+    CycleEntries out;
+    for (const auto& [property, values] : cycler.find("$cycler")->members()) {
         out.resize(values.size());
         for (std::size_t i = 0; i < values.size(); ++i) out[i].emplace_back(property, values[i]);
     }

@@ -594,6 +594,16 @@ void Axis::setDateUnits() {
     for (std::size_t i = 0; i < 7; ++i) owner.dateFormatter.formats[i] = rc_.text(std::string("date.autoformatter.") + keys[i]);
 }
 
+void Axis::takeScale(const Axis& other) {
+    scale_ = other.scale_, scaleOptions_ = other.scaleOptions_;
+    locator = other.locator, formatter = other.formatter;
+    logLocator = other.logLocator, logMinorLocator = other.logMinorLocator;
+    logFormatter = other.logFormatter, logMinorFormatter = other.logMinorFormatter;
+    symlogLocator = other.symlogLocator, symlogMinorLocator = other.symlogMinorLocator;
+    logitLocator = other.logitLocator, logitMinorLocator = other.logitMinorLocator;
+    logitFormatter = other.logitFormatter, logitMinorFormatter = other.logitMinorFormatter;
+}
+
 void Axis::setScale(const std::string& name, const ScaleOptions& options) {
     scale_ = name;
     scaleOptions_ = options;
@@ -1403,7 +1413,7 @@ Axes::Axes(const rc::Params& rc, Figure& fig, const SubplotSpec& spec, bool isPo
 
 Axes::Axes(const rc::Params& rc, Figure& fig, std::shared_ptr<transforms::Bbox> pos, const std::optional<SubplotSpec>& spec,
            bool isPolar)
-    : Artist(rc), figure(fig), xmargin(rc.number("axes.xmargin")), ymargin(rc.number("axes.ymargin")) {
+    : Artist(rc), figure(fig), xmargin(rc.number("axes.xmargin")), ymargin(rc.number("axes.ymargin")), propCycle_(rc.propCycle()) {
     if (isPolar) polar = std::make_unique<PolarAxesState>();
     subplotSpec = spec;
     position = std::move(pos);
@@ -1749,9 +1759,14 @@ Artist& Axes::addOtherArtist(std::unique_ptr<Artist> a) {
     return *children.back();
 }
 
+void Axes::setPropCycle(const std::optional<support::Json>& cycler) {
+    propCycle_ = cycler ? rc::cycleEntries(*cycler) : rc_.propCycle();
+    cycleIndex_ = patchCycleIndex_ = 0;
+}
+
 std::vector<std::pair<std::string, support::Json>> Axes::patchDefaults(const std::vector<std::string>& given,
                                                                        const std::vector<std::string>& ignore) {
-    const auto cycle = rc_.propCycle();
+    const auto& cycle = propCycle_;
     const auto& entry = cycle[patchCycleIndex_];
     const auto has = [](const std::vector<std::string>& list, const std::string& p) { return std::find(list.begin(), list.end(), p) != list.end(); };
     bool unset = false;
@@ -1766,7 +1781,7 @@ std::vector<std::pair<std::string, support::Json>> Axes::patchDefaults(const std
 
 std::vector<std::pair<std::string, support::Json>> Axes::lineDefaults(const std::vector<std::string>& given) {
     // _PropCycle.getdefaults(kw): the next entry, when the keywords leave some property of it unset
-    const auto cycle = rc_.propCycle();
+    const auto& cycle = propCycle_;
     const auto& entry = cycle[cycleIndex_];
     const auto isGiven = [&](const std::string& property) { return std::find(given.begin(), given.end(), property) != given.end(); };
     if (std::all_of(entry.begin(), entry.end(), [&](const auto& p) { return isGiven(p.first); })) return {};
@@ -1780,7 +1795,7 @@ std::vector<std::pair<std::string, support::Json>> Axes::lineDefaults(const std:
 
 colors::Spec Axes::nextColor(std::size_t* index) {
     // _PropCycle.get_next_color(): the colour of the next entry; black, and the cycle stays, without one
-    const auto cycle = rc_.propCycle();
+    const auto& cycle = propCycle_;
     for (const auto& [property, value] : cycle[*index]) {
         if (property != "color") continue;
         *index = (*index + 1) % cycle.size();
@@ -1979,6 +1994,8 @@ void Axes::autoscaleView(bool scalex, bool scaley) {
 }
 
 void Axes::share(bool x, Axes& other) {
+    sharedWith[x ? 0 : 1] = &other;
+    if (shared_[x ? 0 : 1] == other.shared_[x ? 0 : 1]) return;  // (joined already, or itself)
     // Grouper.join(self, other): a group made now lists this Axes before `other`; later ones follow
     std::shared_ptr<SharedAxes>& theirs = other.shared_[x ? 0 : 1];
     if (theirs->members.size() == 1) theirs->members.insert(theirs->members.begin(), this);
@@ -1986,14 +2003,16 @@ void Axes::share(bool x, Axes& other) {
     shared_[x ? 0 : 1] = theirs;  // with other's tickers (self.xaxis.major = other.xaxis.major)
     // matplotlib then takes other's limits, autoscaling and scale. Axes are shared as they are made
     // (plt.subplots), when those are still the ones a new Axes has; sharing Axes that have been used
-    // needs set_xlim(*other.get_xlim(), emit=False, auto=other.get_autoscalex_on()) and the scale here.
+    // is shareAfter.
 }
 
 void Axes::shareAfter(bool x, Axes& other) {
     share(x, other);
     Axis& theirs = x ? *other.xaxis : *other.yaxis;
+    Axis& mine = x ? *xaxis : *yaxis;
     const auto lim = theirs.viewInterval();  // other.get_xlim()
-    (x ? *xaxis : *yaxis).setLim(lim[0], lim[1], theirs.autoscaleOn, false);
+    mine.setLim(lim[0], lim[1], theirs.autoscaleOn, false);
+    if (&mine != &theirs) mine.takeScale(theirs);  // self.xaxis._scale = other.xaxis._scale
 }
 
 Axes* Axes::twin(bool x, std::string* error) {
@@ -2013,6 +2032,10 @@ Axes* Axes::twin(bool x, std::string* error) {
     if (!twinned) twinned = std::make_shared<std::vector<Axes*>>(std::vector<Axes*>{this});
     twinned->push_back(t);
     t->twinned = twinned;
+    if (!inLayout) {  // set_position was called: the twin starts where this Axes is
+        t->originalPosition->setPoints(originalPosition->points());
+        t->position->setPoints(position->points());
+    }
     updateTwinnedPatchVisibility();
     std::string ignored;
     if (x) {  // twinx
@@ -2312,6 +2335,7 @@ void Axes::applyAspect() {
         setActivePosition(original);
         return;
     }
+    if (boxAspect && adjustable != "box" && !(*boxAspect > 0)) return support::noteRaised("'box_aspect' and 'fig_aspect' must be positive");
     // fig_aspect: of Bbox.unit() through transSubfigure (BboxTransformTo the figure's box: its corners
     // (0, 0), (0, 1) and (1, 0) as the affine matrix takes them)
     const auto f = figure.bbox->points();
@@ -2364,7 +2388,8 @@ void Axes::applyAspect() {
     const double Ysize = dataRatio * xsize, Xsize = ysize / dataRatio;
     const double Xmarg = Xsize - xr, Ymarg = Ysize - yr;
     const double xm = 0, ym = 0;
-    const bool sharedX = shared(true).members.size() > 1, sharedY = shared(false).members.size() > 1;
+    // self in self._shared_axes["x"]: an Axes joined to itself is in it too
+    const bool sharedX = shared(true).members.size() > 1 || sharedWith[0], sharedY = shared(false).members.size() > 1 || sharedWith[1];
     if (sharedX && sharedY)
         return support::noteRaised("set_aspect(..., adjustable='datalim') or axis('equal') are not allowed when both axes are shared.  "
                                    "Try set_aspect(..., adjustable='box').");
@@ -2461,7 +2486,7 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
             if (auto* p = dynamic_cast<Patch*>(s.get()); p && p->visible) extra(p->windowExtent());
     }
     for (auto& child : childAxes)  // (the child Axes come before the legend in get_children)
-        if (child->visible) extra(child->tightbbox(renderer, false));
+        if (child->visible && child->inLayout) extra(child->tightbbox(renderer, false));
     if (legend && legend->visible) extra(static_cast<Legend&>(*legend).tightbbox(renderer));
     if (patch->visible) {
         // Patch.get_window_extent: the path's extents (its MOVETO and LINETO vertices) through its transform

@@ -1,0 +1,8 @@
+{"version": 1, "calls": [{"call": "figure", "kwargs": {"figsize": {"$tuple": [6, 5]}}, "as": ["fig"]},
+ {"on": "fig", "call": "add_gridspec", "args": [2, 3], "as": ["gs"]},
+ {"on": "fig", "call": "add_subplot", "args": [{"$ref": "gs[0, 0]"}], "as": ["a"]},
+ {"on": "fig", "call": "add_subplot", "args": [{"$ref": "gs[1, 0]"}], "as": ["b"]},
+ {"on": "a", "call": "plot", "args": [[0, 1, 2], [1, 3, 2]]},
+ {"on": "b", "call": "plot", "args": [[0, 1, 2], [1, 3, 2]]},
+ {"on": "a", "call": "set_subplotspec", "args": [{"$ref": "gs[0, 1:]"}]},
+ {"on": "b", "call": "set_subplotspec", "args": [{"$ref": "gs[1, :]"}]}]}

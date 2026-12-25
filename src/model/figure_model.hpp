@@ -20,7 +20,8 @@ namespace calculate_plot::model {
 // of names unpacks it); "on" may go on to attributes of the object ("ax.xaxis"). Values are JSON
 // values; {"$tuple": [...]} is a Python tuple, {"$float": "nan" | "inf" | "-inf"} a float JSON cannot
 // write, {"$new": "NullFormatter"} a new object of a class pyplot holds, made without arguments, and
-// {"$ref": "tri"} the object an earlier call named (exported as the bare name).
+// {"$ref": "tri"} the object an earlier call named (exported as the bare name). {"$cycler": {"color": ["r", "g"]}}
+// is a property cycle (exported as cycler(color=['r', 'g'])).
 struct Call {
     std::string on;      // the object called ("fig", "ax", "axs[1]"), or empty for pyplot
     std::string method;

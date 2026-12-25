@@ -7,6 +7,7 @@
 #include "support/pyformat.hpp"
 #include "svg/svg_renderer.h"
 
+#include <algorithm>
 #include <cctype>
 #include <functional>
 #include <set>
@@ -150,6 +151,20 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
             if (error) *error = "{\"$lambda\": ...} must be the body of a function of x (" + why + ")";
             return false;
         }
+        if (v.members()[0].first == "$cycler") {
+            // {"$cycler": {property: [values], ...}}: cycler(property=[values], ...), lists of one length
+            const Json& c = v.members()[0].second;
+            bool valid = v.members().size() == 1 && c.isObject() && !c.members().empty();
+            for (const auto& [property, values] : c.members())
+                valid = valid && isIdentifier(property) && values.isArray() && values.size() > 0 && values.size() == c.members()[0].second.size();
+            if (!valid) {
+                if (error) *error = "{\"$cycler\": ...} must be {property: [values], ...}, the lists of one length, and nothing else";
+                return false;
+            }
+            for (const auto& member : c.members())
+                if (!validValue(member.second, known, error)) return false;
+            return true;
+        }
         if (v.members()[0].first == "$dict") {
             const Json& d = v.members()[0].second;
             if (v.members().size() != 1 || !d.isObject()) {
@@ -162,7 +177,7 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
         }
         if (v.members().size() != 1 || v.members()[0].first != "$tuple" || !v.members()[0].second.isArray()) {
             if (error)
-                *error = "an object value must be {\"$tuple\": [...]}, {\"$dict\": {...}}, {\"$float\": ...}, {\"$new\": ...}, {\"$ref\": ...}, {\"$datetime\": ...}, {\"$lambda\": ...} or {\"$func\": ...}, not " +
+                *error = "an object value must be {\"$tuple\": [...]}, {\"$dict\": {...}}, {\"$float\": ...}, {\"$new\": ...}, {\"$ref\": ...}, {\"$datetime\": ...}, {\"$lambda\": ...}, {\"$cycler\": ...} or {\"$func\": ...}, not " +
                          (v.members().empty() ? std::string("{}") : v.members()[0].first);
             return false;
         }
@@ -203,6 +218,12 @@ std::string python(const Json& v) {
                               std::to_string(dt.day) + ", " + std::to_string(dt.hour) + ", " + std::to_string(dt.minute);
             if (dt.second || dt.microsecond) out += ", " + std::to_string(dt.second);
             if (dt.microsecond) out += ", " + std::to_string(dt.microsecond);
+            return out + ")";
+        }
+        if (v.members()[0].first == "$cycler") {
+            std::string out = "cycler(";
+            for (const auto& [property, values] : v.members()[0].second.members())
+                out += (out.back() == '(' ? "" : ", ") + property + "=" + python(values);
             return out + ")";
         }
         if (v.members()[0].first == "$dict") {
@@ -256,7 +277,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     if (!calls || !calls->isArray()) return fail("\"calls\" must be a list");
     // the modules the script imports: calls may be on "colors" (matplotlib.colors) and "mtri" (matplotlib.tri), and no
     // result takes their names
-    static const std::set<std::string> modules = {"plt", "np", "colors", "mtri", "mlab", "locale", "datetime"};
+    static const std::set<std::string> modules = {"plt", "np", "colors", "mtri", "mlab", "locale", "datetime", "cycler"};
     std::set<std::string> known = {"colors", "mtri"};
     for (const Json& c : calls->items()) {
         if (!c.isObject()) return fail("each call is an object");
@@ -329,6 +350,13 @@ bool uses(const Json& v, bool datetime) {
     return false;
 }
 
+// Whether a value holds a {"$cycler": ...} anywhere
+bool usesCycler(const Json& v) {
+    if (v.isArray()) return std::any_of(v.items().begin(), v.items().end(), usesCycler);
+    if (!v.isObject()) return false;
+    return std::any_of(v.members().begin(), v.members().end(), [](const auto& m) { return m.first == "$cycler" || usesCycler(m.second); });
+}
+
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
     bool datetimes = false, numpy = false, colorsModule = false, triModule = false, mlabModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
@@ -345,7 +373,11 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         }
         return false;
     };
+    bool cyclers = false;
+    for (const auto& entry : figure.rc) cyclers = cyclers || usesCycler(entry.second);
     for (const auto& call : figure.calls) {
+        cyclers = cyclers || std::any_of(call.args.begin(), call.args.end(), usesCycler) ||
+                  std::any_of(call.kwargs.begin(), call.kwargs.end(), [](const auto& kw) { return usesCycler(kw.second); });
         for (const auto& a : call.args) mlabModule = mlabModule || mlabUsed(a);
         for (const auto& kw : call.kwargs) mlabModule = mlabModule || mlabUsed(kw.second);
         colorsModule = colorsModule || call.on == "colors";
@@ -360,7 +392,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
                       ": this script draws the same figure with Matplotlib 3.11.2.\n" +
                       std::string(files ? "import csv\n" : "") + std::string(datetimes ? "import datetime\n" : "") +
                       "import locale\n" + std::string(files ? "import pathlib\n" : "") + "\n"
-                      "import matplotlib.pyplot as plt\n" + std::string(colorsModule ? "from matplotlib import colors\n" : "") +
+                      "import matplotlib.pyplot as plt\n" + std::string(cyclers ? "from cycler import cycler\n" : "") + std::string(colorsModule ? "from matplotlib import colors\n" : "") +
                       std::string(mlabModule ? "from matplotlib import mlab\n" : "") +
                       std::string(triModule ? "import matplotlib.tri as mtri\n" : "") + (tables ? tables->pathImport() : "") +
                       std::string(numpy ? "import numpy as np\n" : "") + "\n"

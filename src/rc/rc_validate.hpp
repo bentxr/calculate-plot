@@ -4,6 +4,8 @@
 #pragma once
 
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "support/json.hpp"
 
@@ -26,5 +28,8 @@ struct Validated {
 // {"$float": "nan" | "inf" | "-inf"}. In what is stored a tuple is a list, and such a float a
 // number that is not finite. An unknown key is refused.
 Validated validate(const std::string& key, const support::Json& value);
+
+// rcsetup.cycler(property=values, ...): stored as {"$cycler": {property: [values]}}.
+Validated validateCycle(const std::vector<std::pair<std::string, support::Json>>& pairs);
 
 }  // namespace calculate_plot::rc
