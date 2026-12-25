@@ -329,7 +329,7 @@ bool uses(const Json& v, bool datetime) {
     return false;
 }
 
-std::string exportPython(const Figure& figure, std::string_view version) {
+std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
     bool datetimes = false, numpy = false, colorsModule = false, triModule = false, mlabModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
     std::function<bool(const Json&)> mlabUsed = [&](const Json& v) {
@@ -353,13 +353,16 @@ std::string exportPython(const Figure& figure, std::string_view version) {
         for (const auto& a : call.args) datetimes = datetimes || uses(a, true), numpy = numpy || uses(a, false);
         for (const auto& kw : call.kwargs) datetimes = datetimes || uses(kw.second, true), numpy = numpy || uses(kw.second, false);
     }
+    const std::string columns = tables ? tables->lines() : "";
+    const bool files = tables && tables->readsFiles();
+    numpy = numpy || !columns.empty();
     std::string out = "# Written by calculate-plot " + std::string(version) +
                       ": this script draws the same figure with Matplotlib 3.11.2.\n" +
-                      std::string(datetimes ? "import datetime\n" : "") +
-                      "import locale\n\n"
+                      std::string(files ? "import csv\n" : "") + std::string(datetimes ? "import datetime\n" : "") +
+                      "import locale\n" + std::string(files ? "import pathlib\n" : "") + "\n"
                       "import matplotlib.pyplot as plt\n" + std::string(colorsModule ? "from matplotlib import colors\n" : "") +
                       std::string(mlabModule ? "from matplotlib import mlab\n" : "") +
-                      std::string(triModule ? "import matplotlib.tri as mtri\n" : "") +
+                      std::string(triModule ? "import matplotlib.tri as mtri\n" : "") + (tables ? tables->pathImport() : "") +
                       std::string(numpy ? "import numpy as np\n" : "") + "\n"
                       // HarfBuzz takes the language of a text that sets none from LC_CTYPE, the first
                       // time it shapes one; the measuring of a text never uses the text's own language,
@@ -369,6 +372,7 @@ std::string exportPython(const Figure& figure, std::string_view version) {
                       "    locale.setlocale(locale.LC_CTYPE, \"C.UTF-8\")\n"
                       "except locale.Error:\n"
                       "    locale.setlocale(locale.LC_CTYPE, \"C\")\n\n";
+    if (!columns.empty()) out += columns + "\n";
     if (!figure.style.isNull()) out += "plt.style.use(" + python(figure.style) + ")\n";
     if (!figure.rc.empty()) {
         out += "plt.rcParams.update({\n";

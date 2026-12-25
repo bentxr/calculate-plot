@@ -15,45 +15,63 @@ namespace {
 
 bool isReference(const Json& v) { return v.isObject() && !v.members().empty() && (v.members()[0].first == "$column" || v.members()[0].first == "$expr"); }
 
+bool holdsReference(const Json& v) {
+    if (isReference(v)) return true;
+    return std::any_of(v.items().begin(), v.items().end(), holdsReference) ||
+           std::any_of(v.members().begin(), v.members().end(), [](const auto& m) { return holdsReference(m.second); });
+}
+
+// Calls `replace`, which may refuse, for every reference in *v
+template <typename Replace> bool replaceReferences(Json* v, const Replace& replace, std::string* error) {
+    if (isReference(*v)) return replace(v, error);
+    if (!holdsReference(*v)) return true;  // (large data are not copied)
+    if (v->isArray()) {
+        std::vector<Json> items = v->items();
+        for (Json& item : items)
+            if (!replaceReferences(&item, replace, error)) return false;
+        *v = Json::array(std::move(items));
+    } else {
+        auto members = v->members();
+        for (auto& member : members)
+            if (!replaceReferences(&member.second, replace, error)) return false;
+        *v = Json::object(std::move(members));
+    }
+    return true;
+}
+
+template <typename Replace> bool replaceInCalls(Figure* figure, const Replace& replace, std::string* error) {
+    std::string why;
+    for (Call& call : figure->calls) {
+        for (Json& a : call.args)
+            if (!replaceReferences(&a, replace, &why)) return *error = call.method + ": " + why, false;
+        for (auto& [key, value] : call.kwargs)
+            if (!replaceReferences(&value, replace, &why)) return *error = call.method + " " + key + ": " + why, false;
+    }
+    return true;
+}
+
+const Table* tableNamed(const std::string& name, const std::vector<Table>* tables) {
+    const Table* found = nullptr;
+    if (tables)
+        for (const Table& t : *tables)
+            if (t.name == name) found = &t;
+    return found;
+}
+
 class Resolver {
 public:
     explicit Resolver(const std::vector<Table>* tables) : tables_(tables) {}
-
-    bool resolve(Json* v, std::string* error) {
-        if (isReference(*v)) return replace(v, error);
-        if (!holdsReference(*v)) return true;  // (large data are not copied)
-        if (v->isArray()) {
-            std::vector<Json> items = v->items();
-            for (Json& item : items)
-                if (!resolve(&item, error)) return false;
-            *v = Json::array(std::move(items));
-        } else {
-            auto members = v->members();
-            for (auto& member : members)
-                if (!resolve(&member.second, error)) return false;
-            *v = Json::object(std::move(members));
-        }
-        return true;
-    }
 
 private:
     const std::vector<Table>* tables_;
     std::map<std::pair<std::string, std::string>, std::vector<bool>> rows_;  // by table and subset
 
-    static bool holdsReference(const Json& v) {
-        if (isReference(v)) return true;
-        return std::any_of(v.items().begin(), v.items().end(), holdsReference) ||
-               std::any_of(v.members().begin(), v.members().end(), [](const auto& m) { return holdsReference(m.second); });
-    }
-
+public:
     bool replace(Json* v, std::string* error) {
         const bool isColumn = v->members()[0].first == "$column";
         const Json& reference = v->members()[0].second;
         const std::string tableName = reference.find("table")->asString();
-        const Table* table = nullptr;
-        if (tables_)
-            for (const Table& t : *tables_)
-                if (t.name == tableName) table = &t;
+        const Table* table = tableNamed(tableName, tables_);
         if (!table) return *error = "there is no table '" + tableName + "'", false;
         ExpressionError why;
         const auto fail = [&](const std::string& of) { return *error = "table '" + tableName + "', " + of + ": " + why.message, false; };
@@ -82,6 +100,8 @@ private:
         }
         return values(*column, mask, v, error);
     }
+
+private:
 
     // The values as the figure file would write them. A missing number is NaN (which makes whole numbers real ones, as
     // in NumPy), a missing condition false and a missing text empty.
@@ -136,14 +156,26 @@ private:
 
 bool resolveTables(Figure* figure, const std::vector<Table>* tables, std::string* error) {
     Resolver resolver(tables);
-    std::string why;
-    for (Call& call : figure->calls) {
-        for (Json& a : call.args)
-            if (!resolver.resolve(&a, &why)) return *error = call.method + ": " + why, false;
-        for (auto& [key, value] : call.kwargs)
-            if (!resolver.resolve(&value, &why)) return *error = call.method + " " + key + ": " + why, false;
-    }
-    return true;
+    return replaceInCalls(figure, [&](Json* v, std::string* why) { return resolver.replace(v, why); }, error);
+}
+
+tables::TableCode codeOfTables(Figure* figure, const std::vector<Table>& tables, TableData data) {
+    std::set<std::string> names;
+    for (const Call& call : figure->calls) names.insert(call.as.begin(), call.as.end());
+    tables::TableCode code(data, std::move(names));
+    const auto replace = [&](Json* v, std::string*) {
+        const Json& reference = v->members()[0].second;
+        const Table& table = *tableNamed(reference.find("table")->asString(), &tables);
+        const std::string subset = reference.find("subset") ? reference.find("subset")->asString() : "";
+        const Json* column = reference.find("column");
+        // (a "$ref" is written as it is)
+        *v = Json::object({{"$ref", Json::string(column ? code.column(table, column->asString(), subset)
+                                                        : code.expression(table, reference.find("expression")->asString(), subset))}});
+        return true;
+    };
+    std::string none;
+    replaceInCalls(figure, replace, &none);
+    return code;
 }
 
 }  // namespace calculate_plot::model

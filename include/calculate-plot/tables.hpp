@@ -165,6 +165,11 @@ struct ImportNote {
 // is not missing can be read as one, else Text (as it stands in the file, spaces included). Rows without fields are skipped.
 Table readText(std::string_view bytes, const TextFormat& format, std::vector<ImportNote>* notes);
 
+// The table as a CSV file: the names, then a row on each line, with commas; a field that holds a comma, a quote or a line break
+// is quoted (RFC 4180). Reals are written with the fewest digits that give them back, times as ISO 8601, conditions as True
+// and False, and a missing value as an empty field. The subsets, units and descriptions are not written.
+std::string writeCsv(const Table& table);
+
 // The column an expression over `table` makes, or nothing, with the reason in *error. It is written as Python writes it with
 // NumPy ("np.where(flux > 10, np.log10(flux), 0)", col("any name") for a column whose name is not a Python one, index for
 // the number of the row from 0) and its values and types are NumPy's. What differs, by design:

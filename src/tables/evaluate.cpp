@@ -90,7 +90,8 @@ public:
     Evaluator(const Expression& e, const Table& table, bool values, SubsetValues* subsets, ExpressionError* error)
         : e_(e), table_(table), rows_(values ? table.rows() : 0), checking_(!values), subsets_(subsets), error_(error) {}
 
-    std::optional<Value> run() {
+    // *parts, when it is given, takes what every part is
+    std::optional<Value> run(std::vector<tables::PartValue>* parts = nullptr) {
         // each value is let go after its last use
         std::vector<int> uses(e_.size(), 0);
         for (const ExpressionNode& n : e_)
@@ -100,6 +101,7 @@ public:
             std::vector<Value> arguments;
             for (const int a : e_[i].arguments) arguments.push_back(--uses[a] == 0 ? std::move(results_[a]) : results_[a]);
             if (!evaluate(e_[i], std::move(arguments), &results_[i])) return std::nullopt;
+            if (parts) parts->push_back({results_[i].type, results_[i].single, results_[i].python});
         }
         return std::move(results_.back());
     }
@@ -615,6 +617,12 @@ std::optional<Value> evaluated(std::string_view text, const Table& table, bool v
 }
 
 }  // namespace
+
+std::optional<std::vector<tables::PartValue>> tables::checkParts(const Expression& e, const Table& table, ExpressionError* error) {
+    std::vector<PartValue> parts;
+    SubsetValues subsets;
+    return Evaluator(e, table, false, &subsets, error).run(&parts) ? std::optional(std::move(parts)) : std::nullopt;
+}
 
 std::optional<Column> evaluateExpression(std::string_view text, const Table& table, ExpressionError* error) {
     const auto v = evaluated(text, table, true, error);

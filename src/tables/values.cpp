@@ -44,6 +44,17 @@ std::int64_t daysFromEpoch(int year, int month, int day) {
     return 365LL * y + y / 4 - y / 100 + y / 400 + dayOfYear - 719468;
 }
 
+// The year, month and day of a number of days since 1970
+void dateOf(std::int64_t days, int* year, int* month, int* day) {
+    const std::int64_t shifted = days + 719468;  // since March 1 of the year 0
+    const std::int64_t era = (shifted >= 0 ? shifted : shifted - 146096) / 146097, ofEra = shifted - era * 146097;  // (400 years)
+    const std::int64_t yearOfEra = (ofEra - ofEra / 1460 + ofEra / 36524 - ofEra / 146096) / 365;
+    const int dayOfYear = int(ofEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)), fromMarch = (5 * dayOfYear + 2) / 153;
+    *day = dayOfYear - (153 * fromMarch + 2) / 5 + 1;
+    *month = fromMarch < 10 ? fromMarch + 3 : fromMarch - 9;
+    *year = int(yearOfEra + era * 400) + (*month <= 2 ? 1 : 0);
+}
+
 // `count` digits at the start of *text, taken from it
 bool takeDigits(std::string_view* text, std::size_t count, int* value) {
     if (text->size() < count) return false;
@@ -214,6 +225,25 @@ bool readTime(std::string_view text, std::int64_t* nanoseconds, bool* hasZone) {
     if (rest > 0 ? seconds > kMost - rest : seconds < -kMost - rest) return false;
     *nanoseconds = seconds + rest;
     return true;
+}
+
+std::string writtenTime(std::int64_t nanoseconds) {
+    constexpr std::int64_t kSecond = 1'000'000'000, kDay = 86400 * kSecond;
+    std::int64_t days = nanoseconds / kDay, rest = nanoseconds % kDay;
+    if (rest < 0) rest += kDay, --days;
+    int year = 0, month = 0, day = 0;
+    dateOf(days, &year, &month, &day);
+    const auto digits = [](std::int64_t v, std::size_t count) {
+        const std::string s = std::to_string(v);
+        return std::string(count > s.size() ? count - s.size() : 0, '0') + s;
+    };
+    std::string out = digits(year, 4) + "-" + digits(month, 2) + "-" + digits(day, 2);
+    if (rest == 0) return out;
+    const std::int64_t second = rest / kSecond;
+    out += "T" + digits(second / 3600, 2) + ":" + digits(second / 60 % 60, 2) + ":" + digits(second % 60, 2);
+    if (rest % kSecond == 0) return out;
+    out += "." + digits(rest % kSecond, 9);
+    return out.substr(0, out.find_last_not_of('0') + 1);
 }
 
 }  // namespace calculate_plot::tables

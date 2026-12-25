@@ -39,6 +39,8 @@ add_executable(calculate-plot-tests
     test_expression_syntax.cpp
     test_expression_values.cpp
     test_figure_tables.cpp
+    test_table_scripts.cpp
+    test_csv_writer.cpp
     test_statistics.cpp
     test_subsets.cpp
     test_read_text.cpp

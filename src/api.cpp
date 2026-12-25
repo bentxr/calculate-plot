@@ -258,6 +258,16 @@ std::string exportPython(std::string_view figureFile, std::string* error, const 
     return model::exportPython(*figure, versionString());
 }
 
+Script exportScript(std::string_view figureFile, const std::vector<Table>& tables, TableData data, std::string* error) {
+    const support::CLocale cLocale;
+    std::string why;
+    if (!parsed(figureFile, &tables, &why)) return *error = why, Script{};
+    auto figure = model::parseFigure(figureFile, &why);
+    error->clear();
+    auto code = model::codeOfTables(&*figure, tables, data);
+    return {model::exportPython(*figure, versionString(), &code), std::move(code.files)};
+}
+
 Image drawScreen(std::string_view figureFile, double devicePixelRatio, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;

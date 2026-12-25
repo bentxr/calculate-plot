@@ -53,4 +53,13 @@ bool isReserved(std::string_view word);
 // Nothing, with the reason and its place in *error, when the text is not such an expression over `table`.
 std::optional<Expression> parseExpression(std::string_view text, const Table& table, ExpressionError* error);
 
+// What a part of an expression is
+struct PartValue {
+    ColumnType type = ColumnType::Real;
+    bool single = false;  // one value for all the rows
+    bool python = false;  // a single one made of literals alone, which Python computes, not NumPy
+};
+// Of every part, without computing the values
+std::optional<std::vector<PartValue>> checkParts(const Expression& e, const Table& table, ExpressionError* error);
+
 }  // namespace calculate_plot::tables

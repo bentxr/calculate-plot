@@ -54,6 +54,20 @@ std::string drawPdf(std::string_view figureFile, const std::string& fontDirector
 // The figure as a plain Python script that draws it with matplotlib.
 std::string exportPython(std::string_view figureFile, std::string* error, const std::vector<Table>* tables = nullptr);
 
+// The same for a figure file that refers to tables, with the columns, expressions and subsets as NumPy code instead of their
+// values (which is what exportPython writes): "ax.scatter(ra[bright], np.log10(flux)[bright])". Only the columns it uses are
+// read, from a CSV file for each table beside the script or from the script itself.
+enum class TableData { Beside, Inline };
+struct ScriptFile {
+    std::string name;   // "stars.csv"
+    std::string bytes;
+};
+struct Script {
+    std::string text;
+    std::vector<ScriptFile> files;  // to write in the script's directory, by these names
+};
+Script exportScript(std::string_view figureFile, const std::vector<Table>& tables, TableData data, std::string* error);
+
 // The calls a figure file can make, as matplotlib defines them (data/schema.json, derived from
 // matplotlib 3.11.2): for each call ("on": plt, figure, axes or axis), its parameters (name,
 // positional, default) and the properties of the artist its other keywords set (name, aliases, valid

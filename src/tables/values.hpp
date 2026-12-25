@@ -3,6 +3,7 @@
 // false, and may have changed what it was given to fill, when the text is not such a value. The calling thread must be in the C locale (support/c_locale.hpp).
 
 #include <cstdint>
+#include <string>
 #include <string_view>
 
 namespace calculate_plot::tables {
@@ -24,5 +25,7 @@ bool readBoolean(std::string_view text, bool* value);
 // +hh:mm): nanoseconds since 1970 in UTC, as numpy.datetime64 reads it. A bare year is a number, not a date, and a
 // date that nanoseconds cannot hold (before 1677 or after 2262, where NumPy's wrap) is none.
 bool readTime(std::string_view text, std::int64_t* nanoseconds, bool* hasZone);
+// The time as readTime reads it: 2026-01-02, 2026-01-02T12:30:00, 2026-01-02T12:30:00.25
+std::string writtenTime(std::int64_t nanoseconds);
 
 }  // namespace calculate_plot::tables
