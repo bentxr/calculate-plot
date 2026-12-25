@@ -345,11 +345,13 @@ public:
     Collection& addLinesCollection(std::unique_ptr<Collection> collection);
     void requestAutoscaleView(bool x, bool y);
     // autoscale_view(tight=, scalex=True, scaley=True) at once (`tight` unset keeps _tight)
-    void autoscaleViewNow(std::optional<bool> tightValue) {
+    void autoscaleViewNow(std::optional<bool> tightValue, bool scalex = true, bool scaley = true) {
         if (tightValue) tight = *tightValue;
-        autoscaleView(true, true);
+        autoscaleView(scalex, scaley);
     }
     // update_datalim(xys): nothing unless some value is finite; then the data limits grow by the points
+    // relim(visible_only): the data limits again from the lines, patches, images and collections that count for them
+    void relim(bool visibleOnly);
     void updateDatalim(const std::vector<std::array<double, 2>>& xys, bool updatex = true, bool updatey = true);
     void setScale(bool x, const std::string& name, const AxisScaleOptions& options = AxisScaleOptions());  // set_xscale / set_yscale
     void unstaleViewLim();                            // what reading Axes.viewLim does first
@@ -462,6 +464,9 @@ private:
     std::size_t cycleIndex_ = 0, patchCycleIndex_ = 0;
     colors::Spec nextColor(std::size_t* index);
     void updateFromPath(const std::vector<double>& xy, bool updatex, bool updatey);
+    void updateLimits(Line2D& line);  // _update_line_limits, _update_patch_limits, _update_collection_limits
+    void updateLimits(const Patch& p);
+    void updateLimits(Collection& c);
 };
 
 // cbook._g_sig_digits(value, delta): the significant digits to %g-format value known to within delta; nothing where

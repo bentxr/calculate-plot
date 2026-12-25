@@ -1791,6 +1791,30 @@ TEST(ViolinCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     EXPECT_EQ(error(two, R"({"points": -1})"), "axs[0].violinplot: Number of samples, -1, must be non-negative.");
 }
 
+// The direction and the bounds of the axes, and the calls that autoscale them
+TEST(LimitCalls, DirectionBoundsAndAutoscaleReadTheirArguments) {
+    const auto error = [](const std::string& method, const std::string& args, const std::string& kwargs = "{}") {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": ")" + method + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(error("invert_xaxis", "[]"), "");
+    EXPECT_EQ(error("invert_xaxis", "[1]"), "axs[0].invert_xaxis takes no arguments");
+    EXPECT_EQ(error("set_xinverted", "[null]"), "");
+    EXPECT_EQ(error("set_yinverted", "[]"), "axs[0].set_yinverted: Axis.set_inverted() missing 1 required positional argument: 'inverted'");
+    EXPECT_EQ(error("set_xbound", "[]"), "");
+    EXPECT_EQ(error("set_xbound", "[3, 1]"), "");
+    EXPECT_EQ(error("set_xbound", "[[1, 2, 3]]"), "axs[0].set_xbound: lower must be a number or two of them");
+    EXPECT_EQ(error("set_xbound", R"([{"$float": "nan"}, 1])"), "axs[0].set_xbound: limits cannot be NaN or Inf");
+    EXPECT_EQ(error("set_ybound", R"(["a", 1])"), "axs[0].set_ybound: limits must be numbers");
+    EXPECT_EQ(error("set_autoscale_on", "[]"), "axs[0].set_autoscale_on: missing 1 required positional argument: 'b'");
+    EXPECT_EQ(error("set_autoscalex_on", "[null]"), "");
+    EXPECT_EQ(error("autoscale", R"([1, "x", null])"), "");
+    EXPECT_EQ(error("autoscale", "[]", R"({"axis": "z"})"), "");
+    EXPECT_EQ(error("autoscale", "[]", R"({"axis": 1})"), "axs[0].autoscale: axis must be 'x', 'y' or 'both'");
+    EXPECT_EQ(error("autoscale", "[]", R"({"enabled": true})"), "axs[0].autoscale: got an unexpected keyword argument 'enabled'");
+    EXPECT_EQ(error("autoscale_view", R"(["a"])"), "axs[0].autoscale_view: tight must be True or False");
+    EXPECT_EQ(error("relim", "[true, 1]"), "axs[0].relim: too many positional arguments");
+}
+
 // Axes.set_xticks / set_yticks (Axis.set_ticks) and set_frame_on
 TEST(TickCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     const auto error = [](const std::string& call) { return draw(kSubplots + call).error; };

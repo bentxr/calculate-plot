@@ -756,6 +756,11 @@ std::pair<double, double> Axis::locatorViewLimits(double v0, double v1) {
         if (radialZeroInBounds(*this) && hi > lo) lo = std::min(0.0, lo);
         return axes::nonsingular(lo, hi);
     }
+    if (axes_.polar && !tickerAxis().fixedLocs) {
+        // ThetaLocator.view_limits: its base's, in degrees (the last bits come from going there and back)
+        const auto [lo, hi] = baseViewLimits(v0 * (180.0 / M_PI), v1 * (180.0 / M_PI));
+        return {lo * (M_PI / 180.0), hi * (M_PI / 180.0)};
+    }
     return baseViewLimits(v0, v1);
 }
 
@@ -1652,21 +1657,17 @@ void Axes::updateFromPath(const std::vector<double>& v, bool updatex, bool updat
     dataLim->setPoints(current);
 }
 
-Line2D& Axes::addLine(std::unique_ptr<Line2D> line, bool keepTransform) {
-    line->axes = this;
-    if (!keepTransform) line->transform = transData;  // _set_artist_props
-    clipToPatch(*line);  // set_clip_path(self.patch)
-    // _update_line_limits
-    const Path& path = line->path();
+void Axes::updateLimits(Line2D& line) {
+    const Path& path = line.path();
     if (path.size()) {
         std::vector<double> v = *path.vertices;
-        auto update = transforms::containsBranchSeparately(line->transform, transData);
+        auto update = transforms::containsBranchSeparately(line.transform, transData);
         // A line whose transform equals transData (as transforms compare: an axhline's blend does
         // while the view limits are still (0, 1)) gives its path as it is; otherwise its path goes
         // through trf_to_data = line_trf - transData: as one affine when transData is affine, and
         // whole (trf_to_data.transform_path) when it is not (a log scale).
-        if (!transforms::equal(*line->transform, *transData) && (update[0] || update[1])) {
-            const auto toData = transforms::subtract(line->transform, transData);
+        if (!transforms::equal(*line.transform, *transData) && (update[0] || update[1])) {
+            const auto toData = transforms::subtract(line.transform, transData);
             if (transData->isAffine()) {
                 const auto m = toData->matrix();
                 for (std::size_t k = 0; k + 1 < v.size(); k += 2) {
@@ -1681,12 +1682,20 @@ Line2D& Axes::addLine(std::unique_ptr<Line2D> line, bool keepTransform) {
             }
         }
         if (polar) {  // (not rectilinear: an axvline's r and an axhline's theta do not count)
-            if (update[0] && transforms::equal(*line->transform, *yaxisTransform)) update[0] = false;
-            if (update[1] && transforms::equal(*line->transform, *xaxisTransform)) update[1] = false;
+            if (update[0] && transforms::equal(*line.transform, *yaxisTransform)) update[0] = false;
+            if (update[1] && transforms::equal(*line.transform, *xaxisTransform)) update[1] = false;
         }
         updateFromPath(v, update[0], update[1]);
         ignoreExistingDataLimits_ = false;
     }
+}
+
+Line2D& Axes::addLine(std::unique_ptr<Line2D> line, bool keepTransform) {
+    line->axes = this;
+    if (!keepTransform) line->transform = transData;  // _set_artist_props
+    clipToPatch(*line);  // set_clip_path(self.patch)
+    updateLimits(*line);
+    line->inAutoscale = true;
     if (line->label.empty()) line->label = "_child" + std::to_string(children.size());
     children.push_back(std::move(line));
     return static_cast<Line2D&>(*children.back());
@@ -1711,15 +1720,12 @@ bool Axes::containsPoint(double x, double y) const {
     return mpl::point_in_path(x, y, 1.0, it, t);
 }
 
-Patch& Axes::addPatch(std::unique_ptr<Patch> p) {
-    if (!p->transformSet) p->transform = transData;  // _set_artist_props
-    if (auto* r = dynamic_cast<Rectangle*>(p.get())) r->unitSteps = figure.unitRectangleSteps;
-    clipToPatch(*p);
-    // _update_patch_limits: the ends of the path's segments (iter_bezier) through patch_trf - transData;
+void Axes::updateLimits(const Patch& p) {
+    // The ends of the path's segments (iter_bezier) through patch_trf - transData;
     // a Rectangle of no width and no height counts for nothing
-    const auto* rect = dynamic_cast<const Rectangle*>(p.get());
+    const auto* rect = dynamic_cast<const Rectangle*>(&p);
     if (!rect || rect->width != 0 || rect->height != 0) {
-        const auto t = p->fullTransform();
+        const auto t = p.fullTransform();
         auto update = transforms::containsBranchSeparately(t, transData);
         if (polar && (update[0] || update[1])) {  // (as for lines: an axvspan's patch transform alone)
             if (update[0] && transforms::equal(*t, *yaxisTransform)) update[0] = false;
@@ -1732,11 +1738,19 @@ Patch& Axes::addPatch(std::unique_ptr<Patch> p) {
                 const double corners[8][2] = {{0, 0}, {1, 0}, {1, 0}, {1, 1}, {1, 1}, {0, 1}, {0, 1}, {0, 0}};
                 for (const auto& c : corners) xys.push_back(toData->transform(c[0], c[1]));
             } else {
-                for (const auto& q : bezierEnds(p->path())) xys.push_back(toData->transform(q[0], q[1]));
+                for (const auto& q : bezierEnds(p.path())) xys.push_back(toData->transform(q[0], q[1]));
             }
             updateDatalim(xys, update[0], update[1]);
         }
     }
+}
+
+Patch& Axes::addPatch(std::unique_ptr<Patch> p) {
+    if (!p->transformSet) p->transform = transData;  // _set_artist_props
+    if (auto* r = dynamic_cast<Rectangle*>(p.get())) r->unitSteps = figure.unitRectangleSteps;
+    clipToPatch(*p);
+    updateLimits(*p);
+    p->inAutoscale = true;
     if (p->label.empty()) p->label = "_child" + std::to_string(children.size());
     children.push_back(std::move(p));
     return static_cast<Patch&>(*children.back());
@@ -1808,6 +1822,33 @@ void Axes::updateDatalim(const std::vector<std::array<double, 2>>& xys, bool upd
 }
 
 
+void Axes::updateLimits(Collection& c) {
+    // The box's corners and its minpos (when finite)
+    const auto d = c.dataLim(transData);
+    std::vector<std::array<double, 2>> points{{d.points[0], d.points[1]}, {d.points[2], d.points[3]}};
+    if (std::isfinite(d.minpos[0]) || std::isfinite(d.minpos[1])) points.push_back(d.minpos);
+    updateDatalim(points);
+}
+
+void Axes::relim(bool visibleOnly) {
+    const double inf = std::numeric_limits<double>::infinity();
+    dataLim->setPoints({inf, inf, -inf, -inf});  // Bbox.null()
+    ignoreExistingDataLimits_ = true;
+    for (const auto& child : children) {
+        if ((visibleOnly && !child->visible) || !child->inAutoscale) continue;
+        if (auto* line = dynamic_cast<Line2D*>(child.get())) {
+            updateLimits(*line);
+        } else if (const auto* p = dynamic_cast<const Patch*>(child.get())) {
+            updateLimits(*p);
+        } else if (const auto* im = dynamic_cast<const AxesImage*>(child.get())) {
+            const auto e = im->getExtent();
+            updateDatalim({{e[0], e[2]}, {e[1], e[3]}});
+        } else if (auto* c = dynamic_cast<Collection*>(child.get())) {
+            updateLimits(*c);
+        }
+    }
+}
+
 Collection& Axes::addCollection(std::unique_ptr<Collection> c, bool autolim) {
     if (c->label.empty()) c->label = "_child" + std::to_string(children.size());
     c->figure = &figure;
@@ -1823,11 +1864,8 @@ Collection& Axes::addCollection(std::unique_ptr<Collection> c, bool autolim) {
     Collection& ref = *c;
     children.push_back(std::move(c));
     unstaleViewLim();
-    // _update_collection_limits: the box's corners and its minpos (when finite)
-    const auto d = ref.dataLim(transData);
-    std::vector<std::array<double, 2>> points{{d.points[0], d.points[1]}, {d.points[2], d.points[3]}};
-    if (std::isfinite(d.minpos[0]) || std::isfinite(d.minpos[1])) points.push_back(d.minpos);
-    updateDatalim(points);
+    updateLimits(ref);
+    ref.inAutoscale = true;
     requestAutoscaleView(true, true);
     return ref;
 }
@@ -1835,6 +1873,7 @@ Collection& Axes::addCollection(std::unique_ptr<Collection> c, bool autolim) {
 Artist& Axes::addImage(std::unique_ptr<Artist> im) {
     if (im->label.empty()) im->label = "_child" + std::to_string(children.size());
     if (!im->transformSet) im->transform = transData;  // _set_artist_props
+    im->inAutoscale = true;
     Artist& ref = *im;
     children.push_back(std::move(im));
     return ref;

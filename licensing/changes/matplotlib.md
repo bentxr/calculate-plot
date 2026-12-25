@@ -432,6 +432,9 @@ it comes from in its first lines. The changes, as a whole:
 - **Statistics given, grouped bars, 2-D histograms** (src/engine/engine.cpp): axes/_axes.py's bxp and violin called with
   the statistics (as boxplot and violinplot call them), with the property dictionaries (cbook.normalize_kwargs);
   grouped_bar with _style_helpers.py's style_generator; pie_label with container.py's PieContainer; hist2d.
+- **Limits and autoscaling** (src/engine/engine.cpp, src/engine/axes.cpp): axes/_base.py's set_xbound / set_ybound,
+  invert_xaxis / invert_yaxis (axis.py's Axis.set_inverted), autoscale, autoscale_view, set_autoscale_on and relim, with
+  the artists' _in_autoscale flag.
 - **ecdf** (src/engine/engine.cpp ecdf): axes/_axes.py's ecdf, a stepped line through Axes.plot. xcorr and acorr
   through vlines / axhline or plot (np.correlate in src/support/npy_correlate.cpp).
 - **Spectra** (src/engine/spectral.cpp): mlab.py's window_hanning, window_none, _spectral_helper,

@@ -47,6 +47,7 @@ public:
     bool transformSet = false;  // is_transform_set()
     // sticky_edges: data values autoscaling margins do not cross (bars stand on their base)
     std::vector<double> stickyX, stickyY;
+    bool inAutoscale = false;  // _in_autoscale: Axes.relim counts it (the Axes' adding calls that grow the data limits set it)
 
 protected:
     void setGcClip(GC& gc) const;  // Artist._set_gc_clip

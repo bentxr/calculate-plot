@@ -1,0 +1,9 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 3], "kwargs": {"figsize": {"$tuple": [9, 3]}, "subplot_kw": {"$dict": {"projection": "polar"}}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[0, 1, 2, 4], [1, 3, 2, 4]]},
+ {"on": "axs[1]", "call": "plot", "args": [[0, 1, 2, 4], [1, 3, 2, 4]]},
+ {"on": "axs[2]", "call": "plot", "args": [[0, 1, 2, 4], [1, 3, 2, 4]]},
+ {"on": "axs[0]", "call": "set_xticks", "args": [[0, 1, 3]]},
+ {"on": "axs[0]", "call": "autoscale"},
+ {"on": "axs[1]", "call": "set_yticks", "args": [[1, 2, 4]]},
+ {"on": "axs[1]", "call": "autoscale"},
+ {"on": "axs[2]", "call": "autoscale", "kwargs": {"axis": "x", "tight": true}}]}

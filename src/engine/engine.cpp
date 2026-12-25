@@ -253,7 +253,7 @@ public:
             {"hlines", "hlines"}, {"vlines", "vlines"}, {"grid", "grid"}, {"legend", "legend"}, {"text", "text"},
             {"title", "set_title"}, {"xlabel", "set_xlabel"}, {"ylabel", "set_ylabel"}, {"xlim", "set_xlim"},
             {"ylim", "set_ylim"}, {"xscale", "set_xscale"}, {"yscale", "set_yscale"}, {"bar", "bar"}, {"barh", "barh"},
-            {"hist", "hist"}, {"fill", "fill"}, {"step", "step"}, {"stairs", "stairs"}, {"stem", "stem"}, {"boxplot", "boxplot"}, {"violinplot", "violinplot"}, {"pie", "pie"}, {"pie_label", "pie_label"}, {"grouped_bar", "grouped_bar"}, {"hist2d", "hist2d"}, {"annotate", "annotate"}, {"bar_label", "bar_label"}, {"loglog", "loglog"}, {"semilogx", "semilogx"}, {"semilogy", "semilogy"}, {"imshow", "imshow"}, {"matshow", "matshow"}, {"spy", "spy"}, {"pcolormesh", "pcolormesh"}, {"pcolor", "pcolor"}, {"contour", "contour"}, {"contourf", "contourf"}, {"clabel", "clabel"}, {"hexbin", "hexbin"}, {"quiver", "quiver"}, {"quiverkey", "quiverkey"}, {"barbs", "barbs"}, {"streamplot", "streamplot"}, {"triplot", "triplot"}, {"tripcolor", "tripcolor"}, {"tricontour", "tricontour"}, {"tricontourf", "tricontourf"}, {"stackplot", "stackplot"}, {"broken_barh", "broken_barh"}, {"axline", "axline"}, {"eventplot", "eventplot"}, {"arrow", "arrow"}, {"table", "table"}, {"ecdf", "ecdf"}, {"xcorr", "xcorr"}, {"acorr", "acorr"}, {"margins", "margins"}, {"locator_params", "locator_params"}, {"axis", "axis"}, {"psd", "psd"}, {"csd", "csd"}, {"cohere", "cohere"}, {"specgram", "specgram"}, {"magnitude_spectrum", "magnitude_spectrum"}, {"angle_spectrum", "angle_spectrum"}, {"phase_spectrum", "phase_spectrum"}};
+            {"hist", "hist"}, {"fill", "fill"}, {"step", "step"}, {"stairs", "stairs"}, {"stem", "stem"}, {"boxplot", "boxplot"}, {"violinplot", "violinplot"}, {"pie", "pie"}, {"pie_label", "pie_label"}, {"grouped_bar", "grouped_bar"}, {"hist2d", "hist2d"}, {"annotate", "annotate"}, {"bar_label", "bar_label"}, {"loglog", "loglog"}, {"semilogx", "semilogx"}, {"semilogy", "semilogy"}, {"imshow", "imshow"}, {"matshow", "matshow"}, {"spy", "spy"}, {"pcolormesh", "pcolormesh"}, {"pcolor", "pcolor"}, {"contour", "contour"}, {"contourf", "contourf"}, {"clabel", "clabel"}, {"hexbin", "hexbin"}, {"quiver", "quiver"}, {"quiverkey", "quiverkey"}, {"barbs", "barbs"}, {"streamplot", "streamplot"}, {"triplot", "triplot"}, {"tripcolor", "tripcolor"}, {"tricontour", "tricontour"}, {"tricontourf", "tricontourf"}, {"stackplot", "stackplot"}, {"broken_barh", "broken_barh"}, {"axline", "axline"}, {"eventplot", "eventplot"}, {"arrow", "arrow"}, {"table", "table"}, {"ecdf", "ecdf"}, {"xcorr", "xcorr"}, {"acorr", "acorr"}, {"margins", "margins"}, {"autoscale", "autoscale"}, {"locator_params", "locator_params"}, {"axis", "axis"}, {"psd", "psd"}, {"csd", "csd"}, {"cohere", "cohere"}, {"specgram", "specgram"}, {"magnitude_spectrum", "magnitude_spectrum"}, {"angle_spectrum", "angle_spectrum"}, {"phase_spectrum", "phase_spectrum"}};
         return ofAxes;
     }
 
@@ -2563,6 +2563,94 @@ private:
             }
             if (!unused.empty()) return *error = where + ": axis() got an unexpected keyword argument '" + unused.front() + "'", false;
             ax.xaxis->viewInterval(), ax.yaxis->viewInterval();  // get_xlim(), get_ylim()
+            return true;
+        }
+        if (call.method == "invert_xaxis" || call.method == "invert_yaxis" || call.method == "set_xinverted" || call.method == "set_yinverted") {
+            // Axis.set_inverted(inverted): the limits sorted, or the other way round; the autoscaling stays as it is
+            const bool toggle = call.method[0] == 'i';
+            Axis& axis = call.method[toggle ? 7 : 4] == 'x' ? *ax.xaxis : *ax.yaxis;
+            if (toggle && !noArguments(call, error)) return false;
+            static const std::vector<const char*> names = {"inverted"};
+            if (!toggle && !onlyNamed(call, names, where, error)) return false;
+            if (!toggle && !argument(call, 0, "inverted"))
+                return *error = where + ": Axis.set_inverted() missing 1 required positional argument: 'inverted'", false;
+            const auto v = axis.viewInterval();
+            bool inverted = !(v[1] < v[0]);
+            if (!toggle && !truthOf(call, names, "inverted", where, &inverted, error)) return false;
+            const double low = std::min(v[0], v[1]), high = std::max(v[0], v[1]);
+            axis.setLim(inverted ? high : low, inverted ? low : high, std::nullopt);
+            return true;
+        }
+        if (call.method == "set_xbound" || call.method == "set_ybound") {
+            // set_xbound(lower=None, upper=None): the limits, in the direction the axis has; the autoscaling stays
+            const bool isX = call.method == "set_xbound";
+            static const std::vector<const char*> names = {"lower", "upper"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json* given[2] = {namedArgument(call, names, "lower"), namedArgument(call, names, "upper")};
+            if (const Json* pair = given[0] && !given[1] ? sequence(*given[0]) : nullptr) {
+                if (pair->size() != 2) return *error = where + ": lower must be a number or two of them", false;
+                for (std::size_t i = 0; i < 2; ++i) given[i] = (*pair)[i].isNull() ? nullptr : &(*pair)[i];
+            }
+            const auto v = (isX ? *ax.xaxis : *ax.yaxis).viewInterval();
+            const Json old[2] = {Json::real(std::min(v[0], v[1])), Json::real(std::max(v[0], v[1]))};
+            double value[2] = {0, 0};
+            for (int i = 0; i < 2; ++i) {
+                if (!given[i]) given[i] = &old[i];
+                if (!readNumber(*given[i], &value[i])) return *error = where + ": limits must be numbers", false;
+            }
+            if (v[1] < v[0] ? value[0] < value[1] : value[1] < value[0]) std::swap(given[0], given[1]);
+            return setLimits(ax, isX, given[0], given[1], std::nullopt, true, where, error);
+        }
+        if (call.method == "set_autoscale_on" || call.method == "set_autoscalex_on" || call.method == "set_autoscaley_on") {
+            static const std::vector<const char*> names = {"b"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json* b = argument(call, 0, "b");
+            if (!b) return *error = where + ": missing 1 required positional argument: 'b'", false;
+            bool on = true;
+            if (!truthOf(call, names, "b", where, &on, error)) return false;
+            if (b->isNull()) return true;  // (None: as it is)
+            if (call.method != "set_autoscaley_on") ax.xaxis->autoscaleOn = on;
+            if (call.method != "set_autoscalex_on") ax.yaxis->autoscaleOn = on;
+            return true;
+        }
+        if (call.method == "autoscale") {
+            // autoscale(enable=True, axis='both', tight=None): (any other axis: neither)
+            static const std::vector<const char*> names = {"enable", "axis", "tight"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json* enable = argument(call, 0, "enable");
+            bool on = true, tight = false, scale[2] = {true, true};
+            if (!truthOf(call, names, "enable", where, &on, error) || !truthOf(call, names, "tight", where, &tight, error)) return false;
+            if (!(enable && enable->isNull())) {
+                const Json* which = argument(call, 1, "axis");
+                if (which && !which->isString()) return *error = where + ": axis must be 'x', 'y' or 'both'", false;
+                for (int k = 0; k < 2; ++k) {
+                    scale[k] = !which || which->asString() == "both" || which->asString() == (k ? "y" : "x");
+                    if (scale[k]) (k ? *ax.yaxis : *ax.xaxis).autoscaleOn = on;
+                    scale[k] = scale[k] && on;
+                }
+            }
+            if (tight && scale[0]) ax.xmargin = 0;
+            if (tight && scale[1]) ax.ymargin = 0;
+            if (namedArgument(call, names, "tight") && (scale[0] || scale[1])) ax.tight = tight;
+            ax.requestAutoscaleView(scale[0], scale[1]);
+            return true;
+        }
+        if (call.method == "autoscale_view") {
+            // autoscale_view(tight=None, scalex=True, scaley=True), at once
+            static const std::vector<const char*> names = {"tight", "scalex", "scaley"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            bool tight = false, scalex = true, scaley = true;
+            if (!truthOf(call, names, "tight", where, &tight, error) || !truthOf(call, names, "scalex", where, &scalex, error) ||
+                !truthOf(call, names, "scaley", where, &scaley, error))
+                return false;
+            ax.autoscaleViewNow(namedArgument(call, names, "tight") ? std::optional<bool>(tight) : std::nullopt, scalex, scaley);
+            return true;
+        }
+        if (call.method == "relim") {
+            static const std::vector<const char*> names = {"visible_only"};
+            bool visibleOnly = false;
+            if (!onlyNamed(call, names, where, error) || !truthOf(call, names, "visible_only", where, &visibleOnly, error)) return false;
+            ax.relim(visibleOnly);
             return true;
         }
         if (call.method == "set_xmargin" || call.method == "set_ymargin") {
