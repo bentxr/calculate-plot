@@ -137,6 +137,44 @@ TEST(Histogram, HistogramAndBinEdgesAreNumpys) {
     EXPECT_EQ(refused, 8);
 }
 
+// np.histogram2d: counts by rows, edges, densities whose sums round as NumPy's
+TEST(Histogram, Histogram2dIsNumpys) {
+    int checked = 0, refused = 0;
+    for (const Json& c : oracle().find("histograms2d")->items()) {
+        const std::vector<double> x = data(*c.find("x")), y = data(*c.find("y"));
+        const Json& b = *c.find("bins");
+        // one count or one list of edges for both axes, or two of them
+        const bool pair = b.isArray() && b.size() == 2;
+        const support::Bins xBins = bins(pair ? b[0] : b), yBins = bins(pair ? b[1] : b);
+        std::optional<std::pair<double, double>> ranges[2];
+        if (!c.find("range")->isNull())
+            for (std::size_t i = 0; i < 2; ++i) ranges[i] = std::make_pair(number((*c.find("range"))[i][0]), number((*c.find("range"))[i][1]));
+        std::optional<std::vector<double>> weights;
+        if (!c.find("weights")->isNull()) weights = data(*c.find("weights"));
+        const std::string name = "case " + std::to_string(checked + refused);
+        std::vector<std::vector<double>> counts;
+        std::vector<double> xEdges, yEdges;
+        std::string error;
+        const bool ok = support::histogram2d(x, y, xBins, yBins, ranges[0], ranges[1], c.find("density")->asBool(),
+                                             weights ? &*weights : nullptr, &counts, &xEdges, &yEdges, &error);
+        if (c.find("error")) {
+            EXPECT_FALSE(ok) << name;
+            EXPECT_EQ(error, c.find("error")->asString()) << name;
+            ++refused;
+            continue;
+        }
+        ASSERT_TRUE(ok) << name << ": " << error;
+        const Json& rows = *c.find("counts");
+        ASSERT_EQ(counts.size(), rows.size()) << name;
+        for (std::size_t i = 0; i < counts.size(); ++i) expectHexes(counts[i], rows[i], name + " row " + std::to_string(i));
+        expectHexes(xEdges, *c.find("xedges"), name + " x edges");
+        expectHexes(yEdges, *c.find("yedges"), name + " y edges");
+        ++checked;
+    }
+    EXPECT_EQ(checked, 20);
+    EXPECT_EQ(refused, 10);
+}
+
 // x.dot(y) of float64 vectors: OpenBLAS's ddot (the reference machine's Haswell kernel)
 TEST(Histogram, DotIsTheReferenceBlasDot) {
     int checked = 0;

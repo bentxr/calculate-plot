@@ -429,6 +429,9 @@ it comes from in its first lines. The changes, as a whole:
   axes/_axes.py's axline with lines.py's AxLine (get_transform made at each drawing; src/engine/lines.cpp), and
   eventplot with collections.py's EventCollection (set_positions) as a LineCollection, and arrow with
   patches.py's FancyArrow (_make_verts; np.dot as BLAS's dgemm sums) as a Polygon.
+- **Statistics given, grouped bars, 2-D histograms** (src/engine/engine.cpp): axes/_axes.py's bxp and violin called with
+  the statistics (as boxplot and violinplot call them), with the property dictionaries (cbook.normalize_kwargs);
+  grouped_bar with _style_helpers.py's style_generator; pie_label with container.py's PieContainer; hist2d.
 - **ecdf** (src/engine/engine.cpp ecdf): axes/_axes.py's ecdf, a stepped line through Axes.plot. xcorr and acorr
   through vlines / axhline or plot (np.correlate in src/support/npy_correlate.cpp).
 - **Spectra** (src/engine/spectral.cpp): mlab.py's window_hanning, window_none, _spectral_helper,

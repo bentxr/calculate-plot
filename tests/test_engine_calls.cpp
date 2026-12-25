@@ -1814,7 +1814,94 @@ TEST(TickCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_frame_on", "args": [0]})"), "");
 }
 
-// Axes.pie: its own parameters only; the property dictionaries are not supported yet
+// Axes.bxp and Axes.violin: statistics given as dictionaries
+TEST(BoxplotCalls, BxpReadsItsStatistics) {
+    const auto error = [](const std::string& stats, const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "bxp", "args": [)" + stats + R"(], "kwargs": )" + kwargs + "}").error;
+    };
+    const std::string one = R"([{"$dict": {"med": 2, "q1": 1, "q3": 3, "whislo": 0, "whishi": 4}}])";
+    EXPECT_EQ(error(one, R"({"showfliers": false})"), "");
+    EXPECT_EQ(error(one, R"({"showfliers": false, "showcaps": null, "vert": false})"), "");
+    EXPECT_EQ(error(one, "{}"), "axs[0].bxp: the statistics have no 'fliers'");
+    EXPECT_EQ(error(one, R"({"showfliers": false, "showmeans": true})"), "axs[0].bxp: the statistics have no 'mean'");
+    EXPECT_EQ(error(one, R"({"showfliers": false, "shownotches": true})"), "axs[0].bxp: the statistics have no 'cilo'");
+    EXPECT_EQ(error(R"([{"$dict": {"med": 2}}])", "{}"), "axs[0].bxp: the statistics have no 'q1'");
+    EXPECT_EQ(error("[1]", "{}"), R"(axs[0].bxp: bxpstats must be a list of dicts ({"$dict": {...}}))");
+    EXPECT_EQ(error(one, R"({"showfliers": false, "positions": [1, 2]})"),
+              "axs[0].bxp: List of boxplot statistics and `positions` values must have same the length");
+    EXPECT_EQ(error("[]", "{}"), "axs[0].bxp: zero-size array to reduction operation maximum which has no identity");
+    EXPECT_EQ(error("[]", R"({"widths": 1})"), "axs[0].bxp: min() iterable argument is empty");
+    EXPECT_EQ(error(one, R"({"showfliers": false, "boxprops": {"$dict": {"lw": 1, "linewidth": 2}}})"),
+              "axs[0].bxp: Got both 'lw' and 'linewidth', which are aliases of one another");
+    EXPECT_EQ(error(one, R"({"boxprops": 3})"), R"(axs[0].bxp: boxprops must be a dict ({"$dict": {...}}) or None)");
+    EXPECT_EQ(error(one, R"({"color": "r"})"), "axs[0].bxp: got an unexpected keyword argument 'color'");
+}
+
+TEST(ViolinCalls, ViolinReadsItsStatistics) {
+    const auto error = [](const std::string& stats, const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "violin", "args": [)" + stats + R"(], "kwargs": )" + kwargs + "}").error;
+    };
+    const std::string one = R"([{"$dict": {"coords": [0, 1], "vals": [1, 2], "mean": 1, "median": 1, "min": 0, "max": 1}}])";
+    EXPECT_EQ(error(one, "{}"), "");
+    EXPECT_EQ(error("[]", "{}"), "");
+    EXPECT_EQ(error(R"([{"$dict": {"coords": [1], "vals": [1]}}])", "{}"), "axs[0].violin: the statistics have no 'mean'");
+    EXPECT_EQ(error(one, R"({"positions": [1, 2]})"),
+              "axs[0].violin: List of violinplot statistics and `positions` values must have the same length");
+    EXPECT_EQ(error(one, R"({"side": "left"})"),
+              "axs[0].violin: 'left' is not a valid value for side; supported values are 'both', 'low', 'high'");
+    EXPECT_EQ(error(one, R"({"points": 5})"), "axs[0].violin: got an unexpected keyword argument 'points'");
+}
+
+TEST(BarCalls, GroupedBarReadsItsHeights) {
+    const auto error = [](const std::string& heights, const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "grouped_bar", "args": [)" + heights + R"(], "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(error("[[1, 2], [3, 4]]", "{}"), "");
+    EXPECT_EQ(error("[[1, 2], [1]]", "{}"),
+              "axs[0].grouped_bar: 'heights' contains datasets with different number of elements. dataset 0 has 2 elements but dataset 1 has 1 elements.");
+    EXPECT_EQ(error(R"({"$dict": {"a": [1]}})", R"({"labels": ["b"]})"), "axs[0].grouped_bar: 'labels' cannot be used if 'heights' is a mapping");
+    EXPECT_EQ(error("[[1, 2, 3]]", R"({"positions": [0, 1, 3]})"), "axs[0].grouped_bar: 'positions' must be equidistant");
+    EXPECT_EQ(error("[[1]]", R"({"orientation": "up"})"),
+              "axs[0].grouped_bar: 'up' is not a valid value for orientation; supported values are 'vertical', 'horizontal'");
+    EXPECT_EQ(error("[[1]]", R"({"width": 2})"), "axs[0].grouped_bar: got multiple values for keyword argument 'width'");
+    EXPECT_EQ(error("[[1]]", R"({"hatch": []})"), "axs[0].grouped_bar: hatch must not be an empty sequence");
+    EXPECT_EQ(error("[[1], [2]]", R"({"labels": ["a"]})"), "axs[0].grouped_bar: the number of labels (1) must match the number of data sets (2)");
+    EXPECT_EQ(error("[1, 2]", "{}"), "axs[0].grouped_bar: heights must be lists of numbers, one per data set");
+    EXPECT_EQ(error("[[1, 2]]", R"({"tick_labels": ["a"]})"),
+              "axs[0].set_xticks: The number of FixedLocator locations (2), usually from a call to set_ticks, does not match the number of labels (1).");
+}
+
+TEST(PieCalls, PieLabelReadsItsLabels) {
+    const auto error = [](const std::string& labels, const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "pie", "args": [[1, 2]], "as": ["p"]}, {"on": "axs[1]", "call": "pie_label", "args": [{"$ref": "p"}, )" +
+                    labels + R"(], "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(error(R"("{absval} {frac:.0%}")", "{}"), "");
+    EXPECT_EQ(error("[1, null]", R"({"rotate": true})"), "");
+    EXPECT_EQ(error(R"(["a"])", "{}"), "axs[1].pie_label: The number of labels (1) must match the number of wedges (2)");
+    EXPECT_NE(error(R"("{x}")", "{}"), "");
+    EXPECT_EQ(error(R"("a")", R"({"alignment": "in"})"),
+              "axs[1].pie_label: 'in' is not a valid value for alignment; supported values are 'center', 'outer', 'auto'");
+    EXPECT_EQ(error(R"("a")", R"({"textprops": {"$dict": {"ha": "left", "horizontalalignment": "right"}}})"),
+              "axs[1].pie_label: Got both 'ha' and 'horizontalalignment', which are aliases of one another");
+}
+
+TEST(HistCalls, Hist2dReadsItsBins) {
+    const auto error = [](const std::string& args, const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "hist2d", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;
+    };
+    const std::string two = "[[1, 2], [1, 2]]";
+    EXPECT_EQ(error(two, "{}"), "");
+    EXPECT_EQ(error(two, R"({"bins": [2, [0, 1, 3]], "range": [[0, 3], null]})"), "");
+    EXPECT_EQ(error("[[1, 2], [1]]", "{}"), "axs[0].hist2d: x and y must have the same length.");
+    EXPECT_EQ(error(two, R"({"bins": [3]})"), "axs[0].hist2d: The dimension of bins must be equal to the dimension of the sample x.");
+    EXPECT_EQ(error(two, R"({"bins": 0})"), "axs[0].hist2d: `bins[0]` must be positive, when an integer");
+    EXPECT_EQ(error(two, R"({"bins": 2.5})"), "axs[0].hist2d: bins must be an integer, a list of edges, or two of them");
+    EXPECT_EQ(error(two, R"({"bins": 3000})"), "axs[0].hist2d: more than 4000000 bins are not supported");
+    EXPECT_EQ(error(two, R"({"range": [[0, 1]]})"), "axs[0].hist2d: range argument must have one entry per dimension");
+}
+
+// Axes.pie: its own parameters only
 TEST(PieCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     const auto error = [](const std::string& args, const std::string& kwargs) {
         return draw(kSubplots + R"({"on": "axs[0]", "call": "pie", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;

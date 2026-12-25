@@ -1,0 +1,7 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [2, 2], "kwargs": {"figsize": {"$tuple": [8, 6]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0, 0]", "call": "grouped_bar", "args": [[[1, 3, 2], [2, 1, 4]]], "kwargs": {"tick_labels": ["A", "B", "C"], "labels": ["one", "two"]}},
+ {"on": "axs[0, 0]", "call": "legend"},
+ {"on": "axs[0, 1]", "call": "grouped_bar", "args": [{"$dict": {"first": [1, 2.5], "second": [3, 1], "third": [2, 2]}}], "kwargs": {"orientation": "horizontal", "group_spacing": 0.5, "bar_spacing": 0.25, "tick_labels": ["x", "y"], "colors": ["C4", "gold"]}},
+ {"on": "axs[0, 1]", "call": "legend"},
+ {"on": "axs[1, 0]", "call": "grouped_bar", "args": [[[1, 3, 2], [2, 1, 4], [3, 3, 3]]], "kwargs": {"positions": [10, 20, 30], "hatch": ["/", ".."], "edgecolor": ["k", "r"], "linewidth": [1, 2], "linestyle": ["-", "--", ":"], "alpha": 0.6}},
+ {"on": "axs[1, 1]", "call": "grouped_bar", "args": [{"$array": {"dtype": "float64", "data": [[1, 2], [3, 4], [2, 1]]}}], "kwargs": {"labels": ["u", "v"], "ec": ["k", "r", "g"], "facecolor": "none"}}]}

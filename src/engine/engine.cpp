@@ -253,7 +253,7 @@ public:
             {"hlines", "hlines"}, {"vlines", "vlines"}, {"grid", "grid"}, {"legend", "legend"}, {"text", "text"},
             {"title", "set_title"}, {"xlabel", "set_xlabel"}, {"ylabel", "set_ylabel"}, {"xlim", "set_xlim"},
             {"ylim", "set_ylim"}, {"xscale", "set_xscale"}, {"yscale", "set_yscale"}, {"bar", "bar"}, {"barh", "barh"},
-            {"hist", "hist"}, {"fill", "fill"}, {"step", "step"}, {"stairs", "stairs"}, {"stem", "stem"}, {"boxplot", "boxplot"}, {"violinplot", "violinplot"}, {"pie", "pie"}, {"annotate", "annotate"}, {"bar_label", "bar_label"}, {"loglog", "loglog"}, {"semilogx", "semilogx"}, {"semilogy", "semilogy"}, {"imshow", "imshow"}, {"matshow", "matshow"}, {"spy", "spy"}, {"pcolormesh", "pcolormesh"}, {"pcolor", "pcolor"}, {"contour", "contour"}, {"contourf", "contourf"}, {"clabel", "clabel"}, {"hexbin", "hexbin"}, {"quiver", "quiver"}, {"quiverkey", "quiverkey"}, {"barbs", "barbs"}, {"streamplot", "streamplot"}, {"triplot", "triplot"}, {"tripcolor", "tripcolor"}, {"tricontour", "tricontour"}, {"tricontourf", "tricontourf"}, {"stackplot", "stackplot"}, {"broken_barh", "broken_barh"}, {"axline", "axline"}, {"eventplot", "eventplot"}, {"arrow", "arrow"}, {"table", "table"}, {"ecdf", "ecdf"}, {"xcorr", "xcorr"}, {"acorr", "acorr"}, {"margins", "margins"}, {"locator_params", "locator_params"}, {"axis", "axis"}, {"psd", "psd"}, {"csd", "csd"}, {"cohere", "cohere"}, {"specgram", "specgram"}, {"magnitude_spectrum", "magnitude_spectrum"}, {"angle_spectrum", "angle_spectrum"}, {"phase_spectrum", "phase_spectrum"}};
+            {"hist", "hist"}, {"fill", "fill"}, {"step", "step"}, {"stairs", "stairs"}, {"stem", "stem"}, {"boxplot", "boxplot"}, {"violinplot", "violinplot"}, {"pie", "pie"}, {"pie_label", "pie_label"}, {"grouped_bar", "grouped_bar"}, {"hist2d", "hist2d"}, {"annotate", "annotate"}, {"bar_label", "bar_label"}, {"loglog", "loglog"}, {"semilogx", "semilogx"}, {"semilogy", "semilogy"}, {"imshow", "imshow"}, {"matshow", "matshow"}, {"spy", "spy"}, {"pcolormesh", "pcolormesh"}, {"pcolor", "pcolor"}, {"contour", "contour"}, {"contourf", "contourf"}, {"clabel", "clabel"}, {"hexbin", "hexbin"}, {"quiver", "quiver"}, {"quiverkey", "quiverkey"}, {"barbs", "barbs"}, {"streamplot", "streamplot"}, {"triplot", "triplot"}, {"tripcolor", "tripcolor"}, {"tricontour", "tricontour"}, {"tricontourf", "tricontourf"}, {"stackplot", "stackplot"}, {"broken_barh", "broken_barh"}, {"axline", "axline"}, {"eventplot", "eventplot"}, {"arrow", "arrow"}, {"table", "table"}, {"ecdf", "ecdf"}, {"xcorr", "xcorr"}, {"acorr", "acorr"}, {"margins", "margins"}, {"locator_params", "locator_params"}, {"axis", "axis"}, {"psd", "psd"}, {"csd", "csd"}, {"cohere", "cohere"}, {"specgram", "specgram"}, {"magnitude_spectrum", "magnitude_spectrum"}, {"angle_spectrum", "angle_spectrum"}, {"phase_spectrum", "phase_spectrum"}};
         return ofAxes;
     }
 
@@ -585,6 +585,11 @@ private:
             {"barh", {"y", "width", "height", "left"}, 4},
             {"hist", {"x", "bins", "range", "density", "weights", "cumulative", "bottom", "histtype", "align", "orientation",
                       "rwidth", "log", "color", "label", "stacked"}, 15},
+            {"hist2d", {"x", "y", "bins", "range", "density", "weights", "cmin", "cmax"}, 8},
+            {"bxp", {"bxpstats", "positions"}, -1},
+            {"violin", {"vpstats", "positions"}, -1},
+            {"grouped_bar", {"heights"}, 1},
+            {"pie_label", {"container", "labels"}, 2},
             {"set_major_formatter", {"formatter"}, 1},
             {"set_minor_formatter", {"formatter"}, 1},
             {"set_xticks", {"ticks", "labels"}, 2},
@@ -609,6 +614,11 @@ private:
         return true;
     }
 
+    // The members of a dictionary of a figure file ({"$dict": {...}}); nullptr for anything else
+    static const Json* dictionary(const Json& v) {
+        return v.isObject() && v.members().size() == 1 && v.members()[0].first == "$dict" ? &v.members()[0].second : nullptr;
+    }
+
     // cbook.normalize_kwargs: a property given by two of its names (one an alias of the other) is refused.
     using Aliases = std::vector<std::pair<const char*, const char*>>;
     static const Aliases& lineAliases() {
@@ -623,6 +633,17 @@ private:
             {"aa", "antialiased"}, {"antialiaseds", "antialiased"}, {"ec", "edgecolor"}, {"edgecolors", "edgecolor"},
             {"fc", "facecolor"}, {"facecolors", "facecolor"}, {"dashes", "linestyle"}, {"linestyles", "linestyle"},
             {"ls", "linestyle"}, {"linewidths", "linewidth"}, {"lw", "linewidth"}};
+        return aliases;
+    }
+    static const Aliases& patchAliases() {
+        static const Aliases aliases = {{"aa", "antialiased"}, {"ec", "edgecolor"}, {"fc", "facecolor"}, {"ls", "linestyle"}, {"lw", "linewidth"}};
+        return aliases;
+    }
+    static const Aliases& textAliases() {
+        static const Aliases aliases = {
+            {"c", "color"}, {"family", "fontfamily"}, {"name", "fontname"}, {"size", "fontsize"}, {"stretch", "fontstretch"},
+            {"style", "fontstyle"}, {"variant", "fontvariant"}, {"weight", "fontweight"}, {"ha", "horizontalalignment"},
+            {"va", "verticalalignment"}, {"ma", "multialignment"}};
         return aliases;
     }
     static std::string fullName(const std::string& name, const Aliases& aliases) {
@@ -641,6 +662,45 @@ private:
             seen.push_back(property);
         }
         return true;
+    }
+
+    // Properties a call takes as a dictionary (boxprops, textprops, ...), in their order
+    using Kw = std::vector<std::pair<std::string, Json>>;
+    static void update(Kw& d, const Kw& with) {  // dict.update
+        for (const auto& entry : with) {
+            auto slot = std::find_if(d.begin(), d.end(), [&](const auto& e) { return e.first == entry.first; });
+            if (slot != d.end()) slot->second = entry.second;
+            else d.push_back(entry);
+        }
+    }
+    // The dictionary `v` as properties (none for nullptr)
+    static bool properties(const Json* v, const char* name, const std::string& where, Kw* out, std::string* error) {
+        out->clear();
+        if (!v) return true;
+        const Json* d = dictionary(*v);
+        if (!d) return *error = where + ": " + name + " must be a dict ({\"$dict\": {...}}) or None", false;
+        out->assign(d->members().begin(), d->members().end());
+        return true;
+    }
+    // cbook.normalize_kwargs of such properties (`given` is a copy: *out may be the same one)
+    static bool normalized(const Kw given, const Aliases& aliases, const std::string& where, Kw* out, std::string* error) {
+        std::map<std::string, std::string> seen;
+        out->clear();
+        for (const auto& [name, value] : given) {
+            const std::string property = fullName(name, aliases);
+            const auto [at, fresh] = seen.emplace(property, name);
+            if (!fresh)
+                return *error = where + ": Got both '" + at->second + "' and '" + name + "', which are aliases of one another", false;
+            out->emplace_back(property, value);
+        }
+        return true;
+    }
+    // What Text.set_text makes of a label: str() of it, '' for None; false for a value that is not one
+    static bool labelText(const Json& v, std::string* out) {
+        const bool scalar = v.isString() || v.isNull() || v.isBool() || v.isNumber() ||
+                            (v.isObject() && v.members().size() == 1 && v.members()[0].first == "$float");
+        if (scalar) *out = v.isString() ? v.asString() : v.isNull() ? std::string() : repr(v);
+        return scalar;
     }
 
     // The parameters of Line2D itself, for which None is the default (the other keywords go to their setters).
@@ -994,7 +1054,7 @@ private:
         figureNames_.clear();
         subfigures_.clear();
         gridspecs_.clear();
-        mappables_.clear();
+        mappables_.clear(), pies_.clear();
         currentImages_.clear();
         current_ = made.back();  // (each add_subplot makes its Axes the current one)
         if (call.as.empty()) return true;
@@ -1328,7 +1388,7 @@ private:
             figureNames_.clear();
             subfigures_.clear();
             gridspecs_.clear();
-            mappables_.clear();
+            mappables_.clear(), pies_.clear();
             currentImages_.clear();
             axesArrays_.clear();
             current_ = nullptr;
@@ -2384,10 +2444,9 @@ private:
                 labels = std::vector<std::string>{};
                 // each label is drawn as Text.set_text makes it: str() of it, '' for None
                 for (const Json& v : seq->items()) {
-                    const bool scalar = v.isString() || v.isNull() || v.isBool() || v.isNumber() ||
-                                        (v.isObject() && v.members().size() == 1 && v.members()[0].first == "$float");
-                    if (!scalar) return *error = where + ": labels must be strings, numbers, True, False or None (others are not supported yet)", false;
-                    labels->push_back(v.isString() ? v.asString() : v.isNull() ? std::string() : repr(v));
+                    std::string label;
+                    if (!labelText(v, &label)) return *error = where + ": labels must be strings, numbers, True, False or None (others are not supported yet)", false;
+                    labels->push_back(label);
                 }
             }
             bool minor = false;
@@ -2965,7 +3024,12 @@ private:
         if (call.method == "stem") return stem(ax, call, error);
         if (call.method == "boxplot") return boxplot(ax, call, error);
         if (call.method == "violinplot") return violinplot(ax, call, error);
+        if (call.method == "bxp") return bxp(ax, call, error);
+        if (call.method == "violin") return violin(ax, call, error);
         if (call.method == "pie") return pie(ax, call, error);
+        if (call.method == "pie_label") return pieLabelCall(ax, call, error);
+        if (call.method == "grouped_bar") return groupedBar(ax, call, error);
+        if (call.method == "hist2d") return hist2d(ax, call, error);
         if (call.method == "stairs") return stairs(ax, call, error);
         if (call.method == "add_patch") return addPatch(ax, call, error);
         if (call.method == "hist") return hist(ax, call, error);
@@ -4891,6 +4955,58 @@ private:
         return s;
     }
 
+    // The arguments of a call whose parameters are `names`, in their order: no other keyword, nor more by position
+    static bool onlyNamed(const model::Call& call, const std::vector<const char*>& names, const std::string& where, std::string* error) {
+        if (call.args.size() > names.size()) return *error = where + ": too many positional arguments", false;
+        for (const auto& kw : call.kwargs)
+            if (std::none_of(names.begin(), names.end(), [&](const char* n) { return kw.first == n; }))
+                return *error = where + ": got an unexpected keyword argument '" + kw.first + "'", false;
+        return true;
+    }
+    const Json* rawArgument(const model::Call& call, const std::vector<const char*>& names, const std::string& name) {
+        for (std::size_t i = 0; i < names.size(); ++i)
+            if (name == names[i]) return argument(call, i, names[i]);
+        return nullptr;
+    }
+    const Json* namedArgument(const model::Call& call, const std::vector<const char*>& names, const std::string& name) {  // (None: as if absent)
+        const Json* v = rawArgument(call, names, name);
+        return v && !v->isNull() ? v : nullptr;
+    }
+    // bool(v) of an argument, None included; *out stays when it is absent
+    bool truthOf(const model::Call& call, const std::vector<const char*>& names, const char* name, const std::string& where, bool* out,
+                 std::string* error) {
+        const Json* v = rawArgument(call, names, name);
+        double n = 0;
+        if (!v) return true;
+        if (v->isNull()) return *out = false, true;
+        if (v->isBool()) return *out = v->asBool(), true;
+        if (readNumber(*v, &n)) return *out = n != 0, true;
+        return *error = where + ": " + name + " must be True or False", false;
+    }
+
+    // What _style_helpers.style_generator cycles over for one of its keywords (facecolor, edgecolor, hatch, linewidth,
+    // linestyle): one value per call the plotting method makes
+    bool styleCycle(const std::string& name, const Json& value, const std::string& where, std::vector<Json>* items, std::string* error) {
+        std::string lower = value.isString() ? value.asString() : "";
+        for (char& ch : lower) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+        const Json* seq = value.isString() ? nullptr : sequence(value);
+        if (seq && seq->items().empty()) return *error = where + ": " + name + " must not be an empty sequence", false;
+        if ((name == "facecolor" || name == "edgecolor") && !(value.isNull() || lower == "none")) {
+            std::vector<colors::Spec> list;  // itertools.cycle(to_rgba_array(value))
+            if (!colorList(value, &list)) return *error = where + ": " + name + " is not a colour", false;
+            for (const auto& c : list) {
+                const auto rgba = colors::toRgba(c, std::nullopt, rc_, nullptr);
+                if (!rgba) return *error = where + ": " + name + " is not a colour", false;
+                items->push_back(colorJson(std::vector<double>(rgba->begin(), rgba->end())));
+            }
+        } else if (name != "facecolor" && name != "edgecolor" && seq && !(name == "linestyle" && (*seq)[0].isNumber())) {
+            *items = seq->items();  // itertools.cycle(np.atleast_1d(value)); a linestyle (offset, dashes) is one
+        } else {
+            *items = {value};
+        }
+        return true;
+    }
+
     // Axes.boxplot(x, ...) with cbook.boxplot_stats, then Axes.bxp: lines by plot (the boxes by
     // add_artist of PathPatches with patch_artist), the properties from rcParams["boxplot.*props.*"];
     // manage_ticks: the data limits reach half a unit past the positions, which become the axis' fixed
@@ -4926,8 +5042,8 @@ private:
             if (readNumber(w, &one)) return *out = one != 0, true;
             return *error = where + ": " + name + " must be True or False", false;
         };
-        for (const char* props : {"boxprops", "flierprops", "medianprops", "meanprops", "capprops", "whiskerprops"})
-            if (arg(props)) return *error = where + ": " + props + " is not supported yet", false;
+        BoxOptions options;
+        if (!boxProperties(arg, where, &options, error)) return false;
         if (arg("bootstrap") || !rc_.value("boxplot.bootstrap").isNull())
             return *error = where + ": bootstrap (a random estimate) is not supported", false;
         // the data sets
@@ -4965,26 +5081,34 @@ private:
             stats.push_back(boxStats(sets[i], setInts[i], whisFactor, whisPercentiles, autorange));
             if (!tickLabels.empty()) stats.back().label = tickLabels[i];
         }
-        bool notch = false, patchArtist = false, meanline = false, showmeans = false, showcaps = true, showbox = true, showfliers = true;
-        if (!flag("notch", "boxplot.notch", false, &notch) || !flag("patch_artist", "boxplot.patchartist", false, &patchArtist) ||
-            !flag("meanline", "boxplot.meanline", false, &meanline) || !flag("showmeans", "boxplot.showmeans", false, &showmeans) ||
-            !flag("showcaps", "boxplot.showcaps", true, &showcaps) || !flag("showbox", "boxplot.showbox", true, &showbox) ||
-            !flag("showfliers", "boxplot.showfliers", true, &showfliers))
+        if (!flag("notch", "boxplot.notch", false, &options.notch) || !flag("patch_artist", "boxplot.patchartist", false, &options.patchArtist) ||
+            !flag("meanline", "boxplot.meanline", false, &options.meanline) || !flag("showmeans", "boxplot.showmeans", false, &options.showmeans) ||
+            !flag("showcaps", "boxplot.showcaps", true, &options.showcaps) || !flag("showbox", "boxplot.showbox", true, &options.showbox) ||
+            !flag("showfliers", "boxplot.showfliers", true, &options.showfliers) || !flag("manage_ticks", nullptr, true, &options.manageTicks))
             return false;
+        if (options.patchArtist) {
+            // boxprops['linestyle'] = 'solid', and its colour is the edge's
+            update(options.box, {{"linestyle", Json::string("solid")}});
+            const auto c = std::find_if(options.box.begin(), options.box.end(), [](const auto& e) { return e.first == "color"; });
+            if (c != options.box.end()) {
+                const Json edge = c->second;
+                options.box.erase(c);
+                update(options.box, {{"edgecolor", edge}});
+            }
+        }
         // sym: '' hides the fliers; otherwise its marker and colour
-        std::vector<std::pair<std::string, Json>> flierprops;
         if (const Json* sym = arg("sym")) {
             if (!sym->isString()) return *error = where + ": sym must be a string", false;
             if (sym->asString().empty()) {
-                flierprops = {{"linestyle", Json::string("none")}, {"marker", Json::string("")}, {"color", Json::string("none")}};
-                showfliers = false;
+                options.flier = {{"linestyle", Json::string("none")}, {"marker", Json::string("")}, {"color", Json::string("none")}};
+                options.showfliers = false;
             } else {
                 std::optional<std::string> style, marker;
                 std::optional<colors::Spec> color;
                 if (!plotFormat(sym->asString(), &style, &marker, &color, error)) return *error = where + ": " + *error, false;
-                if (marker) flierprops.emplace_back("marker", Json::string(*marker));
+                if (marker) update(options.flier, {{"marker", Json::string(*marker)}});
                 if (color) {
-                    for (const char* k : {"color", "markerfacecolor", "markeredgecolor"}) flierprops.emplace_back(k, colorJson(*color));
+                    for (const char* k : {"color", "markerfacecolor", "markeredgecolor"}) update(options.flier, {{k, colorJson(*color)}});
                 }
             }
         }
@@ -5012,7 +5136,86 @@ private:
                 }
             }
         }
-        // --- bxp
+        return drawBoxes(ax, call.on, where, stats, options, arg, error);
+    }
+
+    // What Axes.bxp draws besides the statistics: its flags and the properties given for each kind of artist
+    struct BoxOptions {
+        bool notch = false, patchArtist = false, meanline = false, showmeans = false, showcaps = true, showbox = true, showfliers = true,
+             manageTicks = true;
+        Kw box, whisker, cap, flier, median, mean;
+    };
+    using Arguments = std::function<const Json*(const char*)>;  // an argument by its name; nullptr when absent or None
+    static bool boxProperties(const Arguments& arg, const std::string& where, BoxOptions* o, std::string* error) {
+        return properties(arg("boxprops"), "boxprops", where, &o->box, error) && properties(arg("whiskerprops"), "whiskerprops", where, &o->whisker, error) &&
+               properties(arg("capprops"), "capprops", where, &o->cap, error) && properties(arg("flierprops"), "flierprops", where, &o->flier, error) &&
+               properties(arg("medianprops"), "medianprops", where, &o->median, error) && properties(arg("meanprops"), "meanprops", where, &o->mean, error);
+    }
+
+    // The statistics a call is given: a list of dictionaries
+    static bool statisticsList(const Json* v, const char* name, const std::string& where, std::vector<const Json*>* out, std::string* error) {
+        const Json* seq = v ? sequence(*v) : nullptr;
+        if (!seq) return *error = where + ": " + name + " must be a list of dicts ({\"$dict\": {...}})", false;
+        for (const Json& item : seq->items()) {
+            out->push_back(dictionary(item));
+            if (!out->back()) return *error = where + ": " + name + " must be a list of dicts ({\"$dict\": {...}})", false;
+        }
+        return true;
+    }
+    static bool statistic(const Json& stats, const char* key, const std::string& where, double* out, std::string* error) {
+        const Json* v = stats.find(key);
+        if (!v) return *error = where + ": the statistics have no '" + key + "'", false;
+        if (!readNumber(*v, out)) return *error = where + ": the statistics' '" + key + "' must be a number", false;
+        return true;
+    }
+
+    // Axes.bxp(bxpstats, positions=None, widths=None, ...): the box plots of statistics given, one dictionary each
+    bool bxp(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".bxp";
+        static const std::vector<const char*> names = {"bxpstats", "positions", "widths", "vert", "orientation", "patch_artist", "shownotches",
+                                                       "showmeans", "showcaps", "showbox", "showfliers", "boxprops", "whiskerprops", "flierprops",
+                                                       "medianprops", "capprops", "meanprops", "meanline", "manage_ticks", "zorder", "capwidths", "label"};
+        if (!call.as.empty()) return *error = where + ": naming the box plots' artists is not supported yet", false;
+        if (!onlyNamed(call, names, where, error)) return false;
+        const Arguments arg = [&](const char* name) { return namedArgument(call, names, name); };
+        BoxOptions options;
+        if (!boxProperties(arg, where, &options, error)) return false;
+        for (const auto& [name, value] : std::initializer_list<std::pair<const char*, bool*>>{
+                 {"patch_artist", &options.patchArtist}, {"shownotches", &options.notch}, {"showmeans", &options.showmeans},
+                 {"showcaps", &options.showcaps}, {"showbox", &options.showbox}, {"showfliers", &options.showfliers},
+                 {"meanline", &options.meanline}, {"manage_ticks", &options.manageTicks}})
+            if (!truthOf(call, names, name, where, value, error)) return false;
+        std::vector<const Json*> given;
+        if (!statisticsList(arg("bxpstats"), "bxpstats", where, &given, error)) return false;
+        std::vector<BoxStats> stats;
+        for (const Json* g : given) {
+            BoxStats s = boxStats({}, false, 1.5, std::nullopt, false);  // (all NaN)
+            for (const auto& [key, value] : std::initializer_list<std::pair<const char*, double*>>{
+                     {"q1", &s.q1}, {"whislo", &s.whislo}, {"q3", &s.q3}, {"whishi", &s.whishi}, {"med", &s.med}})
+                if (!statistic(*g, key, where, value, error)) return false;
+            if (options.notch && (!statistic(*g, "cilo", where, &s.cilo, error) || !statistic(*g, "cihi", where, &s.cihi, error))) return false;
+            if (options.showmeans && !statistic(*g, "mean", where, &s.mean, error)) return false;
+            if (options.showfliers) {
+                const Json* f = g->find("fliers");
+                if (!f) return *error = where + ": the statistics have no 'fliers'", false;
+                if (!numbers(*f, &s.fliers)) return *error = where + ": the statistics' 'fliers' must be a list of numbers", false;
+            }
+            if (const Json* l = g->find("label")) {
+                s.label = std::string();
+                if (!labelText(*l, &*s.label)) return *error = where + ": the statistics' 'label' must be a string", false;
+            }
+            stats.push_back(std::move(s));
+        }
+        return drawBoxes(ax, call.on, where, stats, options, arg, error);
+    }
+
+    // Axes.bxp: lines by plot, or the boxes as patches; what is not in the options comes by its name from `arg`
+    bool drawBoxes(Axes& ax, const std::string& on, const std::string& where, const std::vector<BoxStats>& stats, const BoxOptions& options,
+                   const Arguments& arg, std::string* error) {
+        const std::size_t n = stats.size();
+        const bool notch = options.notch, patchArtist = options.patchArtist, meanline = options.meanline, showmeans = options.showmeans,
+                   showcaps = options.showcaps, showbox = options.showbox, showfliers = options.showfliers;
+        double one = 0;
         bool vertical = true;
         // vert None: rcParams["boxplot.vertical"]; vert is False: horizontal, whatever the orientation
         const Json& vert = arg("vert") ? *arg("vert") : rc_.value("boxplot.vertical");
@@ -5026,14 +5229,6 @@ private:
         }
         double zorder = 2;  // Line2D.zorder
         if (const Json* z = arg("zorder"); z && !readFinite(*z, &zorder)) return *error = where + ": zorder must be a finite number", false;
-        using Kw = std::vector<std::pair<std::string, Json>>;
-        const auto update = [](Kw& d, const Kw& with) {
-            for (const auto& entry : with) {
-                auto slot = std::find_if(d.begin(), d.end(), [&](const auto& e) { return e.first == entry.first; });
-                if (slot != d.end()) slot->second = entry.second;
-                else d.push_back(entry);
-            }
-        };
         const auto setdefault = [](Kw& d, const std::string& k, const Json& v) {
             if (std::none_of(d.begin(), d.end(), [&](const auto& e) { return e.first == k; })) d.emplace_back(k, v);
         };
@@ -5048,8 +5243,17 @@ private:
             update(d, explicitProps);
             return d;
         };
-        const Kw butt = {{"solid_capstyle", Json::string("butt")}, {"dash_capstyle", Json::string("butt")}};
+        // (medianprops and meanprops: butt caps unless given)
+        Kw medianGiven = {{"solid_capstyle", Json::string("butt")}, {"dash_capstyle", Json::string("butt")}}, meanGiven = medianGiven;
+        update(medianGiven, options.median);
+        update(meanGiven, options.mean);
         const double zdelta = 0.1;
+        Kw boxProps, whiskerProps, capProps, flierProps, medianProps, meanProps;
+        if (!normalized(options.box, patchArtist ? patchAliases() : lineAliases(), where, &boxProps, error) ||
+            !normalized(options.whisker, lineAliases(), where, &whiskerProps, error) || !normalized(options.cap, lineAliases(), where, &capProps, error) ||
+            !normalized(options.flier, lineAliases(), where, &flierProps, error) || !normalized(medianGiven, lineAliases(), where, &medianProps, error) ||
+            !normalized(meanGiven, lineAliases(), where, &meanProps, error))
+            return false;
         Kw boxKw;
         if (patchArtist) {
             boxKw = {{"linestyle", rc_.value("boxplot.boxprops.linestyle")},
@@ -5057,14 +5261,16 @@ private:
                      {"edgecolor", rc_.value("boxplot.boxprops.color")},
                      {"facecolor", rc_.boolean("_internal.classic_mode") ? Json::string("white") : rc_.value("patch.facecolor")},
                      {"zorder", Json::real(zorder)}};
-            update(boxKw, {{"linestyle", Json::string("solid")}});  // (boxplot sets it for patch_artist)
+            update(boxKw, boxProps);
         } else {
-            boxKw = mergeKwRc("box", {}, 0, false);
+            boxKw = mergeKwRc("box", boxProps, 0, false);
         }
-        Kw whiskerKw = mergeKwRc("whisker", {}, 0, false), capKw = mergeKwRc("cap", {}, 0, false);
-        Kw flierKw = mergeKwRc("flier", flierprops, 0, true), medianKw = mergeKwRc("median", butt, zdelta, false);
-        Kw meanKw = mergeKwRc("mean", butt, zdelta, true);
-        update(meanKw, {{meanline ? "marker" : "linestyle", Json::string("")}});
+        Kw whiskerKw = mergeKwRc("whisker", whiskerProps, 0, false), capKw = mergeKwRc("cap", capProps, 0, false);
+        Kw flierKw = mergeKwRc("flier", flierProps, 0, true), medianKw = mergeKwRc("median", medianProps, zdelta, false);
+        Kw meanKw = mergeKwRc("mean", meanProps, zdelta, true);
+        // removed unless given by that very name
+        const std::string removed = meanline ? "marker" : "linestyle";
+        if (std::none_of(meanGiven.begin(), meanGiven.end(), [&](const auto& e) { return e.first == removed; })) update(meanKw, {{removed, Json::string("")}});
         // positions, widths, capwidths
         std::vector<double> positions;
         bool positionsInt = true;
@@ -5088,8 +5294,9 @@ private:
             if (!error->empty()) return false;
         } else {
             // [np.clip(0.15 * np.ptp(positions), 0.15, 0.5)] * N
+            if (!n) return *error = where + ": zero-size array to reduction operation maximum which has no identity", false;
             const auto [lo, hi] = std::minmax_element(positions.begin(), positions.end());
-            double w = n ? 0.15 * (*hi - *lo) : 0;
+            double w = 0.15 * (*hi - *lo);
             if (!std::isnan(w)) w = std::min(std::max(w, 0.15), 0.5);
             widths.assign(n, w);
         }
@@ -5101,7 +5308,7 @@ private:
         const auto doPlot = [&](std::vector<double> xs, std::vector<double> ys, const Kw& kw) -> Line2D* {
             if (!vertical) std::swap(xs, ys);
             model::Call p;
-            p.on = call.on;
+            p.on = on;
             p.method = "plot";
             p.args = {numbersJson(xs), numbersJson(ys)};
             p.kwargs = kw;
@@ -5184,9 +5391,8 @@ private:
                 return *error = where + ": label must be a string or a list of strings", false;
             }
         }
-        bool manageTicks = true;
-        if (!flag("manage_ticks", nullptr, true, &manageTicks)) return false;
-        if (manageTicks && n) {
+        if (options.manageTicks) {
+            if (!n) return *error = where + ": min() iterable argument is empty", false;
             Axis& axis = vertical ? *ax.xaxis : *ax.yaxis;
             // dataLim.intervalx (y) reaches half a unit past the positions
             const auto [lo, hi] = std::minmax_element(positions.begin(), positions.end());
@@ -5235,13 +5441,6 @@ private:
             return nullptr;
         };
         double one = 0;
-        const auto flag = [&](const char* name, bool fallback, bool* out) {
-            const Json* v = arg(name);
-            if (!v) return *out = fallback, true;
-            if (v->isBool()) return *out = v->asBool(), true;
-            if (readNumber(*v, &one)) return *out = one != 0, true;
-            return *error = where + ": " + name + " must be True or False", false;
-        };
         const Json* dataset = arg("dataset");
         if (!dataset) return *error = where + ": dataset is required", false;
         std::vector<std::vector<double>> sets;
@@ -5270,7 +5469,50 @@ private:
         std::vector<ViolinStats> stats(n);
         for (std::size_t i = 0; i < n; ++i)
             if (!violinStats(sets[i], setInts[i], bw, points, quantiles[i], &stats[i], error)) return *error = where + ": " + *error, false;
-        // --- violin
+        return drawViolins(ax, call, where, stats, arg, error);
+    }
+
+    // Axes.violin(vpstats, positions=None, vert=None, orientation='vertical', widths=0.5, showmeans=False,
+    // showextrema=True, showmedians=False, side='both', facecolor=None, linecolor=None): the violins of statistics given
+    bool violin(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".violin";
+        static const std::vector<const char*> names = {"vpstats", "positions", "vert", "orientation", "widths", "showmeans", "showextrema",
+                                                       "showmedians", "side", "facecolor", "linecolor"};
+        if (!call.as.empty()) return *error = where + ": naming the violins' artists is not supported yet", false;
+        if (!onlyNamed(call, names, where, error)) return false;
+        const Arguments arg = [&](const char* name) { return namedArgument(call, names, name); };
+        std::vector<const Json*> given;
+        if (!statisticsList(arg("vpstats"), "vpstats", where, &given, error)) return false;
+        std::vector<ViolinStats> stats;
+        for (const Json* g : given) {
+            ViolinStats s{};
+            for (const auto& [key, list] : std::initializer_list<std::pair<const char*, std::vector<double>*>>{{"vals", &s.vals}, {"coords", &s.coords}}) {
+                const Json* v = g->find(key);
+                if (!v) return *error = where + ": the statistics have no '" + key + "'", false;
+                if (!numbers(*v, list)) return *error = where + ": the statistics' '" + key + "' must be a list of numbers", false;
+            }
+            for (const auto& [key, value] : std::initializer_list<std::pair<const char*, double*>>{
+                     {"mean", &s.mean}, {"min", &s.min}, {"max", &s.max}, {"median", &s.median}})
+                if (!statistic(*g, key, where, value, error)) return false;
+            if (const Json* q = g->find("quantiles"); q && !q->isNull() && !numbers(*q, &s.quantiles))
+                return *error = where + ": the statistics' 'quantiles' must be a list of numbers", false;
+            stats.push_back(std::move(s));
+        }
+        return drawViolins(ax, call, where, stats, arg, error);
+    }
+
+    // Axes.violin: the bodies and lines of these statistics; the other arguments come by their names from `arg`
+    bool drawViolins(Axes& ax, const model::Call& call, const std::string& where, const std::vector<ViolinStats>& stats, const Arguments& arg,
+                     std::string* error) {
+        const std::size_t n = stats.size();
+        double one = 0;
+        const auto flag = [&](const char* name, bool fallback, bool* out) {
+            const Json* v = arg(name);
+            if (!v) return *out = fallback, true;
+            if (v->isBool()) return *out = v->asBool(), true;
+            if (readNumber(*v, &one)) return *out = one != 0, true;
+            return *error = where + ": " + name + " must be True or False", false;
+        };
         bool vertical = true;
         if (arg("vert")) {
             bool b = true;
@@ -5429,8 +5671,10 @@ private:
             if (readNumber(*v, &one)) return *out = one != 0, true;
             return *error = where + ": " + name + " must be True or False", false;
         };
-        for (const char* props : {"wedgeprops", "textprops"})
-            if (arg(props)) return *error = where + ": " + props + " is not supported yet", false;
+        Kw wedgeprops, textprops, textNormalized;
+        if (!properties(arg("wedgeprops"), "wedgeprops", where, &wedgeprops, error) || !properties(arg("textprops"), "textprops", where, &textprops, error) ||
+            !normalized(wedgeprops, patchAliases(), where, &wedgeprops, error) || !normalized(textprops, textAliases(), where, &textNormalized, error))
+            return false;
         // set_aspect('equal')
         ax.aspect = 1.0;
         const Json* xJson = arg("x");
@@ -5515,6 +5759,18 @@ private:
             if (hatch.isString()) w->setHatch(hatch.asString(), numpyHatches(hatches));
             w->clipOn = false;
             w->label = labels[i];
+            for (const auto& [name, value] : wedgeprops) {  // w.set(**wedgeprops)
+                double width = 0;
+                if (name != "width") {
+                    if (!patchProperty(*w, name, value, where, error)) return false;
+                } else if (value.isNull()) {
+                    w->set(w->cx, w->cy, w->r, w->theta1, w->theta2, std::nullopt);
+                } else if (readFinite(value, &width)) {
+                    w->set(w->cx, w->cy, w->r, w->theta1, w->theta2, width);
+                } else {
+                    return *error = where + ": width must be a finite number", false;
+                }
+            }
             Wedge& added = static_cast<Wedge&>(ax.addPatch(std::move(w)));
             wedges.push_back(&added);
             if (shadow) {
@@ -5524,35 +5780,13 @@ private:
             }
             theta1 = theta2;
         }
-        // pie_label: a text per wedge at `distance` radii along its middle
-        const auto pieLabel = [&](const std::vector<std::string>& texts, double distance, bool outer, bool rotate, const Json* fontsize) {
-            for (std::size_t i = 0; i < wedges.size(); ++i) {
-                const Wedge& w = *wedges[i];
-                const double thetam = 2 * M_PI * 0.5 * (w.theta1 + w.theta2) / 360;
-                const double xt = w.cx + distance * w.r * std::cos(thetam);
-                const double yt = w.cy + distance * w.r * std::sin(thetam);
-                std::string ha = outer ? (xt > 0 ? "left" : "right") : "center", va = "center";
-                Json rotation = Json::string("horizontal");
-                if (rotate) {
-                    if (outer) va = yt > 0 ? "bottom" : "top";
-                    rotation = Json::real(thetam * (180.0 / M_PI) + (xt > 0 ? 0 : 180));  // np.rad2deg
-                }
-                model::Call tc;
-                tc.on = call.on;
-                tc.method = "text";
-                tc.args = {Json::real(xt), Json::real(yt), Json::string(texts[i])};
-                tc.kwargs = {{"clip_on", Json::boolean(false)}, {"rotation", rotation}, {"horizontalalignment", Json::string(ha)},
-                             {"verticalalignment", Json::string(va)}};
-                if (fontsize) tc.kwargs.emplace_back("fontsize", *fontsize);  // t.set(**textprops)
-                if (!axesText(ax, tc, error)) return false;
-            }
-            return true;
-        };
         // labeldistance None: no labels
         const Json* ld = argument(call, 7, "labeldistance");
         if (!(ld && ld->isNull())) {
             if (!number("labeldistance", 1.1, &labeldistance)) return false;
-            if (!pieLabel(labels, labeldistance, true, rotatelabels, &rc_.value("xtick.labelsize"))) return false;
+            Kw labelProps = {{"fontsize", rc_.value("xtick.labelsize")}};
+            update(labelProps, textNormalized);
+            if (!pieLabel(ax, call.on, wedges, labels, labeldistance, true, rotatelabels, labelProps, error)) return false;
         }
         if (const Json* autopct = arg("autopct")) {
             if (!autopct->isString()) return *error = where + ": autopct must be a format string (a callable is not supported)", false;
@@ -5563,8 +5797,9 @@ private:
                     return *error = where + ": " + (f.kind == support::Formatted::Raised ? f.text : "this autopct is not supported yet"), false;
                 texts.push_back(f.text);
             }
-            if (!pieLabel(texts, pctdistance, false, false, nullptr)) return false;
+            if (!pieLabel(ax, call.on, wedges, texts, pctdistance, false, false, textNormalized, error)) return false;
         }
+        if (call.as.size() == 1) pies_[call.as[0]] = {wedges, x, fracs, integers(*xJson), normalize};
         if (frame) {
             ax.requestAutoscaleView(true, true);
         } else {
@@ -5580,6 +5815,85 @@ private:
             }
         }
         return true;
+    }
+
+    // A text per wedge at `distance` radii along its middle, with the properties (their full names) set after
+    bool pieLabel(Axes& ax, const std::string& on, const std::vector<Wedge*>& wedges, const std::vector<std::string>& texts, double distance,
+                  bool outer, bool rotate, const Kw& textprops, std::string* error) {
+        for (std::size_t i = 0; i < wedges.size(); ++i) {
+            const Wedge& w = *wedges[i];
+            const double thetam = 2 * M_PI * 0.5 * (w.theta1 + w.theta2) / 360;
+            const double xt = w.cx + distance * w.r * std::cos(thetam);
+            const double yt = w.cy + distance * w.r * std::sin(thetam);
+            std::string ha = outer ? (xt > 0 ? "left" : "right") : "center", va = "center";
+            Json rotation = Json::string("horizontal");
+            if (rotate) {
+                if (outer) va = yt > 0 ? "bottom" : "top";
+                rotation = Json::real(thetam * (180.0 / M_PI) + (xt > 0 ? 0 : 180));  // np.rad2deg
+            }
+            model::Call tc;
+            tc.on = on;
+            tc.method = "text";
+            tc.args = {Json::real(xt), Json::real(yt), Json::string(texts[i])};
+            tc.kwargs = {{"clip_on", Json::boolean(false)}, {"rotation", rotation}, {"horizontalalignment", Json::string(ha)},
+                         {"verticalalignment", Json::string(va)}};
+            update(tc.kwargs, textprops);  // t.set(**textprops)
+            if (!axesText(ax, tc, error)) return false;
+        }
+        return true;
+    }
+
+    // Axes.pie_label(container, /, labels, *, distance=0.6, textprops=None, rotate=False, alignment='auto'): labels on
+    // the wedges of a pie the figure file named, one each or made by a format string of absval and frac
+    bool pieLabelCall(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".pie_label";
+        static const std::vector<const char*> names = {"container", "labels", "distance", "textprops", "rotate", "alignment"};
+        if (!call.as.empty()) return *error = where + ": naming the labels is not supported yet", false;
+        if (!onlyNamed(call, names, where, error)) return false;
+        if (keyword(call, "container"))
+            return *error = where + ": got some positional-only arguments passed as keyword arguments: 'container'", false;
+        const Json* ref = call.args.empty() ? nullptr : &call.args[0];
+        const bool isRef = ref && ref->isObject() && ref->members()[0].first == "$ref";
+        const auto found = isRef ? pies_.find(ref->members()[0].second.asString()) : pies_.end();
+        if (found == pies_.end()) return *error = where + ": the container must be a pie call's result (a {\"$ref\": name})", false;
+        const Pie& pie = found->second;
+        std::string alignment = "auto";
+        if (const Json* a = keyword(call, "alignment")) {
+            if (!a->isString() || (a->asString() != "center" && a->asString() != "outer" && a->asString() != "auto"))
+                return *error = where + ": " + repr(*a) + " is not a valid value for alignment; supported values are 'center', 'outer', 'auto'", false;
+            alignment = a->asString();
+        }
+        double distance = 0.6;
+        if (const Json* d = keyword(call, "distance"); d && !readFinite(*d, &distance)) return *error = where + ": distance must be a finite number", false;
+        bool rotate = false;
+        if (!truthOf(call, names, "rotate", where, &rotate, error)) return false;
+        Kw textprops;
+        if (!properties(namedArgument(call, names, "textprops"), "textprops", where, &textprops, error) ||
+            !normalized(textprops, textAliases(), where, &textprops, error))
+            return false;
+        const Json* l = argument(call, 1, "labels");
+        if (!l) return *error = where + ": missing 1 required positional argument: 'labels'", false;
+        std::vector<std::string> labels;
+        if (l->isString()) {
+            for (std::size_t i = 0; i < pie.wedges.size(); ++i) {
+                const auto f = support::keywordFormat(l->asString(), {{"absval", pie.values[i], pie.integers}, {"frac", pie.fracs[i], pie.integers && !pie.normalized}}, false);
+                if (f.kind != support::Formatted::Text)
+                    return *error = where + ": " + (f.kind == support::Formatted::Raised ? f.text : "this format is not supported yet"), false;
+                labels.push_back(f.text);
+            }
+        } else if (const Json* seq = sequence(*l)) {
+            if (seq->size() != pie.wedges.size())
+                return *error = where + ": The number of labels (" + std::to_string(seq->size()) + ") must match the number of wedges (" +
+                                std::to_string(pie.wedges.size()) + ")",
+                       false;
+            for (const Json& item : seq->items()) {
+                labels.emplace_back();
+                if (!labelText(item, &labels.back())) return *error = where + ": labels must be strings", false;
+            }
+        } else {
+            return *error = where + ": labels must be a format string or a list of strings", false;
+        }
+        return pieLabel(ax, call.on, pie.wedges, labels, distance, alignment == "outer" || (alignment == "auto" && distance > 1), rotate, textprops, error);
     }
 
     // Axes.step(x, y, *args, where='pre', data=None, **kwargs): plot with drawstyle 'steps-<where>'
@@ -6068,23 +6382,7 @@ private:
                 continue;
             }
             std::vector<Json> items;
-            std::string lower = value.isString() ? value.asString() : "";
-            for (char& ch : lower) ch = char(std::tolower(static_cast<unsigned char>(ch)));
-            const Json* seq = value.isString() ? nullptr : sequence(value);
-            if (seq && seq->items().empty()) return *error = where + ": " + name + " must not be an empty sequence", false;
-            if ((name == "facecolor" || name == "edgecolor") && !(value.isNull() || lower == "none")) {
-                std::vector<colors::Spec> list;  // itertools.cycle(to_rgba_array(value))
-                if (!colorList(value, &list)) return *error = where + ": " + name + " is not a colour", false;
-                for (const auto& c : list) {
-                    const auto rgba = colors::toRgba(c, std::nullopt, rc_, nullptr);
-                    if (!rgba) return *error = where + ": " + name + " is not a colour", false;
-                    items.push_back(colorJson(std::vector<double>(rgba->begin(), rgba->end())));
-                }
-            } else if ((name == "hatch" || name == "linewidth") && seq) {
-                items = seq->items();  // itertools.cycle(np.atleast_1d(value))
-            } else {
-                items = {value};
-            }
+            if (!styleCycle(name, value, where, &items, error)) return false;
             cycles.emplace_back(name, items);
         }
         // colors=None: one colour of the lines' cycle per data set; facecolor defaults to the colours
@@ -9858,6 +10156,211 @@ private:
         return true;
     }
 
+    // Axes.grouped_bar(heights, *, positions=None, group_spacing=1.5, bar_spacing=0, tick_labels=None, labels=None,
+    // orientation='vertical', colors=None, **kwargs): one bar() (barh()) per data set, side by side around the group's
+    // position; heights: lists, a dict of them (its keys the labels) or a 2-D array with a data set per column
+    bool groupedBar(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".grouped_bar";
+        if (!call.as.empty()) return *error = where + ": naming the bars is not supported yet", false;
+        const Json* h = argument(call, 0, "heights");
+        if (!h) return *error = where + ": missing 1 required positional argument: 'heights'", false;
+        const auto option = [&](const char* name) {
+            const Json* v = keyword(call, name);
+            return v && !v->isNull() ? v : nullptr;
+        };
+        std::vector<Json> sets, labels;
+        const Json* labelList = option("labels");
+        if (const Json* d = dictionary(*h)) {
+            if (labelList) return *error = where + ": 'labels' cannot be used if 'heights' is a mapping", false;
+            for (const auto& [name, values] : d->members()) labels.push_back(Json::string(name)), sets.push_back(values);
+        } else if (h->isObject() && h->members()[0].first == "$array") {
+            const Json& a = h->members()[0].second;
+            const std::string dtype = a.find("dtype")->asString();
+            const bool real = dtype == "float32" || dtype == "float64";
+            if (dtype == "bool" || dtype == "float32") return *error = where + ": heights of dtype " + dtype + " are not supported yet", false;
+            std::vector<std::vector<Json>> columns;
+            for (const Json& row : a.find("data")->items()) {
+                const Json* cells = sequence(row);
+                if (!cells || (!columns.empty() && cells->size() != columns.size())) return *error = where + ": heights must be a 2-D array", false;
+                columns.resize(cells->size());
+                for (std::size_t k = 0; k < cells->size(); ++k) {
+                    double v = 0;
+                    if (!readNumber((*cells)[k], &v)) return *error = where + ": heights must be numbers", false;
+                    columns[k].push_back(real ? Json::real(v) : (*cells)[k]);
+                }
+            }
+            for (auto& column : columns) sets.push_back(Json::array(column));
+        } else if (const Json* seq = sequence(*h)) {
+            sets = seq->items();
+        }
+        for (const Json& set : sets)
+            if (!sequence(set)) return *error = where + ": heights must be lists of numbers, one per data set", false;
+        if (sets.empty()) return *error = where + ": heights must hold at least one data set", false;
+        const std::size_t groups = sequence(sets[0])->size();
+        for (std::size_t i = 0; i < sets.size(); ++i)
+            if (sequence(sets[i])->size() != groups)
+                return *error = where + ": 'heights' contains datasets with different number of elements. dataset 0 has " + std::to_string(groups) +
+                                " elements but dataset " + std::to_string(i) + " has " + std::to_string(sequence(sets[i])->size()) + " elements.",
+                       false;
+        std::vector<double> centers;
+        double distance = 1;
+        if (const Json* p = option("positions")) {
+            if (!numbers(*p, &centers)) return *error = where + ": positions must be a list of numbers", false;
+            if (centers.size() > 1) {
+                std::vector<double> d;
+                for (std::size_t i = 1; i < centers.size(); ++i) d.push_back(centers[i] - centers[i - 1]);
+                const double mean = support::npMean(d, integers(*p));
+                for (double v : d)  // np.allclose(d, d.mean())
+                    if (!(std::fabs(v - mean) <= 1e-8 + 1e-5 * std::fabs(mean))) return *error = where + ": 'positions' must be equidistant", false;
+                distance = d[0];
+            }
+        } else {
+            for (std::size_t i = 0; i < groups; ++i) centers.push_back(double(i));
+        }
+        bool vertical = true;
+        if (const Json* o = keyword(call, "orientation")) {
+            if (!o->isString() || (o->asString() != "vertical" && o->asString() != "horizontal"))
+                return *error = where + ": " + repr(*o) + " is not a valid value for orientation; supported values are 'vertical', 'horizontal'", false;
+            vertical = o->asString() == "vertical";
+        }
+        std::vector<Json> palette{Json()};
+        if (const Json* c = option("colors")) {
+            // (itertools.cycle of a string goes through its letters)
+            const Json* seq = c->isString() ? nullptr : sequence(*c);
+            if (!seq || seq->items().empty()) return *error = where + ": colors must be a list of colours", false;
+            palette = seq->items();
+        }
+        double groupSpacing = 1.5, barSpacing = 0;
+        if (const Json* v = keyword(call, "group_spacing"); v && !readFinite(*v, &groupSpacing)) return *error = where + ": group_spacing must be a finite number", false;
+        if (const Json* v = keyword(call, "bar_spacing"); v && !readFinite(*v, &barSpacing)) return *error = where + ": bar_spacing must be a finite number", false;
+        if (labelList) {
+            const Json* seq = sequence(*labelList);
+            if (!seq) return *error = where + ": labels must be a list of strings", false;
+            labels = seq->items();
+            if (labels.size() != sets.size())
+                return *error = where + ": the number of labels (" + std::to_string(labels.size()) + ") must match the number of data sets (" +
+                                std::to_string(sets.size()) + ")",
+                       false;
+        }
+        // the other keywords: the style ones cycle over the data sets, the rest go to every bar() (without aliases here)
+        std::vector<std::pair<std::string, std::vector<Json>>> cycles;
+        Kw rest;
+        static const char* const own[] = {"heights", "positions", "group_spacing", "bar_spacing", "tick_labels", "labels", "orientation", "colors"};
+        const char* const given[] = {vertical ? "x" : "y", vertical ? "height" : "width", vertical ? "width" : "height", "align", "label", "color"};
+        for (const auto& [name, value] : call.kwargs) {
+            if (std::find(std::begin(own), std::end(own), name) != std::end(own)) continue;
+            if (std::find(std::begin(given), std::end(given), name) != std::end(given))
+                return *error = where + ": got multiple values for keyword argument '" + name + "'", false;
+            if (name == "facecolor" || name == "edgecolor" || name == "hatch" || name == "linewidth" || name == "linestyle") {
+                cycles.emplace_back(name, std::vector<Json>());
+                if (!styleCycle(name, value, where, &cycles.back().second, error)) return false;
+            } else {
+                rest.emplace_back(name, value);
+            }
+        }
+        const double m = double(sets.size());
+        const double barWidth = distance / (m + (m - 1) * barSpacing + groupSpacing);
+        const double spacing = barSpacing * barWidth, margin = 0.5 * groupSpacing * barWidth;
+        for (std::size_t i = 0; i < sets.size(); ++i) {
+            std::vector<double> lefts;
+            for (double c : centers) lefts.push_back(c - 0.5 * distance + margin + double(i) * (barWidth + spacing));
+            model::Call b;
+            b.on = call.on;
+            b.method = vertical ? "bar" : "barh";
+            b.args = {numbersJson(lefts), sets[i], Json::real(barWidth)};
+            b.kwargs = {{"align", Json::string("edge")}, {"label", labels.empty() ? Json() : labels[i]}, {"color", palette[i % palette.size()]}};
+            for (const auto& [name, items] : cycles) b.kwargs.emplace_back(name, items[i % items.size()]);
+            for (const auto& kw : rest) b.kwargs.push_back(kw);
+            if (!bar(ax, b, error)) return false;
+        }
+        if (const Json* t = option("tick_labels")) {
+            model::Call ticks;
+            ticks.on = call.on;
+            ticks.method = vertical ? "set_xticks" : "set_yticks";
+            ticks.args = {numbersJson(centers)};
+            ticks.kwargs = {{"labels", *t}};
+            return axesCall(ax, ticks, error);
+        }
+        return true;
+    }
+
+    // Axes.hist2d(x, y, bins=10, range=None, density=False, weights=None, cmin=None, cmax=None, **kwargs):
+    // np.histogram2d drawn by pcolormesh (its transpose), the counts under cmin or over cmax left out. It returns
+    // (h, xedges, yedges, image): "as" names the four, or the tuple (the image is then name[3])
+    bool hist2d(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".hist2d";
+        static const std::vector<const char*> names = {"x", "y", "bins", "range", "density", "weights", "cmin", "cmax"};
+        if (!call.as.empty() && call.as.size() != 1 && call.as.size() != 4)
+            return *error = where + " returns (h, xedges, yedges, image): name the four, or the tuple", false;
+        std::vector<double> x, y, weights;
+        const Json *xJson = namedArgument(call, names, "x"), *yJson = namedArgument(call, names, "y");
+        if (!xJson || !yJson || !numbers(*xJson, &x) || !numbers(*yJson, &y)) return *error = where + ": x and y must be lists of numbers", false;
+        // bins: a count or the edges for both axes, or one of these for each
+        support::Bins bins[2];
+        const auto binsOf = [&](const Json& v, support::Bins* out) {
+            if (v.isNumber()) {
+                if (!v.isInteger()) return false;
+                out->count = v.asNumber() > 1e9 ? 1000000000 : static_cast<long long>(v.asNumber());
+                return true;
+            }
+            return numbers(v, &out->edges) && out->edges.size() >= 2;
+        };
+        const Json* b = rawArgument(call, names, "bins");
+        const Json* pair = b ? sequence(*b) : nullptr;
+        if (pair && pair->size() == 1)
+            return *error = where + ": The dimension of bins must be equal to the dimension of the sample x.", false;
+        for (std::size_t i = 0; i < 2; ++i) {
+            if (!b) bins[i].count = 10;
+            else if (!binsOf(pair && pair->size() == 2 ? (*pair)[i] : *b, &bins[i]))
+                return *error = where + ": bins must be an integer, a list of edges, or two of them", false;
+        }
+        const auto cells = [](const support::Bins& s) { return s.count ? double(*s.count) : double(s.edges.size() - 1); };
+        if (cells(bins[0]) * cells(bins[1]) > 4e6) return *error = where + ": more than 4000000 bins are not supported", false;
+        std::optional<std::pair<double, double>> ranges[2];
+        if (const Json* r = namedArgument(call, names, "range")) {
+            const Json* two = sequence(*r);
+            if (!two || two->size() != 2) return *error = where + ": range argument must have one entry per dimension", false;
+            for (std::size_t i = 0; i < 2; ++i) {
+                std::vector<double> ends;
+                if ((*two)[i].isNull()) continue;
+                if (!numbers((*two)[i], &ends) || ends.size() != 2) return *error = where + ": each range must be two numbers", false;
+                ranges[i] = std::make_pair(ends[0], ends[1]);
+            }
+        }
+        bool density = false;
+        if (!truthOf(call, names, "density", where, &density, error)) return false;
+        const Json* w = namedArgument(call, names, "weights");
+        if (w && !numbers(*w, &weights)) return *error = where + ": weights must be a list of numbers", false;
+        std::vector<std::vector<double>> h;
+        std::vector<double> edges[2];
+        std::string why;
+        if (!support::histogram2d(x, y, bins[0], bins[1], ranges[0], ranges[1], density, w ? &weights : nullptr, &h, &edges[0], &edges[1], &why))
+            return *error = where + ": " + why, false;
+        for (const char* name : {"cmin", "cmax"}) {
+            const Json* limit = namedArgument(call, names, name);
+            double c = 0;
+            if (!limit) continue;
+            if (!readNumber(*limit, &c)) return *error = where + ": " + name + " must be a number", false;
+            for (auto& row : h)
+                for (double& v : row)
+                    if (std::string(name) == "cmin" ? v < c : v > c) v = std::numeric_limits<double>::quiet_NaN();
+        }
+        std::vector<Json> rows;  // h.T
+        for (std::size_t j = 0; j + 1 < edges[1].size(); ++j) {
+            std::vector<double> row;
+            for (const auto& column : h) row.push_back(column[j]);
+            rows.push_back(numbersJson(row));
+        }
+        model::Call mesh;
+        mesh.on = call.on;
+        mesh.method = "pcolormesh";
+        mesh.args = {numbersJson(edges[0]), numbersJson(edges[1]), Json::array(rows)};
+        for (const auto& kw : call.kwargs)
+            if (std::none_of(names.begin(), names.end(), [&](const char* n) { return kw.first == n; })) mesh.kwargs.push_back(kw);
+        if (!call.as.empty()) mesh.as = {call.as.size() == 4 ? call.as[3] : call.as[0] + "[3]"};
+        return pcolormesh(ax, mesh, error) && noteMappable(ax, mesh);
+    }
+
     // LineCollection.get_segments: each path's vertices as iter_segments gives them (non-finite ones removed)
     static std::vector<std::vector<std::array<double, 2>>> segmentsOf(const Collection& c) {
         std::vector<std::vector<std::array<double, 2>>> out;
@@ -10693,6 +11196,13 @@ private:
     std::set<std::string> addedPatches_;
     // The containers bar calls returned, by name: their Axes and where in its containers they are
     std::map<std::string, std::pair<Axes*, std::size_t>> barContainers_;
+    // The pies named by "as": their wedges, the values and the fractions of the whole
+    struct Pie {
+        std::vector<Wedge*> wedges;
+        std::vector<double> values, fracs;
+        bool integers, normalized;
+    };
+    std::map<std::string, Pie> pies_;
     std::set<std::string> figureNames_;  // what the figure file calls the figure
     std::map<std::string, Figure*> subfigures_;  // the subfigures named by "as" (fig.subfigures)
     Figure* target_ = nullptr;                   // the subfigure a figure call is on (subfigureCall)

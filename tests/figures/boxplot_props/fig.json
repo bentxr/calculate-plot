@@ -1,0 +1,4 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 3], "kwargs": {"figsize": {"$tuple": [9, 3.4]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "boxplot", "args": [[[1, 2, 3, 4, 9], [2, 3, 4, 5, 6]]], "kwargs": {"boxprops": {"$dict": {"color": "C0", "lw": 2}}, "whiskerprops": {"$dict": {"linestyle": "--"}}, "capprops": {"$dict": {"linewidth": 3}}, "medianprops": {"$dict": {"color": "r", "solid_capstyle": "round"}}, "flierprops": {"$dict": {"marker": "s", "markerfacecolor": "g"}}}},
+ {"on": "axs[1]", "call": "boxplot", "args": [[[1, 2, 3, 4, 9], [2, 3, 4, 5, 16]]], "kwargs": {"patch_artist": true, "boxprops": {"$dict": {"color": "C3", "facecolor": "C1", "linestyle": ":"}}, "sym": "r+", "flierprops": {"$dict": {"ms": 10}}}},
+ {"on": "axs[2]", "call": "boxplot", "args": [[[1, 2, 3, 4, 9]]], "kwargs": {"showmeans": true, "meanprops": {"$dict": {"marker": "*", "markersize": 12, "ls": "-"}}, "widths": 0.6}}]}

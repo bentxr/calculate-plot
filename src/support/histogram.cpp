@@ -1,4 +1,4 @@
-// Derived from NumPy 2.5.3: numpy/lib/_histograms_impl.py (histogram, histogram_bin_edges, the bin
+// Derived from NumPy 2.5.3: numpy/lib/_histograms_impl.py (histogram, histogram_bin_edges, histogramdd, the bin
 // rules of _hist_bin_selectors and their helpers), numpy/_core/function_base.py (linspace),
 // numpy/_core/_methods.py (_mean, _var, _std), numpy/lib/_function_base_impl.py (percentile with the
 // 'linear' method: _quantile, _get_indexes, _lerp; median: _median; cov),
@@ -454,6 +454,57 @@ bool histogram(const std::vector<double>& a, const Bins& bins, std::optional<std
     if (density) {
         const double total = npSum(n);
         for (std::size_t b = 0; b < n.size(); ++b) n[b] = n[b] / ((*edges)[b + 1] - (*edges)[b]) / total;
+    }
+    return true;
+}
+
+bool histogram2d(const std::vector<double>& x, const std::vector<double>& y, const Bins& xBins, const Bins& yBins,
+                 std::optional<std::pair<double, double>> xRange, std::optional<std::pair<double, double>> yRange, bool density,
+                 const std::vector<double>* weights, std::vector<std::vector<double>>* counts, std::vector<double>* xEdges,
+                 std::vector<double>* yEdges, std::string* error) {
+    if (x.size() != y.size()) return *error = "x and y must have the same length.", false;
+    const std::vector<double>* samples[2] = {&x, &y};
+    const Bins* bins[2] = {&xBins, &yBins};
+    const std::optional<std::pair<double, double>>* ranges[2] = {&xRange, &yRange};
+    std::vector<double>* edges[2] = {xEdges, yEdges};
+    for (int i = 0; i < 2; ++i) {
+        const std::string name = "`bins[" + std::to_string(i) + "]`";
+        if (bins[i]->count) {
+            if (*bins[i]->count < 1) return *error = name + " must be positive, when an integer", false;
+            double first = 0, last = 0;
+            if (!outerEdges(*samples[i], *ranges[i], &first, &last, error)) return false;
+            *edges[i] = npLinspace(first, last, *bins[i]->count + 1);
+        } else {
+            *edges[i] = bins[i]->edges;
+            for (std::size_t k = 1; k < edges[i]->size(); ++k)
+                if ((*edges[i])[k - 1] > (*edges[i])[k]) return *error = name + " must be monotonically increasing, when an array", false;
+        }
+    }
+    if (weights && weights->size() != x.size()) return *error = "The weights and list don't have the same length.", false;
+    const std::size_t nx = xEdges->size() - 1, ny = yEdges->size() - 1;
+    counts->assign(nx, std::vector<double>(ny, 0.0));
+    // np.searchsorted(edges, v, side='right'), a value on the last edge one bin to the left; 0 and the last are outliers
+    const auto binOf = [](const std::vector<double>& e, double v) {
+        const auto at = std::size_t(std::upper_bound(e.begin(), e.end(), v, nanLast) - e.begin());
+        return v == e.back() ? at - 1 : at;
+    };
+    for (std::size_t k = 0; k < x.size(); ++k) {
+        const std::size_t i = binOf(*xEdges, x[k]), j = binOf(*yEdges, y[k]);
+        if (i >= 1 && i <= nx && j >= 1 && j <= ny) (*counts)[i - 1][j - 1] += weights ? (*weights)[k] : 1.0;
+    }
+    if (density) {
+        // hist.sum() of the view without the outliers: the reduction copies as many whole rows as its buffer of 8192
+        // values holds and adds their pairwise sum to the total; longer rows go one by one, and a single row or
+        // column is summed as one array
+        constexpr std::size_t buffer = 8192;
+        std::vector<double> all;
+        for (const auto& row : *counts) all.insert(all.end(), row.begin(), row.end());
+        const std::size_t block = nx == 1 || ny == 1 ? all.size() : ny <= buffer ? buffer / ny * ny : ny;
+        double total = 0.0;
+        for (std::size_t k = 0; k < all.size(); k += block) total += pairwiseSum(all.data() + k, std::min(block, all.size() - k));
+        for (std::size_t i = 0; i < nx; ++i)
+            for (std::size_t j = 0; j < ny; ++j)
+                (*counts)[i][j] = (*counts)[i][j] / ((*xEdges)[i + 1] - (*xEdges)[i]) / ((*yEdges)[j + 1] - (*yEdges)[j]) / total;
     }
     return true;
 }

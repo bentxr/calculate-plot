@@ -2,7 +2,7 @@
 """Write tests/oracle/histogram.json: NumPy 2.5.3's np.sum of float64 arrays, np.histogram_bin_edges and
 np.histogram (bins, range, density, weights; bins by name: the rules of _hist_bin_selectors, on float64
 and on int64 data), the routines those rules use (np.dot of float64 vectors, np.mean, np.std,
-np.percentile(x, [75, 25])), and np.interp (as fill_between(interpolate=True) takes it), as float.hex; or the error NumPy raises. The data are given by a generator
+np.percentile(x, [75, 25])), np.histogram2d, and np.interp (as fill_between(interpolate=True) takes it), as float.hex; or the error NumPy raises. The data are given by a generator
 both sides compute exactly ((i * p) % q / q * scale + offset, or for integers (i * p) % q + offset), so
 that long arrays need not be stored.
 
@@ -191,8 +191,36 @@ for x, xp, fp in INTERP:
     got = np.interp(np.asarray(data(x), float), np.asarray(data(xp), float), np.asarray(data(fp), float))
     interps.append({"x": x, "xp": xp, "fp": fp, "interp": hexes(got)})
 
+# np.histogram2d of float64 data: bins and ranges per axis, weights whose sums round, values on the edges and outside
+A, B = gen(1000), gen(1000, 104729, 1000003, 3.0, -1.5)
+W = gen(1000, 31, 97, 0.1, 0.0)
+HIST2D = [(A, B, 10, None, False, None), (A, B, 10, None, True, None), (A, B, 7, None, False, W), (A, B, 7, None, True, W),
+          (A, B, [4, 23], None, True, W), (A, B, [23, 4], [[-0.5, 0.5], [-1, 1.25]], True, W),
+          (A, B, [1, 40], None, True, W), (A, B, [40, 1], None, True, W), (A, B, [1, 1], None, True, W),
+          (A, B, [[-1, -0.3, 0, 0.01, 0.5, 1], 6], None, True, W), (A, B, [-1, -0.25, 0, 0.5, 1], None, True, W),
+          (A, B, [[-1, 0, 1], [-1.5, 0, 0.5]], None, False, None), (gen(9000), gen(9000, 31, 97), [91, 100], None, True, gen(9000, 31, 97, 0.1, 0.0)),
+          ([1, 2, 2, 3, 4], [1, 1, 2, 3, 4], [1, 2, 3, 4], None, False, None), ([1, 2, 2, 4], [1, 2, 2, 4], [[1, 2, 2, 4], 2], None, False, None),
+          ([5, 5], [1, 2], 3, None, False, None), ([], [], 2, None, False, None), ([], [], 2, None, True, None),
+          ([0.5, NAN, 0.2], [0.1, 0.2, 0.3], 2, [[0, 1], [0, 1]], False, None), ([0.5, NAN], [0.1, 0.2], 2, None, False, None),
+          ([1, 2], [1, INF], 2, None, False, None), ([1, 2], [1], 2, None, False, None), ([1, 2], [1, 2], 0, None, False, None),
+          ([1, 2], [1, 2], [2, -1], None, False, None), ([1, 2], [1, 2], [[1, 3, 2], 2], None, False, None),
+          ([1, 2], [1, 2], [2, [3, 1]], None, False, None), ([1, 2], [1, 2], 2, [[3, 1], [0, 1]], False, None),
+          ([1, 2], [1, 2], 2, [[0, 1], [0, INF]], False, None), ([1, 2], [1, 2], 2, None, False, [1.0]),
+          ([0, 9], [0, 9], 2, [[1, 2], [1, 2]], True, None)]
+histograms2d = []
+for x, y, bins, rng, density, weights in HIST2D:
+    case = {"x": x, "y": y, "bins": bins, "range": rng, "density": density, "weights": weights}
+    r = None if rng is None else [[float(v) for v in pair] for pair in rng]
+    try:
+        h, xe, ye = np.histogram2d(array(x), array(y), bins, r, density, None if weights is None else array(weights))
+        case.update(counts=[hexes(row) for row in h], xedges=hexes(xe), yedges=hexes(ye))
+    except (ValueError, TypeError) as e:
+        case["error"] = str(e)
+    histograms2d.append(case)
+
 out = {"_note": "NumPy 2.5.3 (BSD-3-Clause), tools/oracle/make_histogram_oracle.py", "sums": sums,
-       "histograms": histograms, "dots": dots, "stats": stats, "named": named, "interps": interps}
+       "histograms": histograms, "dots": dots, "stats": stats, "named": named, "interps": interps, "histograms2d": histograms2d}
 (ROOT / "tests" / "oracle" / "histogram.json").write_text(json.dumps(out, indent=None) + "\n")
 print(len(sums), "sums,", len(histograms), "histograms;", sum("error" in h for h in histograms), "errors;", len(dots), "dots,",
-      len(stats), "stats,", len(named), "named;", sum("error" in h for h in named), "errors;", len(interps), "interps")
+      len(stats), "stats,", len(named), "named;", sum("error" in h for h in named), "errors;", len(interps), "interps;", len(histograms2d), "histograms2d;",
+      sum("error" in h for h in histograms2d), "errors")

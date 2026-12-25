@@ -54,4 +54,12 @@ bool histogram(const std::vector<double>& a, const Bins& bins, std::optional<std
                bool density, const std::vector<double>* weights, std::vector<double>* counts,
                std::vector<double>* edges, std::string* error, bool integer = false);
 
+// np.histogram2d(x, y, [xBins, yBins], [xRange, yRange], density, weights) of float64 data, through np.histogramdd:
+// the counts by rows (one per x bin); the bins are counts or edges (no rules by name). False and NumPy's message
+// when it raises.
+bool histogram2d(const std::vector<double>& x, const std::vector<double>& y, const Bins& xBins, const Bins& yBins,
+                 std::optional<std::pair<double, double>> xRange, std::optional<std::pair<double, double>> yRange, bool density,
+                 const std::vector<double>* weights, std::vector<std::vector<double>>* counts, std::vector<double>* xEdges,
+                 std::vector<double>* yEdges, std::string* error);
+
 }  // namespace calculate_plot::support

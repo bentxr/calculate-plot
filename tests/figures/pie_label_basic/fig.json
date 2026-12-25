@@ -1,0 +1,10 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [2, 2], "kwargs": {"figsize": {"$tuple": [7.2, 6]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0, 0]", "call": "pie", "args": [[15, 30, 45, 10]], "as": ["p"]},
+ {"on": "axs[0, 0]", "call": "pie_label", "args": [{"$ref": "p"}, ["Frogs", "Hogs", "Dogs", "Logs"]]},
+ {"on": "axs[0, 0]", "call": "pie_label", "args": [{"$ref": "p"}, "{absval:d}\n{frac:.1%}"], "kwargs": {"distance": 1.2}},
+ {"on": "axs[0, 1]", "call": "pie", "args": [[1.5, 2.5, 3]], "kwargs": {"explode": [0, 0.1, 0], "startangle": 30}, "as": ["q"]},
+ {"on": "axs[0, 1]", "call": "pie_label", "args": [{"$ref": "q"}, "{absval}"], "kwargs": {"rotate": true, "textprops": {"$dict": {"color": "w", "size": 12, "weight": "bold"}}}},
+ {"on": "axs[0, 1]", "call": "pie_label", "args": [{"$ref": "q"}, ["a", "b", "c"]], "kwargs": {"distance": 1.1, "rotate": true}},
+ {"on": "axs[1, 0]", "call": "pie", "args": [[0.2, 0.3]], "kwargs": {"normalize": false}, "as": ["r"]},
+ {"on": "axs[1, 0]", "call": "pie_label", "args": [{"$ref": "r"}, "{frac:.0%}"], "kwargs": {"alignment": "outer", "distance": 0.5, "textprops": {"$dict": {"ha": "center", "rotation": 45}}}},
+ {"on": "axs[1, 1]", "call": "pie", "args": [[3, 2, 1]], "kwargs": {"labels": ["x", "y", "z"], "autopct": "%.0f", "textprops": {"$dict": {"color": "C3", "fontsize": 14}}, "wedgeprops": {"$dict": {"width": 0.4, "edgecolor": "w", "lw": 2}}}}]}
