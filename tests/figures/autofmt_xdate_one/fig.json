@@ -1,0 +1,4 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 1], "kwargs": {"figsize": {"$tuple": [5, 4]}}, "as": ["fig", "axs"]},
+ {"on": "axs", "call": "plot", "args": [[{"$datetime": "2024-01-01"}, {"$datetime": "2024-03-01"}, {"$datetime": "2024-07-01"}], [1, 3, 2]]},
+ {"on": "fig", "call": "autofmt_xdate", "args": [0.3, 45, "center"]},
+ {"on": "axs", "call": "set_xlim", "args": [{"$datetime": "2024-01-01"}, {"$datetime": "2024-09-01"}]}]}

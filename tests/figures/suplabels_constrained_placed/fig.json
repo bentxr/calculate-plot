@@ -1,0 +1,4 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [6, 3]}, "layout": "constrained"}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[1, 2, 5], [1, 3, 2]]},
+ {"on": "fig", "call": "supxlabel", "args": ["the x"], "kwargs": {"y": 0.1}},
+ {"on": "fig", "call": "supylabel", "args": ["the y"], "kwargs": {"x": 0.05}}]}

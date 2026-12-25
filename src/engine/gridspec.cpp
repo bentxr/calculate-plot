@@ -11,6 +11,11 @@
 
 namespace calculate_plot::engine {
 
+int SubplotSpec::rowStart() const { return num1 / gridspec->ncols; }
+int SubplotSpec::rowStop() const { return num2 / gridspec->ncols + 1; }
+int SubplotSpec::colStart() const { return std::min(num1 % gridspec->ncols, num2 % gridspec->ncols); }
+int SubplotSpec::colStop() const { return std::max(num1 % gridspec->ncols, num2 % gridspec->ncols) + 1; }
+
 SubplotParams SubplotParams::defaults(const rc::Params& rc) {
     return {rc.number("figure.subplot.left"),  rc.number("figure.subplot.bottom"),
             rc.number("figure.subplot.right"), rc.number("figure.subplot.top"),

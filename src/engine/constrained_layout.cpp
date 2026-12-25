@@ -464,14 +464,19 @@ private:
     void makeMarginSuptitles(Figure& fig, double hPad, double wPad) {
         // the pads as distances in the (sub)figure's own coordinates
         const auto padbox = transformBbox({0, 0, wPad, hPad}, *transforms::subtract(fig.transFigure, fig.transSubfigure));
-        const double hPadLocal = padbox[3] - padbox[1];
+        const double hPadLocal = padbox[3] - padbox[1], wPadLocal = padbox[2] - padbox[0];
         for (auto& sfig : fig.subfigs) makeMarginSuptitles(*sfig, hPad, wPad);
-        if (!fig.suptitle || !fig.suptitleAutopos) return;
-        auto& t = static_cast<Text&>(*fig.suptitle);
-        t.y = 1 - hPadLocal;
-        if (!t.visible || t.text.empty()) return;  // Text.get_tightbbox: a null box, whose height raises no margin
-        const auto box = transformBbox(t.windowExtent(renderer_).points(), *fig.transFigure->inverted());
-        figGrids_.at(&fig)->editMarginMin(Top, (box[3] - box[1]) + 2 * hPad);
+        const auto margin = [&](Artist* label, bool autopos, bool horizontal, double at, Side side) {
+            if (!label || !autopos || !label->inLayout) return;
+            auto& t = static_cast<Text&>(*label);
+            (horizontal ? t.y : t.x) = at;
+            if (!t.visible || t.text.empty()) return;  // Text.get_tightbbox: a null box, whose size raises no margin
+            const auto box = transformBbox(t.windowExtent(renderer_).points(), *fig.transFigure->inverted());
+            figGrids_.at(&fig)->editMarginMin(side, horizontal ? (box[3] - box[1]) + 2 * hPad : (box[2] - box[0]) + 2 * wPad);
+        };
+        margin(fig.suptitle, fig.suptitleAutopos, true, 1 - hPadLocal, Top);
+        margin(fig.supxlabel, fig.supxlabelAutopos, true, hPadLocal, Bottom);
+        margin(fig.supylabel, fig.supylabelAutopos, false, wPadLocal, Left);
     }
 
     // match_submerged_margins: Axes spanning several columns (rows) take the largest inner margins of them

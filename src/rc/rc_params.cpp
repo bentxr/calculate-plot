@@ -61,7 +61,7 @@ bool readable(const std::string& key, Kind want, Kind got) {
     static const char* const kNumberOrName[] = {
         "savefig.dpi",     "axes.labelsize",   "axes.titlesize",  "figure.titlesize",   "legend.fontsize",
         "xtick.labelsize", "ytick.labelsize",  "axes.labelweight", "axes.titleweight",  "figure.titleweight",
-        "font.weight",     "font.stretch"};
+        "font.weight",     "font.stretch",     "figure.labelsize", "figure.labelweight"};
     if (want == Kind::Null || got == want) return true;
     if (got == Kind::Null) return key == "mathtext.fallback" || key == "legend.framealpha";
     if (key == "xtick.minor.ndivs" || key == "ytick.minor.ndivs") return true;  // 'auto' or a number
@@ -165,7 +165,7 @@ const std::vector<std::string>& Params::inertKeys() {
         "animation.html", "animation.writer", "axes.zmargin", "axes3d.automargin", "axes3d.depthshade",
         "axes3d.depthshade_minalpha", "axes3d.grid", "axes3d.mouserotationstyle", "axes3d.snap_rotation",
         "axes3d.trackballborder", "axes3d.trackballsize", "axes3d.xaxis.panecolor", "axes3d.yaxis.panecolor",
-        "axes3d.zaxis.panecolor", "backend_fallback", "docstring.hardcopy", "figure.labelsize", "figure.labelweight", "figure.max_open_warning", "figure.raise_window",
+        "axes3d.zaxis.panecolor", "backend_fallback", "docstring.hardcopy", "figure.max_open_warning", "figure.raise_window",
         "image.lut", "interactive", "keymap.back",
         "keymap.copy", "keymap.forward", "keymap.fullscreen", "keymap.grid", "keymap.grid_minor", "keymap.help",
         "keymap.home", "keymap.pan", "keymap.quit", "keymap.quit_all", "keymap.save", "keymap.xscale",

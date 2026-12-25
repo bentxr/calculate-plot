@@ -442,6 +442,9 @@ it comes from in its first lines. The changes, as a whole:
 - **Clearing and removing Axes** (src/engine/axes.cpp, src/engine/figure.cpp, src/engine/engine.cpp): axes/_base.py's
   __clear with axis.py's Axis.clear, and figure.py's _remove_axes and _AxesStack; what is cleared or removed is kept in
   memory for the names that a figure file gave it.
+- **Labels of a figure** (src/engine/engine.cpp, src/engine/figure.cpp, src/engine/axes.cpp, src/engine/constrained_layout.cpp,
+  src/engine/tight_layout.cpp): figure.py's _suplabels, align_xlabels, align_ylabels, align_titles, autofmt_xdate and clear,
+  with axis.py's _get_tick_boxes_siblings and the margins that both layouts leave for the labels.
 - **Rasterized artists** (src/engine/renderer.hpp, src/engine/image.cpp, src/engine/figure.cpp, src/engine/axes.cpp): artist.py's
   allow_rasterization and _finalize_rasterization as a list of artists that wait for one raster image; Axes.draw's
   rasterization zorder.

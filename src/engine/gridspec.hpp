@@ -37,6 +37,11 @@ struct SubplotSpec {
     std::shared_ptr<transforms::Bbox> position(const SubplotParams& figureParams) const;
     // get_topmost_subplotspec: of a cell of a sub-grid, the parent's topmost cells
     SubplotSpec topmost() const;
+    // rowspan and colspan: the rows and columns covered, the stops excluded
+    int rowStart() const;
+    int rowStop() const;
+    int colStart() const;
+    int colStop() const;
 };
 
 class GridSpec {

@@ -158,6 +158,12 @@ public:
                 return nameResult(call, t, error);
             }
             if (call.method == "subplot") return subplot(call, error);
+            if (call.method == "delaxes") {  // plt.delaxes(ax=None): the current Axes
+                const Json* a = argument(call, 0, "ax");
+                Axes* target = !a || a->isNull() ? &gca() : axesOf(*a);
+                if (!target || call.args.size() + call.kwargs.size() > 1) return *error = "plt.delaxes: give one Axes of the figure ({\"$ref\": name})", false;
+                return removeAxes(*target, "plt.delaxes", error);
+            }
             if (call.method == "sca") {  // plt.sca(ax): the current Axes
                 const Json* a = call.args.empty() ? keyword(call, "ax") : &call.args[0];
                 Axes* target = a ? axesOf(*a) : nullptr;
@@ -201,7 +207,7 @@ public:
             const auto& ofAxes = pyplotOfAxes();
             static const std::map<std::string, std::string> ofFigure = {
                 {"suptitle", "suptitle"}, {"figtext", "text"}, {"subplots_adjust", "subplots_adjust"}, {"tight_layout", "tight_layout"},
-                {"figimage", "figimage"}, {"colorbar", "colorbar"}, {"figlegend", "legend"}};
+                {"figimage", "figimage"}, {"colorbar", "colorbar"}, {"figlegend", "legend"}, {"clf", "clear"}};
             const auto a = ofAxes.find(call.method);
             const auto f = ofFigure.find(call.method);
             if (a != ofAxes.end() || f != ofFigure.end()) {
@@ -572,6 +578,8 @@ private:
         static const Signature signatures[] = {
             {"subplots", {"nrows", "ncols"}, 2},
             {"suptitle", {"t"}, 1},
+            {"supxlabel", {"t"}, 1},
+            {"supylabel", {"t"}, 1},
             {"text", {"x", "y", "s", "fontdict"}, 4},
             {"subplots_adjust", {"left", "bottom", "right", "top", "wspace", "hspace"}, 6},
             {"scatter", {"x", "y", "s", "c"}, -1},
@@ -1157,7 +1165,8 @@ private:
     // The calls on a subfigure (a SubFigure has a Figure's artist methods): those ported for it, on that figure
     bool subfigureCall(Figure& subfigure, const model::Call& call, std::string* error) {
         static const std::set<std::string> ported = {"add_subplot", "subplots", "add_axes", "add_gridspec", "subfigures", "suptitle",
-                                                     "text", "legend", "set_facecolor", "set_edgecolor"};
+                                                     "text", "legend", "set_facecolor", "set_edgecolor", "supxlabel", "supylabel",
+                                                     "align_labels", "align_xlabels", "align_ylabels", "align_titles"};
         if (!ported.count(call.method)) return *error = "unsupported call on a subfigure: " + call.on + "." + call.method, false;
         Figure* const was = target_;
         target_ = &subfigure;
@@ -2043,55 +2052,22 @@ private:
         if (call.method == "figimage") return figimage(call, error);
         if (call.method == "legend") return legend(nullptr, call, error);
         if (call.method == "colorbar") return colorbar(call, error);
-        if (call.method == "suptitle") {
-            // FigureBase._suplabels with suptitle's info: (0.5, 0.98), centred, top, figure.titlesize/titleweight
-            const Json* t = argument(call, 0, "t");
-            if (!t || !t->isString()) return *error = where + ": the title must be a string", false;
-            double x = 0.5, y = 0.98;
-            for (const char* name : {"x", "y"})
-                if (const Json* v = keyword(call, name); v && !v->isNull() && !readNumber(*v, name[0] == 'x' ? &x : &y))
-                    return *error = where + ": " + name + " must be a number", false;
-            const Json* yGiven = keyword(call, "y");
-            const bool autopos = !yGiven || yGiven->isNull();  // (a layout engine places it)
-            // normalize_kwargs: every alias as its property (the two together are an error); then the
-            // defaults for what is not given, and Figure.text
-            static const std::pair<const char*, const char*> aliases[] = {
-                {"c", "color"},           {"family", "fontfamily"},   {"name", "fontname"},
-                {"size", "fontsize"},     {"stretch", "fontstretch"}, {"style", "fontstyle"},
-                {"variant", "fontvariant"}, {"weight", "fontweight"}, {"ha", "horizontalalignment"},
-                {"va", "verticalalignment"}, {"ma", "multialignment"}};
-            std::vector<std::pair<std::string, const Json*>> given, normal;
-            if (!otherKeywords(call, {"t", "x", "y"}, &given, error)) return false;
-            const auto has = [&](const std::string& name) {
-                return std::find_if(normal.begin(), normal.end(), [&](const auto& g) { return g.first == name; }) != normal.end();
-            };
-            for (const auto& [name, value] : given) {
-                std::string property = name;
-                for (const auto& [alias, canonical] : aliases)
-                    if (name == alias) property = canonical;
-                if (has(property)) return *error = where + ": " + name + " is given twice (it is an alias of " + property + ")", false;
-                normal.emplace_back(property, value);
-            }
-            const Json center = *support::parseJson("\"center\"", nullptr), top = *support::parseJson("\"top\"", nullptr),
-                       horizontal = *support::parseJson("\"horizontal\"", nullptr);
-            const Json& size = rc_.value("figure.titlesize");
-            const Json& weight = rc_.value("figure.titleweight");
-            const std::pair<const char*, const Json*> defaults[] = {{"horizontalalignment", &center},
-                                                                    {"verticalalignment", &top},
-                                                                    {"rotation", &horizontal},
-                                                                    {"fontsize", &size},
-                                                                    {"fontweight", &weight}};
-            for (const auto& [name, value] : defaults)
-                if (!has(name)) normal.emplace_back(name, value);
-            if (fig().suptitle) return *error = where + ": setting the suptitle again is not supported yet", false;
-            auto label = std::make_unique<Text>(rc_, x, y, t->asString());
-            if (!textProperties(*label, normal, TextKeywords::Construct, where, error)) return false;
-            label->transform = fig().transSubfigure;
-            label->figure = &fig().root();
-            fig().suptitle = label.get();
-            fig().suptitleAutopos = autopos;
-            fig().texts.push_back(std::move(label));
+        if (call.method == "suptitle" || call.method == "supxlabel" || call.method == "supylabel") return suplabel(call, error);
+        if (call.method == "align_labels" || call.method == "align_xlabels" || call.method == "align_ylabels" || call.method == "align_titles")
+            return alignLabels(call, error);
+        if (call.method == "autofmt_xdate") return autofmtXdate(call, error);
+        if (call.method == "clear" || call.method == "clf") {
+            if (!noArguments(call, error)) return false;
+            fig().clear();
+            current_ = nullptr;
+            currentImages_.clear();
             return true;
+        }
+        if (call.method == "delaxes") {
+            const Json* a = argument(call, 0, "ax");
+            Axes* ax = a ? axesOf(*a) : nullptr;
+            if (!ax || call.args.size() + call.kwargs.size() != 1) return *error = where + ": give one Axes of the figure ({\"$ref\": name})", false;
+            return removeAxes(*ax, where, error);
         }
         if (call.method == "subplots_adjust") {
             // subplots_adjust(left=None, bottom=None, right=None, top=None, wspace=None, hspace=None)
@@ -2158,6 +2134,173 @@ private:
         }
         *error = "unsupported call: " + where;
         return false;
+    }
+
+    // FigureBase._suplabels: the figure's title or the label of all its x or y axes, made or, called again, changed
+    bool suplabel(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const bool title = call.method == "suptitle", ofX = call.method == "supxlabel";
+        Artist*& label = title ? fig().suptitle : ofX ? fig().supxlabel : fig().supylabel;
+        bool& autopos = title ? fig().suptitleAutopos : ofX ? fig().supxlabelAutopos : fig().supylabelAutopos;
+        const Json* t = argument(call, 0, "t");
+        if (!t || !t->isString()) return *error = where + ": the " + (title ? "title" : "label") + " must be a string", false;
+        double x = title || ofX ? 0.5 : 0.02, y = title ? 0.98 : ofX ? 0.01 : 0.5;
+        for (const char* name : {"x", "y"})
+            if (const Json* v = keyword(call, name); v && !v->isNull() && !readNumber(*v, name[0] == 'x' ? &x : &y))
+                return *error = where + ": " + name + " must be a number", false;
+        const Json* placed = keyword(call, title || ofX ? "y" : "x");
+        // normalize_kwargs: every alias as its property (the two together are an error); then the
+        // defaults for what is not given, and Figure.text
+        static const std::pair<const char*, const char*> aliases[] = {
+            {"c", "color"},           {"family", "fontfamily"},   {"name", "fontname"},
+            {"size", "fontsize"},     {"stretch", "fontstretch"}, {"style", "fontstyle"},
+            {"variant", "fontvariant"}, {"weight", "fontweight"}, {"ha", "horizontalalignment"},
+            {"va", "verticalalignment"}, {"ma", "multialignment"}};
+        std::vector<std::pair<std::string, const Json*>> given, normal;
+        if (!otherKeywords(call, {"t", "x", "y"}, &given, error)) return false;
+        const auto has = [&](const std::string& name) {
+            return std::find_if(normal.begin(), normal.end(), [&](const auto& g) { return g.first == name; }) != normal.end();
+        };
+        for (const auto& [name, value] : given) {
+            std::string property = name;
+            for (const auto& [alias, canonical] : aliases)
+                if (name == alias) property = canonical;
+            if (has(property)) return *error = where + ": " + name + " is given twice (it is an alias of " + property + ")", false;
+            normal.emplace_back(property, value);
+        }
+        const Json ha = Json::string(title || ofX ? "center" : "left"), va = Json::string(title ? "top" : ofX ? "bottom" : "center"),
+                   rotation = Json::string(title || ofX ? "horizontal" : "vertical");
+        const std::pair<const char*, const Json*> defaults[] = {{"horizontalalignment", &ha},
+                                                                {"verticalalignment", &va},
+                                                                {"rotation", &rotation},
+                                                                {"fontsize", &rc_.value(title ? "figure.titlesize" : "figure.labelsize")},
+                                                                {"fontweight", &rc_.value(title ? "figure.titleweight" : "figure.labelweight")}};
+        for (const auto& [name, value] : defaults)
+            if (!has(name)) normal.emplace_back(name, value);
+        if (label) {
+            auto& old = static_cast<Text&>(*label);
+            if (!textProperties(old, normal, TextKeywords::Update, where, error)) return false;
+            old.text = t->asString();
+            old.x = x, old.y = y;
+        } else {
+            auto made = std::make_unique<Text>(rc_, x, y, t->asString());
+            if (!textProperties(*made, normal, TextKeywords::Construct, where, error)) return false;
+            made->transform = fig().transSubfigure;
+            made->figure = &fig().root();
+            label = made.get();
+            fig().texts.push_back(std::move(made));
+        }
+        autopos = !placed || placed->isNull();  // (a layout engine places it)
+        return true;
+    }
+
+    // Axes given as one, an array the figure file named, or a list of either
+    bool axesListOf(const Json& v, std::vector<Axes*>* out) {
+        if (Axes* one = axesOf(v)) return out->push_back(one), true;
+        if (v.isObject() && v.members().size() == 1 && v.members()[0].first == "$ref" && v.members()[0].second.isString()) {
+            const auto it = axesArrays_.find(v.members()[0].second.asString());
+            if (it == axesArrays_.end()) return false;
+            out->insert(out->end(), it->second.begin(), it->second.end());
+            return true;
+        }
+        const Json* list = sequence(v);
+        if (!list) return false;
+        for (const Json& item : list->items())
+            if (!axesListOf(item, out)) return false;
+        return true;
+    }
+
+    // FigureBase.align_xlabels / align_ylabels / align_labels / align_titles(axs=None): the Axes whose cells begin (or end)
+    // in the same row or column, with their labels on the same side
+    bool alignLabels(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (!keywords(call, {"axs"}, error)) return false;
+        if (call.args.size() + call.kwargs.size() > 1) return *error = where + ": takes one argument, axs", false;
+        std::vector<Axes*> all, axs;
+        const Json* given = argument(call, 0, "axs");
+        if (!given || given->isNull()) all = fig().figureAxes();
+        else if (!axesListOf(*given, &all)) return *error = where + ": axs must be Axes of the figure ({\"$ref\": name}) or a list of them", false;
+        for (Axes* ax : all)
+            if (ax->subplotSpec) axs.push_back(ax);
+        const auto align = [&](Figure::AlignedLabels which) {
+            for (Axes* a : axs)
+                for (Axes* b : axs) {
+                    const SubplotSpec &sa = *a->subplotSpec, &sb = *b->subplotSpec;
+                    bool same = sa.rowStart() == sb.rowStart();
+                    if (which != Figure::AlignedTitles) {
+                        const bool x = which == Figure::AlignedX;
+                        const std::string& side = x ? a->xaxis->labelPosition : a->yaxis->labelPosition;
+                        if (side != (x ? b->xaxis->labelPosition : b->yaxis->labelPosition)) continue;
+                        if (side == "bottom") same = sa.rowStop() == sb.rowStop();
+                        else if (side == "left") same = sa.colStart() == sb.colStart();
+                        else if (side == "right") same = sa.colStop() == sb.colStop();
+                    }
+                    if (same) fig().joinAligned(which, a, b);
+                }
+        };
+        if (call.method == "align_titles") align(Figure::AlignedTitles);
+        if (call.method == "align_labels" || call.method == "align_xlabels") align(Figure::AlignedX);
+        if (call.method == "align_labels" || call.method == "align_ylabels") align(Figure::AlignedY);
+        return true;
+    }
+
+    // FigureBase.autofmt_xdate(bottom=0.2, rotation=30, ha='right', which='major'): the x tick labels turned, and shown
+    // only in the last row
+    bool autofmtXdate(const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".autofmt_xdate";
+        if (!keywords(call, {"bottom", "rotation", "ha", "which"}, error)) return false;
+        if (call.args.size() > 4) return *error = where + ": too many positional arguments", false;
+        const Json* given = argument(call, 0, "bottom");
+        std::optional<double> bottom = 0.2;
+        if (given && given->isNull()) bottom.reset();
+        else if (given && !readFinite(*given, &*bottom)) return *error = where + ": bottom must be a finite number or None", false;
+        const Json thirty = *support::parseJson("30", nullptr), right = Json::string("right");
+        const Json* rotation = argument(call, 1, "rotation");
+        const Json* ha = argument(call, 2, "ha");
+        const Json* which = argument(call, 3, "which");
+        if (which && (!which->isString() || (which->asString() != "major" && which->asString() != "minor" && which->asString() != "both")))
+            return *error = where + ": " + repr(*which) + " is not a valid value for which; supported values are 'major', 'minor', 'both'", false;
+        const std::string ticks = which ? which->asString() : "major";
+        const std::vector<std::pair<std::string, const Json*>> turned = {{"horizontalalignment", ha ? ha : &right},
+                                                                         {"rotation", rotation ? rotation : &thirty}};
+        std::vector<Axes*> axs;
+        for (Axes* ax : fig().figureAxes())
+            if (!ax->hasColorbar) axs.push_back(ax);
+        const bool allSubplots = std::all_of(axs.begin(), axs.end(), [](const Axes* ax) { return ax->subplotSpec.has_value(); });
+        if (axs.size() == 1) axs[0] = fig().figureAxes()[0];  // (its self.axes[0])
+        for (Axes* ax : axs) {
+            if (axs.size() > 1 && !allSubplots) break;
+            const bool last = axs.size() == 1 || ax->subplotSpec->rowStop() == ax->subplotSpec->gridspec->nrows;
+            for (const bool minor : {false, true}) {
+                if (ticks != "both" && ticks != (minor ? "minor" : "major")) continue;
+                if (last) {
+                    if (!updateLabels(*ax->xaxis, minor, turned, false, where, error)) return false;
+                } else {
+                    const std::size_t count = (minor ? ax->xaxis->minorTickLocs() : ax->xaxis->majorTickLocs()).size();
+                    ax->xaxis->updateTickLabels(minor, count, [](Text& t) { return t.visible = false, true; });
+                }
+            }
+            if (!last) ax->xaxis->label.text.clear();
+        }
+        const auto& engine = fig().root().layoutEngine;
+        if (allSubplots && bottom && (!engine || engine->adjustCompatible)) {
+            SubplotsAdjustment a;
+            a.bottom = bottom;
+            if (!subplotsAdjust(fig(), a, error)) return *error = where + ": " + *error, false;
+        }
+        return true;
+    }
+
+    // Axes.remove(), Figure.delaxes(ax)
+    bool removeAxes(Axes& ax, const std::string& where, std::string* error) {
+        if (ax.hasColorbar || !ax.colorbars.empty()) return *error = where + ": removing an Axes with a colorbar is not supported yet", false;
+        const auto& stack = ax.figure.allAxes();
+        if (std::find(stack.begin(), stack.end(), &ax) == stack.end())
+            return *error = where + ": the Axes is not in the figure (removed before, or an inset, whose removal is not supported yet)", false;
+        current_.remove(ax);
+        currentImages_.erase(&ax);
+        Figure::remove(ax);
+        return true;
     }
 
     // The keyword arguments of a call, checked against the ones it takes.
@@ -3161,14 +3304,7 @@ private:
         }
         if (call.method == "remove") {
             if (!noArguments(call, error)) return false;
-            if (ax.hasColorbar || !ax.colorbars.empty()) return *error = where + ": removing an Axes with a colorbar is not supported yet", false;
-            const auto& stack = ax.figure.allAxes();
-            if (std::find(stack.begin(), stack.end(), &ax) == stack.end())
-                return *error = where + ": the Axes is not in the figure (removed before, or an inset, whose removal is not supported yet)", false;
-            current_.remove(ax);
-            currentImages_.erase(&ax);
-            Figure::remove(ax);
-            return true;
+            return removeAxes(ax, where, error);
         }
         if (call.method == "set_rasterization_zorder") {
             static const std::vector<const char*> names = {"z"};
@@ -8174,19 +8310,7 @@ private:
         }
         std::vector<Axes*> parents;
         if (const Json* a = argument(call, 2, "ax"); a && !a->isNull()) {
-            if (Axes* one = axesOf(*a)) {
-                parents = {one};
-            } else if (a->isObject() && a->members()[0].first == "$ref" && axesArrays_.count(a->members()[0].second.asString())) {
-                parents = axesArrays_[a->members()[0].second.asString()];
-            } else if (const Json* list = sequence(*a)) {
-                for (const Json& item : list->items()) {
-                    Axes* listed = axesOf(item);
-                    if (!listed) return *error = where + ": ax must be Axes of the figure ({\"$ref\": name}) or a list of them", false;
-                    parents.push_back(listed);
-                }
-            } else {
-                return *error = where + ": ax must be Axes of the figure ({\"$ref\": name}) or a list of them", false;
-            }
+            if (!axesListOf(*a, &parents)) return *error = where + ": ax must be Axes of the figure ({\"$ref\": name}) or a list of them", false;
         } else {
             parents = {m->axes};
         }
@@ -11773,10 +11897,13 @@ private:
         }
 
     private:
-        // The Axes made since the last change: each was the current one for a moment
+        // The Axes made since the last change: each became the current one, but for a colorbar's, after which the one
+        // before was made current again
         void addNew(const Axes& of) {
-            for (Axes* a : of.figure.allAxes())
-                if (std::find(order_.begin(), order_.end(), a) == order_.end()) order_.insert(order_.empty() ? order_.end() : order_.end() - 1, a);
+            for (Axes* a : of.figure.allAxes()) {
+                if (std::find(order_.begin(), order_.end(), a) != order_.end()) continue;
+                order_.insert(a->hasColorbar && !order_.empty() ? order_.end() - 1 : order_.end(), a);
+            }
         }
         std::vector<Axes*> order_;
     };

@@ -282,7 +282,7 @@ TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
     using calculate_plot::rc::Params;
     // These cases read every key that some case of the corpus reads. When a new key is honoured, add its case.
     const auto read = keysRead({"boxplot_rc", "colorbar_constrained", "contour_classic", "dates_minor_ticks", "hatch_list_with_none", "markers_mathtext",
-                                "rc_cycle_properties", "rc_grid_axis_x", "subfigures_constrained", "text_family_generic", "text_math_fontfamily"});
+                                "rc_cycle_properties", "rc_grid_axis_x", "subfigures_constrained", "suplabels_rc", "text_family_generic", "text_math_fontfamily"});
     const auto& inert = Params::inertKeys();
     const auto& unsupported = Params::unsupportedKeys();
     EXPECT_TRUE(std::is_sorted(inert.begin(), inert.end()));
@@ -297,5 +297,5 @@ TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
         EXPECT_FALSE(isInert && isUnsupported) << key;
         honoured += isRead && !isUnsupported;
     }
-    EXPECT_EQ(honoured, 262);  // with the 64 that change nothing and the 13 not supported yet: 339
+    EXPECT_EQ(honoured, 264);  // with the 62 that change nothing and the 13 not supported yet: 339
 }

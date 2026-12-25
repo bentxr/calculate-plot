@@ -1903,6 +1903,22 @@ TEST(PlacementCalls, ClearAndRemoveSayWhatTheyCannotDo) {
               "p.cla: clearing a polar, secondary or colorbar Axes is not supported yet");
 }
 
+// The calls of a figure that name or change its labels and Axes
+TEST(PlacementCalls, FigureCallsSayWhatTheyCannotDo) {
+    const auto error = [](const std::string& method, const std::string& args) {
+        return draw(kSubplots + R"({"on": "fig", "call": ")" + method + R"(", "args": )" + args + "}").error;
+    };
+    EXPECT_EQ(error("supxlabel", "[3]"), "fig.supxlabel: the label must be a string");
+    EXPECT_EQ(error("align_labels", "[3]"), "fig.align_labels: axs must be Axes of the figure ({\"$ref\": name}) or a list of them");
+    EXPECT_EQ(error("align_titles", R"([{"$ref": "axs"}])"), "");
+    EXPECT_EQ(error("align_xlabels", "[null, 1]"), "fig.align_xlabels: takes one argument, axs");
+    EXPECT_EQ(error("delaxes", "[]"), "fig.delaxes: give one Axes of the figure ({\"$ref\": name})");
+    EXPECT_EQ(error("autofmt_xdate", R"([0.2, 30, "right", "all"])"),
+              "fig.autofmt_xdate: 'all' is not a valid value for which; supported values are 'major', 'minor', 'both'");
+    EXPECT_EQ(error("autofmt_xdate", R"([null, 30, "right", "both"])"), "");
+    EXPECT_EQ(error("clear", "[1]"), "fig.clear takes no arguments");
+}
+
 // A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
 TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
     const auto cycle = [](const std::string& value) {

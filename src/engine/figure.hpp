@@ -13,6 +13,7 @@
 #include "engine/trace_renderer.hpp"
 #include "rc/rc_params.hpp"
 
+#include <array>
 #include <memory>
 #include <optional>
 #include <string>
@@ -94,6 +95,15 @@ public:
     std::vector<std::unique_ptr<Artist>> legends;       // fig.legend's Legends
     Artist* suptitle = nullptr;
     bool suptitleAutopos = true;  // (its y was not given: a layout places it)
+    Artist* supxlabel = nullptr;
+    bool supxlabelAutopos = true;  // (as the suptitle's)
+    Artist* supylabel = nullptr;
+    bool supylabelAutopos = true;  // (its x was not given)
+    // _align_label_groups: the groups of Axes whose x labels, y labels or titles line up
+    enum AlignedLabels { AlignedX, AlignedY, AlignedTitles };
+    std::array<std::vector<std::vector<Axes*>>, 3> alignedGroups;
+    void joinAligned(AlignedLabels which, Axes* a, Axes* b);
+    const std::vector<Axes*>* alignedWith(AlignedLabels which, const Axes* ax) const;  // null: with none
     std::optional<LayoutEngine> layoutEngine;
     bool layoutOff = false;  // print_figure's layout_engine='none' while it prints (the layout is done)
 
@@ -121,9 +131,13 @@ public:
 
     // delaxes(ax): the Axes leaves the figure, kept for the names that calls gave it; false if it is not in it
     static bool remove(Axes& ax);
+    // Figure.clear(): the Axes, subfigures, texts, images and legends go and the subplot parameters are the rcParams'
+    // again; the figure keeps its size, colours and layout engine. What goes is kept as a removed Axes is.
+    void clear();
 
 private:
     std::vector<std::unique_ptr<Axes>> removed_;
+    std::vector<std::unique_ptr<Figure>> removedSubfigs_;
     // _add_axes_internal: the Axes is the figure's (_localaxes) and the root's (_axstack)
     Axes* adopt(std::unique_ptr<Axes> ax);
     // add_subplot(nrows, ncols, index)'s grid: _check_gridspec_exists over fig.axes

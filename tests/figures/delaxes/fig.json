@@ -1,0 +1,9 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 4], "kwargs": {"figsize": {"$tuple": [9, 3]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[1, 2, 5], [1, 3, 2]]},
+ {"on": "axs[1]", "call": "plot", "args": [[1, 2, 5], [1, 3, 2]]},
+ {"on": "axs[2]", "call": "plot", "args": [[1, 2, 5], [1, 3, 2]]},
+ {"on": "axs[3]", "call": "plot", "args": [[1, 2, 5], [1, 3, 2]]},
+ {"on": "fig", "call": "delaxes", "args": [{"$ref": "axs[1]"}]},
+ {"call": "delaxes", "args": [{"$ref": "axs[3]"}]},
+ {"call": "delaxes"},
+ {"call": "title", "args": ["left"]}]}

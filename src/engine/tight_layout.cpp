@@ -105,7 +105,14 @@ std::optional<SubplotsAdjustment> autoAdjust(Figure& figure, Renderer& renderer,
         for (const auto& row : hspaces) v.push_back(row[c]);
         return v;
     };
-    if (!truthy(marginLeft)) marginLeft = pyMaxZero(npMax(column(0))) + padInch / figWidthInch;  // (no supylabel yet)
+    if (!truthy(marginLeft)) {
+        marginLeft = pyMaxZero(npMax(column(0))) + padInch / figWidthInch;
+        if (figure.supylabel && figure.supylabel->inLayout) {
+            const auto b = toFigure(figure, static_cast<Text&>(*figure.supylabel).windowExtent(renderer));
+            const double relWidth = b[2] - b[0];
+            *marginLeft += relWidth + padInch / figWidthInch;
+        }
+    }
     if (!truthy(marginRight)) marginRight = pyMaxZero(npMax(column(std::size_t(cols)))) + padInch / figWidthInch;
     if (!truthy(marginTop)) {
         marginTop = pyMaxZero(npMax(vspaces.front())) + padInch / figHeightInch;
@@ -115,7 +122,14 @@ std::optional<SubplotsAdjustment> autoAdjust(Figure& figure, Renderer& renderer,
             *marginTop += relHeight + padInch / figHeightInch;
         }
     }
-    if (!truthy(marginBottom)) marginBottom = pyMaxZero(npMax(vspaces.back())) + padInch / figHeightInch;  // (no supxlabel yet)
+    if (!truthy(marginBottom)) {
+        marginBottom = pyMaxZero(npMax(vspaces.back())) + padInch / figHeightInch;
+        if (figure.supxlabel && figure.supxlabel->inLayout) {
+            const auto b = toFigure(figure, static_cast<Text&>(*figure.supxlabel).windowExtent(renderer));
+            const double relHeight = b[3] - b[1];
+            *marginBottom += relHeight + padInch / figHeightInch;
+        }
+    }
     if (*marginLeft + *marginRight >= 1) return std::nullopt;  // the left and right margins cannot fit
     if (*marginBottom + *marginTop >= 1) return std::nullopt;  // the bottom and top margins cannot fit
     SubplotsAdjustment out;

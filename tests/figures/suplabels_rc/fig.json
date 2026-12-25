@@ -1,0 +1,1 @@
+{"version": 1, "rc": {"figure.labelsize": 17, "figure.labelweight": "bold"}, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [6, 3]}}, "as": ["fig", "axs"]}, {"on": "fig", "call": "supxlabel", "args": ["big x"]}, {"on": "fig", "call": "supylabel", "args": ["big y"]}]}

@@ -145,6 +145,40 @@ bool Figure::remove(Axes& ax) {
     return true;
 }
 
+void Figure::clear() {
+    for (auto& f : subfigs) {
+        f->clear();
+        removedSubfigs_.push_back(std::move(f));
+    }
+    subfigs.clear();
+    for (Axes* ax : figureAxes()) remove(*ax);
+    texts.clear();
+    images.clear();
+    legends.clear();
+    suptitle = supxlabel = supylabel = nullptr;
+    subplotpars = SubplotParams::defaults(rc_);
+}
+
+void Figure::joinAligned(AlignedLabels which, Axes* a, Axes* b) {
+    auto& groups = alignedGroups[which];
+    const auto groupOf = [&](Axes* ax) {
+        for (std::size_t i = 0; i < groups.size(); ++i)
+            if (std::find(groups[i].begin(), groups[i].end(), ax) != groups[i].end()) return i;
+        groups.push_back({ax});
+        return groups.size() - 1;
+    };
+    const std::size_t i = groupOf(a), j = groupOf(b);
+    if (i == j) return;
+    groups[i].insert(groups[i].end(), groups[j].begin(), groups[j].end());
+    groups.erase(groups.begin() + std::ptrdiff_t(j));
+}
+
+const std::vector<Axes*>* Figure::alignedWith(AlignedLabels which, const Axes* ax) const {
+    for (const auto& group : alignedGroups[which])
+        if (std::find(group.begin(), group.end(), ax) != group.end()) return &group;
+    return nullptr;
+}
+
 const GridSpec* Figure::existingGrid(int nrows, int ncols) const {
     for (const Axes* a : figureAxes())
         if (a->subplotSpec && a->subplotSpec->gridspec->nrows == nrows && a->subplotSpec->gridspec->ncols == ncols)

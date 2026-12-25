@@ -943,9 +943,16 @@ std::pair<std::vector<transforms::Bbox>, std::vector<transforms::Bbox>> Axis::ti
 }
 
 void Axis::updateLabelPosition(Renderer& renderer) {
-    // _get_tick_boxes_siblings: this Axes alone (no aligned labels yet); with the spine on the label's side, or the
-    // Axes' box where there is none (a polar Axes: spines.get(side, axes))
-    const auto [bboxes, bboxes2] = ticklabelBboxes(updateTicks(), renderer);
+    // _get_tick_boxes_siblings: this Axes and those its label is aligned with (align_xlabels / align_ylabels); with the
+    // spine on the label's side, or the Axes' box where there is none (a polar Axes: spines.get(side, axes))
+    std::vector<transforms::Bbox> bboxes, bboxes2;
+    const auto* aligned = axes_.figure.alignedWith(isX_ ? Figure::AlignedX : Figure::AlignedY, &axes_);
+    for (Axes* ax : aligned ? *aligned : std::vector<Axes*>{&axes_}) {
+        Axis& axis = isX_ ? *ax->xaxis : *ax->yaxis;
+        const auto [one, two] = axis.ticklabelBboxes(axis.updateTicks(), renderer);
+        bboxes.insert(bboxes.end(), one.begin(), one.end());
+        bboxes2.insert(bboxes2.end(), two.begin(), two.end());
+    }
     const double dpi = axes_.figure.dpi;
     if (isX_) {
         if (labelPosition == "bottom") {
@@ -1654,13 +1661,16 @@ void Axes::updateTitlePosition(Renderer& renderer) {
     if (!autotitlepos_) return;
     Text* titles[3] = {title.get(), leftTitle.get(), rightTitle.get()};
     if (titles[0]->text.empty() && titles[1]->text.empty() && titles[2]->text.empty()) return;
-    // The Axes to clear: this one, its child Axes and its twins (no aligned titles yet); the children are
+    // The Axes to clear: this one, its child Axes, its twins and those with aligned titles; the children are
     // placed first. Of each, the top of its x axis when the ticks or the label are on top, else of its box.
     std::vector<Axes*> axs{this};
     for (auto& child : childAxes) axs.push_back(child.get());
     if (twinned)
         for (Axes* a : *twinned)
             if (a != this) axs.push_back(a);
+    if (const auto* aligned = figure.alignedWith(Figure::AlignedTitles, this))
+        for (Axes* a : *aligned)
+            if (std::find(axs.begin(), axs.end(), a) == axs.end()) axs.push_back(a);
     for (auto& child : childAxes) child->applyAspect();
     double top = -std::numeric_limits<double>::infinity();
     for (Axes* a : axs) {
