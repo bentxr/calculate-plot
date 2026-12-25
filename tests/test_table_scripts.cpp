@@ -174,6 +174,7 @@ TEST(TableScripts, MissingRows) {
     EXPECT_EQ(written("flux > 20"), "flux > 20");  // (false of NaN)
     EXPECT_EQ(written("flux != 20"), "(flux != 20) & ~flux_missing");
     EXPECT_EQ(written("~bright"), "(~bright) & ~flux_missing");
+    EXPECT_EQ(written("(flux > 20) & 1"), "np.where(flux_missing, np.nan, (flux > 20) & 1)");  // a whole number, not a condition
     EXPECT_EQ(written("np.isnan(flux)"), "np.isnan(flux) & ~flux_missing");
     EXPECT_EQ(written("np.where(ok, ra, flux)"), "np.where(ok_missing | np.where(ok, False, flux_missing), np.nan, np.where(ok, ra, flux))");
     EXPECT_EQ(written("2 ** (n - 1)"), "np.where(n_missing, np.nan, 2 ** (np.where(n_missing, 0, n - 1)))");

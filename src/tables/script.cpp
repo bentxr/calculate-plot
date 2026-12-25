@@ -333,11 +333,9 @@ bool TableCode::settles(const Parsed& e, int part) {
     case Kind::Subset: return true;
     case Kind::Negate: case Kind::Plus: case Kind::Add: case Kind::Subtract: case Kind::Multiply: case Kind::Divide: case Kind::FloorDivide: case Kind::Modulo:
         return type == Type::Real && all({Type::Real});
-    case Kind::Less: case Kind::LessEqual: case Kind::Greater: case Kind::GreaterEqual: case Kind::Equal: {
-        // one is enough: every comparison with NaN is false; but each row's missing one must be NaN
-        return all({Type::Real, Type::Time});
-    }
-    case Kind::And: return all({Type::Boolean});
+    case Kind::Less: case Kind::LessEqual: case Kind::Greater: case Kind::GreaterEqual: case Kind::Equal:
+        return all({Type::Real, Type::Time});  // (false of NaN and NaT)
+    case Kind::And: return type == Type::Boolean && all({Type::Boolean});
     case Kind::Function:
         if (n.text == "where") return !mayMiss(e, n.arguments[0]) && type != Type::Integer && all({type});
         return type == Type::Real && n.text != "hypot" && all({Type::Real});  // (hypot(inf, nan) is inf)
