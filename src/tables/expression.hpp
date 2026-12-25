@@ -1,0 +1,43 @@
+#pragma once
+// Expressions over a table's columns, written as Python writes them with NumPy: "np.log10(flux) > 2 * index".
+
+#include "calculate-plot/tables.hpp"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace calculate_plot::tables {
+
+struct ExpressionNode {
+    enum class Kind {
+        Integer, Real, Boolean, Text,  // literals
+        Column, Index,                 // a column by its name, the number of the row from 0
+        Negate, Plus, Not,
+        Add, Subtract, Multiply, Divide, FloorDivide, Modulo, Power,
+        And, Or,  // of two or more
+        Less, LessEqual, Greater, GreaterEqual, Equal, NotEqual,
+        Function,  // np.<text>
+    } kind = Kind::Integer;
+    std::int64_t integer = 0;
+    double real = 0;
+    bool boolean = false;
+    std::string text;            // a literal's, or the name of a column or function
+    std::vector<int> arguments;  // indices of nodes, all before this one
+    std::size_t begin = 0, end = 0;  // its place in the text, in bytes
+};
+
+// The parts of an expression, each after those it uses; the last is the whole.
+using Expression = std::vector<ExpressionNode>;
+
+// Python's grammar for numbers, texts, True and False, columns (a name, or col("any name")), index, + - * / // % **,
+// comparisons, & | ~, np.pi, np.e, np.nan, np.inf and the functions of NumPy listed in expression.cpp. Unlike NumPy,
+// "and", "or" and "not" work on each row, as & | ~ do, and so does a < b < c. x > 1 & y < 2, which Python reads as
+// x > (1 & y) < 2, is refused.
+// Nothing, with the reason and its place in *error, when the text is not such an expression over `table`.
+std::optional<Expression> parseExpression(std::string_view text, const Table& table, ExpressionError* error);
+
+}  // namespace calculate_plot::tables

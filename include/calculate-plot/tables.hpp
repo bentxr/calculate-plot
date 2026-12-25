@@ -139,4 +139,19 @@ struct ImportNote {
 // is not missing can be read as one, else Text (as it stands in the file, spaces included). Rows without fields are skipped.
 Table readText(std::string_view bytes, const TextFormat& format, std::vector<ImportNote>* notes);
 
+// Why an expression is refused, and the part of its text, in bytes, that is to blame (empty, at the end, when more was
+// expected there).
+struct ExpressionError {
+    std::string message;
+    std::size_t begin = 0, end = 0;
+};
+
+// What an expression over `table` may name, to complete what is being typed: the columns first, then the rest.
+struct ExpressionName {
+    enum class Kind { Column, Function, Constant } kind = Kind::Column;
+    std::string text;       // as an expression writes it: flux, col("my flux"), np.sqrt, np.pi, index
+    std::string arguments;  // of a function: "x", "condition, x, y"
+};
+std::vector<ExpressionName> expressionNames(const Table& table);
+
 }  // namespace calculate_plot
