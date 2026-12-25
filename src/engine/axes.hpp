@@ -225,7 +225,7 @@ public:
     std::optional<std::vector<std::pair<double, std::string>>> minorDictLabels;  // set_ticks(labels=, minor=True)
     bool nullMinorLocator = false;  // NullLocator as the minor locator, whatever the scale (a colorbar's)
     std::optional<std::array<double, 2>> indexLocator;  // IndexLocator(base, offset): from the data interval
-    std::optional<std::vector<std::string>> fixedLabels;
+    std::optional<std::vector<std::string>> fixedLabels, fixedMinorLabels;
     // set_ticklabels(labels) with a FixedLocator: a FuncFormatter of {location: label} ('' elsewhere)
     std::optional<std::vector<std::pair<double, std::string>>> dictLabels;
     // Axis.set_ticks(ticks, labels=None): a FixedLocator (the view widened to the ticks, on every axis
@@ -235,6 +235,14 @@ public:
     // dict of them (NullFormatter for none)
     bool setTicks(const std::vector<double>& ticks, const std::optional<std::vector<std::string>>& labels, std::string* error,
                   bool minor = false);
+    // set_ticklabels(labels, minor=): NullFormatter for none, with a FixedLocator the formatter of a dict of them (as many
+    // as its locations), else FixedFormatter
+    bool setTickLabels(const std::vector<std::string>& labels, std::string* error, bool minor = false);
+    std::vector<double> majorTickLocs();  // get_majorticklocs()
+    std::vector<double> minorTickLocs();  // get_minorticklocs()
+    void minorticksOn();
+    void minorticksOff();
+    bool scalarFormatter() const;  // whether the major formatter is a ScalarFormatter
     // set_ticklabels' **kwargs: `update` applied to both labels of the first `count` major (minor) ticks, made if need
     // be; the ticks made later copy their labels from the first one (_copy_tick_props)
     template <typename Update>
@@ -251,6 +259,7 @@ public:
     bool autoscaleOn = true;
 
 private:
+    void setAutoMinorLocator();
     void updateLabelPosition(Renderer& renderer);
     void updateOffsetTextPosition(const std::vector<transforms::Bbox>& bboxes,
                                   const std::vector<transforms::Bbox>& bboxes2);
@@ -370,7 +379,7 @@ public:
     std::shared_ptr<std::vector<Axes*>> twinned;  // _twinned_axes' group (none: not twinned)
     const SharedAxes& shared(bool x) const { return *shared_[x ? 0 : 1]; }
     // _label_outer_xaxis / _label_outer_yaxis: the tick labels and offset texts of the inner sides go.
-    void labelOuter(bool x);
+    void labelOuter(bool x, bool removeInnerTicks = false);
     std::array<double, 2> minpos{std::numeric_limits<double>::infinity(), std::numeric_limits<double>::infinity()};
     std::vector<std::unique_ptr<Artist>> children;  // _children: lines, ...
     std::unique_ptr<Artist> legend;                  // legend_

@@ -77,9 +77,13 @@ public:
         std::pair<int, int> powerLimits = {-5, 6};  // axes.formatter.limits
         bool useMathText = false;              // axes.formatter.use_mathtext
         bool unicodeMinus = true;              // axes.unicode_minus (read when a label is written)
+        bool scientific = true;                // set_scientific
+        double offset = 0;                     // set_useOffset(a number): the offset, with useOffset off
     };
     ScalarFormatter() = default;
     explicit ScalarFormatter(const Settings& settings) : settings_(settings) {}
+    const Settings& settings() const { return settings_; }
+    void setSettings(const Settings& settings) { settings_ = settings; }
 
     void setViewInterval(double vmin, double vmax);
     void setLocs(const std::vector<double>& locs);

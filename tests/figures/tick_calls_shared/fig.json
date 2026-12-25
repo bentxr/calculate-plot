@@ -1,0 +1,9 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [2, 2], "kwargs": {"figsize": {"$tuple": [6, 5]}, "sharex": true, "sharey": "row"}, "as": ["fig", "axs"]},
+ {"on": "axs[0, 0]", "call": "plot", "args": [[0, 1000000.0, 2000000.0], [1, 3, 2]]},
+ {"on": "axs[0, 1]", "call": "plot", "args": [[0, 1000000.0, 2000000.0], [1, 4, 2]]},
+ {"on": "axs[1, 0]", "call": "plot", "args": [[0, 1000000.0, 2000000.0], [2, 3, 2]]},
+ {"on": "axs[1, 1]", "call": "plot", "args": [[0, 1000000.0, 2000000.0], [2, 4, 2]]},
+ {"on": "axs[0, 1]", "call": "ticklabel_format", "kwargs": {"style": "plain"}},
+ {"on": "axs[0, 0]", "call": "minorticks_on"},
+ {"on": "axs[1, 1]", "call": "twinx"},
+ {"on": "axs[1, 1]", "call": "set_xlabel", "args": ["below"]}]}

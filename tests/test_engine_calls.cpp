@@ -1815,6 +1815,46 @@ TEST(LimitCalls, DirectionBoundsAndAutoscaleReadTheirArguments) {
     EXPECT_EQ(error("relim", "[true, 1]"), "axs[0].relim: too many positional arguments");
 }
 
+// The calls that format, label and place the ticks
+TEST(TickCalls, FormatsLabelsAndMinorTicksReadTheirArguments) {
+    const auto error = [](const std::string& method, const std::string& args, const std::string& kwargs = "{}", const std::string& before = "") {
+        return draw(kSubplots + before + R"({"on": "axs[0]", "call": ")" + method + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;
+    };
+    const std::string log = R"({"on": "axs[0]", "call": "set_xscale", "args": ["log"]}, )";
+    const std::string fixed = R"({"on": "axs[0]", "call": "set_xticks", "args": [[0, 1]]}, )";
+    EXPECT_EQ(error("ticklabel_format", "[]"), "");
+    EXPECT_EQ(error("ticklabel_format", R"(["x"])"), "axs[0].ticklabel_format: takes its parameters as keywords");
+    EXPECT_EQ(error("ticklabel_format", "[]", R"({"style": "x"})"),
+              "axs[0].ticklabel_format: 'x' is not a valid value for style. Supported values are 'sci', 'scientific', 'plain', '', None");
+    EXPECT_EQ(error("ticklabel_format", "[]", R"({"style": true})"),
+              "axs[0].ticklabel_format: True is not a valid value for style. Supported values are 'sci', 'scientific', 'plain', '', None");
+    EXPECT_EQ(error("ticklabel_format", "[]", R"({"axis": "z"})"),
+              "axs[0].ticklabel_format: 'z' is not a valid value for axis. Supported values are 'x', 'y', 'both'");
+    for (const char* bad : {"[1]", "3", R"(["a", 1])", "[0.5, 2.5]"})
+        EXPECT_EQ(error("ticklabel_format", "[]", std::string(R"({"scilimits": )") + bad + "}"),
+                  "axs[0].ticklabel_format: scilimits must be a sequence of 2 integers");
+    EXPECT_EQ(error("ticklabel_format", "[]", R"({"useOffset": "a"})"), "axs[0].ticklabel_format: useOffset must be True, False or a finite number");
+    EXPECT_EQ(error("ticklabel_format", "[]", R"({"useLocale": true, "useMathText": 1, "useOffset": 0})"), "");
+    EXPECT_EQ(error("ticklabel_format", "[]", R"({"foo": 1})"), "axs[0].ticklabel_format: got an unexpected keyword argument 'foo'");
+    EXPECT_EQ(error("ticklabel_format", "[]", R"({"style": "plain"})", log), "axs[0].ticklabel_format: This method only works with the ScalarFormatter");
+    EXPECT_EQ(error("ticklabel_format", "[]", "{}", log), "");
+    EXPECT_EQ(error("minorticks_on", "[1]"), "axs[0].minorticks_on takes no arguments");
+    EXPECT_EQ(error("set_xticklabels", "[]"), "axs[0].set_xticklabels: Axis.set_ticklabels() missing 1 required positional argument: 'labels'");
+    EXPECT_EQ(error("set_xticklabels", "[3]"), "axs[0].set_xticklabels: labels must be a list");
+    EXPECT_EQ(error("set_xticklabels", R"([["a"]])", "{}", fixed),
+              "axs[0].set_xticklabels: The number of FixedLocator locations (2), usually from a call to set_ticks, does not match the number of labels (1).");
+    EXPECT_EQ(error("set_xticklabels", "[[]]", "{}", fixed), "");
+    EXPECT_EQ(error("set_xticklabels", R"([["a"]])", R"({"minor": 1})"), "axs[0].set_xticklabels: minor must be True or False");
+    EXPECT_EQ(error("set_xticklabels", R"([["a"]])", R"({"fontdict": 1})"), "axs[0].set_xticklabels: fontdict must be a dict");
+    EXPECT_NE(error("set_xticklabels", R"([["a"]])", R"({"bogus": 1})"), "");
+    EXPECT_EQ(error("label_outer", "[true, 1]"), "axs[0].label_outer: too many positional arguments");
+    const auto plt = [](const std::string& rest) { return draw(kSubplots + R"({"call": )" + rest + "}").error; };
+    EXPECT_EQ(plt(R"("xticks", "kwargs": {"labels": ["a"]})"), "plt.xticks(): Parameter 'labels' can't be set without setting 'ticks'");
+    EXPECT_EQ(plt(R"("yticks", "args": [[1], ["a"], 3])"), "plt.yticks() takes from 0 to 2 positional arguments but 3 were given");
+    EXPECT_NE(plt(R"("xticks", "args": [[0, 1]], "kwargs": {"bogus": 2})"), "");
+    EXPECT_EQ(plt(R"("tick_params", "args": ["z"])"), "plt.tick_params: axis must be 'x', 'y' or 'both'");
+}
+
 // Axes.set_xticks / set_yticks (Axis.set_ticks) and set_frame_on
 TEST(TickCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     const auto error = [](const std::string& call) { return draw(kSubplots + call).error; };

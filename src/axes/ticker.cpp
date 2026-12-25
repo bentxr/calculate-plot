@@ -277,7 +277,7 @@ void ScalarFormatter::setLocs(const std::vector<double>& locs) {
     if (locs_.empty()) return;
 
     // _compute_offset, if useOffset
-    offset_ = 0;
+    offset_ = settings_.useOffset ? 0 : settings_.offset;
     const auto vis = visible(locs_, vmin_, vmax_);
     if (settings_.useOffset && !vis.empty()) {
         const double lmin = *std::min_element(vis.begin(), vis.end());
@@ -313,12 +313,13 @@ void ScalarFormatter::setLocs(const std::vector<double>& locs) {
         }
     }
 
-    // _set_order_of_magnitude (scientific)
+    // _set_order_of_magnitude (0 unless scientific)
     orderOfMagnitude_ = 0;
     std::vector<double> absVis = visible(locs_, vmin_, vmax_);
     for (double& v : absVis) v = std::abs(v);
     const auto [lowPower, highPower] = settings_.powerLimits;
-    if (lowPower == highPower && lowPower != 0) {
+    if (!settings_.scientific) {
+    } else if (lowPower == highPower && lowPower != 0) {
         // fixed scaling
         orderOfMagnitude_ = lowPower;
     } else if (!absVis.empty()) {

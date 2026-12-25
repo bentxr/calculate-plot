@@ -526,38 +526,10 @@ bool Axis::setTicks(const std::vector<double>& ticks, const std::optional<std::v
         for (Axes* sibling : axes_.shared(isX_).members) (isX_ ? *sibling->xaxis : *sibling->yaxis).minorLocator.reset();
         owner.fixedMinorLocs = ticks;
         owner.nullMinorLocator = false;
-        if (!labels) return true;
-        if (labels->empty()) {  // NullFormatter
-            owner.nullMinorFormatter = true;
-            owner.minorDictLabels.reset();
-            return true;
-        }
-        if (labels->size() != ticks.size())
-            return *error = "The number of FixedLocator locations (" + std::to_string(ticks.size()) +
-                            "), usually from a call to set_ticks, does not match the number of labels (" + std::to_string(labels->size()) + ").",
-                   false;
-        owner.nullMinorFormatter = false;
-        owner.minorDictLabels = std::vector<std::pair<double, std::string>>{};
-        for (std::size_t i = 0; i < ticks.size(); ++i) owner.minorDictLabels->emplace_back(ticks[i], (*labels)[i]);
-        return true;
+        return !labels || setTickLabels(*labels, error, true);
     }
     owner.fixedLocs = ticks;
-    if (!labels) return true;
-    if (labels->empty()) {  // NullFormatter
-        owner.nullMajorFormatter = true;
-        owner.fixedLabels.reset();
-        owner.dictLabels.reset();
-        return true;
-    }
-    if (labels->size() != ticks.size())
-        return *error = "The number of FixedLocator locations (" + std::to_string(ticks.size()) +
-                        "), usually from a call to set_ticks, does not match the number of labels (" + std::to_string(labels->size()) + ").",
-               false;
-    owner.nullMajorFormatter = false;
-    owner.fixedLabels.reset();
-    owner.dictLabels = std::vector<std::pair<double, std::string>>{};
-    for (std::size_t i = 0; i < ticks.size(); ++i) owner.dictLabels->emplace_back(ticks[i], (*labels)[i]);
-    return true;
+    return !labels || setTickLabels(*labels, error);
 }
 
 void Axis::setViewInterval(double vmin, double vmax) {
@@ -630,6 +602,12 @@ void Axis::setScale(const std::string& name, const ScaleOptions& options) {
     fixedLocs.reset();
     fixedLabels.reset();
     dictLabels.reset();
+    strFormat.reset();
+    fixedMinorLocs.reset();
+    minorDictLabels.reset();
+    fixedMinorLabels.reset();
+    minorLocator.reset();
+    nullMinorLocator = false;
     // The locators and formatters keep their settings of before matplotlib 2 in the classic style
     const bool classic = rc_.boolean("_internal.classic_mode");
     if (name == "log" || name == "functionlog") {  // LogScale.set_default_locators_and_formatters (FuncScaleLog's too)
@@ -683,12 +661,7 @@ void Axis::setScale(const std::string& name, const ScaleOptions& options) {
         settings.unicodeMinus = rc_.boolean("axes.unicode_minus");
         formatter = axes::ScalarFormatter(settings);
         // the minor locator: AutoMinorLocator() if rcParams["xtick.minor.visible"], else NullLocator()
-        const std::string tick = isX_ ? "xtick" : "ytick";
-        if (rc_.boolean(tick + ".minor.visible")) {
-            minorLocator = axes::AutoMinorLocator();
-            const auto& ndivs = rc_.value(tick + ".minor.ndivs");  // 'auto', or the divisions
-            if (ndivs.isNumber()) minorLocator->ndivs = int(ndivs.asNumber());
-        }
+        if (rc_.boolean(std::string(isX_ ? "xtick" : "ytick") + ".minor.visible")) setAutoMinorLocator();
     }
 }
 
@@ -906,10 +879,7 @@ std::vector<Tick*> Axis::minorTicks(std::size_t count) {
 
 std::string Axis::offsetString() const {
     // NullFormatter.get_offset() is '' (a log scale's formatters have none either)
-    const Axis& owner = tickerAxis();
-    if (logScale() || scale_ == "symlog" || scale_ == "logit" || owner.nullMajorFormatter || owner.fixedLabels || owner.dictLabels ||
-        owner.dateTickers || owner.strFormat)
-        return std::string();
+    if (!scalarFormatter()) return std::string();
     return formatter.offsetText();
 }
 
@@ -1159,6 +1129,124 @@ std::vector<double> Axis::indexLocatorValues(const std::array<double, 2>& baseOf
     return out;
 }
 
+std::vector<double> Axis::majorTickLocs() {
+    // get_majorticklocs(): the major locator's locations. The locators read the limits, the tick space and the
+    // minpos of their own axis (the one this axis shares its tickers with).
+    Axis& owner = tickerAxis();
+    const auto ownerView = owner.viewInterval();
+    std::vector<double> locs;
+    if (owner.fixedLocs) {
+        locs = fixedLocatorValues(*owner.fixedLocs, owner.fixedNbins);
+    } else if (owner.indexLocator) {
+        locs = indexLocatorValues(*owner.indexLocator);
+    } else if (owner.dateTickers) {
+        std::string error;
+        if (!owner.dateLocator.ticks(ownerView[0], ownerView[1], &locs, &error)) support::noteRaised(error);
+    } else if (logScale()) {
+        logLocator.tickSpace = owner.tickSpace();
+        logLocator.minpos = owner.minpos();
+        locs = logLocator.tickValues(ownerView[0], ownerView[1]);
+    } else if (scale_ == "symlog") {
+        locs = owner.symlogLocator.tickValues(ownerView[0], ownerView[1]);
+    } else if (scale_ == "logit") {
+        owner.logitLocator.tickSpace = owner.tickSpace();
+        owner.logitLocator.minpos = owner.minpos();
+        locs = owner.logitLocator.tickValues(ownerView[0], ownerView[1]);
+    } else if (axes_.polar && isX_) {  // ThetaLocator
+        thetaTicks(owner, &locs, nullptr);
+    } else {
+        locator.tickSpace = owner.tickSpace();
+        locs = locator.tickValues(ownerView[0], ownerView[1]);
+    }
+    if (axes_.polar && !isX_) locs = radialTicks(axes_, locs);  // RadialLocator, whatever its base
+    return locs;
+}
+
+std::vector<double> Axis::minorTickLocs() {
+    // get_minorticklocs(): the minor locator's locations but those a major tick covers, within 1e-5 of this axis'
+    // view through the scale's transform
+    Axis& owner = tickerAxis();
+    if (owner.nullMinorLocator) return {};
+    const auto ownerView = owner.viewInterval();
+    const auto view = viewInterval();
+    const auto apart = [&](const std::vector<double>& minor) {
+        const std::vector<double> major = majorTickLocs();
+        if (logScale())
+            return axes::withoutMajorTicks(minor, major, view[0], view[1], scaleOptions_.base,
+                                           scale_ == "functionlog" ? [this](double v) { return scaleForward(v); }
+                                                                   : std::function<double(double)>());
+        if (scale_ != "symlog" && scale_ != "logit") return axes::withoutMajorTicks(minor, major, view[0], view[1]);
+        double lo = scaleForward(view[0]), hi = scaleForward(view[1]);
+        if (lo > hi) std::swap(lo, hi);
+        const double tol = (hi - lo) * 1e-5;
+        std::vector<double> locs;
+        for (double m : minor) {
+            bool close = false;
+            for (double M : major) close = close || axes::isClose(scaleForward(m), scaleForward(M), tol);
+            if (!close) locs.push_back(m);
+        }
+        return locs;
+    };
+    if (owner.fixedMinorLocs) return apart(*owner.fixedMinorLocs);  // a FixedLocator (set_ticks', a colorbar's)
+    if (logScale()) {  // LogLocator(subs='auto')
+        logMinorLocator.tickSpace = owner.tickSpace();
+        logMinorLocator.minpos = owner.minpos();
+        return apart(logMinorLocator.tickValues(ownerView[0], ownerView[1]));
+    }
+    if (scale_ == "symlog") return apart(owner.symlogMinorLocator.tickValues(ownerView[0], ownerView[1]));
+    if (scale_ == "logit") {
+        owner.logitMinorLocator.tickSpace = owner.tickSpace();
+        owner.logitMinorLocator.minpos = owner.minpos();
+        return apart(owner.logitMinorLocator.tickValues(ownerView[0], ownerView[1]));
+    }
+    // AutoMinorLocator, where the axis has one
+    if (!owner.minorLocator) return {};
+    return apart((*owner.minorLocator)(majorTickLocs(), ownerView[0], ownerView[1]));
+}
+
+void Axis::minorticksOn() {
+    // the scale's own minor locator again: AutoMinorLocator() on a linear scale
+    Axis& owner = tickerAxis();
+    owner.nullMinorLocator = false;
+    owner.fixedMinorLocs.reset();
+    if (scale_ == "linear" || scale_ == "function") owner.setAutoMinorLocator();
+}
+
+void Axis::setAutoMinorLocator() {
+    minorLocator = axes::AutoMinorLocator();
+    const auto& ndivs = rc_.value(std::string(isX_ ? "xtick" : "ytick") + ".minor.ndivs");  // 'auto', or the divisions
+    if (ndivs.isNumber()) minorLocator->ndivs = int(ndivs.asNumber());
+}
+
+void Axis::minorticksOff() { tickerAxis().nullMinorLocator = true; }  // NullLocator
+
+bool Axis::setTickLabels(const std::vector<std::string>& labels, std::string* error, bool minor) {
+    Axis& owner = tickerAxis();
+    const auto& locs = minor ? owner.fixedMinorLocs : owner.fixedLocs;
+    const bool fixedLocator = locs && !(minor && owner.nullMinorLocator);
+    if (!labels.empty() && fixedLocator && labels.size() != locs->size())
+        return *error = "The number of FixedLocator locations (" + std::to_string(locs->size()) +
+                        "), usually from a call to set_ticks, does not match the number of labels (" + std::to_string(labels.size()) + ").",
+               false;
+    auto& dict = minor ? owner.minorDictLabels : owner.dictLabels;
+    auto& inOrder = minor ? owner.fixedMinorLabels : owner.fixedLabels;
+    dict.reset();
+    inOrder.reset();
+    if (!minor) owner.strFormat.reset();
+    (minor ? owner.nullMinorFormatter : owner.nullMajorFormatter) = labels.empty();  // NullFormatter
+    if (labels.empty()) return true;
+    if (!fixedLocator) return inOrder = labels, true;  // FixedFormatter
+    dict = std::vector<std::pair<double, std::string>>{};
+    for (std::size_t i = 0; i < labels.size(); ++i) dict->emplace_back((*locs)[i], labels[i]);
+    return true;
+}
+
+bool Axis::scalarFormatter() const {
+    const Axis& owner = tickerAxis();
+    return !(logScale() || scale_ == "symlog" || scale_ == "logit" || owner.nullMajorFormatter || owner.fixedLabels || owner.dictLabels ||
+             owner.dateTickers || owner.strFormat || (axes_.polar && isX_));
+}
+
 std::vector<Tick*> Axis::updateTicks() {
     // The locators and formatters read the limits, the tick space and the minpos of their own axis
     // (the one this axis shares its tickers with); the ticks are then kept by this axis' limits.
@@ -1169,35 +1257,8 @@ std::vector<Tick*> Axis::updateTicks() {
         return kw.tick1On || kw.tick2On || kw.label1On || kw.label2On || kw.gridOn;
     };
     std::vector<Tick*> ticks;
-    std::optional<std::vector<double>> majorTickLocs;  // get_majorticklocs(), when the major ticks are made
     if (groupVisible(majorTickKw_)) {
-        // the major locator's locations, then its formatter's labels
-        std::vector<double> locs;
-        if (owner.fixedLocs) {
-            locs = fixedLocatorValues(*owner.fixedLocs, owner.fixedNbins);
-        } else if (owner.indexLocator) {
-            locs = indexLocatorValues(*owner.indexLocator);
-        } else if (owner.dateTickers) {
-            std::string error;
-            if (!owner.dateLocator.ticks(ownerView[0], ownerView[1], &locs, &error)) support::noteRaised(error);
-        } else if (logScale()) {
-            logLocator.tickSpace = owner.tickSpace();
-            logLocator.minpos = owner.minpos();
-            locs = logLocator.tickValues(ownerView[0], ownerView[1]);
-        } else if (scale_ == "symlog") {
-            locs = owner.symlogLocator.tickValues(ownerView[0], ownerView[1]);
-        } else if (scale_ == "logit") {
-            owner.logitLocator.tickSpace = owner.tickSpace();
-            owner.logitLocator.minpos = owner.minpos();
-            locs = owner.logitLocator.tickValues(ownerView[0], ownerView[1]);
-        } else if (axes_.polar && isX_) {  // ThetaLocator
-            thetaTicks(owner, &locs, nullptr);
-        } else {
-            locator.tickSpace = owner.tickSpace();
-            locs = locator.tickValues(ownerView[0], ownerView[1]);
-        }
-        if (axes_.polar && !isX_) locs = radialTicks(axes_, locs);  // RadialLocator, whatever its base
-        majorTickLocs = locs;
+        std::vector<double> locs = majorTickLocs();
         std::vector<std::string> labels;
         if (owner.nullMajorFormatter) {
             labels.assign(locs.size(), "");
@@ -1235,6 +1296,7 @@ std::vector<Tick*> Axis::updateTicks() {
         } else if (axes_.polar && isX_) {  // ThetaFormatter
             thetaTicks(owner, &locs, &labels);
         } else {
+            formatter.setSettings(owner.formatter.settings());  // (the shared one's: ticklabel_format)
             formatter.setViewInterval(ownerView[0], ownerView[1]);
             formatter.setLocs(locs);
             for (double v : locs) labels.push_back(formatter(v));
@@ -1246,110 +1308,27 @@ std::vector<Tick*> Axis::updateTicks() {
             ticks.push_back(major[i]);
         }
     }
-    // The minor locator: LogLocator(subs='auto') on log scales, NullLocator otherwise (or when set: a colorbar's)
-    const bool minorShown = groupVisible(minorTickKw_) && !owner.nullMinorLocator;
-    if (minorShown && logScale() && !owner.fixedMinorLocs) {
-        logMinorLocator.tickSpace = owner.tickSpace();
-        logMinorLocator.minpos = owner.minpos();
-        logLocator.tickSpace = owner.tickSpace();
-        logLocator.minpos = owner.minpos();
-        // get_minorticklocs: the minor locations a major one covers go (within this axis' limits)
-        const auto locs = axes::withoutMajorTicks(logMinorLocator.tickValues(ownerView[0], ownerView[1]),
-                                                  owner.fixedLocs ? *owner.fixedLocs : logLocator.tickValues(ownerView[0], ownerView[1]),
-                                                  view[0], view[1], scaleOptions_.base,
-                                                  scale_ == "functionlog" ? [this](double v) { return scaleForward(v); }
-                                                                          : std::function<double(double)>());
-        logMinorFormatter.setLocs(ownerView[0], ownerView[1]);
-        const std::vector<Tick*> minor = minorTicks(locs.size());
-        for (std::size_t i = 0; i < locs.size(); ++i) {
-            minor[i]->updatePosition(locs[i]);
-            minor[i]->label1.text = minor[i]->label2.text = owner.nullMinorFormatter ? "" : logMinorFormatter(locs[i]);
-            ticks.push_back(minor[i]);
-        }
-    }
-    // SymmetricalLogLocator(subs) on a symlog scale, its labels empty (NullFormatter); the minor ticks within
-    // 1e-5 of the view (through the scale's transform) of a major one go
-    if (minorShown && scale_ == "symlog" && !owner.fixedMinorLocs) {
-        const auto majorLocs = owner.fixedLocs ? *owner.fixedLocs : owner.symlogLocator.tickValues(ownerView[0], ownerView[1]);
-        double lo = scaleForward(view[0]), hi = scaleForward(view[1]);
-        if (lo > hi) std::swap(lo, hi);
-        const double tol = (hi - lo) * 1e-5;
-        std::vector<double> locs;
-        for (double m : owner.symlogMinorLocator.tickValues(ownerView[0], ownerView[1])) {
-            bool close = false;
-            for (double M : majorLocs) close = close || axes::isClose(scaleForward(m), scaleForward(M), tol);
-            if (!close) locs.push_back(m);
-        }
-        const std::vector<Tick*> minor = minorTicks(locs.size());
-        for (std::size_t i = 0; i < locs.size(); ++i) {
-            minor[i]->updatePosition(locs[i]);
-            minor[i]->label1.text = minor[i]->label2.text = "";
-            ticks.push_back(minor[i]);
-        }
-    }
-    // LogitLocator(minor=True) on a logit scale, labelled by LogitFormatter(minor=True)
-    if (minorShown && scale_ == "logit" && !owner.fixedMinorLocs) {
-        owner.logitLocator.tickSpace = owner.logitMinorLocator.tickSpace = owner.tickSpace();
-        owner.logitLocator.minpos = owner.logitMinorLocator.minpos = owner.minpos();
-        const auto majorLocs = owner.fixedLocs ? *owner.fixedLocs : owner.logitLocator.tickValues(ownerView[0], ownerView[1]);
-        double lo = scaleForward(view[0]), hi = scaleForward(view[1]);
-        if (lo > hi) std::swap(lo, hi);
-        const double tol = (hi - lo) * 1e-5;
-        std::vector<double> locs;
-        for (double m : owner.logitMinorLocator.tickValues(ownerView[0], ownerView[1])) {
-            bool close = false;
-            for (double M : majorLocs) close = close || axes::isClose(scaleForward(m), scaleForward(M), tol);
-            if (!close) locs.push_back(m);
-        }
-        owner.logitMinorFormatter.setLocs(locs);
-        const std::vector<Tick*> minor = minorTicks(locs.size());
-        for (std::size_t i = 0; i < locs.size(); ++i) {
-            minor[i]->updatePosition(locs[i]);
-            minor[i]->label1.text = minor[i]->label2.text = owner.nullMinorFormatter ? "" : owner.logitMinorFormatter(locs[i]);
-            ticks.push_back(minor[i]);
-        }
-    }
-    // AutoMinorLocator on a linear scale that has one; its labels are empty (NullFormatter)
-    // (every axis makes the same locator from the rcParams: this one's is as good as the owner's)
-    if (minorShown && (scale_ == "linear" || scale_ == "function") && minorLocator) {
-        locator.tickSpace = owner.tickSpace();
-        // get_majorticklocs(): the major locator's (the date locator's on a date axis)
-        std::vector<double> majorLocs;
-        if (owner.fixedLocs) {
-            majorLocs = *owner.fixedLocs;
-        } else if (owner.dateTickers) {
-            std::string error;
-            if (!owner.dateLocator.ticks(ownerView[0], ownerView[1], &majorLocs, &error)) support::noteRaised(error);
-        } else {
-            majorLocs = locator.tickValues(ownerView[0], ownerView[1]);
-        }
-        const auto locs = axes::withoutMajorTicks((*minorLocator)(majorLocs, ownerView[0], ownerView[1]), majorLocs, view[0], view[1]);
-        const std::vector<Tick*> minor = minorTicks(locs.size());
-        for (std::size_t i = 0; i < locs.size(); ++i) {
-            minor[i]->updatePosition(locs[i]);
-            minor[i]->label1.text = minor[i]->label2.text = "";
-            ticks.push_back(minor[i]);
-        }
-    }
-    // a FixedLocator as the minor locator: its locations but those of the major ticks (through the scale's
-    // transform); labelled by set_ticks' labels (tickd.get(x, '')), else by the scale's minor formatter
-    if (minorShown && owner.fixedMinorLocs) {
-        const std::vector<double> major =
-            majorTickLocs ? *majorTickLocs : owner.fixedLocs ? fixedLocatorValues(*owner.fixedLocs, owner.fixedNbins) : std::vector<double>{};
-        const auto locs = logScale() ? axes::withoutMajorTicks(*owner.fixedMinorLocs, major, view[0], view[1], scaleOptions_.base)
-                                     : axes::withoutMajorTicks(*owner.fixedMinorLocs, major, view[0], view[1]);
+    if (groupVisible(minorTickKw_)) {
+        const std::vector<double> locs = minorTickLocs();
+        // the minor formatter's labels: set_ticks' (tickd.get(x, '')), set_ticklabels' in order, or the scale's own
+        // (NullFormatter on a linear and on a symlog scale)
         if (logScale()) logMinorFormatter.setLocs(ownerView[0], ownerView[1]);
+        if (scale_ == "logit") owner.logitMinorFormatter.setLocs(locs);
         const std::vector<Tick*> minor = minorTicks(locs.size());
         for (std::size_t i = 0; i < locs.size(); ++i) {
-            minor[i]->updatePosition(locs[i]);
             std::string text;
             if (owner.nullMinorFormatter) {
             } else if (owner.minorDictLabels) {
                 for (const auto& [at, given] : *owner.minorDictLabels)
                     if (at == locs[i]) text = given;
+            } else if (owner.fixedMinorLabels) {
+                if (i < owner.fixedMinorLabels->size()) text = (*owner.fixedMinorLabels)[i];
             } else if (logScale()) {
                 text = logMinorFormatter(locs[i]);
+            } else if (scale_ == "logit") {
+                text = owner.logitMinorFormatter(locs[i]);
             }
+            minor[i]->updatePosition(locs[i]);
             minor[i]->label1.text = minor[i]->label2.text = text;
             ticks.push_back(minor[i]);
         }
@@ -2067,22 +2046,32 @@ void Axes::updateTwinnedPatchVisibility() {
     for (Axes* a : order) a->patch->visible = a == order.front() && a->frameOn;
 }
 
-void Axes::labelOuter(bool x) {
+void Axes::labelOuter(bool x, bool removeInnerTicks) {
     if (!subplotSpec) return;
-    const GridSpec& gs = *subplotSpec->gridspec;
+    // _get_subplotspec_with_optional_colorbar: with a colorbar in the Axes' own cell, that cell
+    SubplotSpec ss = *subplotSpec;
+    for (const Axes* cax : colorbars)
+        if (cax->subplotSpec && ss.gridspec->parent) {
+            ss = *ss.gridspec->parent;
+            break;
+        }
+    const GridSpec& gs = *ss.gridspec;
     Axis& axis = x ? *xaxis : *yaxis;
     // SubplotSpec.is_first_row / is_last_row / is_first_col / is_last_col
-    const int c1 = std::min(subplotSpec->num1 % gs.ncols, subplotSpec->num2 % gs.ncols);
-    const int c2 = std::max(subplotSpec->num1 % gs.ncols, subplotSpec->num2 % gs.ncols);
-    const bool first = x ? subplotSpec->num1 / gs.ncols == 0 : c1 == 0;
-    const bool last = x ? subplotSpec->num2 / gs.ncols + 1 == gs.nrows : c2 + 1 == gs.ncols;
+    const int c1 = std::min(ss.num1 % gs.ncols, ss.num2 % gs.ncols);
+    const int c2 = std::max(ss.num1 % gs.ncols, ss.num2 % gs.ncols);
+    const bool first = x ? ss.num1 / gs.ncols == 0 : c1 == 0;
+    const bool last = x ? ss.num2 / gs.ncols + 1 == gs.nrows : c2 + 1 == gs.ncols;
     // The labels and offset texts of the sides that face another Axes go: for x the top one unless
     // in the first row, the bottom one unless in the last row; for y the left one unless in the
     // first column, the right one unless in the last column.
     const bool keep1 = x ? last : first, keep2 = x ? first : last;  // label1: bottom, left
     const auto remove = [&](bool label1) {
-        // (matplotlib also empties the axis label on that side; the Axes have none yet when made)
-        axis.setLabelsOn(label1, false);
+        if (axis.labelPosition == (x ? label1 ? "bottom" : "top" : label1 ? "left" : "right")) axis.label.text.clear();  // set_xlabel("")
+        TickParams p;
+        (label1 ? p.label1On : p.label2On) = false;
+        if (removeInnerTicks) (label1 ? p.tick1On : p.tick2On) = false;
+        axis.setTickParams("both", false, p);
         // offsetText.get_position(): (1, 0) on x, (0, 0.5) on y until the first draw
         const double at = x ? axis.offsetText.y : axis.offsetText.x;
         if (at == (label1 ? 0 : 1)) axis.offsetText.visible = false;

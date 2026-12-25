@@ -194,6 +194,7 @@ public:
                 if (!positionalArguments(c, error)) return false;
                 return axesCall(gca(), c, error);
             }
+            if (call.method == "xticks" || call.method == "yticks") return pyplotTicks(gca(), call, error);
             // the pyplot functions of the current Axes and of the current figure
             const auto& ofAxes = pyplotOfAxes();
             static const std::map<std::string, std::string> ofFigure = {
@@ -253,7 +254,7 @@ public:
             {"hlines", "hlines"}, {"vlines", "vlines"}, {"grid", "grid"}, {"legend", "legend"}, {"text", "text"},
             {"title", "set_title"}, {"xlabel", "set_xlabel"}, {"ylabel", "set_ylabel"}, {"xlim", "set_xlim"},
             {"ylim", "set_ylim"}, {"xscale", "set_xscale"}, {"yscale", "set_yscale"}, {"bar", "bar"}, {"barh", "barh"},
-            {"hist", "hist"}, {"fill", "fill"}, {"step", "step"}, {"stairs", "stairs"}, {"stem", "stem"}, {"boxplot", "boxplot"}, {"violinplot", "violinplot"}, {"pie", "pie"}, {"pie_label", "pie_label"}, {"grouped_bar", "grouped_bar"}, {"hist2d", "hist2d"}, {"annotate", "annotate"}, {"bar_label", "bar_label"}, {"loglog", "loglog"}, {"semilogx", "semilogx"}, {"semilogy", "semilogy"}, {"imshow", "imshow"}, {"matshow", "matshow"}, {"spy", "spy"}, {"pcolormesh", "pcolormesh"}, {"pcolor", "pcolor"}, {"contour", "contour"}, {"contourf", "contourf"}, {"clabel", "clabel"}, {"hexbin", "hexbin"}, {"quiver", "quiver"}, {"quiverkey", "quiverkey"}, {"barbs", "barbs"}, {"streamplot", "streamplot"}, {"triplot", "triplot"}, {"tripcolor", "tripcolor"}, {"tricontour", "tricontour"}, {"tricontourf", "tricontourf"}, {"stackplot", "stackplot"}, {"broken_barh", "broken_barh"}, {"axline", "axline"}, {"eventplot", "eventplot"}, {"arrow", "arrow"}, {"table", "table"}, {"ecdf", "ecdf"}, {"xcorr", "xcorr"}, {"acorr", "acorr"}, {"margins", "margins"}, {"autoscale", "autoscale"}, {"locator_params", "locator_params"}, {"axis", "axis"}, {"psd", "psd"}, {"csd", "csd"}, {"cohere", "cohere"}, {"specgram", "specgram"}, {"magnitude_spectrum", "magnitude_spectrum"}, {"angle_spectrum", "angle_spectrum"}, {"phase_spectrum", "phase_spectrum"}};
+            {"hist", "hist"}, {"fill", "fill"}, {"step", "step"}, {"stairs", "stairs"}, {"stem", "stem"}, {"boxplot", "boxplot"}, {"violinplot", "violinplot"}, {"pie", "pie"}, {"pie_label", "pie_label"}, {"grouped_bar", "grouped_bar"}, {"hist2d", "hist2d"}, {"annotate", "annotate"}, {"bar_label", "bar_label"}, {"loglog", "loglog"}, {"semilogx", "semilogx"}, {"semilogy", "semilogy"}, {"imshow", "imshow"}, {"matshow", "matshow"}, {"spy", "spy"}, {"pcolormesh", "pcolormesh"}, {"pcolor", "pcolor"}, {"contour", "contour"}, {"contourf", "contourf"}, {"clabel", "clabel"}, {"hexbin", "hexbin"}, {"quiver", "quiver"}, {"quiverkey", "quiverkey"}, {"barbs", "barbs"}, {"streamplot", "streamplot"}, {"triplot", "triplot"}, {"tripcolor", "tripcolor"}, {"tricontour", "tricontour"}, {"tricontourf", "tricontourf"}, {"stackplot", "stackplot"}, {"broken_barh", "broken_barh"}, {"axline", "axline"}, {"eventplot", "eventplot"}, {"arrow", "arrow"}, {"table", "table"}, {"ecdf", "ecdf"}, {"xcorr", "xcorr"}, {"acorr", "acorr"}, {"margins", "margins"}, {"autoscale", "autoscale"}, {"minorticks_on", "minorticks_on"}, {"minorticks_off", "minorticks_off"}, {"ticklabel_format", "ticklabel_format"}, {"tick_params", "tick_params"}, {"locator_params", "locator_params"}, {"axis", "axis"}, {"psd", "psd"}, {"csd", "csd"}, {"cohere", "cohere"}, {"specgram", "specgram"}, {"magnitude_spectrum", "magnitude_spectrum"}, {"angle_spectrum", "angle_spectrum"}, {"phase_spectrum", "phase_spectrum"}};
         return ofAxes;
     }
 
@@ -405,8 +406,14 @@ public:
     // of an Axes left, right, labelleft and labelright are dropped (top, bottom... for the y axis)
     bool tickParams(Axes* ax, Axis* one, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
-        if (!call.args.empty()) return *error = where + ": takes its parameters as keywords", false;
         std::string axisName = "both", which = "major";
+        if (ax && call.args.size() == 1 && !keyword(call, "axis")) {  // tick_params(axis='both', **kwargs)
+            model::Call named = call;
+            named.args.clear();
+            named.kwargs.insert(named.kwargs.begin(), {"axis", call.args[0]});
+            return tickParams(ax, one, named, error);
+        }
+        if (!call.args.empty()) return *error = where + ": takes its parameters as keywords", false;
         bool reset = false;
         std::vector<std::pair<std::string, const Json*>> kwargs;
         for (const auto& [name, value] : call.kwargs) {
@@ -2400,6 +2407,143 @@ private:
         return true;
     }
 
+    // A list of tick labels (or a string: its characters), each as Text.set_text makes it: str() of it, '' for None
+    bool labelsList(const Json& v, std::vector<std::string>* out, const std::string& where, std::string* error) {
+        if (v.isString()) {
+            for (const char c : v.asString()) {
+                if ((c & 0xC0) == 0x80 && !out->empty()) out->back() += c;  // (the rest of a character in UTF-8)
+                else out->push_back(std::string(1, c));
+            }
+            return true;
+        }
+        const Json* seq = sequence(v);
+        if (!seq) return *error = where + ": labels must be a list", false;
+        for (const Json& item : seq->items()) {
+            std::string label;
+            if (!labelText(item, &label)) return *error = where + ": labels must be strings, numbers, True, False or None (others are not supported yet)", false;
+            out->push_back(label);
+        }
+        return true;
+    }
+
+    // Text properties for the labels of each tick there is for the locations (_internal_update); `visibleOnly`: only the
+    // labels shown
+    bool updateLabels(Axis& axis, bool minor, const std::vector<std::pair<std::string, const Json*>>& properties, bool visibleOnly,
+                      const std::string& where, std::string* error) {
+        const std::size_t count = (minor ? axis.minorTickLocs() : axis.majorTickLocs()).size();  // (this brings the limits up to date)
+        if (properties.empty()) return true;
+        std::string why;
+        const bool ok = axis.updateTickLabels(minor, count, [&](Text& t) {
+            return (visibleOnly && !t.visible) || textProperties(t, properties, TextKeywords::Internal, where, &why);
+        });
+        return ok || (*error = why, false);
+    }
+
+    bool setLabels(Axis& axis, const std::vector<std::string>& labels, bool minor, const std::vector<std::pair<std::string, const Json*>>& properties,
+                   const std::string& where, std::string* error) {
+        if (!axis.setTickLabels(labels, error, minor)) return *error = where + ": " + *error, false;
+        return updateLabels(axis, minor, properties, false, where, error);
+    }
+
+    // pyplot.xticks(ticks=None, labels=None, *, minor=False, **kwargs), and yticks
+    bool pyplotTicks(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = "plt." + call.method;
+        if (!call.as.empty()) return *error = where + ": naming the result is not supported yet", false;
+        if (call.args.size() > 2) return *error = where + "() takes from 0 to 2 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
+        const Json* ticks = argument(call, 0, "ticks");
+        const Json* labels = argument(call, 1, "labels");
+        if (ticks && ticks->isNull()) ticks = nullptr;
+        if (labels && labels->isNull()) labels = nullptr;
+        if (!ticks && labels) return *error = where + "(): Parameter 'labels' can't be set without setting 'ticks'", false;
+        bool minor = false;
+        model::Call labelled;
+        std::vector<std::pair<std::string, const Json*>> properties;
+        for (const auto& kw : call.kwargs) {
+            if (kw.first == "ticks" || kw.first == "labels") continue;
+            labelled.kwargs.push_back(kw);
+            if (kw.first != "minor") properties.emplace_back(kw.first, &kw.second);
+            else if (!kw.second.isBool()) return *error = where + ": minor must be True or False", false;
+            else minor = kw.second.asBool();
+        }
+        const std::string axisName = call.method.substr(0, 1);
+        if (ticks) {
+            model::Call set;
+            set.on = "plt", set.method = "set_" + axisName + "ticks";
+            set.args = {*ticks};
+            set.kwargs = {{"minor", Json::boolean(minor)}};
+            if (!axesCall(ax, set, error)) return false;
+        }
+        if (labels) {
+            labelled.on = "plt", labelled.method = "set_" + axisName + "ticklabels";
+            labelled.args = {*labels};
+            return axesCall(ax, labelled, error);
+        }
+        // get_xticklabels(minor=minor): the ticks brought up to date, then the labels they show
+        Axis& axis = axisName == "x" ? *ax.xaxis : *ax.yaxis;
+        axis.updateTicks();
+        return updateLabels(axis, minor, properties, true, where, error);
+    }
+
+    // Axes.ticklabel_format(*, axis='both', style=None, scilimits=None, useOffset=None, useLocale=None, useMathText=None)
+    bool ticklabelFormat(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (!call.args.empty()) return *error = where + ": takes its parameters as keywords", false;
+        static const std::vector<const char*> names = {"axis", "style", "scilimits", "useOffset", "useLocale", "useMathText"};
+        if (!onlyNamed(call, names, where, error)) return false;
+        const auto lower = [](std::string s) {
+            for (char& c : s) c = c >= 'A' && c <= 'Z' ? char(c - 'A' + 'a') : c;
+            return s;
+        };
+        std::optional<bool> scientific;
+        if (const Json* v = namedArgument(call, names, "style")) {
+            const std::string style = v->isString() ? lower(v->asString()) : "?";
+            if (style == "sci" || style == "scientific") scientific = true;
+            else if (style == "plain") scientific = false;
+            else if (!style.empty()) return *error = where + ": " + repr(*v) + " is not a valid value for style. Supported values are 'sci', 'scientific', 'plain', '', None", false;
+        }
+        std::string which = "both";
+        if (const Json* v = keyword(call, "axis")) {
+            which = v->isString() ? lower(v->asString()) : "";
+            if (which != "x" && which != "y" && which != "both")
+                return *error = where + ": " + repr(*v) + " is not a valid value for axis. Supported values are 'x', 'y', 'both'", false;
+        }
+        std::optional<std::pair<int, int>> limits;
+        if (const Json* v = namedArgument(call, names, "scilimits")) {
+            const Json* list = sequence(*v);
+            double at[2] = {0, 0};
+            const bool two = list && list->size() == 2;
+            for (std::size_t i = 0; i < 2; ++i)
+                if (!two || !readNumber((*list)[i], &at[i]) || at[i] != std::trunc(at[i]) || std::fabs(at[i]) > 1e6)
+                    return *error = where + ": scilimits must be a sequence of 2 integers", false;
+            limits = {int(at[0]), int(at[1])};
+        }
+        std::optional<bool> useOffset, mathText;
+        double offset = 0;
+        if (const Json* v = namedArgument(call, names, "useOffset")) {
+            useOffset = v->isBool() && v->asBool();
+            if (!v->isBool() && !readFinite(*v, &offset)) return *error = where + ": useOffset must be True, False or a finite number", false;
+        }
+        bool truth = false;
+        if (!truthOf(call, names, "useLocale", where, &truth, error)) return false;  // (Python's own locale, "C", writes them alike)
+        if (namedArgument(call, names, "useMathText")) {
+            if (!truthOf(call, names, "useMathText", where, &truth, error)) return false;
+            mathText = truth;
+        }
+        if (!scientific && !limits && !useOffset && !mathText && !namedArgument(call, names, "useLocale")) return true;
+        for (Axis* axis : {ax.xaxis.get(), ax.yaxis.get()}) {
+            if (which != "both" && which != (axis == ax.xaxis.get() ? "x" : "y")) continue;
+            if (!axis->scalarFormatter()) return *error = where + ": This method only works with the ScalarFormatter", false;
+            axes::ScalarFormatter& formatter = axis->tickerAxis().formatter;
+            auto settings = formatter.settings();
+            if (scientific) settings.scientific = *scientific;
+            if (limits) settings.powerLimits = *limits;
+            if (useOffset) settings.useOffset = *useOffset, settings.offset = offset;
+            if (mathText) settings.useMathText = *mathText;
+            formatter.setSettings(settings);
+        }
+        return true;
+    }
+
     bool axesCallOn(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
         if (call.method == "loglog" || call.method == "semilogx" || call.method == "semilogy") {
@@ -2439,15 +2583,8 @@ private:
             if (!ticksJson || !numbers(*ticksJson, &ticks)) return *error = where + ": ticks must be a list of numbers", false;
             std::optional<std::vector<std::string>> labels;
             if (const Json* l = argument(call, 1, "labels"); l && !l->isNull()) {
-                const Json* seq = sequence(*l);
-                if (!seq) return *error = where + ": labels must be a list", false;
                 labels = std::vector<std::string>{};
-                // each label is drawn as Text.set_text makes it: str() of it, '' for None
-                for (const Json& v : seq->items()) {
-                    std::string label;
-                    if (!labelText(v, &label)) return *error = where + ": labels must be strings, numbers, True, False or None (others are not supported yet)", false;
-                    labels->push_back(label);
-                }
+                if (!labelsList(*l, &*labels, where, error)) return false;
             }
             bool minor = false;
             std::vector<std::pair<std::string, const Json*>> labelKeywords;
@@ -2470,13 +2607,55 @@ private:
             if (!axis.setTicks(ticks, labels, error, minor)) return *error = where + ": " + *error, false;
             // set_ticklabels(labels, minor=, **kwargs): the keywords go to both labels of each tick there is for the
             // locations (_internal_update)
-            if (labels && !labelKeywords.empty()) {
-                std::string why;
-                const bool ok = axis.updateTickLabels(minor, ticks.size(), [&](Text& t) {
-                    return textProperties(t, labelKeywords, TextKeywords::Internal, where, &why);
-                });
-                if (!ok) return *error = why, false;
+            return !labels || updateLabels(axis, minor, labelKeywords, false, where, error);
+        }
+        if (call.method == "set_xticklabels" || call.method == "set_yticklabels") {
+            // set_ticklabels(labels, *, minor=False, fontdict=None, **kwargs)
+            if (call.args.size() > 1) return *error = where + ": Axis.set_ticklabels() takes 2 positional arguments but " + std::to_string(call.args.size() + 1) + " were given", false;
+            const Json* l = argument(call, 0, "labels");
+            if (!l) return *error = where + ": Axis.set_ticklabels() missing 1 required positional argument: 'labels'", false;
+            std::vector<std::string> labels;
+            if (!labelsList(*l, &labels, where, error)) return false;
+            bool minor = false;
+            std::vector<std::pair<std::string, const Json*>> properties;
+            for (const auto& [name, value] : call.kwargs) {
+                if (name == "labels" || name == "fontdict") continue;
+                if (name != "minor") {
+                    properties.emplace_back(name, &value);
+                } else if (!value.isBool()) {
+                    return *error = where + ": minor must be True or False", false;
+                } else {
+                    minor = value.asBool();
+                }
             }
+            if (const Json* f = keyword(call, "fontdict"); f && !f->isNull()) {  // kwargs.update(fontdict)
+                const Json* members = dictionary(*f);
+                if (!members) return *error = where + ": fontdict must be a dict", false;
+                for (const auto& [name, value] : members->members()) {
+                    const auto at = std::find_if(properties.begin(), properties.end(), [&, &key = name](const auto& p) { return p.first == key; });
+                    if (at != properties.end()) at->second = &value;
+                    else properties.emplace_back(name, &value);
+                }
+            }
+            return setLabels(call.method == "set_xticklabels" ? *ax.xaxis : *ax.yaxis, labels, minor, properties, where, error);
+        }
+        if (call.method == "minorticks_on" || call.method == "minorticks_off") {
+            if (!noArguments(call, error)) return false;
+            for (Axis* axis : {ax.xaxis.get(), ax.yaxis.get()}) {
+                const bool on = call.method == "minorticks_on";
+                if (on && axis->scale() == "functionlog") return *error = where + ": minor ticks of this scale are not supported yet", false;
+                if (on) axis->minorticksOn();
+                else axis->minorticksOff();
+            }
+            return true;
+        }
+        if (call.method == "ticklabel_format") return ticklabelFormat(ax, call, error);
+        if (call.method == "label_outer") {
+            static const std::vector<const char*> names = {"remove_inner_ticks"};
+            bool removeInnerTicks = false;
+            if (!onlyNamed(call, names, where, error) || !truthOf(call, names, "remove_inner_ticks", where, &removeInnerTicks, error)) return false;
+            ax.labelOuter(true, removeInnerTicks);
+            ax.labelOuter(false, removeInnerTicks);
             return true;
         }
         if (call.method == "axis") {
