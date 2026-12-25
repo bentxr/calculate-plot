@@ -186,6 +186,27 @@ std::optional<std::vector<bool>> subsetRows(const Table& table, std::string_view
 std::string boxExpression(const std::string& x, double x0, double x1, const std::string& y, double y0, double y1);
 std::string polygonExpression(const std::string& x, const std::string& y, const std::vector<std::pair<double, double>>& points);
 
+// What the values of a column are like. Missing rows and those that hold NaN are counted and left out of the rest, which NumPy
+// would compute so of what is left; what cannot be told (of no rows, of texts) is not there.
+struct Statistics {
+    std::size_t count = 0;       // the values
+    std::size_t missing = 0;
+    std::size_t notNumbers = 0;  // NaN
+    std::size_t distinct = 0;    // different values, counted up to 10 000:
+    bool moreDistinct = false;   // there are more
+    // The first rows that hold the smallest and the largest value (a text's by its characters' numbers)
+    std::optional<std::size_t> minimumRow, maximumRow;
+    // Of numbers, and of conditions as 0 and 1
+    std::optional<std::int64_t> integerSum;  // exact; not of reals, nor when it needs more than 64 bits
+    std::optional<double> sum, mean;
+    // Of numbers. The sample's deviation divides by count - 1 (np.std's ddof=1), the population's by count.
+    std::optional<double> sampleDeviation, populationDeviation;
+    std::optional<double> lowerQuartile, median, upperQuartile;  // np.percentile's, linear
+    std::optional<double> skewness, excessKurtosis;  // m3 / m2 ** 1.5 and m4 / m2 ** 2 - 3 of the central moments
+};
+// Of all the rows, or of those where `subset` is true; nothing when it has not one value for each row.
+std::optional<Statistics> columnStatistics(const Column& column, const std::vector<bool>* subset);
+
 // What an expression over `table` may name, to complete what is being typed: the columns and the subsets, then the rest.
 struct ExpressionName {
     enum class Kind { Column, Subset, Function, Constant } kind = Kind::Column;

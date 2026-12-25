@@ -8,8 +8,8 @@
 namespace calculate_plot::support {
 
 // np.sum of a contiguous float64 array: 0.0 (the identity) plus NumPy's pairwise summation of all of
-// it (eight accumulators below 128 values, halves above).
-double npSum(const std::vector<double>& values);
+// it (eight accumulators below 128 values, halves above); of int64 data when `integer`, as npMean adds them.
+double npSum(const std::vector<double>& values, bool integer = false);
 
 // np.linspace(start, stop, num) of float64 (endpoint included).
 std::vector<double> npLinspace(double start, double stop, long long num);
@@ -17,7 +17,7 @@ std::vector<double> npLinspace(double start, double stop, long long num);
 // np.mean, np.std and np.percentile(a, q) ('linear') of data that are float64, or int64 when
 // `integer` (NumPy then casts them to float64 for its sums, in buffers of 8192 values).
 double npMean(const std::vector<double>& a, bool integer = false);
-double npStd(const std::vector<double>& a, bool integer = false);
+double npStd(const std::vector<double>& a, bool integer = false, int ddof = 0);
 double npPercentile(std::vector<double> a, double q);  // (NaN when the data have one)
 // np.interp(x, xp, fp, left, right) (arr_interp of compiled_base.c; xp is taken as sorted, as NumPy takes it;
 // left and right default to fp's ends)

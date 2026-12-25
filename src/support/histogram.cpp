@@ -208,14 +208,13 @@ constexpr std::size_t BLOCK = 65536;
 
 }  // namespace
 
-double npSum(const std::vector<double>& values) { return 0.0 + pairwiseSum(values.data(), values.size()); }
+double npSum(const std::vector<double>& values, bool integer) { return integer ? castSum(values) : 0.0 + pairwiseSum(values.data(), values.size()); }
 
 double npMean(const std::vector<double>& a, bool integer) {
-    const double sum = integer ? castSum(a) : npSum(a);
-    return sum / double(a.size());
+    return npSum(a, integer) / double(a.size());
 }
 
-double npStd(const std::vector<double>& a, bool integer) {
+double npStd(const std::vector<double>& a, bool integer, int ddof) {
     // _var: the mean (a sum kept as an array), the squared deviations, their sum over the count
     const double mean = npMean(a, integer);
     std::vector<double> d;
@@ -224,7 +223,7 @@ double npStd(const std::vector<double>& a, bool integer) {
         const double x = v - mean;
         d.push_back(x * x);
     }
-    return std::sqrt(npSum(d) / double(a.size()));
+    return std::sqrt(npSum(d) / (double(a.size()) - ddof));
 }
 
 double npPercentile(std::vector<double> a, double q) {
