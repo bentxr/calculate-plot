@@ -1,0 +1,10 @@
+{"version": 1, "calls": [{"call": "figure", "kwargs": {"figsize": {"$tuple": [7, 5]}}, "as": ["fig"]},
+ {"call": "subplot", "args": [1, 2, 1], "kwargs": {"projection": "polar"}},
+ {"call": "plot", "args": [[0, 1, 2], [1, 2, 3]]},
+ {"call": "rgrids", "args": [[1, 2.5]], "kwargs": {"angle": 40, "fmt": "%.2f"}},
+ {"call": "thetagrids", "args": [[0, 45, 200]], "kwargs": {"labels": ["a", "b", "c"], "color": "r"}},
+ {"call": "subplot", "args": [1, 2, 2], "kwargs": {"polar": true}},
+ {"call": "rgrids"},
+ {"call": "thetagrids"},
+ {"call": "thetagrids", "args": [[10, 100]], "kwargs": {"fmt": "%d!"}},
+ {"call": "rgrids", "args": [[0.3, 0.6], ["in", "out"]], "kwargs": {"size": 14}}]}

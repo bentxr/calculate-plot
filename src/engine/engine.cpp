@@ -159,6 +159,23 @@ public:
                 return nameResult(call, t, error);
             }
             if (call.method == "subplot") return subplot(call, error);
+            if (call.method == "subplot2grid") return subplot2grid(call, error);
+            if (call.method == "box") {  // plt.box(on=None): the frame of the current Axes, the other way without `on`
+                const Json* on = argument(call, 0, "on");
+                if (call.args.size() + call.kwargs.size() > 1 || (!on && !call.kwargs.empty())) return *error = "plt.box: takes one argument, on", false;
+                if (on && !on->isNull() && !on->isBool()) return *error = "plt.box: on must be True, False or None", false;
+                Axes& ax = gca();
+                ax.frameOn = on && !on->isNull() ? on->asBool() : !ax.frameOn;
+                return true;
+            }
+            if (call.method == "rgrids" || call.method == "thetagrids") {
+                if (!gca().polar) return *error = "plt." + call.method + ": " + call.method + " only defined for polar Axes", false;
+                if (call.args.empty() && call.kwargs.empty()) return true;  // (it returns the lines and labels there are)
+                model::Call c = call;
+                c.on = "plt";
+                c.method = "set_" + call.method;
+                return axesCall(gca(), c, error);
+            }
             if (call.method == "delaxes") {  // plt.delaxes(ax=None): the current Axes
                 const Json* a = argument(call, 0, "ax");
                 Axes* target = !a || a->isNull() ? &gca() : axesOf(*a);
@@ -2196,6 +2213,40 @@ private:
         return true;
     }
 
+    // pyplot.subplot2grid(shape, loc, rowspan=1, colspan=1, fig=None, **kwargs): add_subplot in those cells of a grid
+    bool subplot2grid(const model::Call& call, std::string* error) {
+        const std::string where = "plt.subplot2grid";
+        if (!keywords(call, {"shape", "loc", "rowspan", "colspan", "projection", "polar"}, error)) return false;
+        if (call.args.size() > 4) return *error = where + ": too many positional arguments (fig is not supported yet)", false;
+        const auto whole = [](const Json* v, int* out) {
+            if (!v || !v->isNumber() || !v->isInteger() || std::abs(v->asNumber()) > 1000) return false;
+            return *out = int(v->asNumber()), true;
+        };
+        int cells[2][2] = {};
+        for (std::size_t i = 0; i < 2; ++i) {
+            const char* name = i == 0 ? "shape" : "loc";
+            const Json* v = argument(call, i, name);
+            const Json* pair = v ? sequence(*v) : nullptr;
+            if (!pair || pair->size() != 2 || !whole(&(*pair)[0], &cells[i][0]) || !whole(&(*pair)[1], &cells[i][1]))
+                return *error = where + ": " + name + " must be a pair of whole numbers", false;
+        }
+        int span[2] = {1, 1};
+        for (std::size_t i = 0; i < 2; ++i)
+            if (const Json* v = argument(call, 2 + i, i == 0 ? "rowspan" : "colspan"); v && (!whole(v, &span[i]) || span[i] < 1))
+                return *error = where + ": " + (i == 0 ? "rowspan" : "colspan") + " must be a positive whole number", false;
+        const auto [rows, cols] = cells[0];
+        const auto [row, col] = cells[1];
+        if (rows < 1 || cols < 1) return *error = where + ": the shape must be positive", false;
+        if (row < 0 || row >= rows || col < 0 || col >= cols) return *error = where + ": loc must be a cell of the grid, counted from 0", false;
+        bool isPolar = false;
+        if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where, &isPolar, error)) return false;
+        gcf();
+        // (gs[row:row + rowspan, col:col + colspan]: a slice ends where the grid does)
+        const int lastRow = std::min(row + span[0], rows) - 1, lastCol = std::min(col + span[1], cols) - 1;
+        current_ = fig().addSubplot(rows, cols, row * cols + col, lastRow * cols + lastCol, isPolar);
+        return nameResult(call, current_, error);
+    }
+
     // Artist.set of a figure: each property through its setter, in the order given
     bool figureSet(const model::Call& call, std::string* error) {
         const std::string where = call.on + ".set";
@@ -2666,9 +2717,12 @@ private:
             }
             return axesCallOn(ax, as, error);
         }
-        // set_rgrids(radii, labels=None, angle=None, fmt=None) and set_thetagrids(angles, labels=None, fmt=None)
+        // set_rgrids(radii, labels=None, angle=None, fmt=None, **kwargs) and set_thetagrids(angles, labels=None, fmt=None,
+        // **kwargs), the last ones for the labels
         const bool radial = m == "set_rgrids";
-        if (!(radial ? only({"radii", "labels", "angle", "fmt"}) : only({"angles", "labels", "fmt"}))) return false;
+        std::vector<std::pair<std::string, const Json*>> ofLabels;
+        for (const auto& [name, value] : call.kwargs)
+            if (name != "labels" && name != "fmt" && name != (radial ? "radii" : "angles") && !(radial && name == "angle")) ofLabels.emplace_back(name, &value);
         std::vector<double> at;
         const Json* given = argument(call, 0, radial ? "radii" : "angles");
         if (!given || !numbers(*given, &at)) return *error = where + ": " + (radial ? "radii" : "angles") + " must be a list of numbers", false;
@@ -2702,7 +2756,7 @@ private:
                 return *error = where + ": angle must be a number", false;
             p.rLabelPosition->clear().translate(angle * (M_PI / 180.0), 0.0);
         }
-        return true;
+        return updateLabels(axis, false, ofLabels, false, where, error);
     }
 
     // A list of tick labels (or a string: its characters), each as Text.set_text makes it: str() of it, '' for None

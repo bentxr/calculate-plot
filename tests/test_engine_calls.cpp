@@ -1948,6 +1948,18 @@ TEST(PlacementCalls, SavefigSaysWhatItCannotDo) {
               "a call after savefig is not supported yet: savefig must be the last one");
 }
 
+// The pyplot helpers of the current Axes and figure
+TEST(PlacementCalls, PyplotHelpersSayWhatTheyCannotTake) {
+    const auto error = [](const std::string& method, const std::string& args) {
+        return draw(kSubplots + R"({"call": ")" + method + R"(", "args": )" + args + "}").error;
+    };
+    EXPECT_EQ(error("box", "[1]"), "plt.box: on must be True, False or None");
+    EXPECT_EQ(error("rgrids", "[[1]]"), "plt.rgrids: rgrids only defined for polar Axes");
+    EXPECT_EQ(error("subplot2grid", "[3, [0, 0]]"), "plt.subplot2grid: shape must be a pair of whole numbers");
+    EXPECT_EQ(error("subplot2grid", "[[2, 2], [0, 2]]"), "plt.subplot2grid: loc must be a cell of the grid, counted from 0");
+    EXPECT_EQ(error("subplot2grid", "[[2, 2], [0, 1], 0]"), "plt.subplot2grid: rowspan must be a positive whole number");
+}
+
 // A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
 TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
     const auto cycle = [](const std::string& value) {
@@ -2647,8 +2659,8 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{POLAR R"({"on": "ax", "call": "set_rgrids", "args": [[1, 2]], "kwargs": {"labels": ["a"]}})",
                 "ax.set_rgrids: The number of FixedLocator locations (2), usually from a call to set_ticks, does not match the "
                 "number of labels (1)."},
-        Refusal{POLAR R"({"on": "ax", "call": "set_thetagrids", "args": [[0, 90]], "kwargs": {"color": "red"}})",
-                "ax.set_thetagrids: unsupported keyword color"},
+        Refusal{POLAR R"({"on": "ax", "call": "set_thetagrids", "args": [[0, 90]], "kwargs": {"colour": "red"}})",
+                "ax.set_thetagrids: unsupported keyword colour"},
         Refusal{POLAR R"({"on": "ax", "call": "tick_params", "kwargs": {"bottom": true}})",
                 "tick marks of polar axes are not supported yet"}));
 #undef FIG

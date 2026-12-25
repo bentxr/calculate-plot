@@ -1,0 +1,6 @@
+{"version": 1, "calls": [{"call": "figure", "kwargs": {"figsize": {"$tuple": [7, 5]}}, "as": ["fig"]},
+ {"call": "subplot2grid", "args": [{"$tuple": [2, 3]}, {"$tuple": [1, 1]}], "kwargs": {"rowspan": 4, "colspan": 9}},
+ {"call": "plot", "args": [[1, 2]]},
+ {"call": "subplot", "args": [2, 3, 1]},
+ {"call": "box"},
+ {"call": "plot", "args": [[2, 1]]}]}

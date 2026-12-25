@@ -444,6 +444,8 @@ it comes from in its first lines. The changes, as a whole:
   memory for the names that a figure file gave it.
 - **Properties of a figure** (src/engine/engine.cpp, src/engine/figure.cpp): figure.py's setters of the size, the dpi, the patch and
   the layout engine, with the original dpi that backend_bases.py keeps for a save and for a screen's pixel ratio.
+- **pyplot helpers** (src/engine/engine.cpp): pyplot.py's subplot2grid, box, rgrids and thetagrids as calls on the current figure
+  and Axes; polar.py's label keywords of set_rgrids and set_thetagrids.
 - **savefig as a call** (src/engine/engine.cpp, src/engine/figure.cpp): the keywords of figure.py's savefig and backend_bases.py's
   print_figure over the rcParams; the drawing program writes its own file, not the one named.
 - **Labels of a figure** (src/engine/engine.cpp, src/engine/figure.cpp, src/engine/axes.cpp, src/engine/constrained_layout.cpp,

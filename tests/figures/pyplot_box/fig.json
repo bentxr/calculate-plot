@@ -1,0 +1,10 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 3], "kwargs": {"figsize": {"$tuple": [7, 3]}}, "as": ["fig", "axs"]},
+ {"call": "box"},
+ {"call": "sca", "args": [{"$ref": "axs[0]"}]},
+ {"call": "box", "args": [false]},
+ {"call": "plot", "args": [[1, 2]]},
+ {"call": "sca", "args": [{"$ref": "axs[1]"}]},
+ {"call": "box"},
+ {"call": "box"},
+ {"call": "sca", "args": [{"$ref": "axs[2]"}]},
+ {"call": "grid", "args": [true]}]}

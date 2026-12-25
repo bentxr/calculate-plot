@@ -1,0 +1,9 @@
+{"version": 1, "calls": [{"call": "figure", "kwargs": {"figsize": {"$tuple": [7, 5]}}, "as": ["fig"]},
+ {"call": "subplot2grid", "args": [{"$tuple": [3, 3]}, {"$tuple": [0, 0]}], "kwargs": {"colspan": 3}, "as": "a"},
+ {"call": "plot", "args": [[1, 2, 3]]},
+ {"call": "subplot2grid", "args": [{"$tuple": [3, 3]}, {"$tuple": [1, 0]}, 2, 2], "as": "b"},
+ {"call": "plot", "args": [[3, 1, 2]]},
+ {"call": "title", "args": ["big"]},
+ {"call": "subplot2grid", "args": [[3, 3], [1, 2]], "kwargs": {"rowspan": 2, "projection": "polar"}},
+ {"call": "plot", "args": [[0, 1, 2], [1, 2, 3]]},
+ {"on": "a", "call": "set_ylabel", "args": ["top"]}]}
