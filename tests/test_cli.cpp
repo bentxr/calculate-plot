@@ -278,3 +278,83 @@ TEST(Cli, DrawNeedsItsArguments) {
     EXPECT_NE(cplot({"--help"}).out.find("draw"), std::string::npos);
     EXPECT_NE(cplot({}).err.find("cplot draw FIGURE.json"), std::string::npos);
 }
+
+namespace {
+
+// A directory with a figure over a table, removed at the end
+struct TableFiles {
+    const std::filesystem::path directory = tempFile("-tables");
+    const std::string figure = (directory / "fig.json").string(), data = (directory / "data.csv").string();
+    TableFiles() {
+        std::filesystem::create_directory(directory);
+        std::ofstream(figure) << R"({"version":1,"calls":[{"call":"subplots","as":["fig","ax"]},{"on":"ax","call":"plot","args":[
+            {"$column":{"table":"stars","column":"x"}},{"$expr":{"table":"stars","expression":"y * 2","subset":"x < 3"}}]}]})";
+        std::ofstream(data) << "x;y\n1,5;1\n2,5;2\n";
+    }
+    ~TableFiles() { std::filesystem::remove_all(directory); }
+    std::string in(const std::string& name) const { return (directory / name).string(); }
+};
+
+}  // namespace
+
+TEST(Cli, DrawTakesTables) {
+    const TableFiles files;
+    const std::string plain = files.in("plain.json");
+    std::ofstream(plain) << R"({"version":1,"calls":[{"call":"subplots","as":["fig","ax"]},{"on":"ax","call":"plot","args":[[1.5,2.5],[2,4]]}]})";
+    ASSERT_EQ(cplot({"draw", plain, files.in("plain.png"), "--fonts", kFontDir}).status, 0);
+    const Outcome r = cplot({"draw", files.figure, files.in("out.png"), "--fonts", kFontDir, "--table", "stars=" + files.data});
+    ASSERT_EQ(r.status, 0) << r.err;
+    EXPECT_EQ(r.err, "");
+    EXPECT_TRUE(fileText(files.in("out.png")) == fileText(files.in("plain.png")));
+    // the options may stand anywhere, and more than one table be given
+    EXPECT_EQ(cplot({"draw", "--table", "a=b=" + files.data, "--table", "stars=" + files.data, files.figure, files.in("out.svg"), "--fonts", kFontDir}).status, 1);
+    EXPECT_EQ(cplot({"draw", "--table", "a=" + files.data, "--table", "stars=" + files.data, files.figure, files.in("out.svg"), "--fonts", kFontDir}).status, 0);
+}
+
+TEST(Cli, TablesThatAreNotThere) {
+    const TableFiles files;
+    const Outcome none = cplot({"draw", files.figure, files.in("out.png"), "--fonts", kFontDir});
+    EXPECT_EQ(none.status, 1);
+    EXPECT_NE(none.err.find("plot: there is no table 'stars'"), std::string::npos) << none.err;
+    EXPECT_EQ(cplot({"export-py", files.figure, files.in("fig.py")}).status, 1);
+    const Outcome missing = cplot({"export-py", files.figure, files.in("fig.py"), "--table", "stars=/no/such.csv"});
+    EXPECT_EQ(missing.status, 1);
+    EXPECT_NE(missing.err.find("cannot read /no/such.csv"), std::string::npos) << missing.err;
+    for (const char* wrong : {"stars", "=data.csv", "stars="}) EXPECT_EQ(cplot({"draw", files.figure, files.in("out.png"), "--fonts", kFontDir, "--table", wrong}).status, 2) << wrong;
+    EXPECT_EQ(cplot({"draw", files.figure, files.in("out.png"), "--fonts", kFontDir, "--table"}).status, 2);
+    EXPECT_NE(cplot({"--help"}).out.find("--table NAME=FILE"), std::string::npos);
+}
+
+TEST(Cli, ExportPyWritesTheTables) {
+    const TableFiles files;
+    const Outcome r = cplot({"export-py", files.figure, files.in("fig.py"), "--table", "stars=" + files.data});
+    ASSERT_EQ(r.status, 0) << r.err;
+    EXPECT_EQ(fileText(files.in("stars.csv")), "x,y\n1.5,1\n2.5,2\n");
+    EXPECT_NE(fileText(files.in("fig.py")).find("ax.plot(x, (y * 2)[x < 3])\n"), std::string::npos) << fileText(files.in("fig.py"));
+    // again, over its own files
+    EXPECT_EQ(cplot({"export-py", files.figure, files.in("fig.py"), "--table", "stars=" + files.data}).status, 0);
+    // a file of that name that is not the script's is left alone
+    std::ofstream(files.in("stars.csv")) << "mine";
+    std::filesystem::remove(files.in("fig.py"));
+    const Outcome kept = cplot({"export-py", files.figure, files.in("fig.py"), "--table", "stars=" + files.data});
+    EXPECT_EQ(kept.status, 1);
+    EXPECT_NE(kept.err.find("stars.csv is there already"), std::string::npos) << kept.err;
+    EXPECT_EQ(fileText(files.in("stars.csv")), "mine");
+    EXPECT_FALSE(std::filesystem::exists(files.in("fig.py")));
+    EXPECT_EQ(cplot({"export-py", files.figure, files.in("fig.py"), "--table", "stars=" + files.data, "--inline"}).status, 0);
+    EXPECT_NE(fileText(files.in("fig.py")).find("x = np.array([1.5, 2.5], dtype=float)\n"), std::string::npos);
+    EXPECT_EQ(cplot({"draw", files.figure, files.in("out.png"), "--fonts", kFontDir, "--inline"}).status, 2);
+}
+
+TEST(Cli, SaysWhatATableLost) {
+    const TableFiles files;
+    std::ofstream(files.data) << "x,y,z\n1,1,1\n2,2\n2.5,3,3?\n";
+    const Outcome r = cplot({"draw", files.figure, files.in("out.png"), "--fonts", kFontDir, "--table", "stars=" + files.data});
+    EXPECT_EQ(r.status, 0);
+    EXPECT_NE(r.err.find("cplot: " + files.data + ": rows with fewer fields than columns: 1 (line 3)\n"), std::string::npos) << r.err;
+    EXPECT_NE(r.err.find("cplot: " + files.data + ": column 'z' is text because of values that are not numbers: 1 (line 4)\n"), std::string::npos) << r.err;
+    std::ofstream(files.data) << "x,y\n1,1\n2,2,\n1,99999999999999999999\n0,\"4\n";
+    EXPECT_EQ(cplot({"draw", files.figure, files.in("out.png"), "--fonts", kFontDir, "--table", "stars=" + files.data}).err,
+              "cplot: " + files.data + ": column 'y' loses digits of whole numbers that need more than 64 bits: 1 (line 4)\n" + "cplot: " + files.data +
+                  ": rows with more fields than names: 1 (line 3)\n" + "cplot: " + files.data + ": a quote that is not closed: 1 (line 5)\n");
+}
