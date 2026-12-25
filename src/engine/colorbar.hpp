@@ -48,9 +48,18 @@ struct ColorbarOptions {
     bool panchorFalse = false;  // panchor=False: the parents keep their anchor
 };
 
+// A colorbar made, which follows its mappable (the 'changed' callback connected to update_normal)
+class LiveColorbar {
+public:
+    virtual ~LiveColorbar() = default;
+    virtual const Mappable& mappable() const = 0;
+    // update_normal: drawn again with the mappable's colormap and limits as they are now. It may set the norm's limits.
+    virtual bool update(std::string* error) = 0;
+};
+
 // Figure.colorbar(mappable, cax=None, ax=None, use_gridspec=True, **kwargs): the colorbar's Axes made beside the
-// parents (make_axes_gridspec for one subplot, else make_axes), then the colorbar drawn in it. False and why.
+// parents (make_axes_gridspec for one subplot, else make_axes), then the colorbar drawn in it and given to `made`. False and why.
 bool makeColorbar(Figure& fig, const Mappable& mappable, Axes* cax, const std::vector<Axes*>& parents, bool useGridspec,
-                  const ColorbarOptions& options, std::string* error);
+                  const ColorbarOptions& options, std::unique_ptr<LiveColorbar>* made, std::string* error);
 
 }  // namespace calculate_plot::engine

@@ -1,0 +1,4 @@
+{"version": 1, "calls": [{"call": "magma"},
+ {"call": "figure", "kwargs": {"figsize": {"$tuple": [4, 3]}}},
+ {"call": "imshow", "args": [[[0, 1, 2, 3], [2, 4, 1, 0], [5, 3, 2, 6]]]},
+ {"call": "colorbar"}]}

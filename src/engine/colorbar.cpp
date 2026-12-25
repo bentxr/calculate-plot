@@ -94,7 +94,7 @@ double forwardBoundaries(const std::vector<double>& b, double x) {
     return y;
 }
 
-class Colorbar {
+class Colorbar : public LiveColorbar {
 public:
     Colorbar(Axes& cax, const Mappable& m, const ColorbarOptions& o, std::optional<double> infoAspect)
         : ax_(cax), m_(m), o_(o), infoAspect_(infoAspect) {}
@@ -200,7 +200,29 @@ public:
             };
             ax_.setScale(!vertical_, "function", f);
         }
-        // _draw_all
+        if (!drawAll(error)) return false;
+        // contour lines: add_lines(levels, the lines' colours, their widths)
+        return !m_.contour || filled_ || addLines(error);
+    }
+
+    const Mappable& mappable() const override { return m_; }
+
+    bool update(std::string* error) override {
+        if (longAxis().scale() != tickers_->scale()) return *error = "changing the colours of a colorbar whose scale was set is not supported yet", false;
+        if (!drawAll(error)) return false;
+        return !m_.contour || filled_ || addLines(error);
+    }
+
+private:
+    // The artists of the drawing before go
+    void removeArtists(std::vector<const Artist*>* artists) {
+        const auto drawn = [&](const std::unique_ptr<Artist>& a) { return std::find(artists->begin(), artists->end(), a.get()) != artists->end(); };
+        ax_.children.erase(std::remove_if(ax_.children.begin(), ax_.children.end(), drawn), ax_.children.end());
+        artists->clear();
+    }
+
+    // _draw_all
+    bool drawAll(std::string* error) {
         if (ax_.rc().boolean(vertical_ ? "ytick.minor.visible" : "xtick.minor.visible"))
             return *error = "colorbars with minor ticks are not supported yet", false;
         if (!longAxis().setLabelPosition(ticklocation_, error) || !longAxis().setTicksPosition(ticklocation_, error)) return false;
@@ -220,9 +242,22 @@ public:
             ax_.yaxis->setLim(0, 1, false);
             ax_.xaxis->setLim(lower, upper, false);
         }
-        // update_ticks: the ticks given, the boundaries (BoundaryNorm, minor ticks there too), the integers between
-        // NoNorm's boundaries, or the scale's own locator; the scale's formatter
+        if (!updateTicks(inside, error)) return false;
+        // the solids: pcolormesh of the values between the extensions (none for contour lines)
+        std::size_t first = 0, last = values_.size();
+        if (extendLower()) ++first;
+        if (extendUpper()) --last;
+        if (filled_ && !addSolids(first, last, error)) return false;
+        installLocator(error);
+        return error->empty();
+    }
+
+    // update_ticks: the ticks given, the boundaries (BoundaryNorm, minor ticks there too), the integers between NoNorm's
+    // boundaries, or the scale's own locator; the scale's formatter. A drawing again takes the ones of the first
+    // (_locator, _minorlocator, _formatter).
+    bool updateTicks(std::pair<std::size_t, std::size_t> inside, std::string* error) {
         Axis& owner = longAxis().tickerAxis();
+        if (tickers_) return owner.takeTickers(*tickers_), true;
         if (o_.ticks) {
             owner.fixedLocs = *o_.ticks;
             if (ticksNbins_) owner.fixedNbins = *ticksNbins_;
@@ -247,15 +282,8 @@ public:
             owner.strFormat = *o_.format;
             owner.strFormatMethod = method;
         }
-        // the solids: pcolormesh of the values between the extensions (none for contour lines)
-        std::size_t first = 0, last = values_.size();
-        if (extendLower()) ++first;
-        if (extendUpper()) --last;
-        if (filled_ && !addSolids(first, last, error)) return false;
-        installLocator(error);
-        if (!error->empty()) return false;
-        // contour lines: add_lines(levels, the lines' colours, their widths)
-        if (m_.contour && !filled_) return addLines(error);
+        tickers_ = std::make_unique<Axis>(ax_.rc(), ax_, !vertical_);
+        tickers_->takeTickers(owner);
         return true;
     }
 
@@ -285,7 +313,6 @@ public:
         };
     }
 
-private:
     Axis& longAxis() { return vertical_ ? *ax_.yaxis : *ax_.xaxis; }
     Axis& shortAxis() { return vertical_ ? *ax_.xaxis : *ax_.yaxis; }
     bool inverted() {  // long_axis.get_inverted()
@@ -417,6 +444,7 @@ private:
     bool doExtends(std::string* error) {
         std::vector<double> y;
         std::array<double, 2> extendlen;
+        removeArtists(&extendPatches_);
         if (!proportionalY(&y, &extendlen, error)) return false;
         const double bot = 0 - (extendLower() ? extendlen[0] : 0), top = 1 + (extendUpper() ? extendlen[1] : 0);
         std::vector<std::array<double, 2>> xyout =
@@ -456,6 +484,7 @@ private:
             p->transformSet = true;
             p->clipOn = false;
             p->zorder = z;
+            extendPatches_.push_back(p.get());
             ax_.addPatch(std::move(p));
             return true;
         };
@@ -550,6 +579,8 @@ private:
             xy[2 * k] = a[0], xy[2 * k + 1] = a[1];
         }
         col->clipPath = ClipPath{Path::make(xy, {}, ax_.rc(), true), ax_.transAxes};
+        removeArtists(&lines_);
+        lines_.push_back(col.get());
         ax_.addCollection(std::move(col), false);
         return true;
     }
@@ -590,6 +621,7 @@ private:
             p->setLinewidth(0.0);
             p->antialiased = false;
             p->setAlpha(m_.alpha);
+            solids_.push_back(p.get());
             ax_.addPatch(std::move(p));
         }
         updateDividers();
@@ -599,6 +631,7 @@ private:
     // _add_solids: pcolormesh(X, Y, C, cmap, norm, alpha, edgecolors='none', shading='flat'), rasterized when the
     // edges are not drawn and there are many colours; patches for a hatched contour set
     bool addSolids(std::size_t first, std::size_t last, std::string* error) {
+        removeArtists(&solids_);
         if (hatched()) return addSolidsPatches(first, last, error);
         const int rows = int(y_.size()), cols = 2;
         std::vector<std::array<double, 2>> coords;
@@ -622,6 +655,7 @@ private:
         for (const auto& p : coords) minx = std::min(minx, p[0]), maxx = std::max(maxx, p[0]), miny = std::min(miny, p[1]), maxy = std::max(maxy, p[1]);
         mesh->stickyX = {minx, maxx};
         mesh->stickyY = {miny, maxy};
+        solids_.push_back(mesh.get());
         ax_.addCollection(std::move(mesh), false);
         ax_.updateDatalim(coords);
         ax_.requestAutoscaleView(true, true);
@@ -643,12 +677,14 @@ private:
     std::optional<double> infoAspect_;
     Polygon* outline_ = nullptr;
     LineCollection* dividers_ = nullptr;
+    std::unique_ptr<Axis> tickers_;  // the locators and the formatter of the first drawing
+    std::vector<const Artist*> extendPatches_, solids_, lines_;
 };
 
 }  // namespace
 
 bool makeColorbar(Figure& fig, const Mappable& mappable, Axes* cax, const std::vector<Axes*>& parentsIn, bool useGridspecIn,
-                  const ColorbarOptions& optionsIn, std::string* error) {
+                  const ColorbarOptions& optionsIn, std::unique_ptr<LiveColorbar>* made, std::string* error) {
     bool useGridspec = useGridspecIn;
     ColorbarOptions o = optionsIn;
     if (!mappable.cmap || !mappable.norm) return *error = "the mappable has no colormap", false;
@@ -741,8 +777,9 @@ bool makeColorbar(Figure& fig, const Mappable& mappable, Axes* cax, const std::v
         cax->xaxis->grid(false, "both", {}, false);
         cax->yaxis->grid(false, "both", {}, false);
     }
-    Colorbar cb(*cax, mappable, o, infoAspect);
-    if (!cb.build(error)) return false;
+    auto cb = std::make_unique<Colorbar>(*cax, mappable, o, infoAspect);
+    if (!cb->build(error)) return false;
+    *made = std::move(cb);
     return true;
 }
 

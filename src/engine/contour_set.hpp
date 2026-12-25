@@ -48,6 +48,8 @@ struct ContourArgs {
     colors::DType triZDtype = colors::DType::Float64;
 };
 
+class Text;
+
 // A QuadContourSet: one path of lines (or of filled regions) per level, drawn as a collection.
 class ContourSet : public Collection {
 public:
@@ -66,6 +68,16 @@ public:
     std::vector<double> layers;          // the levels, or the middle of each pair of them for filled contours
     double zmin = 0, zmax = 0;
     std::array<double, 2> mins{}, maxs{};  // _mins, _maxs: the grid's extent
+    // clabel's labels (labelTexts) with the values their colours map (labelCValues)
+    struct Label {
+        Text* text;
+        double value;
+    };
+    std::vector<Label> labels;
+    int clabels = 0;                 // how many clabel calls there were
+    bool labelColorsGiven = false;   // one of them had colors=
+    // ContourSet.changed: the labels take the colours of the colormap and the limits as they are now
+    bool recolourLabels(std::string* error);
 
 private:
     explicit ContourSet(const rc::Params& rc);

@@ -1,0 +1,11 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [6, 3]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "imshow", "args": [[[0, 1, 2, 3], [2, 4, 1, 0], [5, 3, 2, 6]]], "as": ["im"]},
+ {"on": "axs[1]", "call": "pcolormesh", "args": [[[0, 1, 2, 3], [2, 4, 1, 0], [5, 3, 2, 6]]], "as": ["mesh"]},
+ {"call": "sci", "args": [{"$ref": "mesh"}]},
+ {"call": "spring"},
+ {"call": "sca", "args": [{"$ref": "axs[0]"}]},
+ {"call": "gci", "as": ["other"]},
+ {"call": "colorbar", "args": [{"$ref": "other"}]},
+ {"call": "sci", "args": [{"$ref": "im"}]},
+ {"call": "clim", "args": [0, 3]},
+ {"call": "gray"}]}

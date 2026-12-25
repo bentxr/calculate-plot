@@ -168,6 +168,8 @@ public:
                 ax.frameOn = on && !on->isNull() ? on->asBool() : !ax.frameOn;
                 return true;
             }
+            if (call.method == "clim" || call.method == "sci" || call.method == "gci" || call.method == "set_cmap" || colormapShortcuts().count(call.method))
+                return currentImageCall(call, error);
             if (call.method == "rgrids" || call.method == "thetagrids") {
                 if (!gca().polar) return *error = "plt." + call.method + ": " + call.method + " only defined for polar Axes", false;
                 if (call.args.empty() && call.kwargs.empty()) return true;  // (it returns the lines and labels there are)
@@ -947,6 +949,7 @@ private:
         figure_ = std::make_unique<Figure>(rc_, options);
         if (!figure_->subplotpars.valid(error)) return *error = "plt.figure: " + *error, false;
         if (!figureLayout("plt.figure", error)) return false;
+        currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
         axes_.clear();
         figureNames_.clear();
         subfigures_.clear();
@@ -1090,7 +1093,7 @@ private:
         subfigures_.clear();
         gridspecs_.clear();
         mappables_.clear(), pies_.clear();
-        currentImages_.clear();
+        currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
         current_ = made.back();  // (each add_subplot makes its Axes the current one)
         if (call.as.empty()) return true;
         if (call.as.size() != 2) return *error = "plt.subplots returns (fig, axs): name both", false;
@@ -1425,7 +1428,7 @@ private:
             subfigures_.clear();
             gridspecs_.clear();
             mappables_.clear(), pies_.clear();
-            currentImages_.clear();
+            currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
             axesArrays_.clear();
             current_ = nullptr;
         } else {
@@ -2081,7 +2084,7 @@ private:
             if (!noArguments(call, error)) return false;
             fig().clear();
             current_ = nullptr;
-            currentImages_.clear();
+            currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
             return true;
         }
         if (call.method == "delaxes") {
@@ -2513,7 +2516,7 @@ private:
             bool ok = false;
             for (const char* a : allowed) ok = ok || name == a;
             if (!ok) {
-                *error = call.on + "." + call.method + ": unsupported keyword " + name;
+                *error = (call.on.empty() ? "plt" : call.on) + "." + call.method + ": unsupported keyword " + name;
                 return false;
             }
         }
@@ -3710,7 +3713,7 @@ private:
         if (call.method == "pcolorfast") return pcolorfast(ax, call, error) && noteMappable(ax, call);
         if (call.method == "contour" || call.method == "contourf" || call.method == "tricontour" || call.method == "tricontourf")
             return contour(ax, call, error) && noteMappable(ax, call);
-        if (call.method == "hexbin") return hexbin(ax, call, error) && noteMappable(ax, call);
+        if (call.method == "hexbin") return hexbin(ax, call, error);
         if (call.method == "quiver") return quiver(ax, call, error) && noteMappable(ax, call);
         if (call.method == "quiverkey") return quiverkey(ax, call, error);
         if (call.method == "barbs") return barbs(ax, call, error) && noteMappable(ax, call);
@@ -4184,6 +4187,7 @@ private:
         } else if (vmin || vmax || cmapName != rc_.text("image.cmap")) {
             // matplotlib warns that these are ignored without values to map
         }
+        if (!mapped) collection->cmap = colors::Colormap::named(rc_.text("image.cmap"));
         collection->transform = std::make_shared<transforms::IdentityTransform>();
         collection->transformSet = true;
         if (zorder) collection->zorder = *zorder;
@@ -8471,12 +8475,135 @@ private:
     }
 
     // After a call that made a mappable: its "as" name, and pyplot's current image (plt.sci) for pyplot's calls
-    bool noteMappable(Axes& ax, const model::Call& call) {
+    // (the last artist added, or the one given)
+    bool noteMappable(Axes& ax, const model::Call& call, Artist* artist = nullptr) {
         if (ax.children.empty()) return true;
-        const auto m = mappableOf(ax.children.back().get(), &ax);
+        const auto m = mappableOf(artist ? artist : ax.children.back().get(), &ax);
         if (!m) return true;
         if (call.as.size() == 1) mappables_[call.as[0]] = *m;
         if (call.on == "plt") currentImages_[&ax] = *m;
+        return true;
+    }
+
+    // Figure._gci: the current Axes' current image, else the one of the latest Axes that has one; nullptr when none does
+    const Mappable* gci() {
+        const Figure& fig = gcf();
+        if (!current_) return nullptr;
+        const auto of = [&](const Axes* ax) {
+            const auto it = currentImages_.find(ax);
+            return it == currentImages_.end() ? nullptr : &it->second;
+        };
+        const Mappable* m = of(current_);
+        for (auto it = fig.allAxes().rbegin(); !m && it != fig.allAxes().rend(); ++it) m = of(*it);
+        return m;
+    }
+
+    // The pyplot functions that are set_cmap of the colormap of their name
+    static const std::set<std::string>& colormapShortcuts() {
+        static const std::set<std::string> names = {"autumn", "bone", "cool", "copper", "flag", "gray", "hot", "hsv", "inferno", "jet",
+                                                    "magma", "nipy_spectral", "pink", "plasma", "prism", "spring", "summer", "viridis", "winter"};
+        return names;
+    }
+
+    // plt.clim(vmin=None, vmax=None), plt.sci(im), plt.gci(), plt.set_cmap(cmap) and its shortcuts
+    bool currentImageCall(const model::Call& call, std::string* error) {
+        const std::string where = "plt." + call.method;
+        if (call.method == "gci") {
+            if (!call.args.empty() || !call.kwargs.empty()) return *error = where + " takes no arguments", false;
+            const Mappable* m = gci();
+            if (call.as.empty()) return true;
+            if (call.as.size() != 1) return *error = where + " returns one object: name it once", false;
+            if (!m) return *error = where + ": there is no current image to name", false;
+            mappables_[call.as[0]] = *m;
+            if (m->contour) contourSets_[call.as[0]] = {dynamic_cast<ContourSet*>(m->artist), m->axes};
+            return true;
+        }
+        if (!call.as.empty()) return *error = where + " returns nothing to name", false;
+        if (call.method == "sci") {
+            const Json* im = argument(call, 0, "im");
+            if (!im || call.args.size() + call.kwargs.size() != 1) return *error = where + ": takes one image or collection", false;
+            const bool ref = im->isObject() && im->members().size() == 1 && im->members()[0].first == "$ref";
+            const auto it = ref ? mappables_.find(im->members()[0].second.asString()) : mappables_.end();
+            if (it == mappables_.end()) return *error = where + ": im must be an image or a collection the figure file named ({\"$ref\": name})", false;
+            Axes& ax = gca();
+            const auto isIt = [&](const std::unique_ptr<Artist>& a) { return a.get() == it->second.artist; };
+            if (std::none_of(ax.children.begin(), ax.children.end(), isIt))
+                return *error = where + ": Argument must be an image or collection in this Axes", false;
+            currentImages_[&ax] = it->second;
+            return true;
+        }
+        if (call.method == "clim") {
+            const Json* limits[2] = {argument(call, 0, "vmin"), argument(call, 1, "vmax")};
+            if (!keywords(call, {"vmin", "vmax"}, error)) return false;
+            if (call.args.size() > 2) return *error = where + ": too many positional arguments", false;
+            const Mappable* m = gci();
+            if (!m) return *error = where + ": You must first define an image, e.g., with imshow", false;
+            if (limits[0] && (!limits[1] || limits[1]->isNull()))
+                if (const Json* pair = sequence(*limits[0]); pair && pair->size() == 2) limits[0] = &(*pair)[0], limits[1] = &(*pair)[1];
+            std::optional<double> to[2];
+            for (std::size_t i = 0; i < 2; ++i) {
+                double v = 0;
+                if (!limits[i] || limits[i]->isNull()) continue;
+                if (!readFinite(*limits[i], &v)) return *error = where + ": " + (i == 0 ? "vmin" : "vmax") + " must be a finite number", false;
+                to[i] = v;
+            }
+            return setClim(m->norm, to[0], to[1], error) || (*error = where + ": " + *error, false);
+        }
+        // set_cmap: rcParams["image.cmap"] for what is made later, then the current image's
+        const Json* given = nullptr;
+        if (call.method == "set_cmap") {
+            given = argument(call, 0, "cmap");
+            if (!given || call.args.size() + call.kwargs.size() != 1) return *error = where + ": takes one colormap", false;
+            if (!given->isNull() && !given->isString()) return *error = where + ": cmap must be a colormap name", false;
+        } else if (!call.args.empty() || !call.kwargs.empty()) {
+            return *error = where + " takes no arguments", false;
+        }
+        const std::string name = !given ? call.method : given->isNull() ? rc_.text("image.cmap") : given->asString();
+        const auto cmap = colors::Colormap::named(name);
+        if (!cmap) return *error = where + ": '" + name + "' is not a valid value for name", false;
+        if (!rc_.set("image.cmap", Json::string(name), error)) return *error = where + ": " + *error, false;
+        const Mappable* m = gci();
+        if (!m) return true;
+        Artist* artist = m->artist;
+        if (dynamic_cast<PcolorImage*>(artist)) return *error = where + ": Cannot change colors after loading data", false;
+        setCmap(*artist, *cmap);
+        return changed([&](const Artist* a, const colors::Norm*) { return a == artist; }, error) || (*error = where + ": " + *error, false);
+    }
+
+    static void setCmap(Artist& artist, const colors::Colormap& cmap) {
+        if (auto* im = dynamic_cast<ImageBase*>(&artist)) im->cmap = cmap;
+        else if (auto* c = dynamic_cast<Collection*>(&artist)) c->cmap = cmap;
+    }
+
+    // Colorizer.set_clim: the limits that are given, then what depends on the norm, when they are others
+    bool setClim(const std::shared_ptr<colors::Norm>& norm, std::optional<double> vmin, std::optional<double> vmax, std::string* error) {
+        const auto before = std::make_pair(norm->vmin(), norm->vmax());
+        if (vmin) norm->setVmin(vmin);
+        if (vmax) norm->setVmax(vmax);
+        if (before == std::make_pair(norm->vmin(), norm->vmax())) return true;
+        return changed([&](const Artist*, const colors::Norm* n) { return n == norm.get(); }, error);
+    }
+
+    // The 'changed' signal of the mappables that `which` picks (by the artist and its norm): the labels of contour sets,
+    // the marginals of a hexbin and the colorbars follow. A colorbar may set the norm's limits, which is a change again.
+    bool changed(const std::function<bool(const Artist*, const colors::Norm*)>& which, std::string* error) {
+        for (ContourSet* cs : labelled_)
+            if (which(cs, cs->norm.get()) && !cs->recolourLabels(error)) return false;
+        for (const Marginals& m : marginals_) {
+            if (!which(m.hexagons, m.hexagons->norm.get())) continue;
+            // (on_changed sets the colormap of the horizontal bars and the limits of the vertical ones only)
+            m.horizontal->cmap = m.hexagons->cmap;
+            if (!setClim(m.vertical->norm, m.hexagons->norm->vmin(), m.hexagons->norm->vmax(), error)) return false;
+        }
+        for (const auto& bar : colorbars_) {
+            const std::shared_ptr<colors::Norm> norm = bar->mappable().norm;
+            if (!which(bar->mappable().artist, norm.get())) continue;
+            const auto before = std::make_pair(norm->vmin(), norm->vmax());
+            if (!bar->update(error)) return false;
+            if (before != std::make_pair(norm->vmin(), norm->vmax()) &&
+                !changed([&](const Artist*, const colors::Norm* n) { return n == norm.get(); }, error))
+                return false;
+        }
         return true;
     }
 
@@ -8499,13 +8626,7 @@ private:
             if (it == mappables_.end()) return *error = where + ": the mappable must be an image or a collection the figure file named ({\"$ref\": name})", false;
             m = it->second;
         } else if (pyplot) {
-            // gci: the current Axes' current image, else the latest of the other Axes
-            const auto cur = currentImages_.find(&gca());
-            if (cur != currentImages_.end()) m = cur->second;
-            for (auto it = fig.allAxes().rbegin(); !m && it != fig.allAxes().rend(); ++it) {
-                const auto c = currentImages_.find(*it);
-                if (c != currentImages_.end()) m = c->second;
-            }
+            if (const Mappable* current = gci()) m = *current;
             if (!m) return *error = where + ": No mappable was found to use for colorbar creation. First define a mappable such as an image (with imshow) or a contour set (with contourf).", false;
         } else {
             return *error = where + ": missing 1 required positional argument: 'mappable'", false;
@@ -8599,7 +8720,9 @@ private:
         for (const Axes* a : parents)
             if (a->figure.parent) return *error = where + ": colorbars of Axes in subfigures are not supported yet", false;
         if (cax && cax->figure.parent) return *error = where + ": colorbars of Axes in subfigures are not supported yet", false;
-        if (!makeColorbar(fig, *m, cax, parents, useGridspec, o, error)) return *error = where + ": " + *error, false;
+        std::unique_ptr<LiveColorbar> made;
+        if (!makeColorbar(fig, *m, cax, parents, useGridspec, o, &made, error)) return *error = where + ": " + *error, false;
+        colorbars_.push_back(std::move(made));
         return true;
     }
 
@@ -9445,6 +9568,7 @@ private:
         AggTraceRenderer renderer(size[0], size[1], figure_->dpi, figure_->rc(), options_.locale, options_.fontDirectory);
         if (!engine::clabel(cs, ax, renderer, o, error)) return *error = where + ": " + *error, false;
         if (!renderer.error().empty()) return *error = where + ": " + renderer.error(), false;
+        if (std::find(labelled_.begin(), labelled_.end(), &cs) == labelled_.end()) labelled_.push_back(&cs);
         return true;
     }
 
@@ -9705,7 +9829,10 @@ private:
         ax.tight = true;  // _request_autoscale_view(tight=True)
         ax.requestAutoscaleView(true, true);
         ax.addCollection(std::move(col), false);
+        auto* hexagons = static_cast<Collection*>(ax.children.back().get());
+        noteMappable(ax, call, hexagons);
         if (!marginals) return true;
+        Marginals follow{hexagons, nullptr, nullptr};
         // the marginals: bars along the bottom and the left edges (5 % of the Axes) of C reduced over the points in
         // each of nx (2 ny) bins of x (y)
         model::Call extra = rest;  // (hexbin's **kwargs: what is not one of its parameters)
@@ -9753,8 +9880,10 @@ private:
             bar->setAlpha(alpha);
             std::optional<double> ignoredMin, ignoredMax;
             if (!meshKeywords(*bar, extra, {}, where, &ignoredMin, &ignoredMax, error)) return false;
+            (isX ? follow.horizontal : follow.vertical) = bar.get();
             ax.addCollection(std::move(bar), false);
         }
+        marginals_.push_back(follow);
         return true;
     }
 
@@ -10170,7 +10299,10 @@ private:
             lc->array = segmentValues;
             lc->cmap = cmap;
             lc->norm = norm;
+        } else {
+            lc->cmap = colors::Colormap::named(rc_.text("image.cmap"));
         }
+        if (call.on == "plt") currentImages_[&ax] = *mappableOf(lc.get(), &ax);  // (the lines)
         ax.addCollection(std::move(lc), true);
         for (auto& arrow : arrows) ax.addPatch(std::move(arrow));
         ax.requestAutoscaleView(true, true);  // autoscale_view(), at once
@@ -12063,6 +12195,13 @@ private:
     // the quivers named by "as", and the PolyCollection keywords they were made with (polykw, for their keys)
     std::map<std::string, std::pair<Quiver*, std::vector<std::pair<std::string, Json>>>> quivers_;
     std::map<const Axes*, Mappable> currentImages_;         // pyplot's current image of each Axes (sci)
+    // What follows a change of colours: the colorbars, the bars along the edges of a hexbin, the contour sets with labels
+    std::vector<std::unique_ptr<LiveColorbar>> colorbars_;
+    struct Marginals {
+        Collection *hexagons, *horizontal, *vertical;
+    };
+    std::vector<Marginals> marginals_;
+    std::vector<ContourSet*> labelled_;
     std::map<std::string, std::vector<Axes*>> axesArrays_;  // the arrays of Axes plt.subplots returned
     std::set<std::string> addedPatches_;
     // The containers bar calls returned, by name: their Axes and where in its containers they are

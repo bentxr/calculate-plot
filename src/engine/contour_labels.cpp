@@ -332,6 +332,7 @@ private:
         t->color = labelColors_[nth];
         if (o_.fontsize) t->font.size = *o_.fontsize;
         labelXYs_.push_back({x, y});
+        if (!o_.colors) cs_.labels.push_back({t.get(), cs_.array->data[indices_[nth]]});
         ax_.addText(std::move(t));
         return true;
     }
@@ -380,6 +381,8 @@ private:
 
 bool clabel(ContourSet& cs, Axes& ax, Renderer& renderer, const ClabelOptions& options, std::string* error) {
     ax.unstaleViewLim();  // (the set's tight autoscaling, which matplotlib does when the set is made)
+    ++cs.clabels;
+    if (options.colors) cs.labelColorsGiven = true;
     Labeler labeler(cs, ax, renderer, options);
     return labeler.run(error);
 }

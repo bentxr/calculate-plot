@@ -1960,6 +1960,24 @@ TEST(PlacementCalls, PyplotHelpersSayWhatTheyCannotTake) {
     EXPECT_EQ(error("subplot2grid", "[[2, 2], [0, 1], 0]"), "plt.subplot2grid: rowspan must be a positive whole number");
 }
 
+// The calls on pyplot's current image
+TEST(PlacementCalls, CurrentImageCallsSayWhatTheyCannotTake) {
+    const auto error = [](const std::string& before, const std::string& call) { return draw(kSubplots + before + call).error; };
+    const std::string image = R"({"call": "imshow", "args": [[[1, 2], [3, 4]]], "as": ["im"]}, )";
+    EXPECT_EQ(error("", R"({"call": "clim", "args": [0, 1]})"), "plt.clim: You must first define an image, e.g., with imshow");
+    EXPECT_EQ(error("", R"({"call": "gci", "as": ["im"]})"), "plt.gci: there is no current image to name");
+    EXPECT_EQ(error("", R"({"call": "gci"})"), "");
+    EXPECT_EQ(error("", R"({"call": "viridis", "args": [1]})"), "plt.viridis takes no arguments");
+    EXPECT_EQ(error("", R"({"call": "set_cmap", "args": ["virids"]})"), "plt.set_cmap: 'virids' is not a valid value for name");
+    EXPECT_EQ(error("", R"({"call": "set_cmap", "args": [null]})"), "");
+    EXPECT_EQ(error(image, R"({"call": "clim", "args": ["low"]})"), "plt.clim: vmin must be a finite number");
+    EXPECT_EQ(error(image, R"({"call": "clim", "kwargs": {"min": 1}})"), "plt.clim: unsupported keyword min");
+    EXPECT_EQ(error(image, R"({"call": "sci", "args": [1]})"),
+              "plt.sci: im must be an image or a collection the figure file named ({\"$ref\": name})");
+    EXPECT_EQ(error(image, R"({"call": "sca", "args": [{"$ref": "axs[0]"}]}, {"call": "sci", "args": [{"$ref": "im"}]})"),
+              "plt.sci: Argument must be an image or collection in this Axes");
+}
+
 // A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
 TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
     const auto cycle = [](const std::string& value) {

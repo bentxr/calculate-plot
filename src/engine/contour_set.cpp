@@ -4,6 +4,8 @@
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 
 #include "engine/contour_set.hpp"
+
+#include "engine/text.hpp"
 #include "tri/tri_contour.hpp"
 
 #include "axes/log_ticker.hpp"
@@ -360,6 +362,24 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
     c.stickyX = {c.mins[0], c.maxs[0]};
     c.stickyY = {c.mins[1], c.maxs[1]};
     return cs;
+}
+
+bool ContourSet::recolourLabels(std::string* error) {
+    if (labelColorsGiven) {
+        if (clabels == 1) return true;  // (their own colormap)
+        return *error = "changing the colours of a contour set labelled more than once, with colors, is not supported yet", false;
+    }
+    // (zipped with one alpha per value of the set: labels beyond that many keep their colours)
+    for (std::size_t i = 0; i < std::min(labels.size(), array->data.size()); ++i) {
+        const Label& l = labels[i];
+        colors::MaskedArray value;
+        value.dtype = array->dtype;
+        value.data = {l.value};
+        std::vector<colors::Rgba> rgba;
+        if (!colors::mapColors(value, *norm, *cmap, alpha, &rgba, error)) return false;
+        l.text->color = rgba[0];
+    }
+    return true;
 }
 
 void ContourSet::draw(Renderer& renderer) {
