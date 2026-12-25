@@ -62,9 +62,11 @@ TEST(Zip, WhatIsWrongIsRefused) {
     EXPECT_EQ(whyNot(""), "this is not a zip archive");
     EXPECT_EQ(whyNot("PK"), "this is not a zip archive");
     EXPECT_EQ(whyNot(std::string(1000, 'x')), "this is not a zip archive");
+    EXPECT_EQ(whyNot(std::string(200000, 'x')), "this is not a zip archive");  // (longer than the longest comment)
     const std::size_t directory = archive.find("PK\x01\x02"), end = archive.find("PK\x05\x06");
     EXPECT_EQ(whyNot(with(archive, 31, "\x7f")), "'a' in the archive is damaged");
     EXPECT_EQ(whyNot(with(archive, directory + 16, "xx")), "'a' in the archive is damaged");  // the checksum
+    EXPECT_EQ(whyNot(with(archive, directory + 20, "\x30")), "the archive is damaged");  // the compressed size
     EXPECT_EQ(whyNot(with(archive, directory + 24, "\x05")), "'a' in the archive is damaged");  // the size
     EXPECT_EQ(whyNot(with(archive, directory + 24, "\x50")), "'a' in the archive is damaged");
     EXPECT_EQ(whyNot(with(archive, directory + 24, "\xff\xff\xff\x7f")), "the archive holds too much");

@@ -56,7 +56,7 @@ std::string written(const Expression& e, const ExpressionNode& n) {
 }
 
 // "message [begin:end]", or "" when the expression is taken
-std::string refusal(const std::string& text, const Table& table) {
+std::string refusal(std::string_view text, const Table& table) {
     ExpressionError error;
     if (parseExpression(text, table, &error)) return "";
     return error.message + " [" + std::to_string(error.begin) + ":" + std::to_string(error.end) + "]";
@@ -118,7 +118,33 @@ TEST(ExpressionSyntax, ErrorsSayWhatAndWhere) {
     EXPECT_EQ(refusal("x > 1 & flux < 2", table), "put each comparison in parentheses: & and | are read before it [4:12]");
     EXPECT_EQ(refusal("x + 99999999999999999999", table), "this whole number needs more than 64 bits [4:24]");
     EXPECT_EQ(refusal("x + 007", table), "this is not a number as Python writes it [4:7]");
+    EXPECT_EQ(refusal(std::string_view("1e+5").substr(0, 2), table), "this is not a number as Python writes it [0:2]");  // (nothing after it is read)
     EXPECT_EQ(refusal("x\n+ 1", table), "the expression must be on one line [1:2]");
+}
+
+// Every function refuses one argument fewer than it takes and one more
+TEST(ExpressionSyntax, FunctionsCountTheirArguments) {
+    const Table table = tableWith({"x"});
+    const auto call = [](const std::string& name, int arguments) {
+        std::string text = "np." + name + "(x";
+        for (int i = 1; i < arguments; ++i) text += ", x";
+        return text + ")";
+    };
+    int functions = 0;
+    for (const ExpressionName& n : expressionNames(table)) {
+        if (n.kind != ExpressionName::Kind::Function) continue;
+        ++functions;
+        const std::string name = n.text.substr(n.text.find('.') + 1);
+        const int most = 1 + int(std::count(n.arguments.begin(), n.arguments.end(), ','));
+        const int fewest = name == "round" ? 1 : most;  // (its decimals may be left out)
+        const std::string others = "np." + name + " takes other arguments: np." + name + "(" + n.arguments + ")";
+        for (int given = 1; given <= most + 1; ++given) {
+            const std::string text = call(name, given);
+            const std::string want = given >= fewest && given <= most ? "" : others + " [0:" + std::to_string(text.size()) + "]";
+            EXPECT_EQ(refusal(text, table), want) << text;
+        }
+    }
+    EXPECT_GT(functions, 30);
 }
 
 // A column whose name means something else is reached with col()

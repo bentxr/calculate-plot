@@ -162,6 +162,7 @@ TEST(ExpressionValues, FunctionsAreNumpys) {
 TEST(ExpressionValues, FunctionsSayWhatTheyTake) {
     EXPECT_EQ(refusal("1 + np.sqrt(name)"), "np.sqrt does not work with a text [4:17]");
     EXPECT_EQ(refusal("np.sin(flux > 1)"), "np.sin does not work with a condition [0:16]");
+    EXPECT_EQ(refusal("np.hypot(flux > 1, n > 0)"), "np.hypot does not work with a condition [0:25]");
     EXPECT_EQ(refusal("np.round(flux, n)"), "np.round takes a whole number of decimals, written as it is [15:16]");
     EXPECT_EQ(refusal("np.where(n, 1, 2)"), "np.where takes a condition here, not a whole number [9:10]");
     EXPECT_EQ(refusal("np.where(n > 0, name, 2)"), "np.where cannot make one column of a text and a whole number [0:24]");
@@ -203,6 +204,18 @@ TEST(ExpressionValues, TablesWithoutRowsAndConstants) {
     ASSERT_TRUE(none);
     EXPECT_EQ(none->size(), 0u);
     EXPECT_EQ(none->type(), ColumnType::Real);
+}
+
+TEST(ExpressionValues, OneRowThatIsMissing) {
+    Table t;
+    std::string message;
+    Column x(ColumnType::Real);
+    x.appendMissing();
+    t.addColumn("x", x, &message);
+    ExpressionError error;
+    const auto got = evaluateExpression("x + 1", t, &error);
+    ASSERT_TRUE(got) << error.message;
+    EXPECT_TRUE(got->missing(0));
 }
 
 // Every part of a long sum is let go once it is used, and a missing row stays one

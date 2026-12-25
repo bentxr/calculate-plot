@@ -65,6 +65,13 @@ TEST(Csv, SkipsCommentLinesAndKeepsTheLastBeforeARow) {
     EXPECT_FALSE(reader.nextRow(&fields));
 }
 
+// Nothing is read beyond the text given, here a quote just after it
+TEST(Csv, StopsAtTheEndOfTheText) {
+    CsvReader reader(std::string_view("a,\"b\"").substr(0, 2), ',', '"');
+    EXPECT_EQ(read(reader), (Rows{{"a", ""}}));
+    EXPECT_EQ(reader.unclosedQuoteLine(), 0u);
+}
+
 // Where a row begins, to name it in a message: line breaks inside quotes count as lines
 TEST(Csv, KnowsTheLineEachRowBeginsAt) {
     CsvReader reader("a\r\n\"b\nb\rb\"\nc\n\nd", ',', '"');

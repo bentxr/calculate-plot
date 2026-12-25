@@ -158,6 +158,9 @@ TEST(TableScripts, ExpressionsAsNumPyWritesThem) {
                       "_ + 1", "", table("stars", "ra,odd_\n1,2\n")), "(1 < ra) & (ra <= (odd_ + 1))");
     EXPECT_EQ(written("ra < 2 or ra > 3 or ra == 2.5"), "(ra < 2) | (ra > 3) | (ra == 2.5)");
     EXPECT_EQ(written("when > '2026-01-02 12:30+01:00'"), "when > np.datetime64('2026-01-02T11:30:00', 'ns')");
+    EXPECT_EQ(written("'2026-01-02' < when <= '2026-01-05'"),
+              "(np.datetime64('2026-01-02', 'ns') < when) & (when <= np.datetime64('2026-01-05', 'ns'))");
+    EXPECT_EQ(written("col('mag 0.9 zZ') + 1", "", table("stars", "mag 0.9 zZ\n1\n")), "mag_0_9_zZ + 1");
     EXPECT_EQ(written("index % 2"), "index % 2");
     EXPECT_EQ(written("2 * 3"), "np.full(len(stars['ra']), 2 * 3)");
     EXPECT_EQ(written("ra", "bright"), "ra[bright]");
@@ -216,6 +219,17 @@ TEST(TableScripts, WhatCannotBeDrawnIsRefused) {
     EXPECT_EQ(error, "");
     EXPECT_EQ(script.text, cp::exportPython(plain, &error));
     EXPECT_TRUE(script.files.empty());
+}
+
+// Python's csv refuses a field of more than 131072 bytes unless it is told otherwise
+TEST(TableScripts, LongFields) {
+    for (const std::size_t length : {131072, 131073}) {
+        std::string error;
+        const std::string script = cp::exportScript(figure({R"("pie", "args": [)" + column("x") + R"(], "kwargs": {"labels": )" + column("name") + "}"}),
+                                                    {table("stars", "x,name\n1," + std::string(length, 'a') + "\n")}, cp::TableData::Beside, &error).text;
+        EXPECT_EQ(error, "");
+        EXPECT_EQ(script.find("csv.field_size_limit") != script.npos, length > 131072) << length;
+    }
 }
 
 // An empty text that is not missing cannot be told from a missing one in a CSV file

@@ -1,5 +1,6 @@
 // What inspectText finds out about files as spreadsheets, instruments and people write them.
 #include "calculate-plot/tables.hpp"
+#include "tables/text_file.hpp"
 
 #include <gtest/gtest.h>
 
@@ -108,6 +109,39 @@ TEST(InspectText, Encodings) {
     EXPECT_EQ(inspectText(big).names, (Names{"a", "\xF0\x9D\x92\x9C"}));
 }
 
+// UTF-8 is what the characters are written as, and nothing else: counted, the well formed sequences are as many as the characters
+TEST(InspectText, WhatIsUtf8) {
+    const auto encoded = [](unsigned c) {
+        if (c < 0x800) return std::string{char(0xC0 | c >> 6), char(0x80 | (c & 63))};
+        if (c < 0x10000) return std::string{char(0xE0 | c >> 12), char(0x80 | (c >> 6 & 63)), char(0x80 | (c & 63))};
+        return std::string{char(0xF0 | c >> 18), char(0x80 | (c >> 12 & 63)), char(0x80 | (c >> 6 & 63)), char(0x80 | (c & 63))};
+    };
+    int refused = 0;
+    for (unsigned c = 0x80; c < 0x110000; ++c)
+        if (c < 0xD800 || c > 0xDFFF) refused += !tables::isUtf8(encoded(c));
+    EXPECT_EQ(refused, 0);
+    int two = 0, three = 0, four = 0;
+    for (unsigned a = 0x80; a < 0x100; ++a)
+        for (unsigned b = 0; b < 0x100; ++b) {
+            two += tables::isUtf8(std::string{char(a), char(b)});
+            for (const unsigned c : {0x00, 0x7F, 0x80, 0xBF, 0xC0, 0xFF}) {
+                three += a >= 0xE0 && tables::isUtf8(std::string{char(a), char(b), char(c)});
+                for (const unsigned d : {0x7F, 0x80, 0xBF, 0xC0}) four += a >= 0xF0 && tables::isUtf8(std::string{char(a), char(b), char(c), char(d)});
+            }
+        }
+    EXPECT_EQ(two, 0x800 - 0x80);
+    EXPECT_EQ(three, (0x10000 - 0x800 - 0x800) / 64 * 2);  // (two of each 64 last bytes were tried)
+    EXPECT_EQ(four, 0x100000 / 4096 * 4);
+}
+
+TEST(InspectText, DecodedCharacters) {
+    std::string storage;
+    EXPECT_EQ(tables::decoded("\x80 \x9F \xA0 \x7F", Encoding::Windows1252, &storage), "\u20ac \u0178 \u00a0 \x7F");
+    // the first and the last character of two units; halves alone; an odd byte
+    const std::string units("\xFE\xFF\xD8\x00\xDC\x00\xDB\xFF\xDF\xFF\xD8\x00\0a\xDC\x00\0", 17);
+    EXPECT_EQ(tables::decoded(units, Encoding::Utf16BigEndian, &storage), "\U00010000\U0010FFFF\uFFFDa\uFFFD\uFFFD");
+}
+
 TEST(InspectText, MissingValuesDoNotDecideAType) {
     const auto p = inspectText("a,b,c,d\n1,NA,-,\n,2.5,x,\nnull,?,y,\n");
     EXPECT_EQ(p.types, (Types{I, R, S, S}));
@@ -127,4 +161,17 @@ TEST(InspectText, ShowsTheFirst200Rows) {
     const auto p = inspectText(text);
     ASSERT_EQ(p.rows.size(), 200u);
     EXPECT_EQ(p.rows[199][0], "199");
+}
+
+// Of a long file only the beginning is looked at, whose last row is perhaps not whole
+TEST(InspectText, LongFiles) {
+    std::string many = "x,y\n";
+    for (int i = 0; i < 400000; ++i) many += std::to_string(i) + ",1\n";
+    ASSERT_GT(many.size(), std::size_t(1) << 20);
+    EXPECT_EQ(inspectText(many).rows.size(), 200u);
+    // three rows in just as many bytes as are looked at, and in one more
+    std::string whole = "x,y\n1," + std::string(1000, 'a') + "\n2,";
+    whole += std::string((std::size_t(1) << 20) - whole.size(), 'b');
+    EXPECT_EQ(inspectText(whole).rows.size(), 2u);
+    EXPECT_EQ(inspectText(whole + "b").rows.size(), 1u);
 }

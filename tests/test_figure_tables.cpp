@@ -89,6 +89,7 @@ TEST(FigureTables, WhatIsNotThereIsRefused) {
     EXPECT_EQ(refusal(plot + expression("np.log(dec)") + "]"), "plot: table 'stars', expression np.log(dec): there is no column 'dec'");
     EXPECT_EQ(refusal(plot + column("ra", R"(, "subset": "ra")") + "]"), "plot: table 'stars', subset ra: a subset needs a condition, not a real number");
     EXPECT_EQ(refusal(plot + "[1, 2, 3, 4]" + R"(], "kwargs": {"label": )" + column("dec") + "}"), "plot label: table 'stars' has no column 'dec'");
+    EXPECT_EQ(refusal(R"("call": "boxplot", "args": [[)" + column("ra") + ", " + column("dec") + "]]"), "boxplot: table 'stars' has no column 'dec'");
     // columns of different lengths are matplotlib's to refuse
     EXPECT_EQ(refusal(plot + column("ra") + ", " + column("ra", kBright) + "]"), refusal(plot + "[1.5, 2.5, 3.5, 4.5], [2.5, 4.5]]"));
     EXPECT_NE(refusal(plot + column("ra") + ", " + column("ra", kBright) + "]"), "");
