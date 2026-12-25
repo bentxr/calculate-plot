@@ -29,7 +29,7 @@ Figure::Figure(const rc::Params& rc, const FigureOptions& o) : Artist(rc), subpl
         const auto v = rc.numbers("figure.figsize");
         figsize = {v[0], v[1]};
     }
-    dpi = o.dpi ? *o.dpi : rc.number("figure.dpi");
+    dpi = originalDpi = o.dpi ? *o.dpi : rc.number("figure.dpi");
     const colors::Spec facecolor = o.facecolor ? *o.facecolor : colors::Spec(rc.text("figure.facecolor"));
     const colors::Spec edgecolor = o.edgecolor ? *o.edgecolor : colors::Spec(rc.text("figure.edgecolor"));
     // (pyplot.figure passes frameon=True unless told otherwise: rcParams["figure.frameon"] is for Figure() alone)
@@ -58,6 +58,7 @@ Figure::Figure(Figure& p, const SubplotSpec& spec, const SubfigureOptions& o)
     const colors::Spec edgecolor = o.edgecolor ? *o.edgecolor : colors::Spec(rc_.text("figure.edgecolor"));
     const bool frameon = o.frameon ? *o.frameon : rc_.boolean("figure.frameon");
     dpi = p.dpi;
+    originalDpi = p.originalDpi;
     dpiScaleTrans = p.dpiScaleTrans;
     unitRectangleSteps = p.unitRectangleSteps;
     transFigure = p.transFigure;
@@ -344,7 +345,7 @@ struct SaveOptions {
 bool saveOptions(const Figure& figure, SaveOptions* o, std::string* error) {
     const rc::Params& rc = figure.rc();
     const auto& dpi = rc.value("savefig.dpi");
-    o->dpi = dpi.isNumber() ? dpi.asNumber() : figure.dpi;  // or 'figure'
+    o->dpi = dpi.isNumber() ? dpi.asNumber() : figure.originalDpi;  // or 'figure'
     if (!(o->dpi > 0)) return *error = "rc savefig.dpi must be positive", false;
     for (const bool face : {true, false}) {
         const std::string key = face ? "savefig.facecolor" : "savefig.edgecolor";
@@ -502,7 +503,7 @@ std::string drawAggTrace(Figure& figure, const std::string& locale, const std::s
 
 std::string drawScreenTrace(Figure& figure, double ratio, const std::string& locale, const std::string& fontDirectory,
                             std::string* error, std::optional<std::array<double, 2>> widget) {
-    figure.setDpi(figure.dpi * ratio);  // _set_dpi(dpi * device_pixel_ratio)
+    if (ratio != 1) figure.setDpi(figure.originalDpi * ratio);  // _set_device_pixel_ratio
     if (widget) {
         const double dpival = figure.dpi;
         figure.setSizeInches((*widget)[0] * ratio / dpival, (*widget)[1] * ratio / dpival);

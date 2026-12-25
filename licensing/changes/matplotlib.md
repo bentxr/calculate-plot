@@ -442,6 +442,8 @@ it comes from in its first lines. The changes, as a whole:
 - **Clearing and removing Axes** (src/engine/axes.cpp, src/engine/figure.cpp, src/engine/engine.cpp): axes/_base.py's
   __clear with axis.py's Axis.clear, and figure.py's _remove_axes and _AxesStack; what is cleared or removed is kept in
   memory for the names that a figure file gave it.
+- **Properties of a figure** (src/engine/engine.cpp, src/engine/figure.cpp): figure.py's setters of the size, the dpi, the patch and
+  the layout engine, with the original dpi that backend_bases.py keeps for a save and for a screen's pixel ratio.
 - **Labels of a figure** (src/engine/engine.cpp, src/engine/figure.cpp, src/engine/axes.cpp, src/engine/constrained_layout.cpp,
   src/engine/tight_layout.cpp): figure.py's _suplabels, align_xlabels, align_ylabels, align_titles, autofmt_xdate and clear,
   with axis.py's _get_tick_boxes_siblings and the margins that both layouts leave for the labels.

@@ -1919,6 +1919,22 @@ TEST(PlacementCalls, FigureCallsSayWhatTheyCannotDo) {
     EXPECT_EQ(error("clear", "[1]"), "fig.clear takes no arguments");
 }
 
+// The setters of a figure's own properties
+TEST(PlacementCalls, FigurePropertiesSayWhatTheyCannotTake) {
+    const auto error = [](const std::string& method, const std::string& rest) {
+        return draw(kSubplots + R"({"on": "fig", "call": ")" + method + "\", " + rest + "}").error;
+    };
+    EXPECT_EQ(error("set_size_inches", R"("args": [-3, 2])"), "fig.set_size_inches: the size must be finite and not negative");
+    EXPECT_EQ(error("set_size_inches", R"("args": [3])"), "fig.set_size_inches: give the width and the height, or a pair of them");
+    EXPECT_EQ(error("set_size_inches", R"("args": [3, 2], "kwargs": {"forward": false})"), "");
+    EXPECT_EQ(error("set_figwidth", R"("args": ["a"])"), "fig.set_figwidth: val must be a finite number");
+    EXPECT_EQ(error("set_dpi", R"("args": [0])"), "fig.set_dpi: dpi must be positive");
+    EXPECT_EQ(error("set_frameon", R"("args": ["no"])"), "fig.set_frameon: b must be True or False");
+    EXPECT_EQ(error("set_tight_layout", R"("args": ["a"])"), "fig.set_tight_layout: tight must be True, False, None or a dict");
+    EXPECT_EQ(error("set", R"("kwargs": {"canvas": 1})"), "fig.set: the figure property canvas is not supported yet");
+    EXPECT_EQ(error("set", R"("kwargs": {"figwidth": 3, "facecolor": "r"})"), "");
+}
+
 // A property cycle as a value: what it must hold, and rcParams["axes.prop_cycle"]
 TEST(PlacementCalls, ACyclerIsAValueOfTheFigureFile) {
     const auto cycle = [](const std::string& value) {

@@ -1166,7 +1166,7 @@ private:
     bool subfigureCall(Figure& subfigure, const model::Call& call, std::string* error) {
         static const std::set<std::string> ported = {"add_subplot", "subplots", "add_axes", "add_gridspec", "subfigures", "suptitle",
                                                      "text", "legend", "set_facecolor", "set_edgecolor", "supxlabel", "supylabel",
-                                                     "align_labels", "align_xlabels", "align_ylabels", "align_titles"};
+                                                     "align_labels", "align_xlabels", "align_ylabels", "align_titles", "set_linewidth", "set_frameon"};
         if (!ported.count(call.method)) return *error = "unsupported call on a subfigure: " + call.on + "." + call.method, false;
         Figure* const was = target_;
         target_ = &subfigure;
@@ -2048,6 +2048,8 @@ private:
             else fig().patch->setEdgecolor(spec);
             return true;
         }
+        if (call.method == "set") return figureSet(call, error);
+        if (figureSetters().count(call.method)) return figureProperty(call, error);
         if (call.method == "text") return figureText(call, error);
         if (call.method == "figimage") return figimage(call, error);
         if (call.method == "legend") return legend(nullptr, call, error);
@@ -2134,6 +2136,106 @@ private:
         }
         *error = "unsupported call: " + where;
         return false;
+    }
+
+    // The setters of a figure's own properties
+    static const std::set<std::string>& figureSetters() {
+        static const std::set<std::string> names = {"set_size_inches", "set_figwidth", "set_figheight", "set_dpi", "set_linewidth", "set_frameon",
+                                                    "set_constrained_layout", "set_constrained_layout_pads", "set_tight_layout"};
+        return names;
+    }
+
+    // Artist.set of a figure: each property through its setter, in the order given
+    bool figureSet(const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".set";
+        if (!call.args.empty()) return *error = where + ": the properties are keywords", false;
+        for (const auto& [name, value] : call.kwargs) {
+            model::Call one;
+            one.on = call.on;
+            one.method = "set_" + name;
+            one.args.push_back(value);
+            if (name != "facecolor" && name != "edgecolor" && (name == "constrained_layout_pads" || !figureSetters().count(one.method)))
+                return *error = where + ": the figure property " + name + " is not supported yet", false;
+            if (!figureCall(one, error)) return false;
+        }
+        return true;
+    }
+
+    bool figureProperty(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        Figure& f = fig();
+        if (call.method == "set_constrained_layout_pads") {  // get_layout_engine().set(**kwargs), if it is the constrained one
+            if (!call.args.empty()) return *error = where + ": the arguments are keywords", false;
+            if (!f.layoutEngine || f.layoutEngine->kind != LayoutEngine::Kind::Constrained) return true;
+            std::vector<std::pair<std::string, const Json*>> pads;
+            for (const auto& [name, value] : call.kwargs) pads.emplace_back(name, &value);
+            return setLayoutEngine(nullptr, pads, true, where, error, "constrained");
+        }
+        if (call.method == "set_size_inches") {
+            // set_size_inches(w, h=None, forward=True): the pair or both; forward is about a window
+            if (!keywords(call, {"w", "h", "forward"}, error)) return false;
+            if (call.args.size() > 3) return *error = where + ": too many positional arguments", false;
+            const Json* w = argument(call, 0, "w");
+            const Json* h = argument(call, 1, "h");
+            if (w && (!h || h->isNull())) {
+                const Json* pair = sequence(*w);
+                if (!pair || pair->size() != 2) return *error = where + ": give the width and the height, or a pair of them", false;
+                w = &(*pair)[0], h = &(*pair)[1];
+            }
+            double width = 0, height = 0;
+            if (!w || !h || !readNumber(*w, &width) || !readNumber(*h, &height)) return *error = where + ": the width and the height must be numbers", false;
+            return resize(f, width, height, where, error);
+        }
+        const bool width = call.method == "set_figwidth", height = call.method == "set_figheight";
+        const char* const name = width || height || call.method == "set_dpi"  ? "val"
+                                 : call.method == "set_linewidth"             ? "linewidth"
+                                 : call.method == "set_frameon"               ? "b"
+                                 : call.method == "set_tight_layout"          ? "tight"
+                                                                              : "constrained";
+        const Json* v = argument(call, 0, name);
+        for (const auto& kw : call.kwargs)
+            if (kw.first != name && !((width || height) && kw.first == "forward")) return *error = where + ": unsupported keyword " + kw.first, false;
+        if (!v || call.args.size() > (width || height ? 2u : 1u)) return *error = where + ": takes one argument, " + name, false;
+        if (call.method == "set_frameon") {
+            if (!v->isBool()) return *error = where + ": b must be True or False", false;
+            f.patch->visible = v->asBool();
+            return true;
+        }
+        if (call.method == "set_tight_layout" || call.method == "set_constrained_layout") {
+            const bool tight = call.method == "set_tight_layout";
+            const bool isDict = v->isObject() && v->members().size() == 1 && v->members()[0].first == "$dict";
+            std::vector<std::pair<std::string, const Json*>> settings;
+            bool on = false;
+            if (isDict) {  // (an empty one is false)
+                for (const auto& [key, value] : v->members()[0].second.members()) settings.emplace_back(key, &value);
+                on = !settings.empty();
+            } else if (v->isNull()) {
+                on = rc_.boolean(tight ? "figure.autolayout" : "figure.constrained_layout.use");
+            } else if (v->isBool()) {
+                on = v->asBool();
+            } else {
+                return *error = where + ": " + name + " must be True, False, None or a dict", false;
+            }
+            return setLayoutEngine(nullptr, settings, false, where, error, !on ? "none" : tight ? "tight" : "constrained");
+        }
+        double n = 0;
+        if (!readFinite(*v, &n)) return *error = where + ": " + name + " must be a finite number", false;
+        if (width || height) {
+            const auto now = f.bboxInches->points();
+            return resize(f, width ? n : now[2] - now[0], height ? n : now[3] - now[1], where, error);
+        }
+        if (call.method == "set_linewidth") return f.patch->setLinewidth(n), true;
+        // (matplotlib takes any dpi, and breaks when the figure is drawn)
+        if (!(n > 0)) return *error = where + ": dpi must be positive", false;
+        f.root().setDpi(n);
+        return true;
+    }
+
+    static bool resize(Figure& f, double width, double height, const std::string& where, std::string* error) {
+        if (!std::isfinite(width) || !std::isfinite(height) || width < 0 || height < 0)
+            return *error = where + ": the size must be finite and not negative", false;
+        f.setSizeInches(width, height);
+        return true;
     }
 
     // FigureBase._suplabels: the figure's title or the label of all its x or y axes, made or, called again, changed

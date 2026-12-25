@@ -1,0 +1,8 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 1], "kwargs": {"figsize": {"$tuple": [6, 3]}}, "as": ["fig", "axs"]},
+ {"on": "axs", "call": "plot", "args": [[1, 2, 5], [1, 3, 2]]},
+ {"on": "fig", "call": "set_size_inches", "args": [{"$tuple": [4, 4]}]},
+ {"on": "fig", "call": "set_figwidth", "args": [5]},
+ {"on": "fig", "call": "set_figheight", "args": [2.5]},
+ {"on": "fig", "call": "set_facecolor", "args": ["0.9"]},
+ {"on": "fig", "call": "set_edgecolor", "args": ["r"]},
+ {"on": "fig", "call": "set_linewidth", "args": [6]}]}

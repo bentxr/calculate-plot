@@ -107,6 +107,16 @@ TEST(Api, TheScreenDrawsAtTheDevicePixelRatio) {
     EXPECT_EQ(two.rgba.size(), std::size_t(two.width) * std::size_t(two.height) * 4);
 }
 
+// _set_device_pixel_ratio: set_dpi holds on a screen of one pixel per logical pixel; with more, the dpi the figure was
+// made with is the one multiplied. A saved figure has that dpi too.
+TEST(Api, SetDpiIsForScreensOfOnePixelPerLogicalPixel) {
+    const std::string figure = R"({"version": 1, "calls": [{"call": "figure", "kwargs": {"figsize": {"$tuple": [4, 3]}}, "as": ["fig"]},
+        {"on": "fig", "call": "set_dpi", "args": [50]}]})";
+    std::string error;
+    EXPECT_EQ(cp::drawScreen(figure, 1.0, kFonts, &error).width, 200) << error;
+    EXPECT_EQ(cp::drawScreen(figure, 2.0, kFonts, &error).width, 800) << error;
+}
+
 // As matplotlib's Qt canvas on a widget of W x H logical pixels: the dpi times the ratio, then the figure resized to
 // the widget (set_size_inches(W * ratio / dpi, H * ratio / dpi)), its layout engine run again at that size.
 TEST(Api, TheCanvasDrawsTheFigureAtItsSize) {

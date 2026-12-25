@@ -78,6 +78,9 @@ public:
     void setSizeInches(double width, double height);  // set_size_inches(forward=False): bbox_inches.p1 = (w, h)
 
     double dpi;
+    // _original_dpi: the one it was made with. A save uses it (savefig.dpi 'figure'), as a screen with more than one
+    // pixel per logical pixel does: set_dpi changes neither.
+    double originalDpi;
     std::shared_ptr<transforms::Bbox> bboxInches;
     std::shared_ptr<transforms::Affine2D> dpiScaleTrans;
     // the _interpolation_steps of Path.unit_rectangle() (shared by every Rectangle): what bar and the spans set
