@@ -8,6 +8,7 @@
 #include "axes/more_tickers.hpp"
 #include "axes/ticker.hpp"
 #include "engine/units.hpp"
+#include "rc/rc_params.hpp"
 #include "support/fstring.hpp"
 
 #include <memory>
@@ -42,6 +43,8 @@ struct TickLocator {
     double dateUnit() const;  // what AutoDateFormatter reads: _get_unit(), or 1 for one that is not of dates
 
     std::vector<double> ticks(Axis& asking);                                        // __call__
+    // tick_values(vmin, vmax) of a locator in no axis; false for those that need one (or that are not ported so)
+    bool tickValues(double vmin, double vmax, const rc::Params& rc, std::vector<double>* out) const;
     std::pair<double, double> nonsingular(double v0, double v1, Axis& asking);
     std::pair<double, double> viewLimits(double v0, double v1, Axis& asking);
 

@@ -71,6 +71,27 @@ std::vector<double> TickLocator::ticks(Axis& asking) {
     return std::visit(visitor, kind);
 }
 
+bool TickLocator::tickValues(double vmin, double vmax, const rc::Params& rc, std::vector<double>* out) const {
+    if (!axis.expired()) return false;
+    const auto visitor = [&](auto l) {  // (a copy: what it reads of an axis is not kept)
+        using L = std::decay_t<decltype(l)>;
+        if constexpr (std::is_same_v<L, Null>) {
+            out->clear();
+        } else if constexpr (std::is_same_v<L, Fixed>) {
+            *out = Axis::fixedLocatorValues(l.locs, l.nbins);
+        } else if constexpr (std::is_same_v<L, AutoMinor> || std::is_same_v<L, CategoryLocator> || std::is_same_v<L, axes::dates::DateLocator> ||
+                             std::is_same_v<L, axes::LogitLocator>) {
+            return false;
+        } else {
+            if constexpr (std::is_same_v<L, axes::LogLocator>) l.classic = rc.boolean("_internal.classic_mode");
+            if constexpr (std::is_same_v<L, axes::MaxNLocator>) l.roundNumbers = rc.text("axes.autolimit_mode") == "round_numbers";
+            *out = l.tickValues(vmin, vmax);
+        }
+        return true;
+    };
+    return std::visit(visitor, kind);
+}
+
 std::pair<double, double> TickLocator::nonsingular(double v0, double v1, Axis& asking) {
     Axis& of = axisOr(asking);
     if (auto* log = std::get_if<axes::LogLocator>(&kind)) {

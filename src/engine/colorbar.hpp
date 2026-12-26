@@ -6,6 +6,7 @@
 
 #include "colors/colormap.hpp"
 #include "colors/norms.hpp"
+#include "engine/artist.hpp"
 #include "engine/tickers.hpp"
 
 #include <array>
@@ -16,7 +17,6 @@
 
 namespace calculate_plot::engine {
 
-class Artist;
 class Axes;
 class ContourSet;
 class Figure;
@@ -32,6 +32,15 @@ struct Mappable {
     std::shared_ptr<colors::Norm> norm;
     std::optional<colors::MaskedArray> array;
     std::optional<double> alpha;
+};
+
+// cm.ScalarMappable: a colormap and a norm, and maybe data, that no Axes draws
+struct ScalarMappable : Artist {
+    ScalarMappable(const rc::Params& rc, colors::Colormap map) : Artist(rc), cmap(std::move(map)) {}
+    void draw(Renderer&) override {}
+    colors::Colormap cmap;
+    std::shared_ptr<colors::Norm> norm;
+    std::optional<colors::MaskedArray> array;
 };
 
 // Figure.colorbar's keywords (the Colorbar's and make_axes')

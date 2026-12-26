@@ -1,0 +1,155 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "on": "colors",
+   "call": "Normalize",
+   "args": [
+    0,
+    10
+   ],
+   "as": "n"
+  },
+  {
+   "on": "mpl.cm",
+   "call": "ScalarMappable",
+   "args": [
+    {
+     "$ref": "n"
+    },
+    "plasma"
+   ],
+   "as": "a"
+  },
+  {
+   "on": "mpl.cm",
+   "call": "ScalarMappable",
+   "as": "b"
+  },
+  {
+   "on": "mpl.cm",
+   "call": "ScalarMappable",
+   "kwargs": {
+    "norm": "log",
+    "cmap": "gray"
+   },
+   "as": "c"
+  },
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "axs[0, 0]"
+    },
+    "label": "value"
+   }
+  },
+  {
+   "on": "b",
+   "call": "set_array",
+   "args": [
+    []
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "axs[0, 1]"
+    },
+    "orientation": "horizontal"
+   }
+  },
+  {
+   "on": "b",
+   "call": "set_clim",
+   "args": [
+    -1,
+    3
+   ]
+  },
+  {
+   "on": "b",
+   "call": "set_cmap",
+   "args": [
+    "magma"
+   ]
+  },
+  {
+   "on": "c",
+   "call": "set_array",
+   "args": [
+    [
+     2,
+     5,
+     300
+    ]
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "c"
+    }
+   ],
+   "kwargs": {
+    "ax": [
+     {
+      "$ref": "axs[1, 0]"
+     },
+     {
+      "$ref": "axs[1, 1]"
+     }
+    ]
+   }
+  },
+  {
+   "on": "c",
+   "call": "autoscale"
+  }
+ ]
+}

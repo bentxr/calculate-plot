@@ -190,6 +190,7 @@ bool ConnectionPatch::validCoords(const std::string& c) {
 bool ConnectionPatch::position(const End& end, bezier::Point* out, std::string* error) const {
     const Axes* ax = end.axes ? end.axes : axes;
     double x = end.xy[0], y = end.xy[1];
+    if (end.transform) return *out = end.transform->transform(x, y), true;
     std::string s = end.coords;
     if (!figure || (!ax && (s == "data" || s == "polar" || s.rfind("axes", 0) == 0)))
         return *error = "ConnectionPatch: a point in the coordinates of an Axes needs one (axesA, axesB)", false;

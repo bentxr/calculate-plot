@@ -2371,9 +2371,10 @@ void Axes::shareAfter(bool x, Axes& other) {
 }
 
 Axes* Axes::twin(bool x, std::string* error) {
-    if (!subplotSpec) return *error = "a twin of an Axes without a subplot spec is not supported yet", nullptr;
-    // _make_twin_axes: add_subplot(ss, sharex=self) (or sharey)
-    Axes* t = figure.addSubplot(*subplotSpec);
+    if (secondary) return *error = "a twin of a secondary axis is not supported yet", nullptr;
+    // _make_twin_axes: add_subplot(ss, sharex=self) (or sharey); add_axes over this one, wherever it goes, without a cell
+    Axes* t = subplotSpec ? figure.addSubplot(*subplotSpec) : figure.addAxesBox(originalPosition->points());
+    if (!subplotSpec) t->locator = Locator{{0, 0, 1, 1}, transAxes};
     Axis& mine = x ? *xaxis : *yaxis;
     Axis& theirs = x ? *t->xaxis : *t->yaxis;
     t->share(x, *this);
@@ -2694,8 +2695,13 @@ void Axes::applyAspect() {
     // apply_aspect(locator(self, renderer) if locator else None)
     auto original = locator ? locatorPosition() : originalPosition->points();
     if (colorbarLocator) original = colorbarLocator(original);
+    // (the locator's box is read again for each twin: it may follow the position of one of them, just set)
+    const auto settle = [&] {
+        if (!locator || !twinned || colorbarLocator) return setActivePosition(original);
+        for (Axes* a : *twinned) a->position->setPoints(locatorPosition());
+    };
     if (!aspect && !boxAspect) {  // 'auto': the original position
-        setActivePosition(original);
+        settle();
         return;
     }
     if (boxAspect && adjustable != "box" && !(*boxAspect > 0)) return support::noteRaised("'box_aspect' and 'fig_aspect' must be positive");

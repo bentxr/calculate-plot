@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      4
+     ]
+    }
+   },
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.3,
+      0.8,
+      0.1
+     ]
+    }
+   ],
+   "as": "cax"
+  },
+  {
+   "on": "colors",
+   "call": "BoundaryNorm",
+   "args": [
+    [
+     0,
+     1,
+     3,
+     6
+    ],
+    256
+   ],
+   "as": "n"
+  },
+  {
+   "on": "mpl.cm",
+   "call": "ScalarMappable",
+   "kwargs": {
+    "cmap": "viridis",
+    "norm": {
+     "$ref": "n"
+    }
+   },
+   "as": "a"
+  },
+  {
+   "on": "fig",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ],
+   "kwargs": {
+    "cax": {
+     "$ref": "cax"
+    },
+    "orientation": "horizontal",
+    "extend": "both"
+   }
+  }
+ ]
+}

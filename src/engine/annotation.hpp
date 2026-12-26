@@ -98,6 +98,7 @@ public:
         std::array<double, 2> xy{};
         std::string coords;
         Axes* axes = nullptr;  // axesA / axesB; none: the Axes the patch is in
+        transforms::TransformPtr transform;  // coordsA / coordsB: a transform, `coords` then empty
     };
     ConnectionPatch(const rc::Params& rc, End a, End b);
     static bool validCoords(const std::string& coords);

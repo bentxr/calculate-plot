@@ -326,6 +326,7 @@ public:
             return clabel(call.on, argument(call, 0, "levels"), call, where, error);
         }
         if (colorbarNames_.count(call.on)) return colorbarCall(call, error);
+        if (ScalarMappable* alone = scalarMappable(call.on)) return scalarMappableCall(*alone, call, error);
         const auto ax = axes_.find(call.on);
         if (ax != axes_.end()) return axesCall(*ax->second, call, error);
         if (figureNames_.count(call.on)) return figureCall(call, error);
@@ -3511,6 +3512,15 @@ private:
         }
         if (call.method == "set") return figureSet(call, error);
         if (call.method == "savefig") return savefig(call, error);
+        if (call.method == "draw_without_rendering") {  // drawn once, for what a drawing settles (the layout, the limits)
+            if (!noArguments(call, error)) return false;
+            if (!call.as.empty()) return *error = where + " returns nothing to name", false;
+            if (!finish(error)) return false;
+            const auto size = fig().canvasSize();
+            AggTraceRenderer renderer(size[0], size[1], fig().dpi, fig().rc(), options_.locale, options_.fontDirectory);
+            fig().draw(renderer);
+            return renderer.error().empty() || (*error = where + ": " + renderer.error(), false);
+        }
         if (figureSetters().count(call.method)) return figureProperty(call, error);
         if (call.method == "text") return figureText(call, error);
         if (call.method == "add_artist") return addArtist(fig(), call, error);
@@ -10485,7 +10495,68 @@ private:
     }
 
     // mpl.colormaps[name], mpl.bivar_colormaps[name], mpl.multivar_colormaps[name]
+    // mpl.cm.ScalarMappable(norm=None, cmap=None, *, colorizer=None)
+    bool makeScalarMappable(const model::Call& call, std::string* error) {
+        const std::string where = "mpl.cm.ScalarMappable";
+        if (call.args.size() > 2) return *error = where + ": too many positional arguments", false;
+        if (!keywords(call, {"norm", "cmap", "colorizer"}, error)) return false;
+        if (const Json* c = keyword(call, "colorizer"); c && !c->isNull()) return *error = where + ": colorizer is not supported yet", false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        auto made = std::make_unique<ScalarMappable>(rc_, *colors::Colormap::named("viridis"));
+        bool normObject = false;
+        if (!colorizer(&made->cmap, &made->norm, argument(call, 1, "cmap"), argument(call, 0, "norm"), nullptr, false, where, &normObject, error)) return false;
+        if (call.as.empty()) return true;
+        forgetName(call.as[0]);
+        contourSets_.erase(call.as[0]);
+        mappables_[call.as[0]] = *mappableOf(made.get(), nullptr);
+        scalarMappables_.push_back(std::move(made));
+        return true;
+    }
+
+    // The ScalarMappable of a name, if it is one
+    ScalarMappable* scalarMappable(const std::string& name) {
+        const auto it = mappables_.find(name);
+        return it == mappables_.end() || named_.count(name) ? nullptr : dynamic_cast<ScalarMappable*>(it->second.artist);
+    }
+
+    bool scalarMappableCall(ScalarMappable& sm, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method, &m = call.method;
+        if (!call.as.empty()) return *error = where + ": naming the result is not supported yet", false;
+        if (m == "autoscale" || m == "autoscale_None") return noArguments(call, error) && autoscaleColors(sm, nullptr, m == "autoscale", where, error);
+        if (m == "changed")
+            return noArguments(call, error) && (changed([&](const Artist* a, const colors::Norm*) { return a == &sm; }, error) || (*error = where + ": " + *error, false));
+        if (m == "set_clim") {
+            if (!onlyNamed(call, {"vmin", "vmax"}, where, error)) return false;
+            const Json *low = argument(call, 0, "vmin"), *high = argument(call, 1, "vmax");
+            bool taken = false;
+            const Json limits = low && (!high || high->isNull()) && sequence(*low) ? *low : Json::array({low ? *low : Json(), high ? *high : Json()});
+            return colorizerProperty(sm, &sm.norm, "clim", limits, where, &taken, error);
+        }
+        if (m == "set_cmap" || m == "set_norm" || m == "set_array") {
+            const std::string name = m.substr(4), parameter = name == "array" ? "A" : name;
+            const Json* v = argument(call, 0, parameter.c_str());
+            if (!v || call.args.size() + call.kwargs.size() != 1) return *error = where + ": takes one argument, " + parameter, false;
+            bool taken = false;
+            if (name != "array") return colorizerProperty(sm, &sm.norm, name, *v, where, &taken, error);
+            sm.array.reset();
+            if (const Json* list = sequence(*v); v->isNull() || (list && list->size() == 0)) return true;  // (no data to scale the norm to)
+            colors::MaskedArray array;
+            std::vector<double> flat;
+            if (ImageArray data; numbers(*v, &flat)) {
+                array.data = flat;
+            } else if (arrayOf(*v, &data, error)) {
+                array.data = data.data, array.mask = data.mask, array.dtype = data.dtype;
+            } else {
+                return *error = where + ": " + *error, false;
+            }
+            sm.array = array;
+            return true;
+        }
+        return *error = "unsupported call: " + where, false;
+    }
+
     bool registryCall(const model::Call& call, std::string* error) {
+        if (call.on == "mpl.cm" && call.method == "ScalarMappable") return makeScalarMappable(call, error);
         const std::string where = call.on;
         if (call.method != "__getitem__" || (where != "mpl.colormaps" && where != "mpl.bivar_colormaps" && where != "mpl.multivar_colormaps"))
             return *error = where + "." + call.method + " is not supported yet", false;
@@ -10918,6 +10989,10 @@ private:
         Mappable m;
         m.artist = a;
         m.axes = ax;
+        if (auto* alone = dynamic_cast<ScalarMappable*>(a)) {
+            m.cmap = &alone->cmap, m.norm = alone->norm, m.array = alone->array;
+            return m;
+        }
         if (auto* im = dynamic_cast<ImageBase*>(a)) {
             m.cmap = &im->cmap;
             m.norm = im->norm;
@@ -11188,6 +11263,7 @@ private:
     static void setCmap(Artist& artist, const colors::Colormap& cmap) {
         if (auto* im = dynamic_cast<ImageBase*>(&artist)) im->cmap = cmap;
         else if (auto* c = dynamic_cast<Collection*>(&artist)) c->cmap = cmap;
+        else if (auto* alone = dynamic_cast<ScalarMappable*>(&artist)) alone->cmap = cmap;
     }
 
     // Colorizer.set_clim: the limits that are given, then what depends on the norm, when they are others
@@ -11253,8 +11329,11 @@ private:
         std::vector<Axes*> parents;
         if (const Json* a = argument(call, 2, "ax"); a && !a->isNull()) {
             if (!axesListOf(*a, &parents)) return *error = where + ": ax must be Axes of the figure ({\"$ref\": name}) or a list of them", false;
-        } else {
+        } else if (m->axes) {
             parents = {m->axes};
+        } else if (!cax) {
+            return *error = where + ": Unable to determine Axes to steal space for Colorbar. Either provide the *cax* argument to use as the Axes for the Colorbar, "
+                                    "provide the *ax* argument to steal space from it, or add *mappable* to an Axes.", false;
         }
         bool useGridspec = true;
         if (const Json* g = pyplot ? keyword(call, "use_gridspec") : argument(call, 3, "use_gridspec"); g && !g->isNull()) {
@@ -12187,7 +12266,30 @@ private:
                 if (none) continue;
                 ownTransform = transformNamed(value);
                 if (!ownTransform) return noTransform(where, "transform", error);
-            } else if (name == "locator" || name == "colorizer") {
+            } else if (name == "locator") {
+                if (none) continue;
+                const std::string* ref = referenceOf(value);
+                const auto it = ref ? locators_.find(*ref) : locators_.end();
+                if (it == locators_.end()) return *error = where + ": locator must be a locator the figure file made (mticker)", false;
+                std::vector<double> some;
+                const std::shared_ptr<TickLocator> locator = it->second;
+                if (!locator->tickValues(1, 2, rc_, &some)) return *error = where + ": this locator is not supported yet for the levels", false;
+                a.tickValues = [locator, this](double low, double high) {
+                    std::vector<double> ticks;
+                    locator->tickValues(low, high, rc_, &ticks);
+                    return ticks;
+                };
+                if (const auto* n = std::get_if<axes::MaxNLocator>(&locator->kind)) a.allTicks = n->symmetric;
+                if (std::holds_alternative<axes::LogLocator>(locator->kind)) {
+                    a.logNorm = true;
+                    if (!a.norm) {
+                        colors::NormSpec spec;
+                        spec.kind = "LogNorm";
+                        a.norm = std::make_shared<colors::Norm>();
+                        if (!colors::Norm::make(spec, a.norm.get(), error)) return *error = where + ": " + *error, false;
+                    }
+                }
+            } else if (name == "colorizer") {
                 if (!none) return *error = where + ": " + name + " is not supported yet", false;
             } else if (name == "hatches") {
                 // patterns or None, cycled over the regions (a string's characters, as Python indexes it); lines
@@ -15321,7 +15423,9 @@ private:
 
     // Nothing the figure file named is left (a new figure replaces the one there was)
     void forgetArtists() {
-        named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), labelled_.clear(), quivers_.clear(), sankeys_.clear();
+        for (auto it = mappables_.begin(); it != mappables_.end();)  // (a ScalarMappable is of no figure)
+            it = dynamic_cast<ScalarMappable*>(it->second.artist) ? std::next(it) : mappables_.erase(it);
+        named_.clear(), unscaled_.clear(), pies_.clear(), contourSets_.clear(), labelled_.clear(), quivers_.clear(), sankeys_.clear();
         currentImages_.clear(), colorbarNames_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
         for (const auto& [name, patch] : patches_)  // (in no figure yet)
             if (patch) named_[name] = Named::of(patch.get(), nullptr);
@@ -15600,7 +15704,7 @@ private:
         colors::Colormap unused = *colors::Colormap::named("viridis");
         bool given = false;
         if (!colorizer(&unused, norm, nullptr, &v, &unused, false, where, &given, error)) return false;
-        unscaled_.push_back(&a);
+        if (!dynamic_cast<ScalarMappable*>(&a)) unscaled_.push_back(&a);
         return true;
     }
 
@@ -16305,9 +16409,10 @@ private:
                     if (!pair(i ? "xyB" : "xyA", &ends[i].xy)) return false;
                     const Json* coords = get(i ? "coordsB" : "coordsA");
                     if (i && (!coords || coords->isNull())) coords = get("coordsA");
-                    if (!coords->isString() || !ConnectionPatch::validCoords(coords->asString()))
+                    if (const auto t = coords->isString() ? nullptr : transformNamed(*coords)) ends[i].transform = t;
+                    else if (!coords->isString() || !ConnectionPatch::validCoords(coords->asString()))
                         return *error = where + ": " + repr(*coords) + " is not a valid coordinate transformation", false;
-                    ends[i].coords = coords->asString();
+                    else ends[i].coords = coords->asString();
                     const Json* axes = get(i ? "axesB" : "axesA");
                     if (axes && !axes->isNull() && !(ends[i].axes = axesOf(*axes))) return *error = where + ": axesA and axesB must be Axes of the figure", false;
                 }
@@ -18071,6 +18176,7 @@ private:
     std::map<std::string, std::shared_ptr<TickLocator>> locators_;      // the locators and formatters by their names
     std::map<std::string, std::shared_ptr<TickFormatter>> formatters_;  // (none: a NullFormatter)
     std::map<std::string, std::unique_ptr<Artist>> patches_;
+    std::vector<std::unique_ptr<ScalarMappable>> scalarMappables_;  // all that were made: a colorbar may follow one whose name went
     std::vector<std::unique_ptr<Artist>> unnamed_;  // those whose name another took before they were added
     std::map<long long, std::string> figureNumbers_;  // the numbers of the figures made so far, and their names
     long long figureNumber_ = 0;                      // the current figure's

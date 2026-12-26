@@ -9,6 +9,7 @@
 #include "tri/triangulation.hpp"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -36,7 +37,9 @@ struct ContourArgs {
     bool cmapGiven = false;
     std::optional<std::vector<colors::Rgba>> colors;  // colors=: one colour or several
     std::shared_ptr<colors::Norm> norm;                // the norm (a Normalize for None)
-    bool logNorm = false;                              // the norm is a LogNorm
+    bool logNorm = false;                              // the norm is a LogNorm, or the locator a LogLocator
+    std::function<std::vector<double>(double, double)> tickValues;  // locator=: its tick_values
+    bool allTicks = false;                             // the locator is symmetric: its ticks are not trimmed
     std::optional<double> vmin, vmax;
     std::string extend = "neither";
     std::vector<std::optional<std::string>> hatches{std::nullopt};  // cycled over the filled regions

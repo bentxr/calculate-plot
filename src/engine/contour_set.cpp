@@ -56,7 +56,7 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
     c.filled = a.filled;
     c.hatches = a.hatches;
     c.extend = a.extend;
-    c.logscale = a.logNorm;  // (a LogLocator is not taken yet)
+    c.logscale = a.logNorm;
     std::optional<std::string> origin = a.origin;
     if (origin && *origin != "lower" && *origin != "upper" && *origin != "image")
         return *error = "'" + *origin + "' is not a valid value for origin. Supported values are None, 'lower', 'upper', 'image'", nullptr;
@@ -176,7 +176,9 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
         c.levels = a.filled ? std::vector<double>{0, .5, 1} : std::vector<double>{.5};
     } else {
         std::vector<double> lev;
-        if (c.logscale) {
+        if (a.tickValues) {
+            lev = a.tickValues(c.zmin, c.zmax);
+        } else if (c.logscale) {
             axes::LogLocator locator;  // LogLocator(numticks=N)
             if (n && (*n < 0 || (*n < 2 && rc.boolean("_internal.classic_mode"))))
                 return *error = "levels as an integer below " + std::string(rc.boolean("_internal.classic_mode") ? "2" : "0") +
@@ -201,7 +203,7 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
             if (lev[i] > c.zmax) i1 = std::ptrdiff_t(i) + 1;
         if (a.extend == "min" || a.extend == "both") i0 += 1;
         if (a.extend == "max" || a.extend == "both") i1 -= 1;
-        if (i1 - i0 < 3) i0 = 0, i1 = std::ptrdiff_t(lev.size());
+        if (i1 - i0 < 3 || a.allTicks) i0 = 0, i1 = std::ptrdiff_t(lev.size());
         c.levels.assign(lev.begin() + i0, lev.begin() + i1);
     }
     if (c.levels.empty()) return *error = "contours without levels are not supported yet", nullptr;

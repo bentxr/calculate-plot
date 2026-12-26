@@ -3185,7 +3185,7 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "axs[0]", "call": "contour", "args": [[[0, 1], [2, 3]]], "kwargs": {"linestyles": "wavy"}})",
                 "axs[0].contour: linestyles other than 'solid', 'dashed', 'dashdot' and 'dotted' are not supported yet"},
         Refusal{R"({"on": "axs[0]", "call": "contour", "args": [[[0, 1], [2, 3]]], "kwargs": {"locator": 3}})",
-                "axs[0].contour: locator is not supported yet"},
+                "axs[0].contour: locator must be a locator the figure file made (mticker)"},
         Refusal{R"({"on": "axs[0]", "call": "contour", "args": [[[0, 1], [2, 3]]], "kwargs": {"levels": []}})",
                 "axs[0].contour: contours without levels are not supported yet"},
         Refusal{R"({"on": "axs[0]", "call": "contour", "args": [[[0, 1], [2, 3]]], "kwargs": {"levels": -1}})",
@@ -3889,4 +3889,25 @@ TEST(ArtistCalls, ContoursOfASetAndLabelsNearAPoint) {
     EXPECT_EQ(error(labelled + "[0.2, 0.3]}"), "");
     EXPECT_EQ(error(labelled + "[0.2]}"), "cs.add_label_near: x and y must be numbers");
     EXPECT_EQ(error(labelled + "[0.2, 0.3, true, 5, true]}"), "cs.add_label_near: transform must be None or False (others are not supported yet)");
+}
+
+// mpl.cm.ScalarMappable and locator= of contours: what they cannot take says why.
+TEST(ArtistCalls, ScalarMappablesAndLevelLocators) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const std::string sm = R"({"on": "mpl.cm", "call": "ScalarMappable", "as": "sm"},)";
+    EXPECT_EQ(error(sm + R"({"on": "fig", "call": "colorbar", "args": [{"$ref": "sm"}]})").substr(0, 71),
+              "fig.colorbar: Unable to determine Axes to steal space for Colorbar. Eit");
+    EXPECT_EQ(error(sm + R"({"on": "fig", "call": "colorbar", "args": [{"$ref": "sm"}], "kwargs": {"ax": {"$ref": "axs[0]"}}})"), "");
+    EXPECT_EQ(error(sm + R"({"on": "sm", "call": "autoscale"})"), "sm.autoscale: You must first set_array for mappable");
+    EXPECT_EQ(error(sm + R"({"on": "sm", "call": "set_alpha", "args": [1]})"), "unsupported call: sm.set_alpha");
+    EXPECT_EQ(error(sm + R"({"on": "sm", "call": "set_norm", "args": ["log"]})"), "");
+    EXPECT_EQ(error(R"({"on": "mpl.cm", "call": "ScalarMappable", "kwargs": {"norm": 3}})"), "mpl.cm.ScalarMappable: norm must be a norm the figure file made, or a scale name");
+    const auto located = [&](const std::string& locator) {
+        return error(R"({"on": "mticker", "call": ")" + locator + R"(", "as": "l"}, {"on": "axs[0]", "call": "contourf", "args": [[[1, 2], [3, 4]]], "kwargs": {"locator": {"$ref": "l"}}})");
+    };
+    EXPECT_EQ(located("LogLocator"), "");
+    EXPECT_EQ(located("AutoLocator"), "");
+    EXPECT_EQ(located("AutoMinorLocator"), "axs[0].contourf: this locator is not supported yet for the levels");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "contourf", "args": [[[1, 2], [3, 4]]], "kwargs": {"locator": 3}})"),
+              "axs[0].contourf: locator must be a locator the figure file made (mticker)");
 }

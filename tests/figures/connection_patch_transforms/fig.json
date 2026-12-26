@@ -1,0 +1,93 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "ConnectionPatch",
+   "kwargs": {
+    "xyA": {
+     "$tuple": [
+      0.2,
+      0.3
+     ]
+    },
+    "coordsA": {
+     "$ref": "axs[0].transData"
+    },
+    "xyB": {
+     "$tuple": [
+      0.7,
+      0.8
+     ]
+    },
+    "coordsB": {
+     "$ref": "axs[1].transAxes"
+    },
+    "arrowstyle": "->"
+   },
+   "as": "a"
+  },
+  {
+   "on": "fig",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "ConnectionPatch",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.1
+     ]
+    },
+    {
+     "$tuple": [
+      0.9,
+      0.5
+     ]
+    },
+    {
+     "$ref": "fig.transFigure"
+    }
+   ],
+   "kwargs": {
+    "color": "r"
+   },
+   "as": "b"
+  },
+  {
+   "on": "fig",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ]
+  }
+ ]
+}
