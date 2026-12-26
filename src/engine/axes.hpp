@@ -331,7 +331,6 @@ public:
     Line2D& addLine(std::unique_ptr<Line2D> line, bool keepTransform = false);
     Patch& addPatch(std::unique_ptr<Patch> patch);  // Axes.add_patch
     // Axes.add_artist of a patch: in data coordinates, clipped to the Axes, but no data limits
-    Patch& addArtist(std::unique_ptr<Patch> patch);
     // Axes.add_artist of another artist (a quiver key): its transform transData unless set, no data limits
     Artist* legendAsChild = nullptr;  // the legend, once add_artist made it a child (another legend() call keeps it)
     Artist& addOtherArtist(std::unique_ptr<Artist> artist);

@@ -427,7 +427,7 @@ it comes from in its first lines. The changes, as a whole:
   style_generator, the bands through Axes.fill_between. axes/_axes.py's broken_barh, with collections.py's
   Collection.get_datalim for PolyCollection (the paths' extents when the transform contains transData).
   axes/_axes.py's axline with lines.py's AxLine (get_transform made at each drawing; src/engine/lines.cpp), and
-  eventplot with collections.py's EventCollection (set_positions) as a LineCollection, and arrow with
+  eventplot with collections.py's EventCollection (set_positions), and arrow with
   patches.py's FancyArrow (_make_verts; np.dot as BLAS's dgemm sums) as a Polygon.
 - **Statistics given, grouped bars, 2-D histograms** (src/engine/engine.cpp): axes/_axes.py's bxp and violin called with
   the statistics (as boxplot and violinplot call them), with the property dictionaries (cbook.normalize_kwargs);
@@ -519,6 +519,12 @@ it comes from in its first lines. The changes, as a whole:
   annotation.cpp ConnectionPatch): patches.py's classes and path.py's unit shapes, arc, wedge, circle and
   make_compound_path, translated to C++. An Arc too large for eight curves is drawn in parts, as there. Paths are made
   anew at each use where Matplotlib caches them.
+- **Collections by constructor** (src/engine/collections.hpp and .cpp, engine.cpp collectionsCall, collectionCall,
+  collectionSetter; legend.cpp's handlers): collections.py's LineCollection, EventCollection, PolyCollection,
+  FillBetweenPolyCollection, PathCollection, RegularPolyCollection and its star and asterisk, CircleCollection,
+  EllipseCollection, PatchCollection, TriMesh and QuadMesh, and path.py's get_path_collection_extents, translated to
+  C++. The sizes of _CollectionWithSizes are held by Collection itself. A legend leaves out what it has no handler for
+  without a warning.
 - File names drop the leading underscore (e.g. src/_backend_agg.h is src/agg/backend_agg.h); includes follow.
 - RendererAgg's rasterizer takes Matplotlib's 32 768 blocks of cells on 64-bit targets and 4 096 on 32-bit ones
   (WebAssembly), which have no memory for more: a path that needs more is refused there with the same

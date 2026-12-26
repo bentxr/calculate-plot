@@ -1,4 +1,5 @@
-// Derived from Matplotlib 3.11.2: lib/matplotlib/collections.py (Collection, PathCollection).
+// Derived from Matplotlib 3.11.2: lib/matplotlib/collections.py (Collection and its
+// subclasses).
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 
@@ -8,6 +9,7 @@
 #include "support/histogram.hpp"
 
 #include "engine/figure.hpp"
+#include "engine/patches.hpp"
 #include "rc/rc_params.hpp"
 
 #include <algorithm>
@@ -92,15 +94,20 @@ void Collection::setLinewidths(std::vector<double> lw) {
 }
 
 bool Collection::setLinestyles(const std::vector<std::string>& styles) {
-    unscaledLinestyles_.clear();
+    std::vector<Dashes> patterns;
     for (const std::string& st : styles) {
         std::string named = st == "-" ? "solid" : st == "--" ? "dashed" : st == "-." ? "dashdot" : st == ":" ? "dotted" : st;
         if (named == "None" || named == "none" || named.empty() || named == " ") named = "solid";  // (undashed, still drawn)
         if (named != "solid" && named != "dashed" && named != "dashdot" && named != "dotted") return false;
-        unscaledLinestyles_.push_back(dashPattern(named, rc_));  // mlines._get_dash_patterns
+        patterns.push_back(dashPattern(named, rc_));  // mlines._get_dash_patterns
     }
-    broadcastLinestyles();
+    setDashPatterns(std::move(patterns));
     return true;
+}
+
+void Collection::setDashPatterns(std::vector<Dashes> patterns) {
+    unscaledLinestyles_ = std::move(patterns);
+    broadcastLinestyles();
 }
 
 void Collection::broadcastLinestyles() {
@@ -134,19 +141,75 @@ void Collection::setAlpha(std::optional<double> a) {
     applyHatchcolor();
 }
 
-Collection::DataLim Collection::dataLim(const transforms::TransformPtr&) const {
-    // The transform is the identity: the offsets, through offset_trf - transData (the identity),
-    // bound the data (Bbox.update_from_data_xy on a null box).
+namespace {
+
+// Bbox.update_from_data_xy on a null box: the finite points, and the least positive of each coordinate
+Collection::DataLim boxOf(const std::vector<std::array<double, 2>>& points) {
     const double inf = std::numeric_limits<double>::infinity();
-    DataLim d{{inf, inf, -inf, -inf}, {inf, inf}};
-    for (const auto& o : offsets) {
-        if (!std::isfinite(o[0]) || !std::isfinite(o[1])) continue;
-        d.points[0] = std::min(d.points[0], o[0]), d.points[2] = std::max(d.points[2], o[0]);
-        d.points[1] = std::min(d.points[1], o[1]), d.points[3] = std::max(d.points[3], o[1]);
-        if (o[0] > 0) d.minpos[0] = std::min(d.minpos[0], o[0]);
-        if (o[1] > 0) d.minpos[1] = std::min(d.minpos[1], o[1]);
+    Collection::DataLim d{{inf, inf, -inf, -inf}, {inf, inf}};
+    for (const auto& p : points) {
+        if (!std::isfinite(p[0]) || !std::isfinite(p[1])) continue;
+        d.points[0] = std::min(d.points[0], p[0]), d.points[2] = std::max(d.points[2], p[0]);
+        d.points[1] = std::min(d.points[1], p[1]), d.points[3] = std::max(d.points[3], p[1]);
+        if (p[0] > 0) d.minpos[0] = std::min(d.minpos[0], p[0]);
+        if (p[1] > 0) d.minpos[1] = std::min(d.minpos[1], p[1]);
     }
     return d;
+}
+
+}  // namespace
+
+Collection::DataLim Collection::offsetsLim(const transforms::TransformPtr& transData) const {
+    if (noOffsets) return boxOf({});
+    const auto t = transforms::subtract(offsetTransform, transData);
+    std::vector<std::array<double, 2>> points = offsets;
+    if (!t->isIdentity())
+        for (auto& o : points) o = t->transform(o[0], o[1]);
+    return boxOf(points);
+}
+
+Collection::DataLim Collection::dataLim(const transforms::TransformPtr& transData) const {
+    if (!(offsetTransform->isIdentity() || offsetTransform->containsBranch(*transData)) || paths.empty()) return boxOf({});
+    const auto separately = transforms::containsBranchSeparately(transform, transData);
+    if (!separately[0] && !separately[1]) return offsetsLim(transData);
+    // path.get_path_collection_extents(transform.get_affine() - transData, ...): the paths through the non-affine part
+    // of their transform, brought back to data coordinates. On linear scales that is the identity; on a log scale the
+    // vertices go to the scale's space and come back, which changes their last bits and leaves what is not positive at 0.
+    const auto dataTrf = transforms::subtract(std::make_shared<transforms::Affine2D>(transform->matrix()), transData);
+    std::vector<Path> shown;
+    for (const Path& p : paths) shown.push_back(transformPathNonAffine(transformPathNonAffine(p, *transform), *dataTrf));
+    const transforms::Matrix offsetAffine = offsetTransform->matrix();
+    std::vector<std::array<double, 2>> points;
+    const std::size_t n = std::max(shown.size(), offsets.size()), sized = std::min(transforms.size(), n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const Path& p = shown[i % shown.size()];
+        transforms::Matrix m = sized ? transforms[i % sized] : dataTrf->matrix();
+        if (!offsets.empty()) {
+            auto o = offsets[i % offsets.size()];
+            o = offsetTransform->transformNonAffine(o[0], o[1]);
+            o = transforms::apply(offsetAffine, o[0], o[1]);
+            m.tx += o[0], m.ty += o[1];
+        }
+        const auto& v = *p.vertices;
+        for (std::size_t k = 0; k + 1 < v.size(); k += 2)
+            if (!p.codes || (*p.codes)[k / 2] != CLOSEPOLY)  // (update_path_extents skips end_poly)
+                points.push_back(transforms::apply(m, v[k], v[k + 1]));
+    }
+    return boxOf(points);
+}
+
+void Collection::setSizes(const std::vector<double>& sizes, double dpi) {
+    sized_ = true;
+    sizes_ = sizes;
+    transforms.clear();
+    for (double s : sizes) {
+        const double scale = std::sqrt(s) * dpi / 72.0 * sizeFactor_;
+        transforms.push_back(transforms::Matrix{scale, 0.0, 0.0, 0.0, scale, 0.0});
+    }
+}
+
+void Collection::beforeDraw() {
+    if (sized_) setSizes(std::vector<double>(sizes_), figure->dpi);
 }
 
 void Collection::draw(Renderer& renderer) {
@@ -188,14 +251,15 @@ void Collection::draw(Renderer& renderer) {
         gc.hatchLinewidth = hatchLinewidth;
     }
     if (sketch) gc.sketch = sketch;
-    if (capstyle) gc.capstyle = *capstyle;  // (only when set: the GC's own default otherwise)
+    if (joinstyle) gc.joinstyle = *joinstyle;  // (only when set: the GC's own default otherwise)
+    if (capstyle) gc.capstyle = *capstyle;
     const std::vector<colors::Rgba> faces = facecolors(), edges = edgecolors();
     bool single = false;
     transforms::Matrix combined = master;
     bool solid = true;
     for (const auto& ls : linestyles_) solid = solid && !ls.second;
     if (drawPaths.size() == 1 && transforms.size() <= 1 && faces.size() == 1 && edges.size() == 1 &&
-        linewidths_.size() == 1 && solid && antialiaseds_.size() == 1 && !hatch) {
+        linewidths_.size() == 1 && solid && antialiaseds_.size() == 1 && urls.size() == 1 && !hatch) {
         // Affine2D(trans[0]) + transform
         if (!transforms.empty()) combined = transform->isIdentity() ? transforms[0] : transforms::dot(master, transforms[0]);
         // Path.get_extents(combined_transform) against the figure's box. Of a path of straight
@@ -225,7 +289,17 @@ void Collection::draw(Renderer& renderer) {
         if (curved && !finite) renderer.unsupported("need at least one array to concatenate");
         else if (!curved && notFinite) single = false;
         else if (x1 - x0 < fb[2] - fb[0] && y1 - y0 < fb[3] - fb[1]) single = true;
-        else if (curved) renderer.unsupported("collections of one curved path larger than the figure are not supported yet");
+        else if (curved) {
+            Path shown = drawPaths[0];
+            std::vector<double> moved = v;
+            for (std::size_t i = 0; i + 1 < moved.size(); i += 2) {
+                const auto p = transforms::apply(combined, v[i], v[i + 1]);
+                moved[i] = p[0], moved[i + 1] = p[1];
+            }
+            shown.vertices = std::make_shared<const std::vector<double>>(std::move(moved));
+            const DataLim e = boxOf(bezierEnds(shown));
+            single = e.points[2] - e.points[0] < fb[2] - fb[0] && e.points[3] - e.points[1] < fb[3] - fb[1];
+        }
     }
     if (single) {
         gc.setForeground(std::vector<double>(edges[0].begin(), edges[0].end()));
@@ -349,20 +423,21 @@ bool Collection::updateScalarMappable(std::string* error) {
     return true;
 }
 
-PolyCollection::PolyCollection(const rc::Params& rc, const std::vector<std::vector<std::array<double, 2>>>& verts)
+PolyCollection::PolyCollection(const rc::Params& rc, const std::vector<std::vector<std::array<double, 2>>>& verts, bool closed)
     : Collection(rc) {
     groupName = "PolyCollection";
-    offsets = {{0.0, 0.0}};  // get_offsets() without offsets: one at the origin
-    // set_verts(closed=True): each region closed with its first vertex (Path._create_closed)
+    withoutOffsets();
+    setVerts(verts, closed);
+}
+
+void PolyCollection::setVerts(const std::vector<std::vector<std::array<double, 2>>>& verts, bool closed) {
+    paths.clear();
     for (const auto& xy : verts) {
         std::vector<double> v;
         for (const auto& p : xy) v.push_back(p[0]), v.push_back(p[1]);
-        if (xy.empty()) {
-            paths.push_back(Path::make({}, {}, rc));
-            continue;
-        }
-        v.push_back(xy[0][0]), v.push_back(xy[0][1]);
-        paths.push_back(Path::make(std::move(v), {}, rc, true));
+        const bool close = closed && !xy.empty();
+        if (close) v.push_back(xy[0][0]), v.push_back(xy[0][1]);  // Path._create_closed: its first vertex again
+        paths.push_back(Path::make(std::move(v), {}, rc_, close));
     }
 }
 
@@ -370,25 +445,36 @@ FillBetweenPolyCollection::FillBetweenPolyCollection(const rc::Params& rc, const
                                                      const std::vector<double>& f1, const std::vector<double>& f2,
                                                      const std::vector<bool>& where, const std::string& step,
                                                      bool yDirection, bool interpolate)
-    : PolyCollection(rc, makeVerts(t, f1, f2, where, step, yDirection, interpolate)) {
+    : PolyCollection(rc, makeVerts(t, f1, f2, where, step, yDirection, interpolate)), step_(step), yDirection_(yDirection), interpolate_(interpolate) {
     groupName = "FillBetweenPolyCollection";
+    makeBox(t, f1, f2, where);
+}
+
+void FillBetweenPolyCollection::setData(const std::vector<double>& t, const std::vector<double>& f1, const std::vector<double>& f2,
+                                        const std::vector<bool>& where) {
+    setVerts(makeVerts(t, f1, f2, where, step_, yDirection_, interpolate_));
+    makeBox(t, f1, f2, where);
+}
+
+Collection::DataLim FillBetweenPolyCollection::dataLim(const transforms::TransformPtr& transData) const {
+    const auto t = transforms::subtract(transform, transData);
+    if (t->isIdentity()) return bbox_;
+    std::vector<std::array<double, 2>> points{{bbox_.points[0], bbox_.points[1]}, {bbox_.points[2], bbox_.points[3]}, bbox_.minpos};
+    for (auto& p : points) p = t->transform(p[0], p[1]);
+    return boxOf(points);
+}
+
+void FillBetweenPolyCollection::makeBox(const std::vector<double>& t, const std::vector<double>& f1, const std::vector<double>& f2,
+                                        const std::vector<bool>& where) {
     // _make_verts' box: the points (t, f1) and (t, f2) where drawn, and their minpos
-    const double inf = std::numeric_limits<double>::infinity();
-    bbox_ = DataLim{{inf, inf, -inf, -inf}, {inf, inf}};
     std::vector<std::array<double, 2>> pts;
     for (std::size_t i = 0; i < t.size(); ++i)
         if (where[i]) pts.push_back({t[i], f1[i]});
     for (std::size_t i = 0; i < t.size(); ++i)
         if (where[i]) pts.push_back({t[i], f2[i]});
-    if (yDirection)  // _fix_pts_xy_order
+    if (yDirection_)  // _fix_pts_xy_order
         for (auto& p : pts) std::swap(p[0], p[1]);
-    for (const auto& p : pts) {
-        if (!std::isfinite(p[0]) || !std::isfinite(p[1])) continue;
-        bbox_.points[0] = std::min(bbox_.points[0], p[0]), bbox_.points[2] = std::max(bbox_.points[2], p[0]);
-        bbox_.points[1] = std::min(bbox_.points[1], p[1]), bbox_.points[3] = std::max(bbox_.points[3], p[1]);
-        if (p[0] > 0) bbox_.minpos[0] = std::min(bbox_.minpos[0], p[0]);
-        if (p[1] > 0) bbox_.minpos[1] = std::min(bbox_.minpos[1], p[1]);
-    }
+    bbox_ = boxOf(pts);
 }
 
 std::vector<std::vector<std::array<double, 2>>> FillBetweenPolyCollection::makeVerts(const std::vector<double>& t,
@@ -484,12 +570,8 @@ LineCollection::LineCollection(const rc::Params& rc, const std::vector<std::vect
     : Collection(rc, CollectionDefaults{"", "lines.color", true, "lines.linewidth", "lines.antialiased", 2}) {
     groupName = "LineCollection";
     setFacecolor(ColorArg::of(std::string("none")));  // kwargs.setdefault('facecolors', 'none')
-    offsets = {{0.0, 0.0}};
-    for (const auto& seg : segments) {
-        std::vector<double> v;
-        for (const auto& p : seg) v.push_back(p[0]), v.push_back(p[1]);
-        paths.push_back(Path::make(std::move(v), {}, rc));
-    }
+    withoutOffsets();
+    setSegments(segments);
 }
 
 void LineCollection::setSegments(const std::vector<std::vector<std::array<double, 2>>>& segments) {
@@ -501,73 +583,155 @@ void LineCollection::setSegments(const std::vector<std::vector<std::array<double
     }
 }
 
-Collection::DataLim PolyCollection::dataLim(const transforms::TransformPtr& transData) const {
-    const auto separately = transforms::containsBranchSeparately(transform, transData);
-    if (!(separately[0] || separately[1])) return Collection::dataLim(transData);
-    // get_path_collection_extents(transform.get_affine() - transData, paths non-affine-transformed, ...): the offsets
-    // are the one at the origin through the identity
-    const auto dataTrf = transforms::subtract(std::make_shared<transforms::Affine2D>(transform->matrix()), transData);
-    const double inf = std::numeric_limits<double>::infinity();
-    DataLim d{{inf, inf, -inf, -inf}, {inf, inf}};
-    for (const auto& p : paths) {
-        const auto& v = *p.vertices;
-        for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
-            if (p.codes && (*p.codes)[i / 2] == CLOSEPOLY) continue;  // (update_path_extents skips end_poly)
-            std::array<double, 2> q = transform->transformNonAffine(v[i], v[i + 1]);
-            q = dataTrf->transformNonAffine(q[0], q[1]);
-            q = transforms::apply(dataTrf->matrix(), q[0], q[1]);
-            if (!std::isfinite(q[0]) || !std::isfinite(q[1])) continue;
-            d.points[0] = std::min(d.points[0], q[0]), d.points[2] = std::max(d.points[2], q[0]);
-            d.points[1] = std::min(d.points[1], q[1]), d.points[3] = std::max(d.points[3], q[1]);
-            if (q[0] > 0) d.minpos[0] = std::min(d.minpos[0], q[0]);
-            if (q[1] > 0) d.minpos[1] = std::min(d.minpos[1], q[1]);
-        }
+std::vector<std::vector<std::array<double, 2>>> LineCollection::segments() const {
+    std::vector<std::vector<std::array<double, 2>>> out;
+    for (const Path& p : paths) {
+        out.emplace_back();
+        for (std::size_t i = 0; i + 1 < p.vertices->size(); i += 2) out.back().push_back({(*p.vertices)[i], (*p.vertices)[i + 1]});
     }
-    return d;
+    return out;
 }
 
-Collection::DataLim LineCollection::dataLim(const transforms::TransformPtr& transData) const {
-    // Collection.get_datalim: the paths through the non-affine part of their transform, then
-    // through data_trf = transform.get_affine() - transData, and get_path_collection_extents of
-    // that: the finite vertices' box. On linear scales data_trf
-    // is the identity; on a log scale the vertices go to the scale's space and come back, which
-    // changes their last bits and leaves what is not positive at 0.
-    // (data_trf's own affine part is the identity for a collection in data coordinates, as all are here)
-    const auto dataTrf = transforms::subtract(std::make_shared<transforms::Affine2D>(transform->matrix()), transData);
-    const double inf = std::numeric_limits<double>::infinity();
-    DataLim d{{inf, inf, -inf, -inf}, {inf, inf}};
-    for (const auto& p : paths) {
-        const auto& v = *p.vertices;
-        for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
-            std::array<double, 2> q = transform->transformNonAffine(v[i], v[i + 1]);
-            q = dataTrf->transformNonAffine(q[0], q[1]);
-            if (!std::isfinite(q[0]) || !std::isfinite(q[1])) continue;
-            d.points[0] = std::min(d.points[0], q[0]), d.points[2] = std::max(d.points[2], q[0]);
-            d.points[1] = std::min(d.points[1], q[1]), d.points[3] = std::max(d.points[3], q[1]);
-            if (q[0] > 0) d.minpos[0] = std::min(d.minpos[0], q[0]);
-            if (q[1] > 0) d.minpos[1] = std::min(d.minpos[1], q[1]);
-        }
-    }
-    return d;
+EventCollection::EventCollection(const rc::Params& rc, const std::vector<double>& positions, bool horizontal, double lineoffset, double linelength)
+    : LineCollection(rc, {}), horizontal_(horizontal), lineoffset_(lineoffset), linelength_(linelength) {
+    groupName = "EventCollection";
+    setPositions(positions);
 }
 
-PathCollection::PathCollection(const rc::Params& rc, std::vector<Path> p, std::vector<double> sizes)
-    : Collection(rc), sizes_(std::move(sizes)) {
+std::vector<double> EventCollection::positions() const {
+    std::vector<double> out;
+    for (const auto& s : segments()) out.push_back(s[0][horizontal_ ? 0 : 1]);
+    return out;
+}
+
+void EventCollection::setPositions(std::vector<double> positions) {
+    std::sort(positions.begin(), positions.end(), [](double a, double b) { return !std::isnan(a) && (std::isnan(b) || a < b); });
+    std::vector<std::vector<std::array<double, 2>>> lines;
+    const double hi = lineoffset_ + linelength_ / 2, lo = lineoffset_ - linelength_ / 2;
+    for (double p : positions) lines.push_back(horizontal_ ? std::vector<std::array<double, 2>>{{p, hi}, {p, lo}} : std::vector<std::array<double, 2>>{{hi, p}, {lo, p}});
+    setSegments(lines);
+}
+
+void EventCollection::setHorizontal(bool horizontal) {
+    if (horizontal == horizontal_) return;
+    auto lines = segments();  // switch_orientation: x and y change places
+    for (auto& line : lines)
+        for (auto& p : line) std::swap(p[0], p[1]);
+    setSegments(lines);
+    horizontal_ = horizontal;
+}
+
+void EventCollection::setEnds(double offset, double length) {
+    auto lines = segments();
+    for (auto& line : lines) line[0][horizontal_ ? 1 : 0] = offset + length / 2., line[1][horizontal_ ? 1 : 0] = offset - length / 2.;
+    setSegments(lines);
+    lineoffset_ = offset, linelength_ = length;
+}
+
+void EventCollection::setLinelength(double length) {
+    if (length != linelength_) setEnds(lineoffset_, length);
+}
+
+void EventCollection::setLineoffset(double offset) {
+    if (offset != lineoffset_) setEnds(offset, linelength_);
+}
+
+PathCollection::PathCollection(const rc::Params& rc, std::vector<Path> p, const std::vector<double>& sizes) : Collection(rc) {
     groupName = "PathCollection";
     paths = std::move(p);
-    setSizes(sizes_, 72.0);
+    setSizes(sizes);
 }
 
-void PathCollection::setSizes(const std::vector<double>& sizes, double dpi) {
-    sizes_ = sizes;
+RegularPolyCollection::RegularPolyCollection(const rc::Params& rc, Shape s, int n, double angle, const std::vector<double>& sizes)
+    : Collection(rc), shape(s), sides(n), rotation(angle) {
+    groupName = s == Shape::Polygon ? "RegularPolyCollection" : s == Shape::Star ? "StarPolygonCollection" : "AsteriskPolygonCollection";
+    withoutOffsets();
+    sizeFactor_ = std::pow(M_PI, -0.5);
+    setSizes(sizes);
+    paths = {s == Shape::Polygon ? shapes::regularPolygon(n, rc) : shapes::regularStar(n, s == Shape::Star ? 0.5 : 0.0, rc)};
+}
+
+void RegularPolyCollection::beforeDraw() {
+    Collection::beforeDraw();
+    for (auto& t : transforms) t = transforms::Affine2D(t).rotate(-rotation).matrix();
+}
+
+CircleCollection::CircleCollection(const rc::Params& rc, const std::vector<double>& sizes) : Collection(rc) {
+    groupName = "CircleCollection";
+    withoutOffsets();
+    sizeFactor_ = std::pow(M_PI, -0.5);
+    setSizes(sizes);
+    paths = {shapes::circle(0, 0, 1, rc)};
+}
+
+EllipseCollection::EllipseCollection(const rc::Params& rc, std::string units) : Collection(rc), units_(std::move(units)) {
+    groupName = "EllipseCollection";
+    withoutOffsets();
+    paths = {shapes::circle(0, 0, 1, rc)};
+}
+
+void EllipseCollection::beforeDraw() {
     transforms.clear();
-    for (double s : sizes) {
-        const double scale = std::sqrt(s) * dpi / 72.0 * 1.0;  // * _factor
-        transforms.push_back(transforms::Matrix{scale, 0.0, 0.0, 0.0, scale, 0.0});
+    if (!fits()) return;
+    // _set_transforms: each ellipse's axes in pixels (with 'xy', in data units, which the transform then scales)
+    double scale = 1;
+    if (units_ == "x" || units_ == "width") scale = axes->bbox->width() / (units_ == "x" ? axes->viewLim->width() : 1);
+    if (units_ == "y" || units_ == "height") scale = axes->bbox->height() / (units_ == "y" ? axes->viewLim->height() : 1);
+    if (units_ == "inches") scale = figure->root().dpi;
+    if (units_ == "points") scale = figure->root().dpi / 72.0;
+    for (std::size_t i = 0; i < widths.size(); ++i) {
+        const double w = 0.5 * widths[i] * scale, h = 0.5 * heights[heights.size() == 1 ? 0 : i] * scale;
+        const double angle = angles[angles.size() == 1 ? 0 : i] * (M_PI / 180.0), sine = std::sin(angle), cosine = std::cos(angle);
+        transforms.push_back(transforms::Matrix{w * cosine, h * -sine, 0.0, w * sine, h * cosine, 0.0});
+    }
+    if (units_ == "xy") {
+        transforms::Matrix m = axes->transData->matrix();
+        m.tx = m.ty = 0;
+        transform = std::make_shared<transforms::Affine2D>(m);
     }
 }
 
-void PathCollection::beforeDraw() { setSizes(sizes_, figure->dpi); }
+PatchCollection::PatchCollection(const rc::Params& rc, const std::vector<const Patch*>& patches, bool matchOriginal) : Collection(rc) {
+    groupName = "PatchCollection";
+    withoutOffsets();
+    setPatches(patches);
+    if (!matchOriginal) return;
+    ColorArg faces, edges;
+    faces.kind = edges.kind = ColorArg::Colors;
+    std::vector<double> widths;
+    std::vector<Dashes> dashes;
+    std::vector<bool> smooth;
+    for (const Patch* p : patches) {
+        const colors::Rgba face = p->fill() ? p->facecolorRgba() : colors::Rgba{0, 0, 0, 0}, edge = p->edgecolorRgba();
+        faces.colors.emplace_back(std::vector<double>(face.begin(), face.end()));
+        edges.colors.emplace_back(std::vector<double>(edge.begin(), edge.end()));
+        widths.push_back(p->linewidth());
+        dashes.push_back(p->unscaledDashes());
+        smooth.push_back(p->antialiased);
+    }
+    setFacecolor(faces);
+    setEdgecolor(edges);
+    setLinewidths(widths);
+    setDashPatterns(dashes);
+    setAntialiaseds(smooth);
+}
+
+void PatchCollection::setPatches(const std::vector<const Patch*>& patches) {
+    paths.clear();
+    for (const Patch* patch : patches) {
+        // patch.get_transform().transform_path(patch.get_path())
+        const auto t = patch->fullTransform();
+        Path p = transformPathNonAffine(patch->path(), *t);
+        std::vector<double> v = *p.vertices;
+        const transforms::Matrix m = t->matrix();
+        for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
+            const auto q = transforms::apply(m, v[i], v[i + 1]);
+            v[i] = q[0], v[i + 1] = q[1];
+        }
+        p.vertices = std::make_shared<const std::vector<double>>(std::move(v));
+        paths.push_back(std::move(p));
+    }
+}
 
 }  // namespace calculate_plot::engine
 
@@ -605,12 +769,11 @@ QuadMesh::QuadMesh(const rc::Params& rc, int rows, int cols, std::vector<std::ar
                    bool antialiased)
     : Collection(rc), rows_(rows), cols_(cols), coordinates_(std::move(coordinates)), gouraud_(gouraud), antialiased_(antialiased) {
     groupName = "QuadMesh";
-    offsets = {{0.0, 0.0}};  // get_offsets() without offsets
-    offsetTransform = std::make_shared<transforms::IdentityTransform>();
+    withoutOffsets();
 }
 
-Collection::DataLim QuadMesh::dataLim(const transforms::TransformPtr&) const {
-    // _bbox.update_from_data_xy(coordinates) on a unit box that ignores itself; minpos of the positive values
+Collection::DataLim QuadMesh::dataLim(const transforms::TransformPtr& transData) const {
+    // (get_transform() - transData).transform_bbox(_bbox), the box of the corners; it has no minpos
     DataLim d;
     const double inf = std::numeric_limits<double>::infinity();
     d.points = {inf, inf, -inf, -inf};
@@ -618,9 +781,11 @@ Collection::DataLim QuadMesh::dataLim(const transforms::TransformPtr&) const {
     for (const auto& p : coordinates_) {
         d.points[0] = std::min(d.points[0], p[0]), d.points[2] = std::max(d.points[2], p[0]);
         d.points[1] = std::min(d.points[1], p[1]), d.points[3] = std::max(d.points[3], p[1]);
-        if (p[0] > 0) d.minpos[0] = std::min(d.minpos[0], p[0]);
-        if (p[1] > 0) d.minpos[1] = std::min(d.minpos[1], p[1]);
     }
+    const auto t = transforms::subtract(transform, transData);
+    if (t->isIdentity()) return d;
+    const auto lo = t->transform(d.points[0], d.points[1]), hi = t->transform(d.points[2], d.points[3]);
+    d.points = {lo[0], lo[1], hi[0], hi[1]};
     return d;
 }
 
@@ -682,6 +847,7 @@ void QuadMesh::draw(Renderer& renderer) {
 TriMesh::TriMesh(const rc::Params& rc, std::vector<std::array<std::array<double, 2>, 3>> corners, std::vector<std::array<int, 3>> points)
     : Collection(rc), corners_(std::move(corners)), points_(std::move(points)) {
     groupName = "TriMesh";
+    withoutOffsets();
     // convert_mesh_to_paths: a path of the three corners each
     for (const auto& c : corners_) paths.push_back(Path::make({c[0][0], c[0][1], c[1][0], c[1][1], c[2][0], c[2][1]}, {}, rc));
 }

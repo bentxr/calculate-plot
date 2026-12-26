@@ -317,7 +317,11 @@ transforms::Bbox Figure::tightbbox(Renderer& renderer) {
     for (auto& t : texts)
         if (t->visible) bb.push_back(static_cast<Text&>(*t).windowExtent(renderer));
     for (auto& a : artists)
-        if (a->visible && a->inLayout) bb.push_back(static_cast<Patch&>(*a).windowExtent());
+        if (a->visible && a->inLayout) {
+            if (auto* p = dynamic_cast<Patch*>(a.get())) bb.push_back(p->windowExtent());
+            if (auto* c = dynamic_cast<Collection*>(a.get()))  // Collection.get_window_extent
+                bb.push_back(transforms::Bbox(c->dataLim(std::make_shared<transforms::IdentityTransform>()).points));
+        }
     for (auto& l : legends)
         if (l->visible) bb.push_back(static_cast<Legend&>(*l).tightbbox(renderer));
     // a subfigure's, in pixels

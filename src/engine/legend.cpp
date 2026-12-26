@@ -573,7 +573,9 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             handleColors.push_back(own);
             handles_.push_back(legline.get());
             handlebox->addArtist(std::move(legline));
-        } else if (auto* pc = dynamic_cast<PathCollection*>(handles[i])) {  // HandlerPathCollection
+        } else if (auto* pc = dynamic_cast<Collection*>(handles[i]); pc && (dynamic_cast<PathCollection*>(pc) || dynamic_cast<RegularPolyCollection*>(pc) ||
+                                                                            dynamic_cast<CircleCollection*>(pc))) {
+            // HandlerPathCollection, HandlerRegularPolyCollection, HandlerCircleCollection
             const auto sizesOf = pc->sizes();
             double smax = sizesOf.empty() ? 1 : sizesOf[0], smin = smax;
             for (double s : sizesOf) smax = pyMax(smax, s), smin = s < smin ? s : smin;
@@ -588,8 +590,14 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             }
             std::vector<double> xmarker;
             xdataOf(scatterpoints, xd, w, &xmarker);
-            auto handle = std::make_unique<PathCollection>(rc, std::vector<Path>{pc->paths[0]}, sizes);
-            for (std::size_t k = 0; k < xmarker.size(); ++k) handle->offsets.push_back({xmarker[k], h * scatterYOffsets[k]});
+            std::unique_ptr<Collection> handle;
+            if (const auto* regular = dynamic_cast<RegularPolyCollection*>(pc))
+                handle = std::make_unique<RegularPolyCollection>(rc, regular->shape, regular->sides, regular->rotation, sizes);
+            else if (dynamic_cast<CircleCollection*>(pc)) handle = std::make_unique<CircleCollection>(rc, sizes);
+            else handle = std::make_unique<PathCollection>(rc, std::vector<Path>{pc->paths[0]}, sizes);
+            std::vector<std::array<double, 2>> at;
+            for (std::size_t k = 0; k < xmarker.size(); ++k) at.push_back({xmarker[k], h * scatterYOffsets[k]});
+            handle->setOffsets(at);
             handle->updateFrom(*pc);
             handle->figure = &figure;
             handle->clipBox.reset();
@@ -598,7 +606,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             handleColors.push_back(colorsOf(*handle));
             handles_.push_back(handle.get());
             handlebox->addArtist(std::move(handle));
-        } else if (auto* poly = dynamic_cast<PolyCollection*>(handles[i])) {  // HandlerPolyCollection
+        } else if (auto* poly = dynamic_cast<Collection*>(handles[i]); poly && (dynamic_cast<PolyCollection*>(poly) || dynamic_cast<PatchCollection*>(poly))) {  // HandlerPolyCollection
             auto rect = std::make_unique<Rectangle>(rc, -xd, -yd, w, h);
             const auto first = [](const std::vector<colors::Rgba>& c) { return c.empty() ? colors::Rgba{0, 0, 0, 0} : c[0]; };
             rect->setResolvedColors(first(poly->facecolors()), first(poly->edgecolors()));

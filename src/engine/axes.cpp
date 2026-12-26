@@ -1864,15 +1864,9 @@ Patch& Axes::addPatch(std::unique_ptr<Patch> p) {
     return static_cast<Patch&>(*children.back());
 }
 
-Patch& Axes::addArtist(std::unique_ptr<Patch> p) {
-    if (!p->transformSet) p->transform = transData;  // _set_artist_props
-    clipToPatch(*p);
-    children.push_back(std::move(p));
-    return static_cast<Patch&>(*children.back());
-}
-
 Artist& Axes::addOtherArtist(std::unique_ptr<Artist> a) {
     if (!a->transformSet) a->transform = transData;  // _set_artist_props
+    if (auto* c = dynamic_cast<Collection*>(a.get())) c->figure = &figure, c->axes = this;
     clipToPatch(*a);
     children.push_back(std::move(a));
     return *children.back();
@@ -1940,7 +1934,9 @@ void Axes::updateLimits(Collection& c) {
     const auto d = c.dataLim(transData);
     std::vector<std::array<double, 2>> points{{d.points[0], d.points[1]}, {d.points[2], d.points[3]}};
     if (std::isfinite(d.minpos[0]) || std::isfinite(d.minpos[1])) points.push_back(d.minpos);
-    updateDatalim(points);
+    // (only in the directions where the paths or the offsets are in data coordinates)
+    const auto drawn = transforms::containsBranchSeparately(c.transform, transData), placed = transforms::containsBranchSeparately(c.offsetTransform, transData);
+    updateDatalim(points, drawn[0] || placed[0], drawn[1] || placed[1]);
 }
 
 void Axes::relim(bool visibleOnly) {

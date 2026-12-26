@@ -1,0 +1,6 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [6, 3]}}, "as": ["fig", "axs"]},
+ {"on": "mcoll", "call": "QuadMesh", "args": [{"$array": {"dtype": "float64", "data": [[[0.1, 0.1], [0.9, 0.1]], [[0.1, 0.9], [0.9, 0.9]]]}}], "kwargs": {"facecolors": ["C1"], "transform": {"$ref": "axs[0].transAxes"}}, "as": "p"},
+ {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "p"}]},
+ {"on": "axs[1]", "call": "set_yscale", "args": ["log"]},
+ {"on": "mcoll", "call": "QuadMesh", "args": [{"$array": {"dtype": "float64", "data": [[[1.0, 1.0], [2.0, 1.0]], [[1.0, 100.0], [2.0, 100.0]]]}}], "kwargs": {"facecolors": ["C2"], "edgecolors": "k", "lw": 2}, "as": "g"},
+ {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "g"}]}]}

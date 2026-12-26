@@ -1,0 +1,7 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 1], "kwargs": {"figsize": {"$tuple": [4, 3]}}, "as": ["fig", "axs"]},
+ {"on": "mcoll", "call": "LineCollection", "args": [[[[0.1, 0.95], [0.9, 0.95]], [[0.1, 0.05], [0.9, 0.05]]]], "kwargs": {"colors": ["r", "b"], "lw": 3}, "as": "l"},
+ {"on": "fig", "call": "add_artist", "args": [{"$ref": "l"}]},
+ {"on": "mpatches", "call": "Circle", "args": [{"$tuple": [0.5, 0.5]}, 0.1], "as": "x"},
+ {"on": "mcoll", "call": "PatchCollection", "args": [[{"$ref": "x"}]], "kwargs": {"transform": {"$ref": "fig.transFigure"}, "fc": "C1"}, "as": "pc"},
+ {"on": "fig", "call": "add_artist", "args": [{"$ref": "pc"}]},
+ {"on": "l", "call": "set_segments", "args": [[[[0.1, 0.97], [0.9, 0.97]]]]}]}

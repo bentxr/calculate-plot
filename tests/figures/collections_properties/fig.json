@@ -1,0 +1,12 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7, 3]}}, "as": ["fig", "axs"]},
+ {"on": "mcoll", "call": "PolyCollection", "args": [[[[0, 0], [1, 0], [0.5, 1]], [[1, 1], [2, 1], [2, 2], [1, 2]], [[2, 0], [3, 0], [3, 0.5]]]], "kwargs": {"facecolors": "none", "edgecolors": ["r", "b"], "hatch": "x", "hatchcolors": ["g", "k", "r"], "urls": ["a", "b", null], "gid": "g", "snap": true}, "as": "p"},
+ {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "p"}]},
+ {"on": "mcoll", "call": "PolyCollection", "args": [[[[0, 0], [1, 0], [0.5, 1]], [[1, 1], [2, 1], [2, 2], [1, 2]], [[2, 0], [3, 0], [3, 0.5]]]], "kwargs": {"offsets": [[0, 20]], "norm": "log", "clim": {"$tuple": [1, 5]}, "array": [1, 2, 3], "clip_on": false}, "as": "q"},
+ {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "q"}]},
+ {"on": "mcoll", "call": "LineCollection", "args": [[[[0, 0], [1, {"$float": "nan"}], [2, 2], [3, 1]]]], "as": "n"},
+ {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "n"}]},
+ {"on": "mcoll", "call": "LineCollection", "args": [[]], "as": "none"},
+ {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "none"}]},
+ {"on": "none", "call": "set_segments", "args": [[[[0, 0], [1, 1], [2, 0]], [[0, 1], [1, 2]], [[0, 2], [2, 3], [3, 0.5]]]]},
+ {"on": "axs[1]", "call": "relim"},
+ {"on": "axs[1]", "call": "autoscale_view"}]}

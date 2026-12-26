@@ -28,6 +28,14 @@ std::pair<double, std::optional<std::vector<double>>> dashPattern(const std::str
     return {0.0, std::nullopt};
 }
 
+std::pair<double, std::optional<std::vector<double>>> dashPattern(double offset, const std::optional<std::vector<double>>& onoff) {
+    if (onoff) {
+        const double sum = support::pythonSum(*onoff, std::vector<bool>(onoff->size(), false));  // sum(dashes)
+        if (sum != 0) offset = support::divmod(offset, sum).second;
+    }
+    return {offset, onoff};
+}
+
 std::pair<double, std::optional<std::vector<double>>> scaleDashes(
     const std::pair<double, std::optional<std::vector<double>>>& pattern, double lw, const rc::Params& rc) {
     if (!rc.boolean("lines.scale_dashes")) return pattern;
@@ -164,12 +172,7 @@ void Patch::setLinestyle(const std::string& style) {
 
 void Patch::setDashPattern(double offset, const std::optional<std::vector<double>>& onoff) {
     linestyle_ = "dash pattern";  // (a tuple: never 'None')
-    // _get_dash_pattern: the offset within one cycle of the pattern
-    if (onoff) {
-        const double sum = support::pythonSum(*onoff, std::vector<bool>(onoff->size(), false));  // sum(dashes)
-        if (sum != 0) offset = support::divmod(offset, sum).second;
-    }
-    unscaledDashes_ = {offset, onoff};
+    unscaledDashes_ = dashPattern(offset, onoff);
     dashes_ = scaleDashes(unscaledDashes_, linewidth_, rc_);
 }
 

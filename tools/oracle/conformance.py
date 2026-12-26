@@ -81,6 +81,8 @@ def plain(v, names):
         return f
     if isinstance(v, np.ma.MaskedArray):
         raise NotRecorded("a masked array")
+    if isinstance(v, KeptArray):
+        return {"$array": {"dtype": v.array.dtype.name, "data": plain(v.array, names)}}
     if isinstance(v, np.ndarray):
         if v.dtype.kind not in "biuf":
             raise NotRecorded(f"an array of {v.dtype}")
@@ -92,6 +94,18 @@ def plain(v, names):
     if id(v) in names:
         raise NotRecorded(f"an object as an argument ({type(v).__name__})")
     raise NotRecorded(f"an argument of type {type(v).__module__}.{type(v).__qualname__}")
+
+
+class KeptArray:
+    """An array for a parameter that takes no lists: written as an array."""
+
+    def __init__(self, array):
+        self.array = array
+
+
+def kept(v):
+    import numpy as np
+    return KeptArray(v) if isinstance(v, np.ndarray) and not isinstance(v, np.ma.MaskedArray) and v.ndim else v
 
 
 def columns(v):
@@ -184,6 +198,9 @@ class Recorder:
         if name in ("hist", "boxplot", "violinplot"):  # (they read an array by columns and a list by rows)
             args = [columns(a) for a in args]
             kwargs = {k: columns(v) for k, v in kwargs.items()}
+        if name in ("QuadMesh", "FillBetweenPolyCollection"):
+            args = [kept(a) for a in args]
+            kwargs = {k: kept(v) if k in ("coordinates", "t", "f1", "f2") else v for k, v in kwargs.items()}
         try:
             self.name_paths([*args, *kwargs.values()])
             call["args"] = [plain(a, self.names) for a in args]
@@ -247,7 +264,7 @@ class Recorder:
     def after(self, call, result):
         if call is None:
             return
-        if call["call"].startswith("get_"):
+        if call["call"].startswith(("get_", "is_")):
             call["_getter"] = True
             if id(result) in self.names:  # (the object keeps the name it has)
                 return
@@ -354,18 +371,21 @@ def recorded(func, receiver_first):
     return wrapper
 
 
+MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll"}
+
+
 def recorded_constructor(cls):
-    """cls.__init__ of a class of matplotlib.patches, recorded as a call on mpatches."""
+    """cls.__init__ of a class of matplotlib.patches or matplotlib.collections, recorded as a call on mpatches or mcoll."""
     func = cls.__init__
 
     @functools.wraps(func)
     def wrapper(self, *args, **kwargs):
         rec = ACTIVE
-        if rec is None or getattr(_depth, "n", 0) or type(self).__module__ != "matplotlib.patches":
+        if rec is None or getattr(_depth, "n", 0) or type(self).__module__ not in MODULES:
             return func(self, *args, **kwargs)
         _depth.n = 1
         try:
-            call = rec.before(type(self).__name__, None, args, kwargs, "mpatches")
+            call = rec.before(type(self).__name__, None, args, kwargs, MODULES[type(self).__module__])
             func(self, *args, **kwargs)
             rec.after(call, self)
         finally:
@@ -413,10 +433,10 @@ def install_recorder():
             if name in ("savefig", "draw", "draw_artist", "get_window_extent", "get_tightbbox", "stale_callback"):
                 continue
             setattr(cls, name, recorded(f, True))
-    for cls in vars(patches).values():
-        if inspect.isclass(cls) and issubclass(cls, patches.Patch) and "__init__" in vars(cls):
+    for cls in [*vars(patches).values(), *vars(mcoll).values()]:
+        if inspect.isclass(cls) and issubclass(cls, (patches.Patch, mcoll.Collection)) and "__init__" in vars(cls):
             cls.__init__ = recorded_constructor(cls)
-    del mcoll, image, legend, lines, patches, spines, text  # imported so that their classes are listed
+    del image, legend, lines, patches, spines, text  # imported so that their classes are listed
 
 
 class Plugin:

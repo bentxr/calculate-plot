@@ -1,0 +1,10 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 3], "kwargs": {"figsize": {"$tuple": [9, 3]}}, "as": ["fig", "axs"]},
+ {"on": "mcoll", "call": "QuadMesh", "args": [{"$array": {"dtype": "float64", "data": [[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]], [[0.2, 1.0], [1.2, 1.0], [2.2, 1.0], [3.2, 1.0]], [[0.4, 2.0], [1.4, 2.0], [2.4, 2.0], [3.4, 2.0]]]}}], "kwargs": {"array": [[1, 2, 3], [4, 5, 6]], "cmap": "viridis"}, "as": "p"},
+ {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "p"}]},
+ {"on": "fig", "call": "colorbar", "args": [{"$ref": "p"}], "kwargs": {"ax": {"$ref": "axs[0]"}}},
+ {"on": "mcoll", "call": "QuadMesh", "args": [{"$array": {"dtype": "float64", "data": [[[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.0]], [[0.2, 1.0], [1.2, 1.0], [2.2, 1.0], [3.2, 1.0]], [[0.4, 2.0], [1.4, 2.0], [2.4, 2.0], [3.4, 2.0]]]}}], "kwargs": {"shading": "gouraud", "array": [[1, 2, 3, 4], [4, 5, 6, 7], [7, 8, 9, 0]], "antialiased": false}, "as": "g"},
+ {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "g"}]},
+ {"on": "mtri", "call": "Triangulation", "args": [[0, 1, 2, 1], [0, 1, 0, 2]], "as": "t"},
+ {"on": "mcoll", "call": "TriMesh", "args": [{"$ref": "t"}], "kwargs": {"array": [1, 2, 3, 4], "cmap": "plasma"}, "as": "tm"},
+ {"on": "axs[2]", "call": "add_collection", "args": [{"$ref": "tm"}]},
+ {"on": "axs[2]", "call": "set", "kwargs": {"xlim": {"$tuple": [0, 2]}, "ylim": {"$tuple": [0, 2]}}}]}

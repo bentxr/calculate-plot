@@ -1,0 +1,13 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7, 3.5]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "set_xscale", "args": ["log"]},
+ {"on": "axs[0]", "call": "set_yscale", "args": ["log"]},
+ {"on": "mcoll", "call": "PolyCollection", "args": [[[[1, 1], [10, 1], [100, 1000]], [[0, 1], [5, 5], [2, 50]]]], "kwargs": {"fc": "C1"}, "as": "p"},
+ {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "p"}]},
+ {"on": "mcoll", "call": "LineCollection", "args": [[[[2, 3], [2000, 3]]]], "as": "l"},
+ {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "l"}]},
+ {"on": "axs[1]", "call": "set_yscale", "args": ["log"]},
+ {"on": "mcoll", "call": "CircleCollection", "args": [[100]], "kwargs": {"offsets": [[1, 1], [2, 100], [3, 0]], "offset_transform": {"$ref": "axs[1].transData"}}, "as": "k"},
+ {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "k"}]},
+ {"on": "mcoll", "call": "LineCollection", "args": [[[[0, 1], [50, 100000.0]]]], "as": "na"},
+ {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "na"}], "kwargs": {"autolim": false}},
+ {"on": "axs[1]", "call": "autoscale_view"}]}

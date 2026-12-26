@@ -1,0 +1,11 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7, 3.5]}}, "as": ["fig", "axs"]},
+ {"on": "mpath", "call": "Path", "args": [[[0, 0], [1, 2], [2, 0]], [1, 3, 3]], "as": "cu"},
+ {"on": "mpath", "call": "Path", "args": [[[0, 0], [1, 0], [1, 1], [0, 0]]], "as": "tri"},
+ {"on": "mpath", "call": "Path", "args": [[[-3, -3], [3, -3], [0, 4], [-3, -3]]], "as": "mk"},
+ {"on": "mcoll", "call": "PathCollection", "args": [[{"$ref": "cu"}, {"$ref": "tri"}]], "kwargs": {"fc": ["none", "b"], "ec": "k"}, "as": "p"},
+ {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "p"}]},
+ {"on": "mcoll", "call": "PathCollection", "args": [[{"$ref": "mk"}]], "kwargs": {"sizes": [1, 4, 9], "fc": "C2", "offsets": [[1, 1], [2, 2], [3, 1], [4, 2]], "offset_transform": {"$ref": "axs[1].transData"}}, "as": "s1"},
+ {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "s1"}]},
+ {"on": "mcoll", "call": "PathCollection", "args": [[{"$ref": "tri"}]], "kwargs": {"transform": {"$ref": "axs[1].transAxes"}, "fc": "C3", "alpha": 0.3}, "as": "s3"},
+ {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "s3"}]},
+ {"on": "s3", "call": "set_paths", "args": [[{"$ref": "cu"}]]}]}

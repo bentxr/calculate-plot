@@ -1,4 +1,5 @@
-// Derived from Matplotlib 3.11.2: lib/matplotlib/collections.py (Collection, PathCollection).
+// Derived from Matplotlib 3.11.2: lib/matplotlib/collections.py (Collection and its
+// subclasses).
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #pragma once
@@ -45,6 +46,8 @@ public:
     void setAntialiaseds(std::vector<bool> aa) { antialiaseds_ = std::move(aa); }  // set_antialiased
     // set_linestyle: named styles ('solid', 'dashed', 'dashdot', 'dotted' or their symbols)
     bool setLinestyles(const std::vector<std::string>& styles);
+    using Dashes = std::pair<double, std::optional<std::vector<double>>>;
+    void setDashPatterns(std::vector<Dashes> patterns);  // the same, of mlines._get_dash_patterns' result
     void setAlpha(std::optional<double> a);       // _set_alpha_for_array with a scalar
     void draw(Renderer& renderer) override;
     // get_datalim: the box of the data (offsets through the offset transform) and its minpos.
@@ -53,6 +56,10 @@ public:
         std::array<double, 2> minpos;
     };
     virtual DataLim dataLim(const transforms::TransformPtr& transData) const;
+    // _CollectionWithSizes.set_sizes: areas in points squared that scale the paths (made again for the figure's dpi
+    // when it is drawn); none: the paths as they are
+    void setSizes(const std::vector<double>& sizes, double dpi = 72.0);
+    const std::vector<double>& sizes() const { return sizes_; }
     // Collection.update_from: colours (originals, resolved, mapped), widths, styles and the Artist part
     void updateFrom(const Collection& other);
     const std::vector<double>& linewidths() const { return linewidths_; }
@@ -65,6 +72,10 @@ public:
     std::vector<Path> paths;
     std::vector<transforms::Matrix> transforms;  // get_transforms()
     std::vector<std::array<double, 2>> offsets;
+    // no offsets were given: one at the origin is drawn with, which the data limits do not count
+    bool noOffsets = false;
+    void withoutOffsets() { offsets = {{0.0, 0.0}}, noOffsets = true; }
+    void setOffsets(std::vector<std::array<double, 2>> xy) { offsets = std::move(xy), noOffsets = maskedOffsets = false; }
     bool maskedOffsets = false;  // the offsets are a masked array, as scatter's are
     const Axes* axes = nullptr;  // the Axes it was added to
     transforms::TransformPtr offsetTransform;
@@ -90,9 +101,12 @@ public:
     double hatchLinewidth;  // rcParams["hatch.linewidth"] when made
     std::vector<std::optional<std::string>> urls{std::nullopt};  // set_urls (the artist's own url is not drawn)
     std::optional<std::string> capstyle;  // set_capstyle: 'butt', 'projecting' or 'round'; unset: the GC's
+    std::optional<std::string> joinstyle;  // set_joinstyle: 'miter', 'round' or 'bevel'; unset: the GC's
 
 protected:
-    virtual void beforeDraw() {}
+    virtual void beforeDraw();
+    DataLim offsetsLim(const transforms::TransformPtr& transData) const;  // the box of the offsets, in data coordinates
+    double sizeFactor_ = 1.0;  // _factor
     // false with the norm's error (raised at draw time)
     bool updateScalarMappable(std::string* error);
     const std::vector<colors::Rgba>& facecolorsResolved() const { return facecolors_; }
@@ -105,6 +119,8 @@ private:
     std::vector<colors::Rgba> toRgbaArray(const ColorArg& c) const;
 
     CollectionDefaults defaults_;
+    bool sized_ = false;
+    std::vector<double> sizes_;
     ColorArg originalFacecolor_, originalEdgecolor_, originalHatchcolor_;
     std::vector<colors::Rgba> hatchcolors_;
     bool hatchIsEdge_ = false;
@@ -120,10 +136,8 @@ private:
 // PolyCollection: closed polygons in the collection's transform (one offset at the origin).
 class PolyCollection : public Collection {
 public:
-    PolyCollection(const rc::Params& rc, const std::vector<std::vector<std::array<double, 2>>>& verts);
-    // Collection.get_datalim: with a transform that contains transData, the extents of the paths' vertices (what
-    // closes a polygon not counted) brought back to data coordinates; else the offsets' (the base Collection's)
-    DataLim dataLim(const transforms::TransformPtr& transData) const override;
+    PolyCollection(const rc::Params& rc, const std::vector<std::vector<std::array<double, 2>>>& verts, bool closed = true);
+    void setVerts(const std::vector<std::vector<std::array<double, 2>>>& verts, bool closed = true);  // set_verts
 };
 
 // FillBetweenPolyCollection('x', t, f1, f2, where=): the regions between two curves.
@@ -135,9 +149,14 @@ public:
     FillBetweenPolyCollection(const rc::Params& rc, const std::vector<double>& t, const std::vector<double>& f1,
                               const std::vector<double>& f2, const std::vector<bool>& where, const std::string& step = "",
                               bool yDirection = false, bool interpolate = false);
-    DataLim dataLim(const transforms::TransformPtr&) const override { return bbox_; }
+    DataLim dataLim(const transforms::TransformPtr& transData) const override;
+    // set_data(t, f1, f2, where=)
+    void setData(const std::vector<double>& t, const std::vector<double>& f1, const std::vector<double>& f2, const std::vector<bool>& where);
 
 private:
+    void makeBox(const std::vector<double>& t, const std::vector<double>& f1, const std::vector<double>& f2, const std::vector<bool>& where);
+    std::string step_;
+    bool yDirection_, interpolate_;
     static std::vector<std::vector<std::array<double, 2>>> makeVerts(const std::vector<double>& t,
                                                                      const std::vector<double>& f1,
                                                                      const std::vector<double>& f2,
@@ -152,21 +171,75 @@ class LineCollection : public Collection {
 public:
     LineCollection(const rc::Params& rc, const std::vector<std::vector<std::array<double, 2>>>& segments);
     void setSegments(const std::vector<std::vector<std::array<double, 2>>>& segments);  // set_segments
-    DataLim dataLim(const transforms::TransformPtr& transData) const override;  // the segments' extents
+    std::vector<std::vector<std::array<double, 2>>> segments() const;                   // get_segments
+};
+
+// EventCollection: a line across an axis at each position
+class EventCollection : public LineCollection {
+public:
+    EventCollection(const rc::Params& rc, const std::vector<double>& positions, bool horizontal, double lineoffset, double linelength);
+    std::vector<double> positions() const;
+    void setPositions(std::vector<double> positions);  // sorted, NaN last
+    void setHorizontal(bool horizontal);
+    bool horizontal() const { return horizontal_; }
+    void setLinelength(double length);
+    void setLineoffset(double offset);
+
+private:
+    void setEnds(double offset, double length);
+    bool horizontal_;
+    double lineoffset_, linelength_;
 };
 
 // PathCollection: paths drawn at the offsets, scaled by sizes (areas in points²).
 class PathCollection : public Collection {
 public:
-    PathCollection(const rc::Params& rc, std::vector<Path> paths, std::vector<double> sizes);
-    void setSizes(const std::vector<double>& sizes, double dpi);
-    const std::vector<double>& sizes() const { return sizes_; }
+    PathCollection(const rc::Params& rc, std::vector<Path> paths, const std::vector<double>& sizes);
+};
+
+// RegularPolyCollection, StarPolygonCollection, AsteriskPolygonCollection: one shape of `sides` sides, at the offsets,
+// of areas `sizes` in points squared
+class RegularPolyCollection : public Collection {
+public:
+    enum class Shape { Polygon, Star, Asterisk };
+    RegularPolyCollection(const rc::Params& rc, Shape shape, int sides, double rotation, const std::vector<double>& sizes);
+    const Shape shape;
+    const int sides;
+    const double rotation;
+
+protected:
+    void beforeDraw() override;
+};
+
+// CircleCollection: circles of areas `sizes` in points squared
+class CircleCollection : public Collection {
+public:
+    CircleCollection(const rc::Params& rc, const std::vector<double>& sizes);
+};
+
+// EllipseCollection: ellipses of the widths, heights and angles (degrees) in `units`
+class EllipseCollection : public Collection {
+public:
+    EllipseCollection(const rc::Params& rc, std::string units);
+    std::vector<double> widths, heights, angles;  // (as given)
+    bool fits() const {  // the heights and the angles: one, or as many as there are widths
+        return (heights.size() == 1 || heights.size() == widths.size()) && (angles.size() == 1 || angles.size() == widths.size());
+    }
+    bool needsAxes() const { return units_ != "inches" && units_ != "points" && units_ != "dots"; }
 
 protected:
     void beforeDraw() override;
 
 private:
-    std::vector<double> sizes_;
+    std::string units_;
+};
+
+// PatchCollection: the paths of patches, as their transforms had them when it was made
+class PatchCollection : public Collection {
+public:
+    // match_original: the colours, widths, styles and antialiasing of the patches
+    PatchCollection(const rc::Params& rc, const std::vector<const Patch*>& patches, bool matchOriginal);
+    void setPatches(const std::vector<const Patch*>& patches);  // set_paths
 };
 
 class Line2D;

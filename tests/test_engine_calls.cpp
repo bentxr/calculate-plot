@@ -715,15 +715,46 @@ TEST(LegendCalls, FontSizesMayBeNumbersAsText) {
     EXPECT_NE(legend(R"({"title": "T", "fontsize": 14.5})"), legend(R"({"title": "T"})"));
 }
 
-// A collection of one path is drawn as markers when the path is smaller than the figure; for a
-// path with curves that the hull of its control points does not settle, the question is refused.
-TEST(CollectionCalls, OneCurvedPathLargerThanTheFigureIsRefused) {
-    const auto huge = draw(kSubplots + R"({"on": "axs[0]", "call": "scatter", "args": [[1.0], [1.0]], "kwargs": {"s": 2000000}})");
-    EXPECT_EQ(huge.error, "collections of one curved path larger than the figure are not supported yet");
-    const auto large = draw(kSubplots + R"({"on": "axs[0]", "call": "scatter", "args": [[1.0], [1.0]], "kwargs": {"s": 20000}})");
-    EXPECT_EQ(large.error, "");
-    const auto square = draw(kSubplots + R"({"on": "axs[0]", "call": "scatter", "args": [[1.0], [1.0]], "kwargs": {"s": 2000000, "marker": "s"}})");
-    EXPECT_EQ(square.error, "");
+// The constructors of matplotlib.collections and add_collection
+TEST(CollectionCalls, SayWhatTheyCannotTake) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const auto made = [&](const std::string& name, const std::string& args, const std::string& kwargs = "{}", const std::string& then = "") {
+        return error(R"({"on": "mcoll", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs +
+                     R"(, "as": "p"}, {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "p"}]})" + then);
+    };
+    const std::string lines = "[[[0, 0], [1, 1]]]";
+    EXPECT_EQ(made("LineCollection", "[" + lines + "]"), "");
+    EXPECT_EQ(made("LineCollection", "[" + lines + ", 2]"), "mcoll.LineCollection: takes 1 positional arguments but 2 were given");
+    EXPECT_EQ(made("LineCollection", "[]"), "mcoll.LineCollection: missing required argument 'segments'");
+    EXPECT_EQ(made("LineCollection", "[[1, 2]]"), "mcoll.LineCollection: segments must be lists of (x, y) points");
+    EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"colour": "r"})"), "mcoll.LineCollection: unsupported keyword colour");
+    EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"linestyles": ["-", [1]]})"), "mcoll.LineCollection: bad linestyle");
+    EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"joinstyle": "sharp"})"), "mcoll.LineCollection: 'sharp' is not a valid value for joinstyle");
+    EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"transform": "data"})").find("mcoll.LineCollection: transform must be transData"), 0u);
+    EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"colorizer": 1})"), "mcoll.LineCollection: colorizer is not supported yet");
+    EXPECT_EQ(made("PolyCollection", "[" + lines + "]", R"({"colors": "r"})"), "mcoll.PolyCollection: unsupported keyword colors");
+    EXPECT_EQ(made("PolyQuadMesh", "[" + lines + "]"), "mcoll.PolyQuadMesh is not supported yet");
+    EXPECT_EQ(made("EventCollection", "[[1, 2], \"across\"]"),
+              "mcoll.EventCollection: 'across' is not a valid value for orientation; supported values are 'horizontal', 'vertical'");
+    EXPECT_EQ(made("EllipseCollection", "[1, 1, 0]", R"({"units": "cm"})"), "mcoll.EllipseCollection: Unrecognized units: 'cm'");
+    EXPECT_EQ(made("EllipseCollection", "[[1, 2], [1, 2, 3], 0]"), "mcoll.EllipseCollection: widths, heights and angles have unequal sizes");
+    EXPECT_EQ(made("EllipseCollection", "[[1, 2], 1, 0]", "{}", R"(, {"on": "p", "call": "set_angles", "args": [[1, 2, 3]]})"),
+              "ellipses with unequal numbers of widths, heights and angles cannot be drawn");
+    EXPECT_EQ(made("RegularPolyCollection", "[0]"), "mcoll.RegularPolyCollection: numsides must be a whole number from 1");
+    EXPECT_EQ(made("PathCollection", "[" + lines + "]"), "mcoll.PathCollection: paths must be a list of paths the figure file made (mpath.Path)");
+    EXPECT_EQ(made("PatchCollection", "[[1]]"), "mcoll.PatchCollection: patches must be a list of patches the figure file named");
+    EXPECT_EQ(made("TriMesh", "[1]"), "mcoll.TriMesh: the triangulation must be one the figure file named");
+    EXPECT_EQ(made("QuadMesh", "[" + lines + "]"), "mcoll.QuadMesh: coordinates must be an array of (M, N, 2) numbers ({\"$array\": ...})");
+    EXPECT_EQ(made("FillBetweenPolyCollection", "[\"x\", [0, 1], [0, 1], [0, 1]]"),
+              "mcoll.FillBetweenPolyCollection: t must be an array of numbers ({\"$array\": ...})");
+    EXPECT_EQ(made("LineCollection", "[" + lines + "]", "{}", R"(, {"on": "axs[1]", "call": "add_collection", "args": [{"$ref": "p"}]})"),
+              "axs[1].add_collection: p is in an Axes already (not supported yet)");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "add_collection", "args": [1]})"),
+              "axs[0].add_collection: the collection must be one the figure file made (a {\"$ref\": name})");
+    EXPECT_EQ(error(R"({"on": "mpatches", "call": "Circle", "args": [[0, 0], 1], "as": "p"}, {"on": "axs[0]", "call": "add_collection", "args": [{"$ref": "p"}]})"),
+              "axs[0].add_collection: the collection must be one the figure file made (a {\"$ref\": name})");
+    EXPECT_EQ(error(R"({"on": "mcoll", "call": "EllipseCollection", "args": [1, 1, 0], "kwargs": {"units": "x"}, "as": "p"}, {"on": "fig", "call": "add_artist", "args": [{"$ref": "p"}]})"),
+              "fig.add_artist: ellipses in units of an Axes must be added to one");
 }
 
 TEST(LayoutCalls, WhatCannotBeMeasuredStopsTheLayout) {

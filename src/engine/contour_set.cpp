@@ -324,7 +324,7 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
         }
         c.paths.push_back(Path::make(std::move(vertices), std::move(codes), rc));
     }
-    c.offsets = {{0.0, 0.0}};  // get_offsets() without offsets: one at the origin
+    c.withoutOffsets();
 
     if (a.filled) {  // filled regions: no edge (linewidths are ignored, with a warning)
         c.setEdgecolor(ColorArg{ColorArg::None, {}});

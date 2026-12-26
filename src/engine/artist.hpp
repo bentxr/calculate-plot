@@ -20,6 +20,8 @@ namespace calculate_plot::engine {
 
 // The dash pattern of a named line style ((offset, dashes)), unscaled; lines._get_dash_pattern.
 std::pair<double, std::optional<std::vector<double>>> dashPattern(const std::string& style, const rc::Params& rc);
+// the same of (offset, on-off sequence): the offset within one cycle of the pattern
+std::pair<double, std::optional<std::vector<double>>> dashPattern(double offset, const std::optional<std::vector<double>>& onoff);
 // lines._scale_dashes: dashes scaled by the line width when rcParams["lines.scale_dashes"].
 std::pair<double, std::optional<std::vector<double>>> scaleDashes(
     const std::pair<double, std::optional<std::vector<double>>>& pattern, double linewidth, const rc::Params& rc);
@@ -105,6 +107,7 @@ public:
     }
     double linewidth() const { return linewidth_; }
     const std::string& linestyle() const { return linestyle_; }  // get_linestyle: a name, or "dash pattern"
+    const std::pair<double, std::optional<std::vector<double>>>& unscaledDashes() const { return unscaledDashes_; }
     bool fill() const { return fill_; }                            // get_fill
     const colors::Rgba& edgecolorRgba() const { return edgecolor_; }  // get_edgecolor()
     const colors::Rgba& facecolorRgba() const { return facecolor_; }  // get_facecolor()

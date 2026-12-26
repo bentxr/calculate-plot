@@ -82,7 +82,7 @@ std::unique_ptr<Quiver> Quiver::make(const rc::Params& rc, Axes& ax, std::vector
         q->array = a;
     }
     // PolyCollection([], offsets=XY, offset_transform=transData, closed=False, facecolors=color, linewidths=(0,))
-    q->offsets = q->xy;
+    q->setOffsets(q->xy);
     q->offsetTransform = ax.transData;
     q->setLinewidths({0.0});
     return q;
@@ -256,7 +256,7 @@ void QuiverKey::draw(Renderer& renderer) {
     const auto verts = q_.makeVerts({{0., 0.}}, {u_ * std::cos(radians)}, {u_ * std::sin(radians)}, "uv", {});
     q_.o.pivot = pivot;
     vector->paths = PolyCollection(rc_, verts).paths;
-    vector->offsets = {{x_, y_}};
+    vector->setOffsets({{x_, y_}});
     vector->offsetTransform = transform;
     vector->transform = q_.transform;
     vector->transformSet = true;
@@ -367,7 +367,7 @@ std::unique_ptr<Barbs> Barbs::make(const rc::Params& rc, Axes& ax, std::vector<d
         a.data = kc;
         b->array = a;
     }
-    b->offsets = xy;
+    b->setOffsets(xy);
     b->offsetTransform = ax.transData;
     b->transform = std::make_shared<transforms::IdentityTransform>();
     b->transformSet = true;
