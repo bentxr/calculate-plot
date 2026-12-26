@@ -1,0 +1,228 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      5
+     ]
+    }
+   },
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.1,
+      0.8,
+      0.06
+     ]
+    }
+   ],
+   "as": "c0"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.28,
+      0.8,
+      0.06
+     ]
+    }
+   ],
+   "as": "c1"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.45999999999999996,
+      0.8,
+      0.06
+     ]
+    }
+   ],
+   "as": "c2"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.64,
+      0.8,
+      0.06
+     ]
+    }
+   ],
+   "as": "c3"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.82,
+      0.8,
+      0.06
+     ]
+    }
+   ],
+   "as": "c4"
+  },
+  {
+   "on": "colors",
+   "call": "BoundaryNorm",
+   "args": [
+    [
+     1,
+     2,
+     4,
+     7,
+     8
+    ],
+    256
+   ],
+   "as": "n"
+  },
+  {
+   "on": "mpl.colorbar",
+   "call": "Colorbar",
+   "args": [
+    {
+     "$ref": "c0"
+    }
+   ],
+   "kwargs": {
+    "orientation": "horizontal"
+   }
+  },
+  {
+   "on": "mpl.colorbar",
+   "call": "Colorbar",
+   "args": [
+    {
+     "$ref": "c1"
+    }
+   ],
+   "kwargs": {
+    "cmap": "cool",
+    "norm": {
+     "$ref": "n"
+    },
+    "extend": "both",
+    "extendfrac": "auto",
+    "spacing": "uniform",
+    "orientation": "horizontal"
+   },
+   "as": "b"
+  },
+  {
+   "on": "b",
+   "call": "set_label",
+   "args": [
+    "units"
+   ]
+  },
+  {
+   "on": "mpl.colorbar",
+   "call": "Colorbar",
+   "kwargs": {
+    "ax": {
+     "$ref": "c2"
+    },
+    "cmap": "bone",
+    "location": "top",
+    "ticks": [
+     0,
+     0.3,
+     1
+    ]
+   }
+  },
+  {
+   "on": "mpl.cm",
+   "call": "ScalarMappable",
+   "args": [
+    "log",
+    "plasma"
+   ],
+   "as": "sm"
+  },
+  {
+   "on": "sm",
+   "call": "set_clim",
+   "args": [
+    1,
+    1000
+   ]
+  },
+  {
+   "on": "mpl.colorbar",
+   "call": "Colorbar",
+   "args": [
+    {
+     "$ref": "c3"
+    },
+    {
+     "$ref": "sm"
+    }
+   ],
+   "kwargs": {
+    "orientation": "horizontal"
+   }
+  },
+  {
+   "on": "mpl.colorbar",
+   "call": "Colorbar",
+   "args": [
+    {
+     "$ref": "c4"
+    }
+   ],
+   "kwargs": {
+    "norm": {
+     "$ref": "n"
+    },
+    "cmap": "viridis",
+    "boundaries": [
+     0,
+     1,
+     2,
+     4,
+     7,
+     8,
+     9
+    ],
+    "extend": "both",
+    "ticks": [
+     1,
+     2,
+     4,
+     7,
+     8
+    ],
+    "spacing": "proportional",
+    "orientation": "horizontal"
+   }
+  }
+ ]
+}

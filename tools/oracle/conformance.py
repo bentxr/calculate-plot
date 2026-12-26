@@ -62,6 +62,7 @@ def plain(v, names):
     import numpy as np
     from matplotlib.artist import Artist
     from matplotlib.colorbar import Colorbar
+    from matplotlib.colorizer import _ScalarMappable
     from matplotlib.container import Container
     from matplotlib.path import Path
     from matplotlib.patheffects import AbstractPathEffect
@@ -71,6 +72,13 @@ def plain(v, names):
         return {"$ref": names[id(v)]}
     if registered_colormap(v):
         return v.name
+    if type(v) is _ScalarMappable and id(v) in names:
+        return {"$ref": names[id(v)]}
+    for name in ("mean", "sum", "max", "min", "median"):
+        if v is getattr(np, name):
+            return {"$func": f"np.{name}"}
+    if v is len:
+        return {"$func": "len"}
     if isinstance(v, (CompositeGenericTransform, CompositeAffine2D)):
         return {"$add": [plain(v._a, names), plain(v._b, names)]}
     if isinstance(v, Container):
@@ -474,10 +482,13 @@ class Recorder:
     def figure_of(self, receiver, call):
         """The figure a call belongs to (its id): its receiver's, or pyplot's current one; None for an object of no figure yet."""
         import matplotlib.pyplot as plt
+        from matplotlib.colorbar import Colorbar
         if "on" in call and receiver is None:
             return None  # (a class of a module)
         if receiver is None:
             return id(plt.gcf()) if plt.get_fignums() else None
+        if isinstance(receiver, Colorbar):
+            receiver = receiver.ax
         get = getattr(receiver, "get_figure", None)
         figure = get(root=True) if get else None
         return id(figure) if figure is not None else None
@@ -515,7 +526,8 @@ class Recorder:
     def after(self, call, result, receiver=None):
         if call is None:
             return
-        call["_fig"] = self.figure_of(receiver, call)
+        from matplotlib.colorbar import Colorbar
+        call["_fig"] = self.figure_of(result if isinstance(result, Colorbar) else receiver, call)  # (its class draws it in its Axes)
         if call["call"] == "xkcd":  # (what it changes is not a change of its own)
             self.rc = rc_now(self.names)
         if call["call"].startswith(("get_", "is_")):
@@ -643,7 +655,8 @@ def recorded(func, receiver_first, name=None):
 
 
 MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker",
-           "matplotlib.patheffects": "patheffects", "matplotlib.offsetbox": "offsetbox"}
+           "matplotlib.patheffects": "patheffects", "matplotlib.offsetbox": "offsetbox", "matplotlib.colorbar": "mpl.colorbar",
+           "matplotlib.colorizer": "mpl.cm"}
 
 
 MODULE_NAMES = {*MODULES.values(), "colors", "mtri", "mpath", "mtransforms", "mdates", "sankey"}
@@ -660,7 +673,7 @@ def recorded_constructor(cls):
             return func(self, *args, **kwargs)
         _depth.n = 1
         try:
-            call = rec.before(type(self).__name__, None, args, kwargs, MODULES[type(self).__module__])
+            call = rec.before(type(self).__name__.lstrip("_"), None, args, kwargs, MODULES[type(self).__module__])
             func(self, *args, **kwargs)
             rec.after(call, self)
         finally:
@@ -680,6 +693,23 @@ def recorded_assignment(name, prop):
         rec.fail(f"an assignment to {type(self).__name__}.{name}")
         return prop.fset(self, value)
     return property(prop.fget, assign, prop.fdel, prop.__doc__)
+
+
+def recorded_drawing(func):
+    """canvas.draw(): what a drawing settles (limits, the layout, the texts of the ticks), as the figure's draw_without_rendering."""
+    @functools.wraps(func)
+    def wrapper(self):
+        rec = ACTIVE
+        if rec is None or getattr(_depth, "n", 0) or self.is_saving():
+            return func(self)
+        _depth.n = 1
+        try:
+            call = rec.before("draw_without_rendering", self.figure, (), {})
+            func(self)
+            rec.after(call, None, self.figure)
+        finally:
+            _depth.n = 0
+    return wrapper
 
 
 def recorded_layout(func):
@@ -751,6 +781,10 @@ def install_recorder():
                 setattr(cls, name, recorded(f, True))
         if "__init__" in vars(cls) or cls in (ticker.NullFormatter, ticker.NullLocator):
             cls.__init__ = recorded_constructor(cls)
+    Colorbar.__init__ = recorded_constructor(Colorbar)
+    colorizer._ScalarMappable.__init__ = recorded_constructor(colorizer._ScalarMappable)
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    FigureCanvasAgg.draw = recorded_drawing(FigureCanvasAgg.draw)
     from matplotlib import layout_engine
     for cls in (layout_engine.ConstrainedLayoutEngine, layout_engine.TightLayoutEngine):
         cls.set = recorded_layout(cls.set)

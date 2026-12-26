@@ -10557,6 +10557,7 @@ private:
 
     bool registryCall(const model::Call& call, std::string* error) {
         if (call.on == "mpl.cm" && call.method == "ScalarMappable") return makeScalarMappable(call, error);
+        if (call.on == "mpl.colorbar" && call.method == "Colorbar") return colorbarClass(call, error);
         const std::string where = call.on;
         if (call.method != "__getitem__" || (where != "mpl.colormaps" && where != "mpl.bivar_colormaps" && where != "mpl.multivar_colormaps"))
             return *error = where + "." + call.method + " is not supported yet", false;
@@ -11302,7 +11303,7 @@ private:
     // Figure.colorbar(mappable, cax=None, ax=None, use_gridspec=True, **kwargs), and plt.colorbar(mappable=None,
     // cax=None, ax=None, **kwargs) whose mappable is the current image (gci)
     bool colorbar(const model::Call& call, std::string* error) {
-        const std::string where = (call.on.empty() ? std::string("plt") : call.on) + ".colorbar";
+        const std::string where = call.on == "mpl.colorbar" ? "mpl.colorbar.Colorbar" : (call.on.empty() ? std::string("plt") : call.on) + ".colorbar";
         const bool pyplot = call.on == "plt" || call.on.empty();
         static const char* const positional[] = {"mappable", "cax", "ax", "use_gridspec"};
         if (call.args.size() > (pyplot ? 3u : 4u)) return *error = where + ": too many positional arguments", false;
@@ -11426,6 +11427,37 @@ private:
         }
         colorbars_.push_back(std::move(made));
         return true;
+    }
+
+    // mpl.colorbar.Colorbar(ax, mappable=None, *, cmap=None, norm=None, **kwargs): what Figure.colorbar makes in a `cax`; without a
+    // mappable, of a colormap and a norm
+    bool colorbarClass(const model::Call& call, std::string* error) {
+        const std::string where = "mpl.colorbar.Colorbar";
+        if (call.args.size() > 2) return *error = where + ": takes from 2 to 3 positional arguments but " + std::to_string(call.args.size() + 1) + " were given", false;
+        const Json *ax = argument(call, 0, "ax"), *mappable = argument(call, 1, "mappable");
+        if (!ax || !axesOf(*ax)) return *error = where + ": ax must be an Axes of the figure ({\"$ref\": name})", false;
+        model::Call c = call;
+        c.args.clear(), c.kwargs.clear();
+        for (const auto& [name, value] : call.kwargs) {
+            if (name == "cax" || name == "use_gridspec" || name == "fraction" || name == "pad" || name == "shrink" || name == "aspect" || name == "anchor" || name == "panchor")
+                return *error = where + ": Colorbar.__init__() got an unexpected keyword argument '" + name + "'", false;
+            if (name != "ax" && name != "mappable" && name != "cmap" && name != "norm") c.kwargs.emplace_back(name, value);
+        }
+        const std::string own = "a colormap and a norm";  // (no name of a figure file)
+        if (mappable && !mappable->isNull()) {
+            c.args.push_back(*mappable);
+        } else {
+            model::Call sm = call;
+            sm.args.clear(), sm.kwargs.clear(), sm.as = {own};
+            for (const char* name : {"norm", "cmap"})
+                if (const Json* v = keyword(call, name)) sm.kwargs.emplace_back(name, *v);
+            if (!makeScalarMappable(sm, error)) return *error = where + error->substr(std::string("mpl.cm.ScalarMappable").size()), false;
+            c.args.push_back(Json::object({{"$ref", Json::string(own)}}));
+        }
+        c.args.push_back(*ax);
+        const bool done = colorbar(c, error);
+        mappables_.erase(own);
+        return done;
     }
 
     // A call on a colorbar the figure file named

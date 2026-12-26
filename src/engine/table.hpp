@@ -45,6 +45,7 @@ public:
     void setFontsize(double size);
     void scale(double x, double y);  // the widths of the columns and the heights of the rows
     void draw(Renderer& renderer) override;
+    transforms::Bbox windowExtent(Renderer& renderer);  // get_window_extent: around its cells, placed
     std::string edges = "closed";
     std::vector<int> autoColumns;
     bool autoFontsize = true;

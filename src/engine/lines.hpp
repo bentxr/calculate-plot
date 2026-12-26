@@ -53,6 +53,7 @@ public:
     bool filled() const { return filled_; }
     // MarkerStyle(marker, transform=user): get_transform() is then (the marker's transform + user).frozen(), of what
     // `user` is when it is asked for
+    void setTransform(const transforms::Matrix& t) { transform_ = t; }  // (_marker._transform, set by a polar tick)
     void setUserTransform(std::function<transforms::Matrix()> user) { user_ = std::move(user); }
 
 private:

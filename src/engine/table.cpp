@@ -210,6 +210,16 @@ void Table::updatePositions(Renderer& renderer) {
     }
 }
 
+transforms::Bbox Table::windowExtent(Renderer& renderer) {
+    updatePositions(renderer);
+    std::optional<transforms::Bbox> all;
+    for (const auto& key : order_) {
+        const auto one = cells_.at(key)->windowExtent();
+        all = all ? transforms::unionOf({*all, one}) : one;
+    }
+    return all ? *all : transforms::Bbox({0, 0, 0, 0});
+}
+
 void Table::draw(Renderer& renderer) {
     if (!visible) return;
     renderer.openGroup("table", gid);

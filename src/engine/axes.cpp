@@ -13,6 +13,7 @@
 #include "engine/inset.hpp"
 #include "engine/legend.hpp"
 #include "engine/offsetbox.hpp"
+#include "engine/table.hpp"
 #include "rc/rc_params.hpp"
 #include "support/pyformat.hpp"
 #include "support/raised.hpp"
@@ -498,8 +499,6 @@ void Tick::applySwitches(const TickSwitches& sw) {
 
 void Tick::draw(Renderer& renderer) {
     if (!visible) return;
-    // (ThetaTick and RadialTick turn their marks with the angle: not ported)
-    if (axes_.polar && (tick1line.visible || tick2line.visible)) renderer.unsupported("tick marks of polar axes are not supported yet");
     const std::string name = isX_ ? "xtick" : "ytick";
     renderer.openGroup(name, gid);
     gridline.draw(renderer);
@@ -2857,6 +2856,14 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
         }
         if (auto* p = dynamic_cast<Patch*>(c.get()); p && (!c->clipOn || (!c->clipBox && !c->clipPath))) {
             extra(p->windowExtent());  // Artist.get_tightbbox: Patch.get_window_extent
+            continue;
+        }
+        if (auto* table = dynamic_cast<Table*>(c.get()); table && !c->clipOn) {
+            extra(table->windowExtent(renderer));
+            continue;
+        }
+        if (auto* line = dynamic_cast<Line2D*>(c.get()); line && !c->clipOn) {
+            extra(line->windowExtent(figure.dpi));
             continue;
         }
         if (auto* col = dynamic_cast<Collection*>(c.get()); col && !c->clipOn) {

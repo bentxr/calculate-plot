@@ -393,10 +393,27 @@ std::vector<double> radialTicks(const Axes& ax, std::vector<double> locs) {
 
 bool radialZeroInBounds(const Axis& axis) { return !axis.logScale() && axis.scale() != "logit"; }
 
+// The mark of a tick line turned by `angle`: ThetaTick's vertical marks and RadialTick's horizontal ones
+static void turnMark(Line2D& line, bool vertical, double angle) {
+    const std::string& marker = line.markerStyle.marker();
+    transforms::Affine2D t;
+    if (vertical) {
+        if (marker == "tickdown") t.scale(1, -1);
+        else if (marker != "tickup" && marker != "|") return;
+    } else {
+        if (marker == "_") angle += M_PI / 2;
+        else if (marker == "tickright") t.scale(-1, 1);
+        else if (marker != "tickleft") return;
+    }
+    t.rotate(angle);
+    line.markerStyle.setTransform(t.matrix());
+}
+
 void updatePolarTick(Axes& ax, Tick& tick, bool isX, double loc) {
     const PolarAxesState& p = *ax.polar;
     const double direction = p.thetaDirection(), offset = p.thetaOffset();
     if (isX) {
+        for (Line2D* line : {&tick.tick1line, &tick.tick2line}) turnMark(*line, true, loc * direction + offset - M_PI / 2);
         // the labels along the circle, never upside down, in the mode 'auto'
         double turn = tick.labelrotation.angle;
         if (tick.labelrotation.turned) {
@@ -422,6 +439,8 @@ void updatePolarTick(Axes& ax, Tick& tick, bool isX, double loc) {
     const LabelRotation& given = tick.labelrotation;
     const auto turned = [&](double angle) { return given.turned ? pyMod(angle + 90, 180) - 90 + given.angle : given.angle; };
     tick.label1.setRotation(turned(pyMod((full ? p.rlabelPosition() : thetamin) * direction + offsetDeg, 360) - 90));
+    const auto markAngle = [&](double angle) { return deg2rad(direction > 0 ? angle : angle + 180); };
+    turnMark(tick.tick1line, false, full ? 0 : markAngle(pyMod(thetamin * direction + offsetDeg, 360) - 90));
     if (!full) {
         const double angle = pyMod(thetamin * direction + offsetDeg, 360) - 90;
         const auto [ha, va] = determineAnchor(given.turned, angle, direction > 0);
@@ -433,6 +452,7 @@ void updatePolarTick(Axes& ax, Tick& tick, bool isX, double loc) {
     }
     const double angle = pyMod(thetamax * direction + offsetDeg, 360) - 90;
     const auto [ha, va] = determineAnchor(given.turned, angle, direction < 0);
+    turnMark(tick.tick2line, false, markAngle(angle));
     tick.label2.setRotation(turned(angle));
     tick.label2.horizontalAlignment = ha;
     tick.label2.verticalAlignment = va;

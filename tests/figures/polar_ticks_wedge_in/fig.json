@@ -1,0 +1,133 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    },
+    "subplot_kw": {
+     "$dict": {
+      "projection": "polar"
+     }
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     2,
+     3,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_thetamin",
+   "args": [
+    20
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_thetamax",
+   "args": [
+    130
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "tick_params",
+   "kwargs": {
+    "direction": "in",
+    "length": 9,
+    "width": 2,
+    "left": true,
+    "right": true,
+    "top": true,
+    "bottom": true
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     2,
+     3,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_thetamin",
+   "args": [
+    20
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_thetamax",
+   "args": [
+    130
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_theta_direction",
+   "args": [
+    -1
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_theta_offset",
+   "args": [
+    0.6
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "tick_params",
+   "kwargs": {
+    "direction": "in",
+    "length": 9,
+    "width": 2,
+    "left": true,
+    "right": true,
+    "top": true,
+    "bottom": true
+   }
+  }
+ ]
+}

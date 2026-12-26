@@ -3393,9 +3393,7 @@ INSTANTIATE_TEST_SUITE_P(
                 "ax.set_rgrids: The number of FixedLocator locations (2), usually from a call to set_ticks, does not match the "
                 "number of labels (1)."},
         Refusal{POLAR R"({"on": "ax", "call": "set_thetagrids", "args": [[0, 90]], "kwargs": {"colour": "red"}})",
-                "ax.set_thetagrids: unsupported keyword colour"},
-        Refusal{POLAR R"({"on": "ax", "call": "tick_params", "kwargs": {"bottom": true}})",
-                "tick marks of polar axes are not supported yet"}));
+                "ax.set_thetagrids: unsupported keyword colour"}));
 #undef FIG
 #undef POLAR
 
@@ -3910,4 +3908,14 @@ TEST(ArtistCalls, ScalarMappablesAndLevelLocators) {
     EXPECT_EQ(located("AutoMinorLocator"), "axs[0].contourf: this locator is not supported yet for the levels");
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "contourf", "args": [[[1, 2], [3, 4]]], "kwargs": {"locator": 3}})"),
               "axs[0].contourf: locator must be a locator the figure file made (mticker)");
+}
+
+// mpl.colorbar.Colorbar: what it cannot take says why.
+TEST(ArtistCalls, ColorbarsMadeByTheirClass) {
+    const auto error = [](const std::string& rest) { return draw(kSubplots + R"({"on": "mpl.colorbar", "call": "Colorbar", )" + rest + "}").error; };
+    EXPECT_EQ(error(R"("args": [{"$ref": "axs[0]"}])"), "");
+    EXPECT_EQ(error(R"("args": [])"), "mpl.colorbar.Colorbar: ax must be an Axes of the figure ({\"$ref\": name})");
+    EXPECT_EQ(error(R"("args": [{"$ref": "axs[0]"}], "kwargs": {"shrink": 1})"), "mpl.colorbar.Colorbar: Colorbar.__init__() got an unexpected keyword argument 'shrink'");
+    EXPECT_EQ(error(R"("args": [{"$ref": "axs[0]"}], "kwargs": {"norm": 3})"), "mpl.colorbar.Colorbar: norm must be a norm the figure file made, or a scale name");
+    EXPECT_EQ(error(R"("args": [{"$ref": "axs[0]"}, {"$ref": "axs[1]"}])").substr(0, 58), "mpl.colorbar.Colorbar: the mappable must be an image or a ");
 }
