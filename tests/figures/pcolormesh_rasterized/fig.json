@@ -1,0 +1,145 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "pcolormesh",
+   "args": [
+    [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      2,
+      4,
+      7
+     ],
+     [
+      1,
+      5,
+      9
+     ]
+    ]
+   ],
+   "kwargs": {
+    "rasterized": true
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "pcolormesh",
+   "args": [
+    [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     [
+      1,
+      5,
+      9
+     ]
+    ]
+   ],
+   "kwargs": {
+    "rasterized": false
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "pcolor",
+   "args": [
+    [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     [
+      1,
+      5,
+      9
+     ]
+    ]
+   ],
+   "kwargs": {
+    "rasterized": true
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     3
+    ],
+    "r"
+   ]
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "pcolormesh",
+   "args": [
+    [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     [
+      1,
+      5,
+      9
+     ]
+    ]
+   ],
+   "kwargs": {
+    "shading": "gouraud",
+    "rasterized": true,
+    "alpha": 0.6
+   }
+  }
+ ]
+}

@@ -75,6 +75,12 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
     is("axes.bar_label.padding", true);
     is("axes.step.where", true);
     is("axes.stairs.baseline", true);
+    is("axes.errorbar.lolims", true);
+    is("axes.errorbar.uplims", true);
+    is("axes.errorbar.xlolims", true);
+    is("axes.errorbar.xuplims", true);
+    is("axes.errorbar.errorevery", true);
+    is("axes.errorbar.elinestyle", true);
 }
 
 TEST(Schema, WhatCannotBeToldIsCounted) {
@@ -88,8 +94,8 @@ TEST(Schema, WhatCannotBeToldIsCounted) {
     }
     std::printf("schema: %d taken, %d not supported yet, %d not told\n", taken, refused, unknown);
     EXPECT_EQ(taken + refused + unknown, 900);
-    EXPECT_EQ(taken, 689);
-    EXPECT_EQ(refused, 137);
+    EXPECT_EQ(taken, 695);
+    EXPECT_EQ(refused, 131);
     EXPECT_EQ(unknown, 74) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
 }
 

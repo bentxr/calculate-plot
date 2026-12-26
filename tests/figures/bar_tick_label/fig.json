@@ -1,0 +1,101 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "bar",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "tick_label": [
+     "a",
+     "b",
+     "c"
+    ]
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "bar",
+   "args": [
+    [
+     1,
+     2.5
+    ],
+    [
+     3,
+     1
+    ]
+   ],
+   "kwargs": {
+    "tick_label": "same",
+    "align": "edge",
+    "yerr": 0.2
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "barh",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "tick_label": [
+     "a",
+     "b",
+     "c"
+    ],
+    "height": 0.4
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "barh",
+   "args": [
+    3,
+    2
+   ],
+   "kwargs": {
+    "tick_label": "one"
+   }
+  }
+ ]
+}

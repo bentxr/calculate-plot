@@ -1,0 +1,83 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "bar",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "yerr": [
+     0.2,
+     0.3,
+     0.4
+    ],
+    "error_kw": {
+     "$dict": {
+      "elinewidth": 3,
+      "capthick": 2,
+      "ecolor": "red",
+      "capsize": 5
+     }
+    }
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "barh",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "xerr": 0.3,
+    "ecolor": "g",
+    "zorder": 3,
+    "error_kw": {
+     "$dict": {
+      "lolims": true,
+      "xlolims": true,
+      "zorder": 5
+     }
+    }
+   }
+  }
+ ]
+}

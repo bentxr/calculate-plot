@@ -5783,8 +5783,47 @@ private:
         return std::all_of(hatches.begin(), hatches.end(), [](const auto& h) { return h.has_value(); });
     }
 
+    // _errorevery_to_mask: a step, a tuple (start, step), or the points as numbers or as booleans
+    bool everyMask(const Json& v, std::size_t n, std::vector<bool>* mask, const std::string& where, std::string* error) {
+        long long start = 0, step = 0;
+        const Json* seq = sequence(v);
+        const bool tuple = seq && v.isObject() && v.members()[0].first == "$tuple";
+        const auto integer = [](const Json& j) { return j.isBool() || (j.isNumber() && j.isInteger()); };
+        const auto number = [](const Json& j) { return j.isBool() ? (j.asBool() ? 1LL : 0LL) : static_cast<long long>(j.asNumber()); };
+        mask->assign(n, false);
+        if (integer(v) || tuple) {
+            if (tuple && (seq->size() != 2 || !integer((*seq)[0]) || !integer((*seq)[1])))
+                return *error = where + ": errorevery is a not a tuple of two integers", false;
+            start = tuple ? number((*seq)[0]) : 0, step = number(tuple ? (*seq)[1] : v);
+            if (step == 0) return *error = where + ": slice step cannot be zero", false;
+            const long long size = static_cast<long long>(n);
+            // (slice(start, None, step): a negative start counts from the end)
+            if (start < 0) start = std::max(start + size, step > 0 ? 0LL : -1LL);
+            else start = std::min(start, step > 0 ? size : size - 1);
+            for (long long i = start; i >= 0 && i < size; i += step) (*mask)[std::size_t(i)] = true;
+            return true;
+        }
+        if (!seq) return *error = where + ": errorevery is not a recognized value", false;
+        const std::string wrong = where + ": errorevery is iterable but not a valid NumPy fancy index to match 'xerr'/'yerr'";
+        const bool flags = seq->size() > 0 && (*seq)[0].isBool();
+        if (flags && seq->size() != n) return *error = wrong, false;
+        for (std::size_t i = 0; i < seq->size(); ++i) {
+            const Json& one = (*seq)[i];
+            if (one.isBool() != flags || !integer(one)) return *error = wrong, false;
+            if (flags) {
+                (*mask)[i] = one.asBool();
+                continue;
+            }
+            const long long at = number(one) < 0 ? number(one) + static_cast<long long>(n) : number(one);
+            if (at < 0 || at >= static_cast<long long>(n)) return *error = wrong, false;
+            (*mask)[std::size_t(at)] = true;
+        }
+        return true;
+    }
+
     // Axes.errorbar(x, y, yerr=None, xerr=None, fmt='', ecolor=None, elinewidth=None, capsize=None,
-    // barsabove=False, capthick=None, **Line2D kwargs) without limit markers or errorevery
+    // barsabove=False, lolims=False, uplims=False, xlolims=False, xuplims=False, errorevery=1, capthick=None,
+    // elinestyle=None, **Line2D kwargs)
     bool errorbar(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + ".errorbar";
         const Json* xa = call.args.size() > 0 ? &call.args[0] : keyword(call, "x");
@@ -5807,6 +5846,10 @@ private:
         std::optional<colors::Spec> ecolor;
         std::optional<double> elinewidth, capsize, capthick;
         bool barsabove = false;
+        std::optional<std::string> elinestyle;
+        const std::vector<bool> none(x.size(), false);
+        std::vector<bool> limits[2][2] = {{none, none}, {none, none}};  // of x and of y: lolims, uplims
+        std::vector<bool> every(x.size(), true);                        // everymask: the points with error bars
         // the Line2D keyword arguments (aliases normalised, None dropped)
         if (!givenOnce(call, lineAliases(), where, error)) return false;
         std::vector<std::pair<std::string, const Json*>> props;
@@ -5826,9 +5869,23 @@ private:
             } else if (name == "barsabove") {
                 if (!value.isBool()) return *error = where + ": barsabove must be True or False", false;
                 barsabove = value.asBool();
-            } else if (name == "lolims" || name == "uplims" || name == "xlolims" || name == "xuplims" ||
-                       name == "errorevery" || name == "elinestyle") {
-                return *error = where + ": " + name + " is not supported yet", false;
+            } else if (name == "lolims" || name == "uplims" || name == "xlolims" || name == "xuplims") {
+                // np.broadcast_to(lims, len(dep)).astype(bool)
+                std::vector<bool>& to = limits[name[0] == 'x' ? 0 : 1][name[name[0] == 'x' ? 1 : 0] == 'l' ? 0 : 1];
+                if (const Json* seq = sequence(value)) {
+                    if (seq->size() != x.size() && seq->size() != 1) return *error = where + ": " + name + " must be True, False or one of them for each point", false;
+                    for (std::size_t i = 0; i < x.size(); ++i) to[i] = truthy((*seq)[seq->size() == 1 ? 0 : i]);
+                } else {
+                    to.assign(x.size(), truthy(value));
+                }
+            } else if (name == "errorevery") {
+                if (!everyMask(value, x.size(), &every, where, error)) return false;
+            } else if (name == "elinestyle") {
+                if (value.isNull()) continue;
+                Line2D probe(rc_, {}, {});  // (LineCollection's linestyle: a name, or a dash pattern)
+                if (!value.isString()) return *error = where + ": elinestyle must be the name of a line style (others are not supported yet)", false;
+                if (!probe.setLinestyle(value.asString(), error)) return *error = where + ": " + *error, false;
+                elinestyle = value.asString();
             } else {
                 if (value.isNull()) continue;
                 const std::string full = fullName(name, lineAliases());
@@ -5923,7 +5980,9 @@ private:
             if (alpha) bars.setAlpha(alpha);
             bars.zorder = zorder;
             bars.label = "_nolegend_";
+            if (elinestyle) bars.setLinestyles({*elinestyle});
             if (barTransform) bars.transform = barTransform, bars.transformSet = true;
+            if (const Json* v = prop("rasterized")) bars.rasterized = truthy(*v);
         };
         const auto capLine = [&](const std::vector<double>& cx, const std::vector<double>& cy, const char* m) {
             auto line = std::make_unique<Line2D>(rc_, cx, cy);
@@ -5940,6 +5999,7 @@ private:
             line->zorder = zorder;
             line->label = "_nolegend_";
             if (barTransform) line->transform = barTransform, line->transformSet = true;
+            if (const Json* v = prop("rasterized")) line->rasterized = truthy(*v);
             return line;
         };
         std::vector<std::unique_ptr<Line2D>> capLines;
@@ -5957,14 +6017,23 @@ private:
             std::vector<double> below, above;
             if (!errorValues(*err, dep.size(), &below, &above))
                 return *error = where + ": the errors must be a number, one list or two lists as long as the data", false;
+            const std::vector<bool>&lolims = limits[axisIndex][0], &uplims = limits[axisIndex][1];
             std::vector<double> low, high;
             for (std::size_t i = 0; i < dep.size(); ++i) {
                 if (below[i] < -below[i] || above[i] < -above[i]) return *error = where + ": errors must not be negative", false;
-                low.push_back(dep[i] + -1 * below[i]);
-                high.push_back(dep[i] + 1 * above[i]);
+                low.push_back(dep[i] + (lolims[i] ? 0 : -1) * below[i]);
+                high.push_back(dep[i] + (uplims[i] ? 0 : 1) * above[i]);
             }
+            // apply_mask: the values at the points of `mask` that have error bars
+            const auto masked = [&](const std::vector<double>& values, const std::vector<bool>& mask) {
+                std::vector<double> out;
+                for (std::size_t i = 0; i < values.size(); ++i)
+                    if (mask[i] && every[i]) out.push_back(values[i]);
+                return out;
+            };
             std::vector<std::vector<std::array<double, 2>>> segments;
             for (std::size_t i = 0; i < dep.size(); ++i) {
+                if (!every[i]) continue;
                 if (axisIndex == 0) segments.push_back({{low[i], indep[i]}, {high[i], indep[i]}});
                 else segments.push_back({{indep[i], low[i]}, {indep[i], high[i]}});
             }
@@ -5973,12 +6042,29 @@ private:
             if (ax.polar && axisIndex == 0)  // (the theta errors of a polar Axes follow the circles)
                 for (Path& path : bars->paths) path.interpolationSteps = 2;
             container.barlinecols.push_back(&ax.addLinesCollection(std::move(bars)));
-            if (caps > 0) {
-                for (const std::vector<double>* lh : {&low, &high}) {
-                    if (axisIndex == 0) capLines.push_back(capLine(*lh, indep, "|"));
-                    else capLines.push_back(capLine(indep, *lh, "_"));
-                    capData.push_back({axisIndex == 0 ? *lh : indep, axisIndex == 0 ? indep : *lh, axisIndex == 1});
-                }
+            const auto addCap = [&](const std::vector<double>& values, const std::vector<bool>& mask, const char* m) {
+                const std::vector<double> cx = masked(axisIndex == 0 ? values : indep, mask), cy = masked(axisIndex == 0 ? indep : values, mask);
+                capLines.push_back(capLine(cx, cy, m));
+                capData.push_back({cx, cy, axisIndex == 1});
+            };
+            const char* across = axisIndex == 0 ? "|" : "_";
+            // the caps of the points without limits
+            std::vector<bool> nolims(dep.size());
+            for (std::size_t i = 0; i < dep.size(); ++i) nolims[i] = !(lolims[i] || uplims[i]);
+            if (caps > 0 && std::find(nolims.begin(), nolims.end(), true) != nolims.end()) {
+                addCap(low, nolims, across);
+                addCap(high, nolims, across);
+            }
+            // a caret at the open end of the points with a limit, and a cap at the point
+            const auto view = (axisIndex == 0 ? *ax.xaxis : *ax.yaxis).viewInterval();
+            const bool inverted = view[1] < view[0];
+            for (int k = 0; k < 2; ++k) {
+                const std::vector<bool>& lims = k == 0 ? lolims : uplims;
+                if (std::find(lims.begin(), lims.end(), true) == lims.end()) continue;
+                const bool turned = inverted != (k == 1);
+                addCap(k == 0 ? high : low, lims,
+                       axisIndex == 0 ? (turned ? "caretleftbase" : "caretrightbase") : (turned ? "caretdownbase" : "caretupbase"));
+                if (caps > 0) addCap(dep, lims, across);
             }
         }
         if (ax.polar) {
@@ -11599,6 +11685,8 @@ private:
             } else if (name == "label") {
                 if (!value.isString()) return *error = where + ": label must be a string", false;
                 c.label = value.asString();
+            } else if (name == "rasterized") {
+                c.rasterized = truthy(value);
             } else if (name == "colorizer") {
                 if (!value.isNull()) return *error = where + ": colorizer is not supported yet", false;
             } else {
@@ -13384,7 +13472,7 @@ private:
         std::vector<std::string> patchLabels;
         bool log = false, labelList = false;
         const Json *xerr = nullptr, *yerr = nullptr, *facecolor = nullptr, *colorArg = nullptr, *edgecolor = nullptr,
-                   *linewidth = nullptr, *hatch = nullptr, *ecolor = nullptr, *capsize = nullptr;
+                   *linewidth = nullptr, *hatch = nullptr, *ecolor = nullptr, *capsize = nullptr, *tickLabel = nullptr, *errorKw = nullptr;
         std::vector<std::pair<std::string, const Json*>> rest;  // through the setters, in order (_internal_update)
         for (const auto& [rawName, value] : call.kwargs) {
             const std::string name = fullName(rawName, patchAliases);
@@ -13425,9 +13513,10 @@ private:
             else if (name == "hatch") hatch = &value;
             else if (name == "ecolor") ecolor = &value;
             else if (name == "capsize") capsize = &value;
-            else if (name == "tick_label") return *error = where + ": tick_label is not supported yet", false;
+            else if (name == "tick_label") tickLabel = &value;
             else if (name == "error_kw") {
-                if (!value.isNull()) return *error = where + ": error_kw is not supported yet", false;
+                if (value.isNull()) continue;
+                if (!(errorKw = dictionary(value))) return *error = where + ": error_kw must be a dict", false;
             } else rest.emplace_back(name, &value);
         }
         const bool vertical = orientation == "vertical";
@@ -13600,15 +13689,38 @@ private:
             if (yerr && !yerr->isNull()) e.kwargs.emplace_back("yerr", *yerr);
             if (xerr && !xerr->isNull()) e.kwargs.emplace_back("xerr", *xerr);
             e.kwargs.emplace_back("fmt", Json::string("none"));
-            e.kwargs.emplace_back("ecolor", ecolor ? *ecolor : Json::string("k"));
-            e.kwargs.emplace_back("capsize", capsize ? *capsize : rc_.value("errorbar.capsize"));
+            if (errorKw)
+                for (const auto& [name, value] : errorKw->members()) {
+                    if (name == "fmt" || name == "xerr" || name == "yerr") return *error = where + ": errorbar() got multiple values for keyword argument '" + name + "'", false;
+                    if (name != "zorder" || !value.isNull()) e.kwargs.emplace_back(name, value);
+                }
+            const auto fallback = [&](const char* name, const Json& value) {  // error_kw.setdefault
+                if (!keyword(e, name)) e.kwargs.emplace_back(name, value);
+            };
+            fallback("ecolor", ecolor ? *ecolor : Json::string("k"));
+            fallback("capsize", capsize ? *capsize : rc_.value("errorbar.capsize"));
             for (const auto& [name, value] : rest)
-                if (name == "zorder" && value->isNumber()) e.kwargs.emplace_back("zorder", Json::real(value->asNumber() + 0.01));
-            e.kwargs.emplace_back("label", Json::string("_nolegend_"));
+                if (name == "zorder" && value->isNumber()) fallback("zorder", Json::real(value->asNumber() + 0.01));
+            fallback("label", Json::string("_nolegend_"));
             if (!errorbar(ax, e, error)) return false;
         }
         ax.requestAutoscaleView(true, true);
         ax.containers.push_back(container);
+        if (tickLabel && !tickLabel->isNull()) {  // set_ticks at the bars' x (barh's y), then set_ticklabels, one for all or one each
+            const Json* seq = sequence(*tickLabel);
+            if (seq && seq->size() != n && seq->size() != 1) return *error = where + ": tick_label must be one label, or one for each bar", false;
+            std::vector<double> places;
+            std::vector<Json> labels;
+            for (std::size_t i = 0; i < n; ++i) places.push_back(at(v[0], i)), labels.push_back(seq ? (*seq)[seq->size() == 1 ? 0 : i] : *tickLabel);
+            model::Call ticks;
+            ticks.on = call.on;
+            ticks.method = vertical ? "set_xticks" : "set_yticks";
+            ticks.args = {numbersJson(places)};
+            if (!axesCall(ax, ticks, error)) return false;
+            ticks.method = vertical ? "set_xticklabels" : "set_yticklabels";
+            ticks.args = {Json::array(labels)};
+            return axesCall(ax, ticks, error);
+        }
         return true;
     }
 

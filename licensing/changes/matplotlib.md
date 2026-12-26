@@ -139,7 +139,7 @@ it comes from in its first lines. The changes, as a whole:
   FillBetweenPolyCollection (_make_verts, _make_verts_for_region without steps or interpolation yet, the data
   box), with Axes.fill_between's arguments and the collections' general paths transform. LineCollection (its
   defaults from lines.*), the vlines/hlines insertion (add_collection without autolimits, then the corners), and
-  Axes.errorbar (data line, error bars, caps; no limit markers or errorevery yet), translated to C++.
+  Axes.errorbar (data line, error bars, caps, limit markers and errorevery with _errorevery_to_mask), translated to C++.
   Legends: legend.py's Legend (options from the rcParams, the frame, _init_legend_box, the anchored and 'best'
   locations, draw), offsetbox.py's TextArea, DrawingArea, HPacker, VPacker with _get_packed_offsets and
   _get_aligned_offsets, legend_handler.py's HandlerLine2D, HandlerPathCollection and HandlerPolyCollection,

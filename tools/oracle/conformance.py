@@ -662,6 +662,26 @@ def recorded_assignment(name, prop):
     return property(prop.fget, assign, prop.fdel, prop.__doc__)
 
 
+def recorded_layout(func):
+    """LayoutEngine.set of a figure's engine: recorded, once it has been taken, as the figure's set_constrained_layout_pads."""
+    @functools.wraps(func)
+    def wrapper(self, **kwargs):
+        result = func(self, **kwargs)
+        rec = ACTIVE
+        if rec is None or getattr(_depth, "n", 0):
+            return result
+        from matplotlib._pylab_helpers import Gcf
+        from matplotlib.layout_engine import ConstrainedLayoutEngine
+        owners = [f for f in (m.canvas.figure for m in Gcf.get_all_fig_managers()) if f._layout_engine is self]
+        if len(owners) != 1 or not isinstance(self, ConstrainedLayoutEngine):
+            rec.fail(f"{type(self).__name__}.set")
+            return result
+        rec.after(rec.before("set_constrained_layout_pads", owners[0], (), kwargs), None, owners[0])
+        return result
+    wrapper.__kwdefaults__ = func.__kwdefaults__  # (the engines read the names of their parameters there)
+    return wrapper
+
+
 def install_recorder():
     import inspect
     import matplotlib.pyplot as plt
@@ -709,6 +729,9 @@ def install_recorder():
                 setattr(cls, name, recorded(f, True))
         if "__init__" in vars(cls) or cls in (ticker.NullFormatter, ticker.NullLocator):
             cls.__init__ = recorded_constructor(cls)
+    from matplotlib import layout_engine
+    for cls in (layout_engine.ConstrainedLayoutEngine, layout_engine.TightLayoutEngine):
+        cls.set = recorded_layout(cls.set)
     del image, legend, lines, patches, spines, text  # imported so that their classes are listed
 
 

@@ -1975,7 +1975,12 @@ TEST(BarCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     EXPECT_EQ(error(R"({"width": [0.5, 0.5]})"), "axs[0].bar: the arguments cannot be broadcast to one shape");
     EXPECT_EQ(error(R"({"label": ["a", "b"]})"), "axs[0].bar: number of labels (2) does not match number of bars (3).");
     EXPECT_EQ(error(R"({"align": "left"})"), "axs[0].bar: align must be 'center' or 'edge'");
-    EXPECT_EQ(error(R"({"tick_label": ["a", "b", "c"]})"), "axs[0].bar: tick_label is not supported yet");
+    EXPECT_EQ(error(R"({"tick_label": ["a", "b", "c"]})"), "");
+    EXPECT_EQ(error(R"({"tick_label": ["a", "b"]})"), "axs[0].bar: tick_label must be one label, or one for each bar");
+    EXPECT_EQ(error(R"({"yerr": 1, "error_kw": {"$dict": {"capsize": 2, "zorder": null}}})"), "");
+    EXPECT_EQ(error(R"({"yerr": 1, "error_kw": 3})"), "axs[0].bar: error_kw must be a dict");
+    EXPECT_EQ(error(R"({"yerr": 1, "error_kw": {"$dict": {"fmt": "o"}}})"),
+              "axs[0].bar: errorbar() got multiple values for keyword argument 'fmt'");
     EXPECT_EQ(error(R"({"lw": 1, "linewidth": 2})").find("axs[0].bar:"), 0u);
     EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "bar", "args": [[1, 2]]})").error, "axs[0].bar: height is required");
 }
@@ -2818,6 +2823,27 @@ class DateRefusals : public testing::TestWithParam<Refusal> {};
 TEST_P(DateRefusals, NameTheCallAndTheReason) {
     const auto drawing = draw(kSubplots + GetParam().call);
     EXPECT_EQ(drawing.error, GetParam().error);
+}
+
+// errorbar's limits and errorevery
+TEST(ErrorbarCalls, LimitsAndEvery) {
+    const auto error = [](const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "errorbar", "args": [[1, 2, 3], [4, 5, 6], 1], "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(error(R"({"uplims": [true, false, true]})"), "");
+    EXPECT_EQ(error(R"({"uplims": [1], "lolims": 0})"), "");
+    EXPECT_EQ(error(R"({"uplims": [true, false]})"), "axs[0].errorbar: uplims must be True, False or one of them for each point");
+    EXPECT_EQ(error(R"({"errorevery": {"$tuple": [-2, 1]}})"), "");
+    EXPECT_EQ(error(R"({"errorevery": {"$tuple": [2, -1]}})"), "");
+    EXPECT_EQ(error(R"({"errorevery": [0, -1]})"), "");
+    EXPECT_EQ(error(R"({"errorevery": 0})"), "axs[0].errorbar: slice step cannot be zero");
+    EXPECT_EQ(error(R"({"errorevery": {"$tuple": [1, 2, 3]}})"), "axs[0].errorbar: errorevery is a not a tuple of two integers");
+    const std::string index = "axs[0].errorbar: errorevery is iterable but not a valid NumPy fancy index to match 'xerr'/'yerr'";
+    EXPECT_EQ(error(R"({"errorevery": [true, false]})"), index);
+    EXPECT_EQ(error(R"({"errorevery": [0, 3]})"), index);
+    EXPECT_EQ(error(R"({"errorevery": [0.5]})"), index);
+    EXPECT_EQ(error(R"({"errorevery": "2"})"), "axs[0].errorbar: errorevery is not a recognized value");
+    EXPECT_NE(error(R"({"elinestyle": "wavy"})"), "");
 }
 
 // data=: names in place of the data
