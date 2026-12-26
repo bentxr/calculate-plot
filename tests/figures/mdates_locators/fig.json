@@ -1,0 +1,532 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    4,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      9,
+      8.8
+     ]
+    },
+    "layout": "constrained"
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2001-03-05T10:00:00"
+     },
+     {
+      "$datetime": "2019-07-01T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 0]"
+  },
+  {
+   "call": "YearLocator",
+   "args": [
+    5
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 0].xaxis"
+  },
+  {
+   "call": "YearLocator",
+   "args": [],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_minor_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 0].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2001-03-05T10:00:00"
+     },
+     {
+      "$datetime": "2010-07-01T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 1]"
+  },
+  {
+   "call": "YearLocator",
+   "args": [
+    2
+   ],
+   "kwargs": {
+    "month": 7,
+    "day": 4
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 1].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%Y-%m-%d"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 1].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-01-20T00:00:00"
+     },
+     {
+      "$datetime": "2021-02-10T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1, 0]"
+  },
+  {
+   "call": "MonthLocator",
+   "args": [],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 0].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%b\n%Y"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 0].xaxis"
+  },
+  {
+   "call": "MonthLocator",
+   "args": [],
+   "kwargs": {
+    "bymonthday": 15
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_minor_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 0].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-01-20T00:00:00"
+     },
+     {
+      "$datetime": "2021-06-10T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1, 1]"
+  },
+  {
+   "call": "MonthLocator",
+   "args": [
+    [
+     1,
+     4,
+     7
+    ]
+   ],
+   "kwargs": {
+    "bymonthday": -1
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 1].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%d %B"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 1].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2020-03-20T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[2, 0]"
+  },
+  {
+   "call": "WeekdayLocator",
+   "args": [
+    0
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[2, 0].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%a %-d"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[2, 0].xaxis"
+  },
+  {
+   "call": "DayLocator",
+   "args": [],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_minor_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[2, 0].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2020-04-20T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[2, 1]"
+  },
+  {
+   "call": "WeekdayLocator",
+   "args": [],
+   "kwargs": {
+    "byweekday": {
+     "$tuple": [
+      1,
+      4
+     ]
+    },
+    "interval": 2
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[2, 1].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%j"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[2, 1].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2020-04-20T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[3, 0]"
+  },
+  {
+   "call": "DayLocator",
+   "args": [
+    [
+     1,
+     15,
+     -1
+    ]
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[3, 0].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%x"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[3, 0].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2020-03-20T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[3, 1]"
+  },
+  {
+   "call": "DayLocator",
+   "args": [],
+   "kwargs": {
+    "interval": 5
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[3, 1].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%m/%d"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[3, 1].xaxis"
+  }
+ ]
+}

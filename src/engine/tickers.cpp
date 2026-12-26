@@ -43,6 +43,11 @@ std::vector<double> TickLocator::ticks(Axis& asking) {
             return Axis::fixedLocatorValues(l.locs, l.nbins);
         } else if constexpr (std::is_same_v<L, CategoryLocator>) {
             return l.ticks();
+        } else if constexpr (std::is_same_v<L, axes::dates::DateLocator>) {
+            std::vector<double> out;
+            std::string error;
+            if (!l.ticks(view[0], view[1], &out, &error)) support::noteRaised(error);
+            return out;
         } else if constexpr (std::is_same_v<L, axes::IndexLocator>) {
             const auto data = of.dataInterval();
             return l.tickValues(data[0], data[1]);
@@ -76,6 +81,7 @@ std::pair<double, double> TickLocator::nonsingular(double v0, double v1, Axis& a
         logit->minpos = of.minpos();
         return logit->nonsingular(v0, v1);
     }
+    if (const auto* date = std::get_if<axes::dates::DateLocator>(&kind)) return date->nonsingular(v0, v1);
     return axes::nonsingular(v0, v1, 0.05);
 }
 
@@ -89,7 +95,7 @@ std::pair<double, double> TickLocator::viewLimits(double v0, double v1, Axis& as
             l.roundNumbers = round;
             return l.viewLimits(v0, v1);
         } else if constexpr (std::is_same_v<L, Null> || std::is_same_v<L, Fixed> || std::is_same_v<L, AutoMinor> ||
-                             std::is_same_v<L, CategoryLocator> || std::is_same_v<L, axes::IndexLocator> || std::is_same_v<L, axes::AsinhLocator>) {
+                             std::is_same_v<L, CategoryLocator> || std::is_same_v<L, axes::dates::DateLocator> || std::is_same_v<L, axes::IndexLocator> || std::is_same_v<L, axes::AsinhLocator>) {
             return axes::nonsingular(v0, v1);
         } else {
             if constexpr (std::is_same_v<L, axes::LogLocator>) l.minpos = of.sharedMinpos();
@@ -98,6 +104,15 @@ std::pair<double, double> TickLocator::viewLimits(double v0, double v1, Axis& as
         }
     };
     return std::visit(visitor, kind);
+}
+
+double TickLocator::dateUnit() const {
+    const auto* date = std::get_if<axes::dates::DateLocator>(&kind);
+    return date ? date->unit() : 1.0;
+}
+
+void TickFormatter::setLocator(const std::shared_ptr<TickLocator>& locator) {
+    if (auto* dates = std::get_if<Dates>(&kind); dates && std::holds_alternative<axes::dates::AutoDateFormatter>(dates->how)) dates->locator = locator;
 }
 
 axes::ScalarFormatter* TickFormatter::scalar() {
@@ -118,6 +133,18 @@ support::Formatted TickFormatter::text(double x, bool isInt, std::optional<int> 
         } else if constexpr (std::is_same_v<F, StrMethod>) {
             if (!pos) return {support::Formatted::Unsupported, ""};
             return axes::strMethodFormatter(f.format, x, *pos, unicode, isInt);
+        } else if constexpr (std::is_same_v<F, Dates>) {
+            std::string out, error;
+            bool ok = false;
+            if (const auto* own = std::get_if<axes::dates::AutoDateFormatter>(&f.how)) {
+                ok = own->format(x, f.locator ? f.locator->dateUnit() : 1.0, &out, &error);
+            } else {  // (a ConciseDateFormatter called for one value: its defaultfmt, '%Y'; and format_data_short its whole date)
+                const auto* format = std::get_if<std::string>(&f.how);
+                axes::dates::DateTime d;
+                ok = axes::dates::num2date(x, &d, &error);
+                if (ok && !axes::dates::strftime(d, format ? *format : pos ? "%Y" : "%Y-%m-%d %H:%M:%S", &out)) return {support::Formatted::Unsupported, ""};
+            }
+            return {ok ? support::Formatted::Text : support::Formatted::Raised, ok ? out : error};
         } else if constexpr (std::is_same_v<F, axes::PercentFormatter>) {
             const auto view = of.viewInterval();
             return {support::Formatted::Text, fixMinus(f(x, view[0], view[1]), unicode)};
@@ -150,6 +177,14 @@ std::vector<std::string> TickFormatter::labels(const std::vector<double>& locs, 
         log->linthresh = own;
     }
     std::vector<std::string> out;
+    if (auto* dates = std::get_if<Dates>(&kind)) {
+        if (auto* concise = std::get_if<axes::dates::ConciseDateFormatter>(&dates->how)) {
+            const auto taker = dates->locator ? dates->locator->axis.lock() : nullptr;
+            std::string error;
+            if (!concise->formatTicks(locs, taker && (*taker)->viewInterval()[1] < (*taker)->viewInterval()[0], &out, &error)) support::noteRaised(error), out.assign(locs.size(), "");
+            return out;
+        }
+    }
     for (std::size_t i = 0; i < locs.size(); ++i) {
         const support::Formatted f = text(locs[i], integers, int(i), of);
         if (f.kind != support::Formatted::Text)
@@ -164,6 +199,7 @@ std::string TickFormatter::offsetText() const {
         using F = std::decay_t<decltype(f)>;
         if constexpr (std::is_same_v<F, Fixed> || std::is_same_v<F, Function>) return f.offset;
         else if constexpr (std::is_same_v<F, axes::ScalarFormatter> || std::is_same_v<F, axes::EngFormatter>) return f.offsetText();
+        else if constexpr (std::is_same_v<F, Dates>) return std::holds_alternative<axes::dates::ConciseDateFormatter>(f.how) ? std::get<axes::dates::ConciseDateFormatter>(f.how).offset : "";
         else return "";
     };
     return std::visit(visitor, kind);

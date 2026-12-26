@@ -247,7 +247,7 @@ TEST(EveryRcParam, ValuesNotDrawnYetAreNamed) {
     EXPECT_NE(errors(R"("pdf.use14corefonts": true)").find("pdf.use14corefonts"), std::string::npos);
     EXPECT_NE(errors(R"("boxplot.bootstrap": 100)", R"({"on": "ax", "call": "boxplot", "args": [[1, 2, 3]]})").find("bootstrap"), std::string::npos);
     for (const std::string& key : calculate_plot::rc::Params::unsupportedKeys()) {
-        const std::string value = key == "text.kerning_factor" ? "6" : key == "date.converter" ? "\"concise\"" : key == "date.epoch" ? "\"2000-01-01\"" : key == "backend" ? "\"svg\""
+        const std::string value = key == "text.kerning_factor" ? "6" : key == "date.epoch" ? "\"2000-01-01\"" : key == "backend" ? "\"svg\""
                                   : key == "timezone" ? "\"America/Bogota\"" : key == "figure.hooks" ? "[\"a:b\"]" : key == "font.enable_last_resort" ? "false" : key == "path.effects" ? "[1]" : "true";
         EXPECT_NE(errors('"' + key + "\": " + value).find(key), std::string::npos) << key;
     }
@@ -345,5 +345,5 @@ TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
         EXPECT_FALSE(isInert && isUnsupported) << key;
         honoured += isRead && !isUnsupported;
     }
-    EXPECT_EQ(honoured, 266);  // with the 63 that change nothing and the 10 not supported yet: 339
+    EXPECT_EQ(honoured, 267);  // with the 63 that change nothing and the 9 not supported yet: 339
 }

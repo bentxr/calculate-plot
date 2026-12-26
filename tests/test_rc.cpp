@@ -346,7 +346,6 @@ TEST(RcParams, AxisbelowIsABoolOrLine) {
 TEST(RcParams, KeysThatAreNotHonouredYetTakeOnlyTheirDefault) {
     const std::pair<const char*, const char*> other[] = {
         {"axes.formatter.use_locale", "true"},
-        {"date.converter", "\"concise\""},
         {"figure.hooks", "[\"os:getcwd\"]"},
         {"font.enable_last_resort", "false"},
         {"path.effects", "[1]"},

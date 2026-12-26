@@ -20,6 +20,7 @@ bool operator==(const DateTime& a, const DateTime& b);
 long long toMicroseconds(const DateTime& d);
 bool fromMicroseconds(long long us, DateTime* out);
 long long daysFromCivil(long long y, int m, int d);
+void civilFromDays(long long days, long long* y, int* m, int* d);
 int monthDays(long long y, int m);
 long long floorDiv(long long a, long long b);
 constexpr long long kUsPerDay = 86400000000LL;
@@ -43,7 +44,8 @@ enum Freq { YEARLY = 0, MONTHLY = 1, WEEKLY = 2, DAILY = 3, HOURLY = 4, MINUTELY
 struct Rule {
     Freq freq = YEARLY;
     long long interval = 1;
-    std::optional<std::vector<int>> bymonth, bymonthday, byhour, byminute, bysecond;
+    std::optional<std::vector<int>> bymonth, bymonthday, byhour, byminute, bysecond;  // (days of the month: negative from its end)
+    std::optional<std::vector<int>> byweekday;  // 0 (Monday) to 6; of a DAILY rule
 };
 std::vector<DateTime> between(Rule rule, DateTime dtstart, const DateTime& until, const DateTime& after, const DateTime& before);
 

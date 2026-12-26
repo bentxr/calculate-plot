@@ -650,6 +650,22 @@ void Axis::setDateUnits() {
     owner.dateFormatter = axes::dates::AutoDateFormatter();
     static const char* const keys[7] = {"year", "month", "day", "hour", "minute", "second", "microsecond"};
     for (std::size_t i = 0; i < 7; ++i) owner.dateFormatter.formats[i] = rc_.text(std::string("date.autoformatter.") + keys[i]);
+    if (rc_.text("date.converter") != "concise") return;
+    // ConciseDateConverter: its own locator and formatter, where nobody set others
+    auto dates = std::make_shared<TickLocator>();
+    axes::dates::DateLocator chooser;
+    chooser.chooser = owner.dateLocator;
+    dates->kind = chooser;
+    if (!owner.dateFormatterAlone) {
+        owner.majorLocatorObject = dates;
+        dates->axis = owner.self_;
+        dates->isDefault = true;
+    }
+    if (owner.nullMajorFormatter || owner.fixedLabels || owner.dictLabels || owner.strFormat || owner.majorFormatterObject) return;
+    owner.majorFormatterObject = std::make_shared<TickFormatter>();
+    owner.majorFormatterObject->kind = TickFormatter::Dates{axes::dates::ConciseDateFormatter(), dates};
+    owner.majorFormatterObject->axis = owner.self_;
+    owner.majorFormatterObject->isDefault = true;
 }
 
 void Axis::setCategoryTickers() {
@@ -1184,7 +1200,7 @@ std::optional<std::string> Axis::formatDataShort(double value) const {
     }
     if (owner.dateTickers && !owner.majorFormatterObject) {  // AutoDateFormatter.__call__(x): its format for the locator's scale
         std::string text, error;
-        const double unit = (owner.fixedLocs || owner.majorLocatorObject) && !owner.dateFormatterAlone ? 1.0 : owner.dateLocator.unit();
+        const double unit = owner.dateFormatterAlone ? owner.dateLocator.unit() : owner.majorLocatorObject ? owner.majorLocatorObject->dateUnit() : owner.fixedLocs ? 1.0 : owner.dateLocator.unit();
         if (!owner.dateFormatter.format(value, unit, &text, &error)) return std::nullopt;
         return text;
     }
@@ -1287,6 +1303,7 @@ void Axis::setLocator(bool major, const std::shared_ptr<TickLocator>& given) {
         for (Axes* sibling : axes_.shared(isX_).members) (isX_ ? *sibling->xaxis : *sibling->yaxis).minorLocator.reset();
         owner.clearMinorLocator();
     }
+    if (const auto& own = major ? owner.majorFormatterObject : owner.minorFormatterObject) own->setLocator(given);
     given->axis = self_;
     given->isDefault = false;
     const auto* fixed = std::get_if<TickLocator::Fixed>(&given->kind);
@@ -1315,9 +1332,13 @@ std::shared_ptr<TickLocator> Axis::locatorObject(bool major) {
     Axis& owner = tickerAxis();
     auto& object = major ? owner.majorLocatorObject : owner.minorLocatorObject;
     if (object) return object;
-    if (axes_.polar || (major ? owner.fixedLocs.has_value() || owner.dateTickers : owner.fixedMinorLocs.has_value() || owner.nullMinorLocator)) return nullptr;
+    if (axes_.polar || (major ? owner.fixedLocs.has_value() : owner.fixedMinorLocs.has_value() || owner.nullMinorLocator)) return nullptr;
     auto made = std::make_shared<TickLocator>();
-    if (logScale()) made->kind = major ? owner.logLocator : owner.logMinorLocator;
+    if (major && owner.dateTickers) {
+        axes::dates::DateLocator dates;
+        dates.chooser = owner.dateLocator;
+        made->kind = dates;
+    } else if (logScale()) made->kind = major ? owner.logLocator : owner.logMinorLocator;
     else if (scale_ == "symlog") made->kind = major ? owner.symlogLocator : owner.symlogMinorLocator;
     else if (scale_ == "logit") made->kind = major ? owner.logitLocator : owner.logitMinorLocator;
     else if (major) made->kind = owner.locator;
@@ -1332,11 +1353,20 @@ std::shared_ptr<TickFormatter> Axis::formatterObject(bool major) {
     Axis& owner = tickerAxis();
     auto& object = major ? owner.majorFormatterObject : owner.minorFormatterObject;
     if (object) return object;
-    if (major ? owner.nullMajorFormatter || owner.fixedLabels || owner.dictLabels || owner.strFormat || owner.dateTickers || (axes_.polar && isX_)
+    if (major ? owner.nullMajorFormatter || owner.fixedLabels || owner.dictLabels || owner.strFormat || (axes_.polar && isX_)
               : owner.nullMinorFormatter || owner.fixedMinorLabels || owner.minorDictLabels)
         return nullptr;
     auto made = std::make_shared<TickFormatter>();
-    if (logScale() || (major && scale_ == "symlog")) made->kind = major ? owner.logFormatter : owner.logMinorFormatter;
+    if (major && owner.dateTickers) {
+        std::shared_ptr<TickLocator> of = owner.dateFormatterAlone ? nullptr : locatorObject(true);
+        if (!of) {  // (a locator of its own, or the FixedLocator of set_ticks, which has no unit)
+            of = std::make_shared<TickLocator>();
+            axes::dates::DateLocator dates;
+            dates.chooser = owner.dateLocator;
+            if (owner.dateFormatterAlone) of->kind = dates;
+        }
+        made->kind = TickFormatter::Dates{owner.dateFormatter, of};
+    } else if (logScale() || (major && scale_ == "symlog")) made->kind = major ? owner.logFormatter : owner.logMinorFormatter;
     else if (scale_ == "logit") made->kind = major ? owner.logitFormatter : owner.logitMinorFormatter;
     else if (major && scale_ != "symlog") made->kind = owner.formatter;
     else return nullptr;  // (a NullFormatter)
@@ -1515,7 +1545,7 @@ std::vector<Tick*> Axis::updateTicks() {
             for (double v : locs) {
                 std::string text, error;
                 // (set_ticks gave the formatter the FixedLocator, which has no unit: _get_unit raises, the unit is a day)
-                const double unit = (owner.fixedLocs || owner.majorLocatorObject) && !owner.dateFormatterAlone ? 1.0 : owner.dateLocator.unit();
+                const double unit = owner.dateFormatterAlone ? owner.dateLocator.unit() : owner.majorLocatorObject ? owner.majorLocatorObject->dateUnit() : owner.fixedLocs ? 1.0 : owner.dateLocator.unit();
                 if (!owner.dateFormatter.format(v, unit, &text, &error)) support::noteRaised(error);
                 labels.push_back(text);
             }

@@ -310,6 +310,7 @@ public:
         if (call.on == "mpatches") return patchesCall(call, "mpatches", error);
         if (call.on == "mcoll") return collectionsCall(call, error);
         if (call.on == "mticker") return tickerCall(call, error);
+        if (call.on == "mdates") return datesCall(call, error);
         if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
         if (call.on == "offsetbox") return offsetboxCall(call, error);
         if (call.on == "patheffects") return effectsCall(call, error);
@@ -1153,6 +1154,163 @@ public:
         return true;
     }
 
+    // matplotlib.dates' locators and formatters
+    bool datesCall(const model::Call& call, std::string* error) {
+        const std::string &m = call.method, where = "mdates." + m;
+        const auto refuse = [&](const std::string& why) { return *error = where + ": " + why, false; };
+        if (call.as.size() > 1) return refuse("returns one object: name it once");
+        static const std::map<std::string, Constructor> classes = {
+            {"AutoDateLocator", {{"tz", "minticks", "maxticks", "interval_multiples"}, 0, {}}},
+            {"YearLocator", {{"base", "month", "day", "tz"}, 0, {}}},
+            {"MonthLocator", {{"bymonth", "bymonthday", "interval", "tz"}, 0, {}}},
+            {"WeekdayLocator", {{"byweekday", "interval", "tz"}, 0, {}}},
+            {"DayLocator", {{"bymonthday", "interval", "tz"}, 0, {}}},
+            {"HourLocator", {{"byhour", "interval", "tz"}, 0, {}}},
+            {"MinuteLocator", {{"byminute", "interval", "tz"}, 0, {}}},
+            {"SecondLocator", {{"bysecond", "interval", "tz"}, 0, {}}},
+            {"MicrosecondLocator", {{"interval", "tz"}, 0, {}}},
+            {"DateFormatter", {{"fmt", "tz"}, 1, {"usetex"}}},
+            {"AutoDateFormatter", {{"locator", "tz", "defaultfmt"}, 1, {"usetex"}}},
+            {"ConciseDateFormatter", {{"locator", "tz", "formats", "offset_formats", "zero_formats", "show_offset"}, 1, {"usetex"}}}};
+        const auto found = classes.find(m);
+        if (found == classes.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        Params rest;
+        if (!bind(call, found->second, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return refuse("got an unexpected keyword argument '" + rest[0].first + "'");
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        if (const Json* tz = get("tz"); tz && !(tz->isString() && tz->asString() == "UTC")) return refuse("a time zone other than UTC is not supported yet");
+        if (const Json* tex = get("usetex"); tex && truthy(*tex)) return refuse("usetex is not supported yet");
+        if (m.find("Locator") != std::string::npos) {
+            auto made = std::make_shared<TickLocator>();
+            axes::dates::DateLocator dates;
+            int n = 0;
+            if (m == "AutoDateLocator") {
+                if (const Json* v = get("minticks"); v && !wholeNumber(*v, &dates.chooser.minticks)) return refuse("minticks must be a whole number");
+                if (const Json* v = get("maxticks")) {
+                    if (!wholeNumber(*v, &n)) return refuse("maxticks must be a whole number (a dict is not supported yet)");
+                    dates.chooser.maxticks.fill(n);
+                }
+                if (const Json* v = get("interval_multiples")) dates.chooser.intervalMultiples = truthy(*v);
+                made->kind = dates;
+                if (!call.as.empty()) keepTicker(call.as[0], made, nullptr);
+                return true;
+            }
+            const Json* every = get(m == "YearLocator" ? "base" : "interval");
+            if (every && (!wholeNumber(*every, &n) || n < 1)) return refuse(std::string(m == "YearLocator" ? "base" : "interval") + " must be an integer greater than 0");
+            dates.rule.interval = every ? n : 1, dates.interval = double(dates.rule.interval);
+            // a whole number or a list of them, within a range (negative ones too, from the end)
+            const auto by = [&](const char* name, int low, int high, bool negative, std::optional<std::vector<int>>* to) {
+                const Json* v = get(name);
+                if (!v) return true;
+                std::vector<int> values;
+                const Json* list = sequence(*v);
+                for (std::size_t i = 0; i < (list ? list->size() : 1); ++i) {
+                    int one = 0;
+                    if (!wholeNumber(list ? (*list)[i] : *v, &one) || !((one >= low && one <= high) || (negative && -one >= low && -one <= high)))
+                        return refuse(std::string(name) + " must be whole numbers from " + std::to_string(low) + " to " + std::to_string(high));
+                    values.push_back(one);
+                }
+                if (values.empty()) return refuse(std::string(name) + " must not be empty");
+                *to = values;
+                return true;
+            };
+            axes::dates::Rule& rule = dates.rule;
+            using axes::dates::DateLocator;
+            const std::vector<int> zero{0};
+            dates.kind = m == "YearLocator" ? DateLocator::Year : m == "MicrosecondLocator" ? DateLocator::Microsecond : DateLocator::Rules;
+            if (m == "YearLocator") {
+                rule.freq = axes::dates::YEARLY;
+                for (const char* name : {"month", "day"})
+                    if (const Json* v = get(name); v && !wholeNumber(*v, &n)) return refuse(std::string(name) + " must be a whole number");
+                if (!by("month", 1, 12, false, &rule.bymonth) || !by("day", 1, 31, false, &rule.bymonthday)) return false;
+                if (rule.bymonthday && rule.bymonthday->front() > axes::dates::monthDays(2001, rule.bymonth ? rule.bymonth->front() : 1)) return refuse("day is out of range for month");
+            } else if (m == "MonthLocator") {
+                rule.freq = axes::dates::MONTHLY;
+                if (!by("bymonth", 1, 12, false, &rule.bymonth) || !by("bymonthday", 1, 31, true, &rule.bymonthday)) return false;
+                if (!given.count("bymonthday")) rule.bymonthday = std::vector<int>{1};
+                rule.byhour = rule.byminute = rule.bysecond = zero;
+            } else if (m == "WeekdayLocator" || m == "DayLocator") {
+                rule.freq = axes::dates::DAILY;
+                if (m == "WeekdayLocator") {
+                    if (!by("byweekday", 0, 6, false, &rule.byweekday)) return false;
+                    if (!given.count("byweekday")) rule.byweekday = std::vector<int>{1};
+                } else if (!by("bymonthday", 1, 31, true, &rule.bymonthday)) {
+                    return false;
+                }
+                rule.byhour = rule.byminute = rule.bysecond = zero;
+            } else if (m == "HourLocator") {
+                rule.freq = axes::dates::HOURLY;
+                if (!by("byhour", 0, 23, false, &rule.byhour)) return false;
+                rule.byminute = rule.bysecond = zero;
+            } else if (m == "MinuteLocator") {
+                rule.freq = axes::dates::MINUTELY;
+                if (!by("byminute", 0, 59, false, &rule.byminute)) return false;
+                rule.bysecond = zero;
+            } else if (m == "SecondLocator") {
+                rule.freq = axes::dates::SECONDLY;
+                if (!by("bysecond", 0, 59, false, &rule.bysecond)) return false;
+            }
+            made->kind = dates;
+            if (!call.as.empty()) keepTicker(call.as[0], made, nullptr);
+            return true;
+        }
+        const auto written = [&](const std::string& format) {
+            std::string unused;
+            return axes::dates::strftime(axes::dates::DateTime{}, format, &unused) || refuse("the date format " + format + " is not supported yet");
+        };
+        TickFormatter::Dates dates;
+        if (found->second.positional[0] == std::string("locator")) {
+            const std::string* name = referenceOf(*given["locator"]);
+            const auto it = name ? locators_.find(*name) : locators_.end();
+            if (it == locators_.end()) return refuse("locator must be a locator the figure file made");
+            dates.locator = it->second;
+        }
+        if (m == "DateFormatter") {
+            const Json* fmt = get("fmt");
+            if (!fmt || !fmt->isString()) return refuse("fmt must be a format string");
+            if (!written(fmt->asString())) return false;
+            dates.how = fmt->asString();
+        } else if (m == "AutoDateFormatter") {
+            axes::dates::AutoDateFormatter automatic;
+            static const char* const keys[7] = {"year", "month", "day", "hour", "minute", "second", "microsecond"};
+            for (std::size_t i = 0; i < 7; ++i) automatic.formats[i] = rc_.text(std::string("date.autoformatter.") + keys[i]);
+            if (const Json* fmt = get("defaultfmt")) {
+                if (!fmt->isString()) return refuse("defaultfmt must be a format string");
+                automatic.defaultFormat = fmt->asString();
+            }
+            dates.how = automatic;
+        } else {
+            axes::dates::ConciseDateFormatter concise;
+            const auto six = [&](const char* name, std::array<std::string, 6>* to, bool* have) {
+                const Json* v = get(name);
+                const Json* list = v ? sequence(*v) : nullptr;
+                if (!v || (list && list->size() == 0)) return true;
+                if (!list || list->size() != 6) return refuse(std::string(name) + " argument must be a list of 6 format strings (or None)");
+                for (std::size_t i = 0; i < 6; ++i) {
+                    if (!(*list)[i].isString()) return refuse(std::string(name) + " argument must be a list of 6 format strings (or None)");
+                    if (!written((*to)[i] = (*list)[i].asString())) return false;
+                }
+                return *have = true;
+            };
+            bool formats = false, zeros = false, offsets = false;
+            if (!six("formats", &concise.formats, &formats) || !six("zero_formats", &concise.zeroFormats, &zeros) || !six("offset_formats", &concise.offsetFormats, &offsets)) return false;
+            if (formats && !zeros) {  // the label of the level above
+                concise.zeroFormats[0].clear();
+                for (std::size_t i = 1; i < 6; ++i) concise.zeroFormats[i] = concise.formats[i - 1];
+            }
+            if (const Json* v = given.count("show_offset") ? given["show_offset"] : nullptr) concise.showOffset = truthy(*v);
+            dates.how = concise;
+        }
+        auto made = std::make_shared<TickFormatter>();
+        made->kind = dates;
+        if (!call.as.empty()) keepTicker(call.as[0], nullptr, made);
+        return true;
+    }
+
     // set_useOffset(val): True, False, or a number, the offset itself
     static bool offsetSetting(const Json& v, axes::ScalarFormatter::Settings* settings) {
         settings->offset = 0;
@@ -1236,7 +1394,7 @@ public:
             Params params;
             // (the parameters by position: MaxNLocator and Locator take none so)
             static const std::vector<std::vector<const char*>> order = {{}, {"nbins"}, {"base", "offset"}, {"numticks", "presets"}, {"base", "offset"}, {},
-                                                                        {"base", "subs"}, {"subs", "numticks"}, {"numticks", "symthresh", "base", "subs"}, {"minor"}, {}};
+                                                                        {"base", "subs"}, {"subs", "numticks"}, {"numticks", "symthresh", "base", "subs"}, {"minor"}, {}, {}, {}};
             const auto& names = order[it->second->kind.index()];
             if (call.args.size() > names.size()) return *error = where + ": takes its parameters as keywords", false;
             for (std::size_t i = 0; i < call.args.size(); ++i) params.emplace_back(names[i], &call.args[i]);

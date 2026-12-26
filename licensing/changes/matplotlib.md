@@ -541,6 +541,10 @@ it comes from in its first lines. The changes, as a whole:
   collections and texts (backend_bases.py), translated to C++. pyplot.py's xkcd is a call, or a block, of a
   figure file. The effects are made by calls of a figure file, and the
   keywords of the graphics context are checked there, not when drawing. A TickedStroke of more than a million ticks is refused.
+- **Date locators and formatters as objects** (src/axes/dates.* DateLocator, ConciseDateFormatter; tickers.*; engine.cpp datesCall):
+  dates.py's YearLocator ... MicrosecondLocator, AutoDateLocator, DateFormatter, AutoDateFormatter and ConciseDateFormatter, translated
+  to C++ as calls of a figure file. Time zones other than UTC, RRuleLocator with a rule of the user and formats that glibc's
+  strftime lacks are refused, and so is a locator of more than two million periods, where matplotlib warns and goes on.
 - **Units** (src/engine/units.hpp and .cpp; src/model/time_values.hpp and .cpp; engine.cpp withUnits, unitData, spansConverted,
   markUnits; Axis::setCategoryTickers): category.py's UnitData, locator and formatter, axis.py's update_units and convert_units,
   _base.py's _process_unit_info and _axes.py's _convert_dx, translated to C++ as one step before each call of an Axes: texts

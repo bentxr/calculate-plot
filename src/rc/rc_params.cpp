@@ -180,7 +180,7 @@ const std::vector<std::string>& Params::inertKeys() {
 
 const std::vector<std::string>& Params::unsupportedKeys() {
     static const std::vector<std::string> keys = {
-        "axes.formatter.use_locale", "backend", "date.converter", "date.epoch", "figure.hooks", "font.enable_last_resort",
+        "axes.formatter.use_locale", "backend", "date.epoch", "figure.hooks", "font.enable_last_resort",
         "path.effects", "text.kerning_factor", "text.usetex",
         "timezone"};
     return keys;

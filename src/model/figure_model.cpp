@@ -365,8 +365,8 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     // the modules the script imports: calls may be on "colors" (matplotlib.colors), "mtri" (matplotlib.tri),
     // "mpatches" (matplotlib.patches), "mpath" and "mpath.Path" (matplotlib.path), "mcoll"
     // (matplotlib.collections), "mticker" (matplotlib.ticker), and no result takes their names
-    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mtransforms", "offsetbox", "patheffects", "sankey", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
-    std::set<std::string> known = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mtransforms", "offsetbox", "patheffects", "sankey"};
+    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
+    std::set<std::string> known = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey"};
     std::string why;
     const std::function<bool(const Json&, std::vector<Call>*)> read = [&](const Json& list, std::vector<Call>* out) {
         const auto refuse = [&](const std::string& message) { return why = message, false; };
@@ -469,7 +469,7 @@ bool holds(const Json& v, const char* key) {
 bool usesCycler(const Json& v) { return holds(v, "$cycler"); }
 
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
-    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, mplModule = false;
+    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, mplModule = false, datesModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
     std::function<bool(const Json&)> mlabUsed = [&](const Json& v) {
         if (v.isArray()) {
@@ -499,6 +499,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         patchesModule = patchesModule || call.on == "mpatches";
         collectionsModule = collectionsModule || call.on == "mcoll";
         tickerModule = tickerModule || call.on == "mticker";
+        datesModule = datesModule || call.on == "mdates";
         transformsModule = transformsModule || call.on == "mtransforms" || call.on == "mtransforms.Affine2D";
         offsetboxModule = offsetboxModule || call.on == "offsetbox";
         effectsModule = effectsModule || call.on == "patheffects";
@@ -523,6 +524,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
                       std::string(effectsModule ? "from matplotlib import patheffects\n" : "") +
                       std::string(sankeyModule ? "from matplotlib import sankey\n" : "") +
                       std::string(collectionsModule ? "import matplotlib.collections as mcoll\n" : "") +
+                      std::string(datesModule ? "import matplotlib.dates as mdates\n" : "") +
                       std::string(patchesModule ? "import matplotlib.patches as mpatches\n" : "") +
                       std::string(pathModule ? "import matplotlib.path as mpath\n" : "") +
                       std::string(tickerModule ? "import matplotlib.ticker as mticker\n" : "") +

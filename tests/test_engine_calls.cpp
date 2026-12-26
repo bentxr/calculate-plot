@@ -1,5 +1,6 @@
 // What the engine answers to calls it cannot run: an error that names the call and says why, never
 // a figure drawn differently from matplotlib's.
+#include "axes/dates.hpp"
 #include "engine/engine.hpp"
 #include "render/svg_replay.hpp"
 #include "model/figure_model.hpp"
@@ -2779,6 +2780,49 @@ TEST_P(DateRefusals, NameTheCallAndTheReason) {
     EXPECT_EQ(drawing.error, GetParam().error);
 }
 
+// matplotlib.dates' locators and formatters, made by a figure file
+TEST(DateCalls, LocatorsAndFormattersAreReadAsMatplotlibReadsThem) {
+    const auto made = [](const std::string& name, const std::string& rest = "", const std::string& before = "") {
+        return draw(kSubplots + before + R"({"on": "mdates", "call": ")" + name + "\"" + rest + "}").error;
+    };
+    EXPECT_EQ(made("MonthLocator"), "");
+    EXPECT_EQ(made("MonthLocator", R"(, "kwargs": {"bymonthday": -1, "tz": "UTC"})"), "");
+    EXPECT_EQ(made("MonthLocator", R"(, "args": [13])"), "mdates.MonthLocator: bymonth must be whole numbers from 1 to 12");
+    EXPECT_EQ(made("DayLocator", R"(, "kwargs": {"interval": 0})"), "mdates.DayLocator: interval must be an integer greater than 0");
+    EXPECT_EQ(made("DayLocator", R"(, "args": [[]])"), "mdates.DayLocator: bymonthday must not be empty");
+    EXPECT_EQ(made("YearLocator", R"(, "args": [1, 2, 30])"), "mdates.YearLocator: day is out of range for month");
+    EXPECT_EQ(made("HourLocator", R"(, "kwargs": {"tz": "Europe/Madrid"})"), "mdates.HourLocator: a time zone other than UTC is not supported yet");
+    EXPECT_EQ(made("AutoDateLocator", R"(, "kwargs": {"maxticks": {"$dict": {"1": 3}}})"), "mdates.AutoDateLocator: maxticks must be a whole number (a dict is not supported yet)");
+    EXPECT_EQ(made("RRuleLocator"), "mdates.RRuleLocator is not supported yet");
+    EXPECT_EQ(made("DateFormatter", R"(, "args": ["%-d %B"])"), "");
+    EXPECT_EQ(made("DateFormatter", R"(, "args": ["%Q"])"), "mdates.DateFormatter: the date format %Q is not supported yet");
+    EXPECT_EQ(made("ConciseDateFormatter", R"(, "args": [3])"), "mdates.ConciseDateFormatter: locator must be a locator the figure file made");
+    const std::string locator = R"({"on": "mdates", "call": "AutoDateLocator", "as": "l"},)";
+    EXPECT_EQ(made("ConciseDateFormatter", R"(, "args": [{"$ref": "l"}])", locator), "");
+    EXPECT_EQ(made("ConciseDateFormatter", R"(, "args": [{"$ref": "l"}], "kwargs": {"formats": ["%Y"]})", locator),
+              "mdates.ConciseDateFormatter: formats argument must be a list of 6 format strings (or None)");
+    // seconds over years: matplotlib would go on for minutes
+    EXPECT_NE(draw(kSubplots + R"({"on": "axs[0]", "call": "plot", "args": [[0, 9000], [0, 1]]}, {"on": "mdates", "call": "SecondLocator", "as": "l"},
+                                  {"on": "axs[0].xaxis", "call": "set_major_locator", "args": [{"$ref": "l"}]})").error.find("this many ticks"), std::string::npos);
+}
+
+// The date formats, against what Python writes in the C locale
+TEST(DateFormats, AreWrittenAsPythonWritesThem) {
+    using namespace calculate_plot::axes::dates;
+    const std::string all = "%Y|%C|%y|%G|%g|%m|%d|%e|%H|%k|%I|%l|%M|%S|%j|%U|%W|%V|%u|%w|%f|%p|%P|%a|%A|%b|%h|%B|%c|%D|%x|%F|%T|%X|%R|%r|%z|%Z|%-d|%-m|%-H|%-I|%-M|%-j|%-y|%%";
+    const auto written = [&](const DateTime& d) {
+        std::string out;
+        return strftime(d, all, &out) ? out : "refused";
+    };
+    EXPECT_EQ(written({2021, 1, 3, 0, 5, 9, 120}), "2021|20|21|2020|20|01|03| 3|00| 0|12|12|05|09|003|01|00|53|7|0|000120|AM|am|Sun|Sunday|Jan|Jan|January|Sun Jan  3 00:05:09 2021|"
+                                                   "01/03/21|01/03/21|2021-01-03|00:05:09|00:05:09|00:05|12:05:09 AM|+0000|UTC|3|1|0|12|5|3|21|%");
+    EXPECT_EQ(written({2024, 12, 30, 13, 45, 0, 0}), "2024|20|24|2025|25|12|30|30|13|13|01| 1|45|00|365|52|53|01|1|1|000000|PM|pm|Mon|Monday|Dec|Dec|December|Mon Dec 30 13:45:00 2024|"
+                                                     "12/30/24|12/30/24|2024-12-30|13:45:00|13:45:00|13:45|01:45:00 PM|+0000|UTC|30|12|13|1|45|365|24|%");
+    EXPECT_EQ(written({987, 6, 7, 23, 59, 59, 999999}), "0987|09|87|0987|87|06|07| 7|23|23|11|11|59|59|158|22|23|23|4|4|999999|PM|pm|Thu|Thursday|Jun|Jun|June|Thu Jun  7 23:59:59 987|"
+                                                        "06/07/87|06/07/87|0987-06-07|23:59:59|23:59:59|23:59|11:59:59 PM|+0000|UTC|7|6|23|11|59|158|87|%");
+}
+
+
 INSTANTIATE_TEST_SUITE_P(
     Engine, DateRefusals,
     testing::Values(
@@ -2821,7 +2865,6 @@ INSTANTIATE_TEST_SUITE_P(
 // The DateConverter's settings that are not ported: the concise converter, another epoch, a time zone.
 TEST(DateCalls, RcSettingsNotPortedAreRefused) {
     for (const auto& [rc, error] : std::vector<std::pair<std::string, std::string>>{
-             {R"("date.converter": "concise")", "rcParams[\"date.converter\"] is not supported yet"},
              {R"("timezone": "Europe/Madrid")", "rcParams[\"timezone\"] is not supported yet"},
              {R"("date.epoch": "2000-01-01T00:00:00")", "a date is not supported yet"}}) {
         std::string why;

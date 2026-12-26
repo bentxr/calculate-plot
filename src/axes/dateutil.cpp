@@ -22,7 +22,7 @@ long long daysFromCivil(long long y, int m, int d) {
     return era * 146097 + doe - 719468;
 }
 
-static void civilFromDays(long long z, long long* y, int* m, int* d) {
+void civilFromDays(long long z, long long* y, int* m, int* d) {
     z += 719468;
     const long long era = (z >= 0 ? z : z - 146096) / 146097;
     const long long doe = z - era * 146097;
@@ -117,6 +117,10 @@ RelativeDelta relativeDelta(const DateTime& dt1, const DateTime& dt2) {
 }
 
 
+namespace {
+int weekday(const DateTime& d) { return int(((daysFromCivil(d.year, d.month, d.day) % 7) + 7 + 3) % 7); }  // 1970-01-01 was a Thursday
+}  // namespace
+
 std::vector<DateTime> between(Rule rule, DateTime dtstart, const DateTime& until, const DateTime& after, const DateTime& before) {
     dtstart.microsecond = 0;
     // the defaults: the start's time of day for what is finer than the frequency, and its day for YEARLY/MONTHLY
@@ -141,7 +145,14 @@ std::vector<DateTime> between(Rule rule, DateTime dtstart, const DateTime& until
         return out;
     };
     const auto in = [](const std::optional<std::vector<int>>& v, int x) { return !v || std::find(v->begin(), v->end(), x) != v->end(); };
-    const std::vector<int> months = sorted(rule.bymonth, 1, 12), monthdays = sorted(rule.bymonthday, 1, 31);
+    const std::vector<int> months = sorted(rule.bymonth, 1, 12);
+    const auto daysOf = [&](long long year, int month) {  // the days a rule takes of a month
+        const int length = monthDays(year, month);
+        std::vector<int> days;
+        for (int d = 1; d <= length; ++d)
+            if (!rule.bymonthday || in(rule.bymonthday, d) || in(rule.bymonthday, d - length - 1)) days.push_back(d);
+        return days;
+    };
     const std::vector<int> hours = sorted(rule.byhour, 0, 23), minutes = sorted(rule.byminute, 0, 59), seconds = sorted(rule.bysecond, 0, 59);
     std::vector<DateTime> out;
     bool done = false;
@@ -172,8 +183,7 @@ std::vector<DateTime> between(Rule rule, DateTime dtstart, const DateTime& until
             if (year > 9999) break;
             for (int m : rule.freq == YEARLY ? months : std::vector<int>{int(index - year * 12) + 1}) {
                 if (!in(rule.bymonth, m)) continue;
-                for (int md : monthdays) {
-                    if (md > monthDays(year, m)) continue;
+                for (int md : daysOf(year, m)) {
                     DateTime d{int(year), m, md, 0, 0, 0, 0};
                     times(d, 0);
                     if (done) break;
@@ -191,7 +201,8 @@ std::vector<DateTime> between(Rule rule, DateTime dtstart, const DateTime& until
     if (rule.freq <= MINUTELY) period.second = 0;
     const std::size_t level = rule.freq == DAILY ? 0 : rule.freq == HOURLY ? 1 : rule.freq == MINUTELY ? 2 : 3;
     while (!done) {
-        if (in(rule.bymonth, period.month) && in(rule.bymonthday, period.day) && (level < 1 || in(rule.byhour, period.hour)) &&
+        if (in(rule.bymonth, period.month) && (in(rule.bymonthday, period.day) || in(rule.bymonthday, period.day - monthDays(period.year, period.month) - 1)) &&
+            in(rule.byweekday, weekday(period)) && (level < 1 || in(rule.byhour, period.hour)) &&
             (level < 2 || in(rule.byminute, period.minute)) && (level < 3 || in(rule.bysecond, period.second)))
             times(period, level);
         if (!addMicroseconds(period, unit * rule.interval, &period)) break;

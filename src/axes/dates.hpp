@@ -25,8 +25,8 @@ double date2num(const DateTime& d);
 // epoch); false and matplotlib's message outside years 1 to 9999
 bool num2date(double x, DateTime* out, std::string* error);
 
-// datetime.strftime for the directives date formats use (%Y %y %m %d %e %H %I %M %S %f %p %j %a %A %b %B %%);
-// false for another one
+// datetime.strftime in the C locale, of a date in UTC, with glibc's extensions (%-d, %e, %k, %F ...); false for a directive
+// it does not have
 bool strftime(const DateTime& d, const std::string& fmt, std::string* out);
 
 
@@ -36,11 +36,37 @@ bool strftime(const DateTime& d, const std::string& fmt, std::string* out);
 struct AutoDateLocator {
     bool intervalMultiples = true;
     int minticks = 5;
+    std::array<int, 7> maxticks{11, 12, 11, 12, 11, 11, 8};  // of each frequency, years to microseconds
     Freq freq = YEARLY;  // self._freq: the last one picked
     // __call__ for the view (vmin, vmax); false and why where matplotlib raises
     bool ticks(double vmin, double vmax, std::vector<double>* out, std::string* error);
     std::pair<double, double> nonsingular(double vmin, double vmax) const;
     double unit() const;  // _get_unit()
+};
+
+// The unit of a frequency in days (RRuleLocator.get_unit_generic, and AutoDateLocator's of microseconds)
+double unitOf(Freq freq);
+
+// The locators with a rule of their own: YearLocator, MonthLocator ... SecondLocator, MicrosecondLocator; and AutoDateLocator
+struct DateLocator {
+    enum Kind { Auto, Year, Rules, Microsecond };
+    Kind kind = Auto;
+    AutoDateLocator chooser;
+    Rule rule;  // of Year (its interval, month and day) and Rules
+    double interval = 1;  // of Microsecond
+    bool ticks(double vmin, double vmax, std::vector<double>* out, std::string* error);
+    std::pair<double, double> nonsingular(double vmin, double vmax) const;
+    double unit() const;
+};
+
+// ConciseDateFormatter: the labels of all the ticks, as short as they can be, and what they leave out as the offset
+struct ConciseDateFormatter {
+    std::array<std::string, 6> formats{"%Y", "%b", "%d", "%H:%M", "%H:%M", "%S.%f"};
+    std::array<std::string, 6> zeroFormats{"", "%Y", "%b", "%b-%d", "%H:%M", "%H:%M"};
+    std::array<std::string, 6> offsetFormats{"", "%Y", "%Y-%b", "%Y-%b-%d", "%Y-%b-%d", "%Y-%b-%d %H:%M"};
+    bool showOffset = true;
+    std::string offset;  // written by the last formatTicks
+    bool formatTicks(const std::vector<double>& values, bool inverted, std::vector<std::string>* out, std::string* error);
 };
 
 // AutoDateFormatter(locator) with the rcParams' formats (date.autoformatter.*): the format of the first scale

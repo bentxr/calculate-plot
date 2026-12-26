@@ -1,0 +1,125 @@
+{
+ "version": 1,
+ "rc": {
+  "date.converter": "concise"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      5
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2001-03-05T10:00:00"
+     },
+     {
+      "$datetime": "2019-07-01T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 0]"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-01-20T00:00:00"
+     },
+     {
+      "$datetime": "2021-02-10T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 1]"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2020-03-20T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1, 0]"
+  },
+  {
+   "call": "DayLocator",
+   "args": [
+    [
+     1,
+     15
+    ]
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 1].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2020-03-20T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1, 1]"
+  }
+ ]
+}

@@ -1,0 +1,399 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    3,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      9,
+      6.6000000000000005
+     ]
+    },
+    "layout": "constrained"
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2020-02-21T19:10:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 0]"
+  },
+  {
+   "call": "HourLocator",
+   "args": [
+    [
+     0,
+     6,
+     12,
+     18
+    ]
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 0].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%H:%M"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 0].xaxis"
+  },
+  {
+   "call": "HourLocator",
+   "args": [],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_minor_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 0].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2020-02-20T19:10:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 1]"
+  },
+  {
+   "call": "HourLocator",
+   "args": [],
+   "kwargs": {
+    "interval": 3
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 1].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%I %p"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[0, 1].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:10"
+     },
+     {
+      "$datetime": "2020-02-20T08:10:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1, 0]"
+  },
+  {
+   "call": "MinuteLocator",
+   "args": [
+    [
+     0,
+     15,
+     30,
+     45
+    ]
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 0].xaxis"
+  },
+  {
+   "call": "MinuteLocator",
+   "args": [],
+   "kwargs": {
+    "interval": 2
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_minor_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 0].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:10"
+     },
+     {
+      "$datetime": "2020-02-20T07:31:20"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1, 1]"
+  },
+  {
+   "call": "SecondLocator",
+   "args": [],
+   "kwargs": {
+    "bysecond": [
+     0,
+     20,
+     40
+    ]
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 1].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%S s"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 1].xaxis"
+  },
+  {
+   "call": "SecondLocator",
+   "args": [],
+   "kwargs": {
+    "interval": 5
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_minor_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[1, 1].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:10"
+     },
+     {
+      "$datetime": "2020-02-20T07:30:10.000900"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[2, 0]"
+  },
+  {
+   "call": "MicrosecondLocator",
+   "args": [
+    200
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[2, 0].xaxis"
+  },
+  {
+   "call": "DateFormatter",
+   "args": [
+    "%f"
+   ],
+   "kwargs": {},
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[2, 0].xaxis"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     {
+      "$datetime": "2020-02-20T07:30:00"
+     },
+     {
+      "$datetime": "2023-02-20T00:00:00"
+     }
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[2, 1]"
+  },
+  {
+   "call": "AutoDateLocator",
+   "args": [],
+   "kwargs": {
+    "minticks": 3,
+    "maxticks": 5
+   },
+   "on": "mdates",
+   "as": "o"
+  },
+  {
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "o"
+    }
+   ],
+   "kwargs": {},
+   "on": "a[2, 1].xaxis"
+  }
+ ]
+}
