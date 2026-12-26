@@ -101,7 +101,7 @@ bool Table::addColumn(const std::string& columnName, Column added, std::string* 
     if (subset(columnName)) return *error = "the table already has a subset '" + columnName + "'", false;
     if (!columns_.empty() && added.size() != rows())
         return *error = "column '" + columnName + "' has " + std::to_string(added.size()) + " rows, the table has " + std::to_string(rows()), false;
-    columns_.push_back({columnName, std::make_shared<const Column>(std::move(added))});
+    columns_.push_back({columnName, std::make_shared<const Column>(std::move(added)), {}});
     return true;
 }
 
@@ -130,7 +130,7 @@ std::optional<Table> Table::slice(const std::vector<bool>& mask) const {
     if (mask.size() != rows()) return std::nullopt;
     Table out;
     out.name = name;
-    for (const Named& c : columns_) out.columns_.push_back({c.name, std::make_shared<const Column>(*c.column->slice(mask))});
+    for (const Named& c : columns_) out.columns_.push_back({c.name, std::make_shared<const Column>(*c.column->slice(mask)), {}});
     return out;
 }
 

@@ -507,12 +507,38 @@ std::optional<Expression> parseExpression(std::string_view text, const Table& ta
     return Parser(text, table, error).parse();
 }
 
+std::string writtenName(std::string_view name) { return isPlainName(name) ? std::string(name) : quotedColumn(name); }
+
+std::vector<std::string> namesIn(std::string_view text, const Table& table) {
+    std::vector<std::string> names;
+    ExpressionError ignored;
+    const auto e = parseExpression(text, table, &ignored);
+    if (!e) return names;
+    for (const ExpressionNode& n : *e)
+        if ((n.kind == Kind::Column || n.kind == Kind::Subset) && std::find(names.begin(), names.end(), n.text) == names.end()) names.push_back(n.text);
+    return names;
+}
+
+std::string withColumnRenamed(std::string_view text, const Table& table, std::string_view from, std::string_view to) {
+    ExpressionError ignored;
+    const auto e = parseExpression(text, table, &ignored);
+    std::string out;
+    std::size_t done = 0;
+    if (e)
+        for (const ExpressionNode& n : *e) {  // (the columns are in the order of the text: each is added as it is read)
+            if (n.kind != Kind::Column || n.text != from) continue;
+            out.append(text.substr(done, n.begin - done)).append(writtenName(to));
+            done = n.end;
+        }
+    return out.append(text.substr(done));
+}
+
 }  // namespace tables
 
 std::vector<ExpressionName> expressionNames(const Table& table) {
     using NameKind = ExpressionName::Kind;
     std::vector<ExpressionName> names;
-    for (const std::string& c : table.columnNames()) names.push_back({NameKind::Column, tables::isPlainName(c) ? c : tables::quotedColumn(c), ""});
+    for (const std::string& c : table.columnNames()) names.push_back({NameKind::Column, tables::writtenName(c), ""});
     for (const std::string& s : table.subsetNames()) names.push_back({NameKind::Subset, s, ""});
     names.push_back({NameKind::Constant, "index", ""});
     for (const auto& c : tables::kConstants) names.push_back({NameKind::Constant, std::string("np.") + c.name, ""});

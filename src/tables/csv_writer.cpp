@@ -1,7 +1,5 @@
 #include "calculate-plot/tables.hpp"
 #include "support/c_locale.hpp"
-#include "support/pyformat.hpp"
-#include "tables/values.hpp"
 
 namespace calculate_plot {
 
@@ -38,14 +36,8 @@ std::string writeCsv(const Table& table) {
         for (std::size_t i = 0; i < columns.size(); ++i) {
             const Column& c = *columns[i];
             if (i > 0) out += ',';
-            if (c.missing(row)) continue;
-            switch (c.type()) {
-            case ColumnType::Integer: out += std::to_string(c.integer(row)); break;
-            case ColumnType::Real: out += support::pythonRepr(c.real(row)); break;
-            case ColumnType::Boolean: out += c.boolean(row) ? "True" : "False"; break;
-            case ColumnType::Text: appendField(c.text(row), &out); break;
-            case ColumnType::Time: out += tables::writtenTime(c.time(row)); break;
-            }
+            if (c.type() == ColumnType::Text) appendField(c.text(row), &out);
+            else out += valueText(c, row);
         }
         if (out.size() == begin) out += "\"\"";  // (an empty line would be no row)
         out += '\n';

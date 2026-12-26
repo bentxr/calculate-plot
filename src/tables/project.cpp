@@ -1,7 +1,7 @@
 // Project files: a zip archive with
 //   document.json      {"format": "calculate-plot project", "version": 1, "tables": [{"name", "rows", "columns": [{"name",
 //                      "type": "integer" | "real" | "boolean" | "text" | "time", "unit", "description", "missing": whether any
-//                      row is}], "subsets": [{"name", "expression"}, or without "expression" when it has a file]}],
+//                      row is, "expression": of a derived column only}], "subsets": [{"name", "expression"}, or without "expression" when it has a file]}],
 //                      "figures": [{"name"}]}
 //   tables/T/column-C  if any row is missing, a bit for each row, the first the lowest of its byte, 0 where missing; then the
 //                      values, little-endian: 8 bytes each (a time's are nanoseconds since 1970), a byte for a boolean, and for
@@ -13,6 +13,7 @@
 #include "calculate-plot/tables.hpp"
 #include "support/json.hpp"
 #include "support/json_writer.hpp"
+#include "tables/table_maker.hpp"
 #include "tables/text_file.hpp"
 #include "tables/zip.hpp"
 
@@ -213,7 +214,16 @@ private:
             for (std::size_t row = 0; row < rows; ++row) mask[row] = bitAt(bytes, row);
             if (!t->addSubset(*subsetName, mask, &refused)) return fail(which + ": " + refused.message);
         }
-        return true;
+        // Now that all they may use is there. The values are those of the file: they were computed when it was written.
+        TableMaker maker(t);
+        for (std::size_t i = 0; i < columns->size(); ++i) {
+            const Json* expression = (*columns)[i].find("expression");
+            if (!expression) continue;
+            if (!expression->isString() || expression->asString().empty()) return fail("document.json");
+            const std::string& columnName = (*columns)[i].find("name")->asString();
+            if (!maker.setMade(columnName, expression->asString(), &why)) return fail("column '" + columnName + "' of table '" + *name + "': " + why);
+        }
+        return maker.checkOrder(&why) || fail("table '" + *name + "': " + why);
     }
 };
 
@@ -230,8 +240,10 @@ std::string writeProject(const Project& project, std::string* error) {
             const Column& c = *t.column(name);
             const auto type = std::find_if(std::begin(kTypes), std::end(kTypes), [&](const auto& k) { return k.second == c.type(); });
             fits = fits && archive.add(tablePath(i, "column-", columns.size()), bytesOf(c));
-            columns.push_back(Json::object({{"name", Json::string(name)}, {"type", Json::string(type->first)}, {"unit", Json::string(c.unit)},
-                                            {"description", Json::string(c.description)}, {"missing", Json::boolean(c.missingCount() > 0)}}));
+            std::vector<std::pair<std::string, Json>> described = {{"name", Json::string(name)}, {"type", Json::string(type->first)}, {"unit", Json::string(c.unit)},
+                                                                   {"description", Json::string(c.description)}, {"missing", Json::boolean(c.missingCount() > 0)}};
+            if (const std::string expression = t.columnExpression(name); !expression.empty()) described.emplace_back("expression", Json::string(expression));
+            columns.push_back(Json::object(std::move(described)));
         }
         for (const std::string& name : t.subsetNames()) {
             const Subset& s = *t.subset(name);

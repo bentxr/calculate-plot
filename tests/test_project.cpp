@@ -195,6 +195,31 @@ TEST(ProjectFiles, WhatIsWrongIsRefused) {
     EXPECT_NE(refusal(documentOf("7")), "");
 }
 
+TEST(ProjectFiles, DerivedColumns) {
+    Project p = example();
+    ExpressionError why;
+    std::string error;
+    ASSERT_TRUE(p.tables[0].addDerivedColumn("twice", "n * 2.0", &why) && p.tables[0].addSubset("high", "twice > 1", &why) &&
+                p.tables[0].addDerivedColumn("in", "np.where(high, 1, 0)", &why)) << why.message;
+    p.tables[0].moveColumn("in", 0);  // before what it is made of
+    const auto back = readProject(writeProject(p, &error), &error);
+    ASSERT_TRUE(back.has_value()) << error;
+    expectEqual(*back, p);
+    EXPECT_EQ(back->tables[0].columnExpression("twice"), "n * 2.0");
+    EXPECT_EQ(back->tables[0].columnExpression("in"), "np.where(high, 1, 0)");
+    EXPECT_EQ(back->tables[0].columnExpression("n"), "");
+    // what cannot be so
+    const auto one = [](const std::string& expression) {
+        return documentOf(R"({"name": "t", "rows": 3, "columns": [{"name": "a", "type": "integer", "unit": "", "description": "", "missing": false, "expression": )" +
+                          expression + R"(}], "subsets": []})");
+    };
+    EXPECT_EQ(refusal(one("\"index\"")), "");
+    EXPECT_EQ(refusal(one("\"a\"")), "this project file is damaged: table 't': 'a' would be made of itself");
+    EXPECT_EQ(refusal(one("\"none\"")), "this project file is damaged: column 'a' of table 't': there is no column 'none'");
+    EXPECT_EQ(refusal(one("\"index * 0.5\"")), "this project file is damaged: column 'a' of table 't': its expression makes a real number, not a whole number");
+    EXPECT_NE(refusal(one("7")), "");
+}
+
 TEST(ProjectFiles, TruncatedOrChanged) {
     std::string error;
     const std::string bytes = writeProject(example(), &error);

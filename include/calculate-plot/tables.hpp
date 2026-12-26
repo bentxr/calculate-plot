@@ -96,7 +96,28 @@ public:
     // column has not as many rows as the table's others.
     bool addColumn(const std::string& columnName, Column column, std::string* error);
 
-    // The column of that exact name, or nullptr. It stays valid until a column is added.
+    // Adds a column that an expression over the others makes. It is computed again when what it uses changes, so it always
+    // holds what its expression says. False, with the reason in *error, when it cannot be.
+    bool addDerivedColumn(const std::string& columnName, const std::string& expression, ExpressionError* error);
+    // The expression that makes a column; "" for one that holds data, or for none.
+    std::string columnExpression(std::string_view columnName) const;
+
+    // Changes to a column. Each keeps the expressions of the derived columns and of the subsets true: they name a column by
+    // its new name, and are computed again from its new values. False, with the reason in *error, when something would no
+    // longer fit, and then nothing changes.
+    bool setColumnExpression(std::string_view columnName, const std::string& expression, ExpressionError* error);  // of a derived one
+    bool renameColumn(const std::string& columnName, const std::string& newName, std::string* error);
+    bool replaceColumn(std::string_view columnName, Column column, std::string* error);  // the data, unit and description of one that is not derived
+    bool removeColumn(const std::string& columnName, std::string* error);  // which no derived column and no subset uses
+    bool moveColumn(std::string_view columnName, std::size_t place);       // to be the one of that number, from 0; past the end: the last
+    // The derived columns, then the subsets, whose expressions name the column.
+    std::vector<std::string> columnUsers(std::string_view columnName) const;
+
+    // To a table with other data for `before`: its units and descriptions, where there are none here, its derived columns,
+    // its subsets and its order of columns. False, with the reason in *error, when one does not fit, and then nothing changes.
+    bool makeAsIn(const Table& before, std::string* error);
+
+    // The column of that exact name, or nullptr. It stays valid until the table changes.
     const Column* column(std::string_view columnName) const;
     // Sets a column's unit and description; false when there is no such column.
     bool describeColumn(std::string_view columnName, const std::string& unit, const std::string& description);
@@ -109,7 +130,8 @@ public:
     // The subset of that exact name, or nullptr. It stays valid until one is added.
     const Subset* subset(std::string_view subsetName) const;
 
-    // The rows where `mask` is true, without the subsets, or nothing when it has not one value for each row.
+    // The rows where `mask` is true, without the subsets, or nothing when it has not one value for each row. Its columns all
+    // hold data, those that were derived too.
     std::optional<Table> slice(const std::vector<bool>& mask) const;
 
 private:
@@ -118,11 +140,30 @@ private:
     struct Named {
         std::string name;
         std::shared_ptr<const Column> column;  // shared by the copies of the table: it never changes
+        std::string expression;                // of a derived one
     };
+    friend class TableMaker;
     std::vector<Named> columns_;
     std::vector<Subset> subsets_;
     bool subsetNameIsFree(const std::string& subsetName, ExpressionError* error) const;
 };
+
+// A value as writeCsv writes it, without quotes: 0.1, True, 2026-01-02; "" where it is missing.
+std::string valueText(const Column& column, std::size_t row);
+
+// Values that a column of another type cannot hold.
+struct Unconverted {
+    std::size_t count = 0;
+    std::vector<std::size_t> rows;  // the first of them, at most ten, from 0
+    std::string example;            // the first one, as valueText writes it (its first 200 bytes)
+    std::size_t rounded = 0;        // whole numbers that no double holds exactly: converted, to the nearest
+};
+// Whether there is a rule to turn one type into the other: always, but for times and numbers or conditions.
+bool canConvert(ColumnType from, ColumnType to);
+// The column with its values in another type; those that it cannot hold are missing, and are told in *left. A text is read as
+// readText reads it (with the texts that stand for a missing value of a TextFormat as it is made); a real number is a whole one
+// only when it has no fraction, and a number is a condition only when it is 0 or 1. Nothing when there is no rule.
+std::optional<Column> convertColumn(const Column& column, ColumnType type, Unconverted* left);
 
 // How a text file holds a table.
 struct TextFormat {

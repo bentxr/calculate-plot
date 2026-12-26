@@ -154,6 +154,11 @@ std::vector<std::string> figureTables(std::string_view figureFile, std::string* 
 // use an object those calls made.
 std::string renameTable(std::string_view figureFile, const std::string& table, const std::string& name, std::string* error);
 std::string removeTable(std::string_view figureFile, const std::string& table, std::string* error);
+// The same for the columns of `table`, as it is before the change: those that its calls name, in expressions and conditions
+// too; under another name; without the calls that name one.
+std::vector<std::string> figureColumns(std::string_view figureFile, const Table& table, std::string* error);
+std::string renameColumn(std::string_view figureFile, const Table& table, const std::string& column, const std::string& name, std::string* error);
+std::string removeColumn(std::string_view figureFile, const Table& table, const std::string& column, std::string* error);
 // The figure's Axes (Figure.axes, in order) by the names the file gives them ("" for an Axes it does not name).
 std::vector<std::string> axesNames(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 // matplotlib's bundled style sheets by name (without "default", the defaults themselves).

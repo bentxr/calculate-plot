@@ -8,6 +8,7 @@
 #include "support/c_locale.hpp"
 #include "support/json.hpp"
 #include "support/json_writer.hpp"
+#include "tables/expression.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -85,38 +86,73 @@ std::string close(const Document& d, const std::vector<Json>& calls, std::string
     return text;
 }
 
-// The table that {"$column": {"table": name, ...}} or {"$expr": ...} refers to, or nothing for another value
-const Json* tableOf(const Json& value) {
+// What a reference to a table says: {"table": name, ...} of {"$column": ...} and {"$expr": ...}, or nothing for another value
+const Json* referenceIn(const Json& value) {
     if (!value.isObject() || value.members().empty() || (value.members()[0].first != "$column" && value.members()[0].first != "$expr")) return nullptr;
-    const Json* table = value.members()[0].second.find("table");
-    return table && table->isString() ? table : nullptr;
+    return &value.members()[0].second;
 }
 
-void tablesOf(const Json& value, std::vector<std::string>* tables) {
-    if (const Json* table = tableOf(value)) {
-        if (std::find(tables->begin(), tables->end(), table->asString()) == tables->end()) tables->push_back(table->asString());
-        return;
-    }
-    for (const Json& x : value.items()) tablesOf(x, tables);
-    for (const auto& m : value.members()) tablesOf(m.second, tables);
+std::string textIn(const Json& reference, const char* key) {
+    const Json* text = reference.find(key);
+    return text && text->isString() ? text->asString() : std::string();
 }
 
-Json renamed(const Json& value, const std::string& from, const std::string& to) {
-    std::vector<std::string> tables;
-    tablesOf(value, &tables);
-    if (std::find(tables.begin(), tables.end(), from) == tables.end()) return value;  // (large data are not copied)
+using Visit = std::function<void(const Json& reference)>;
+void visitReferences(const Json& value, const Visit& visit) {
+    if (const Json* reference = referenceIn(value)) return visit(*reference);
+    for (const Json& x : value.items()) visitReferences(x, visit);
+    for (const auto& m : value.members()) visitReferences(m.second, visit);
+}
+
+using Refers = std::function<bool(const Json& reference)>;
+bool anyRefers(const Json& value, const Refers& refers) {
+    bool any = false;
+    visitReferences(value, [&](const Json& r) { any = any || refers(r); });
+    return any;
+}
+
+// The value with the references that `refers` picks changed, member by member
+using Change = std::function<std::string(const std::string& key, const std::string& text)>;
+Json changed(const Json& value, const Refers& refers, const Change& change) {
+    if (!anyRefers(value, refers)) return value;  // (large data are not copied)
     if (value.isArray()) {
         std::vector<Json> items;
-        for (const Json& x : value.items()) items.push_back(renamed(x, from, to));
+        for (const Json& x : value.items()) items.push_back(changed(x, refers, change));
         return Json::array(std::move(items));
     }
     std::vector<std::pair<std::string, Json>> members;
-    if (tableOf(value)) {
-        for (const auto& m : value.members()[0].second.members()) members.emplace_back(m.first, m.first == "table" ? Json::string(to) : m.second);
+    if (const Json* reference = referenceIn(value)) {
+        for (const auto& m : reference->members()) members.emplace_back(m.first, Json::string(change(m.first, m.second.asString())));
         return Json::object({{value.members()[0].first, Json::object(std::move(members))}});
     }
-    for (const auto& m : value.members()) members.emplace_back(m.first, renamed(m.second, from, to));
+    for (const auto& m : value.members()) members.emplace_back(m.first, changed(m.second, refers, change));
     return Json::object(std::move(members));
+}
+
+Refers toTable(const std::string& table) {
+    return [table](const Json& r) { return textIn(r, "table") == table; };
+}
+
+// The columns of `table` that a reference to it names
+std::vector<std::string> columnsOf(const Json& reference, const Table& table) {
+    std::vector<std::string> names;
+    if (const Json* column = reference.find("column")) names.push_back(column->asString());
+    for (const char* key : {"expression", "subset"})
+        for (const std::string& name : tables::namesIn(textIn(reference, key), table))
+            if (table.column(name)) names.push_back(name);
+    return names;
+}
+
+Refers toColumn(const Table& table, const std::string& column) {
+    return [&table, column](const Json& r) {
+        if (textIn(r, "table") != table.name) return false;
+        const std::vector<std::string> names = columnsOf(r, table);
+        return std::find(names.begin(), names.end(), column) != names.end();
+    };
+}
+
+void addOnce(const std::string& name, std::vector<std::string>* names) {
+    if (std::find(names->begin(), names->end(), name) == names->end()) names->push_back(name);
 }
 
 // The call's object with one member replaced, added (last) or removed (nullopt)
@@ -241,39 +277,30 @@ std::string removeCall(std::string_view figureFile, std::size_t call, std::strin
     return close(*d, calls, error);
 }
 
-std::vector<std::string> figureTables(std::string_view figureFile, std::string* error) {
-    const support::CLocale cLocale;
-    std::vector<std::string> tables;
-    const auto d = open(figureFile, error);
-    if (!d) return tables;
-    error->clear();
-    for (const Json& call : d->calls) tablesOf(call, &tables);
-    return tables;
-}
+namespace {
 
-std::string renameTable(std::string_view figureFile, const std::string& table, const std::string& name, std::string* error) {
-    const support::CLocale cLocale;
+std::string withChanged(std::string_view figureFile, const Refers& refers, const Change& change, std::string* error) {
     const auto d = open(figureFile, error);
     if (!d) return std::string();
     std::vector<Json> calls;
-    for (const Json& call : d->calls) calls.push_back(renamed(call, table, name));
+    for (const Json& call : d->calls) calls.push_back(changed(call, refers, change));
     return close(*d, calls, error);
 }
 
-std::string removeTable(std::string_view figureFile, const std::string& table, std::string* error) {
-    const support::CLocale cLocale;
+// The figure without the calls that hold such a reference, and without those that use an object those calls made
+std::string withoutCalls(std::string_view figureFile, const Refers& refers, std::string* error) {
     const auto d = open(figureFile, error);
     if (!d) return std::string();
     std::set<std::string> gone;  // the names of what is no longer made
     const std::function<std::vector<Json>(const std::vector<Json>&)> kept = [&](const std::vector<Json>& calls) {
         std::vector<Json> out;
         for (const Json& call : calls) {
-            std::vector<std::string> tables, used;
+            std::vector<std::string> used;
+            bool goes = false;
             if (const Json* on = call.find("on"); on && on->isString()) used.push_back(rootName(on->asString()));
             for (const char* part : {"args", "kwargs"})
-                if (const Json* values = call.find(part)) tablesOf(*values, &tables), namesOf(*values, &used);
-            const bool goes = std::find(tables.begin(), tables.end(), table) != tables.end() ||
-                              std::any_of(used.begin(), used.end(), [&](const std::string& n) { return gone.count(n) > 0; });
+                if (const Json* values = call.find(part)) goes = goes || anyRefers(*values, refers), namesOf(*values, &used);
+            goes = goes || std::any_of(used.begin(), used.end(), [&](const std::string& n) { return gone.count(n) > 0; });
             if (const Json* as = call.find("as")) {
                 std::vector<std::string> names;
                 if (as->isString()) names.push_back(as->asString());
@@ -287,6 +314,57 @@ std::string removeTable(std::string_view figureFile, const std::string& table, s
         return out;
     };
     return close(*d, kept(d->calls), error);
+}
+
+}  // namespace
+
+std::vector<std::string> figureTables(std::string_view figureFile, std::string* error) {
+    const support::CLocale cLocale;
+    std::vector<std::string> tables;
+    const auto d = open(figureFile, error);
+    if (!d) return tables;
+    error->clear();
+    for (const Json& call : d->calls) visitReferences(call, [&](const Json& r) { addOnce(textIn(r, "table"), &tables); });
+    return tables;
+}
+
+std::string renameTable(std::string_view figureFile, const std::string& table, const std::string& name, std::string* error) {
+    const support::CLocale cLocale;
+    return withChanged(figureFile, toTable(table), [&](const std::string& key, const std::string& text) { return key == "table" ? name : text; }, error);
+}
+
+std::string removeTable(std::string_view figureFile, const std::string& table, std::string* error) {
+    const support::CLocale cLocale;
+    return withoutCalls(figureFile, toTable(table), error);
+}
+
+std::vector<std::string> figureColumns(std::string_view figureFile, const Table& table, std::string* error) {
+    const support::CLocale cLocale;
+    std::vector<std::string> columns;
+    const auto d = open(figureFile, error);
+    if (!d) return columns;
+    error->clear();
+    for (const Json& call : d->calls)
+        visitReferences(call, [&](const Json& r) {
+            if (textIn(r, "table") != table.name) return;
+            for (const std::string& name : columnsOf(r, table)) addOnce(name, &columns);
+        });
+    return columns;
+}
+
+std::string renameColumn(std::string_view figureFile, const Table& table, const std::string& column, const std::string& name, std::string* error) {
+    const support::CLocale cLocale;
+    const Change change = [&](const std::string& key, const std::string& text) {
+        if (key == "table") return text;
+        if (key == "column") return text == column ? name : text;
+        return tables::withColumnRenamed(text, table, column, name);
+    };
+    return withChanged(figureFile, toColumn(table, column), change, error);
+}
+
+std::string removeColumn(std::string_view figureFile, const Table& table, const std::string& column, std::string* error) {
+    const support::CLocale cLocale;
+    return withoutCalls(figureFile, toColumn(table, column), error);
 }
 
 std::vector<std::string> styleNames() {

@@ -53,6 +53,13 @@ bool isReserved(std::string_view word);
 // Nothing, with the reason and its place in *error, when the text is not such an expression over `table`.
 std::optional<Expression> parseExpression(std::string_view text, const Table& table, ExpressionError* error);
 
+// A column's name as an expression writes it: flux, col("my flux")
+std::string writtenName(std::string_view name);
+// The columns and the subsets that an expression over `table` names, each once; nothing for one that is refused
+std::vector<std::string> namesIn(std::string_view text, const Table& table);
+// The text with a column's name replaced by another wherever it stands; as it is when it is refused
+std::string withColumnRenamed(std::string_view text, const Table& table, std::string_view from, std::string_view to);
+
 // What a part of an expression is
 struct PartValue {
     ColumnType type = ColumnType::Real;

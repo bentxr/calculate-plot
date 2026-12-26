@@ -204,3 +204,60 @@ TEST(EditTables, RemovesTheCallsThatUseATable) {
     ASSERT_EQ(left.size(), 2u);
     EXPECT_EQ(left[1].on, "ax");
 }
+
+// Columns of a table that a figure refers to: which, by another name, and without one
+namespace {
+const char* const kColumns =
+    R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, )"
+    R"({"on": "ax", "call": "scatter", "args": [{"$column": {"table": "stars", "column": "ra"}}, {"$expr": {"table": "stars", "expression": "dec * ra", "subset": "dec > 0"}}], )"
+    R"("kwargs": {"label": "dec"}}, )"
+    R"({"on": "ax", "call": "hist", "args": [{"$column": {"table": "gaia", "column": "dec"}}]}, )"
+    R"({"on": "ax", "call": "hist", "args": [{"$column": {"table": "stars", "column": "ra", "subset": "bright"}}]}]})";
+
+cp::Table skyTable() {
+    cp::Table t;
+    t.name = "stars";
+    std::string error;
+    cp::ExpressionError why;
+    for (const char* name : {"ra", "dec", "mag"}) {
+        cp::Column c(cp::ColumnType::Real);
+        c.appendReal(1);
+        EXPECT_TRUE(t.addColumn(name, c, &error));
+    }
+    EXPECT_TRUE(t.addSubset("bright", "mag < 3", &why));
+    return t;
+}
+}  // namespace
+
+TEST(EditColumns, NamesTheColumnsOfATable) {
+    std::string error;
+    EXPECT_EQ(cp::figureColumns(kColumns, skyTable(), &error), (std::vector<std::string>{"ra", "dec"}));
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(cp::figureColumns("{", skyTable(), &error), std::vector<std::string>());
+    EXPECT_NE(error, "");
+}
+
+TEST(EditColumns, RenamesAColumnOfOneTable) {
+    std::string error;
+    const auto calls = cp::figureCalls(cp::renameColumn(kColumns, skyTable(), "dec", "my dec", &error), &error);
+    ASSERT_EQ(error, "");
+    ASSERT_EQ(calls.size(), 4u);
+    EXPECT_EQ(calls[1].arguments[0], R"({"$column":{"table":"stars","column":"ra"}})");
+    EXPECT_EQ(calls[1].arguments[1], R"({"$expr":{"table":"stars","expression":"col(\"my dec\") * ra","subset":"col(\"my dec\") > 0"}})");
+    EXPECT_EQ(calls[1].keywords[0].second, "\"dec\"");  // a label that reads the same
+    EXPECT_EQ(calls[2].arguments[0], R"({"$column":{"table":"gaia","column":"dec"}})");
+    const auto others = cp::figureCalls(cp::renameColumn(kColumns, skyTable(), "ra", "dec2", &error), &error);
+    EXPECT_EQ(others[3].arguments[0], R"({"$column":{"table":"stars","column":"dec2","subset":"bright"}})");
+    EXPECT_EQ(cp::renameColumn("{", skyTable(), "ra", "x", &error), "");
+    EXPECT_NE(error, "");
+}
+
+TEST(EditColumns, RemovesTheCallsThatUseAColumn) {
+    std::string error;
+    const auto calls = cp::figureCalls(cp::removeColumn(kColumns, skyTable(), "dec", &error), &error);
+    ASSERT_EQ(error, "");
+    ASSERT_EQ(calls.size(), 3u);
+    EXPECT_EQ(calls[1].arguments[0], R"({"$column":{"table":"gaia","column":"dec"}})");
+    EXPECT_EQ(cp::figureCalls(cp::removeColumn(kColumns, skyTable(), "ra", &error), &error).size(), 2u);
+    EXPECT_EQ(cp::figureCalls(cp::removeColumn(kColumns, skyTable(), "mag", &error), &error).size(), 4u);
+}
