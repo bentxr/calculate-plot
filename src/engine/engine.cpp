@@ -14289,8 +14289,12 @@ private:
             return add([text](GC& gc) { gc.joinstyle = text; });
         }
         if (name == "snap") {
-            const auto snap = v.isNull() ? std::nullopt : std::optional<bool>(truthy(v));
-            return add([snap](GC& gc) { gc.snap = snap; });
+            // (two plain bools: GCC 13 takes a captured optional for one that may be uninitialized)
+            const bool given = !v.isNull(), on = given && truthy(v);
+            return add([given, on](GC& gc) {
+                if (given) gc.snap = on;
+                else gc.snap.reset();
+            });
         }
         if (name == "hatch" || name == "url" || name == "gid") {
             if (!v.isNull() && !v.isString()) return bad("a string or None");
