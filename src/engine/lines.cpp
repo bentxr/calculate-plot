@@ -576,7 +576,8 @@ void Line2D::setDrawstyle(const std::string& style) {
 void Line2D::recache() {
     // np.column_stack(np.broadcast_arrays(x, y))
     xy_.clear();
-    const std::size_t n = x_.size() == 1 ? y_.size() : x_.size();
+    // (lengths that do not match are refused before anything is drawn: here the shorter counts)
+    const std::size_t n = x_.size() == 1 ? y_.size() : y_.size() == 1 ? x_.size() : std::min(x_.size(), y_.size());
     for (std::size_t i = 0; i < n; ++i) {
         xy_.push_back(x_.size() == 1 ? x_[0] : x_[i]);
         xy_.push_back(y_.size() == 1 ? y_[0] : y_[i]);

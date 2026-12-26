@@ -484,8 +484,8 @@ TEST_P(LegendRefusals, NameTheCallAndTheReason) {
 INSTANTIATE_TEST_SUITE_P(
     Engine, LegendRefusals,
     testing::Values(
-        Refusal{R"({"on": "axs[0]", "call": "legend", "args": [["a"]]})",
-                "axs[0].legend: handles and labels as arguments are not supported yet"},
+        Refusal{R"({"on": "axs[0]", "call": "legend", "args": [["a"], ["b"], 1]})",
+                "axs[0].legend: legend() takes 0-2 positional arguments but 3 were given"},
         Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"loc": 11}})",
                 "axs[0].legend: loc must be string, coordinate tuple, or an integer 0-10"},
         Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"loc": -1}})",
@@ -551,8 +551,8 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "fig", "call": "legend", "kwargs": {"loc": "Outside upper right"}})",
                 "fig.legend: 'Outside upper right' is not a valid value for loc."},
         Refusal{R"({"on": "fig", "call": "legend", "kwargs": {"loc": 11}})", "fig.legend: loc must be string, coordinate tuple, or an integer 0-10"},
-        Refusal{R"({"on": "fig", "call": "legend", "args": [["a"]]})", "fig.legend: handles and labels as arguments are not supported yet"},
-        Refusal{R"({"on": "fig", "call": "legend", "kwargs": {"bbox_to_anchor": [0, 0]}})", "fig.legend: unsupported keyword bbox_to_anchor"}));
+        Refusal{R"({"on": "fig", "call": "legend", "args": [["a"], ["b"]]})", "fig.legend: handles must be artists of the figure file ({\"$ref\": name})"},
+        Refusal{R"({"on": "fig", "call": "legend", "kwargs": {"bbox_transform": 1}})", "fig.legend: unsupported keyword bbox_transform"}));
 
 // What matplotlib breaks on in a legend entry for vlines or hlines: lines with no colour (the entry
 // takes the first one), and white lines with labelcolor='linecolor' (their four equal numbers are
@@ -679,8 +679,11 @@ TEST(LegendCalls, NoneForAKeywordNotTakenYetIsItsDefault) {
         const auto none = draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend", "kwargs": {")" + name + R"(": null}})");
         EXPECT_EQ(none.error, "") << name;
         EXPECT_EQ(none.trace, plain.trace) << name;
+        const std::string given = name;
+        const std::string why = given == "handles" ? "handles must be a list of artists" : given == "labels" ? "labels must be a list of strings"
+                                : given == "bbox_to_anchor" ? "Invalid bbox: 1" : "unsupported keyword " + given;
         EXPECT_EQ(draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend", "kwargs": {")" + name + R"(": 1}})").error,
-                  std::string("axs[0].legend: unsupported keyword ") + name);
+                  "axs[0].legend: " + why);
     }
 }
 
@@ -1520,9 +1523,9 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "axs[0].xaxis", "call": "set_major_locator", "args": [{"$new": "NullLocator"}]})",
                 "unsupported call: axs[0].xaxis.set_major_locator"},
         Refusal{R"({"on": "axs[0].zaxis", "call": "set_major_formatter", "args": [{"$new": "NullFormatter"}]})",
-                "unsupported call: axs[0].zaxis.set_major_formatter"},
+                "axs[0].zaxis is not supported yet"},
         Refusal{R"({"on": "fig.xaxis", "call": "set_major_formatter", "args": [{"$new": "NullFormatter"}]})",
-                "unsupported call: fig.xaxis.set_major_formatter"},
+                "fig.xaxis is not supported yet"},
         Refusal{R"({"on": "axs[0]", "call": "plot", "args": [{"$new": "NullFormatter"}]})",
                 "axs[0].plot: y must be a list of numbers"}));
 
@@ -2532,7 +2535,7 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "cs", "call": "clabel", "as": "labels"})", "cs.clabel: naming the labels is not supported yet"},
         Refusal{R"({"on": "axs[0]", "call": "clabel", "args": [[1, 2]]})",
                 "axs[0].clabel: the contour set must be one the figure file named ({\"$ref\": name})"},
-        Refusal{R"({"on": "cs", "call": "set_alpha", "args": [0.5]})", "unsupported call: cs.set_alpha"}));
+        Refusal{R"({"on": "cs", "call": "set_array", "args": [[1]]})", "cs.set_array: other values for a contour set are not supported yet"}));
 
 // NumPy's argsort (x86-simd-sort on the reference machine) does not keep the order of equal values, so where equally
 // straight blocks of a contour compete for a label the choice is refused
@@ -3050,4 +3053,50 @@ TEST(PlacementCalls, RcCallsSayWhatTheyCannotTake) {
     // an error within a block is that call's
     EXPECT_EQ(error(R"({"call": "rc_context", "calls": [{"call": "clim", "args": [0, 1]}]})"),
               "plt.clim: You must first define an image, e.g., with imshow");
+}
+
+// Calls on the artists that calls return: what cannot be named, found or set says why.
+TEST(ArtistCalls, SayWhatTheyCannotDo) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const std::string line = R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "as": "l"},)";
+    EXPECT_EQ(error(line + R"({"on": "l[1]", "call": "set_color", "args": ["r"]})"), "l[1]: list index out of range");
+    EXPECT_EQ(error(line + R"({"on": "l", "call": "set_color", "args": ["r"]})"), "unsupported call: l.set_color");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "set_colour", "args": ["r"]})"), "l[0].set_colour: unsupported keyword colour");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "set_color", "args": [null]})"), "l[0].set_color: color cannot be None");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "set_color", "kwargs": {"color": "r"}})"), "l[0].set_color: give it one value, by position");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "set", "kwargs": {"lw": 1, "linewidth": 2}})"),
+              "l[0].set: linewidth is given twice (it is an alias of linewidth)");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "set_xdata", "args": [[1, 2, 3]]})"),
+              "the x and y values set on a line must have as many points (3 and 2 do not match)");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "remove"}, {"on": "l[0]", "call": "remove"})"),
+              "l[0].remove: cannot remove artist (it is no longer in the figure, or is part of an Axes)");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "as": ["a", "b"]})"),
+              "axs[0].plot: not enough values to unpack (expected 2, got 1)");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "axhline", "args": [1], "as": ["a", "b"]})"), "axs[0].axhline returns one object: name it once");
+    EXPECT_EQ(error(R"({"on": "axs[0].title", "call": "remove"})"),
+              "axs[0].title.remove: cannot remove artist (it is no longer in the figure, or is part of an Axes)");
+    EXPECT_EQ(error(R"({"on": "axs[0].spines", "call": "set_visible", "args": [false]})"), "axs[0].spines is not supported yet");
+}
+
+// plt.setp takes pairs, keywords, or both; the values of an image follow the colorbar it already has.
+TEST(ArtistCalls, SetpAndColorbars) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const std::string line = R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "as": "l"},)";
+    EXPECT_EQ(error(line + R"({"call": "setp", "args": [{"$ref": "l"}, "color"]})"),
+              "plt.setp: listing the properties is not supported: give a name and a value");
+    EXPECT_EQ(error(line + R"({"call": "setp", "args": [{"$ref": "l"}, "color", "r", "lw"]})"), "plt.setp: The set args must be string, value pairs");
+    EXPECT_EQ(error(line + R"({"call": "setp", "args": [3], "kwargs": {"color": "r"}})"),
+              "plt.setp: give an artist of the figure file ({\"$ref\": name}) or a list of them");
+    const std::string image = R"({"on": "axs[0]", "call": "imshow", "args": [[[1, 2]]], "as": "im"}, {"on": "fig", "call": "colorbar", "args": [{"$ref": "im"}]},)";
+    EXPECT_EQ(error(image + R"({"on": "im", "call": "set_norm", "args": ["log"]})"),
+              "im.set_norm: another norm for what has a colorbar is not supported yet");
+    EXPECT_EQ(error(image + R"({"on": "im", "call": "set_clim", "args": [0, 3]})"), "");
+}
+
+// Names outlive what they name: cleared Axes, replaced legends and figures leave no name of an artist that is gone.
+TEST(ArtistCalls, NamesOutliveTheirArtists) {
+    const std::string line = R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "as": "l"},)";
+    EXPECT_EQ(draw(kSubplots + line + R"({"on": "axs[0]", "call": "cla"}, {"on": "l[0]", "call": "set_color", "args": ["r"]})").error, "");
+    EXPECT_EQ(draw(kSubplots + line + R"({"on": "fig", "call": "clear"}, {"on": "l[0]", "call": "set_color", "args": ["r"]})").error, "");
+    EXPECT_EQ(draw(kSubplots + line + R"({"call": "figure"}, {"on": "l[0]", "call": "set_color", "args": ["r"]})").error, "unsupported call: l[0].set_color");
 }

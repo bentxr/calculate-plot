@@ -53,6 +53,7 @@ class LiveColorbar {
 public:
     virtual ~LiveColorbar() = default;
     virtual const Mappable& mappable() const = 0;
+    virtual void setAlpha(std::optional<double> alpha) = 0;  // set_alpha(mappable.get_alpha()), before update
     // update_normal: drawn again with the mappable's colormap and limits as they are now. It may set the norm's limits.
     virtual bool update(std::string* error) = 0;
 };

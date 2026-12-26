@@ -232,7 +232,7 @@ void Collection::draw(Renderer& renderer) {
         gc.linewidth = linewidths_[0];
         gc.setDashes(linestyles_[0].first, linestyles_[0].second);  // (solid: one path is drawn alone only then)
         gc.antialiased = antialiaseds_[0];
-        gc.url = url;
+        gc.url = urls[0];
         std::vector<double> xy;
         for (const auto& o : offs) xy.push_back(o[0]), xy.push_back(o[1]);
         renderer.drawMarkers(gc, drawPaths[0], combined, Path::make(std::move(xy), {}, rc_), offsetTrf,
@@ -249,7 +249,7 @@ void Collection::draw(Renderer& renderer) {
         a.linewidths = linewidths_;
         a.dashes = linestyles_;
         a.antialiaseds = antialiaseds_;
-        a.urls = {url};
+        a.urls = urls;
         renderer.drawPathCollection(gc, a);  // the probe for the hatchcolors argument (no paths)
         a.paths = drawPaths;
         renderer.drawPathCollection(gc, a);

@@ -848,7 +848,6 @@ std::string RendererPdf::paint() const {
 
 void RendererPdf::drawPath(DrawGc& gc, const svg::PathData& path, const svg::Affine& transform,
                            const std::optional<std::vector<double>>& rgbFace) {
-    if (gc.url && error.empty()) error = "links in PDF are not supported yet";
     checkGc(gc, rgbFace);
     // writePath: clipped to the page and simplified as the path says when it is not filled
     std::optional<std::array<double, 4>> clip;
@@ -918,7 +917,6 @@ void RendererPdf::drawMarkers(DrawGc& gc, const svg::PathData& markerPath, const
             drawPath(gc, markerPath, svg::composeAffine(markerTrans, translation(x, y)), rgbFace);
         return;
     }
-    if (gc.url && error.empty()) error = "links in PDF are not supported yet";
     checkGc(gc, rgbFace);
     // gc.fill(rgbFace), gc.stroke() of the drawing's context (as check_gc left it)
     const GcState& s = gc.state;
@@ -1044,7 +1042,6 @@ void RendererPdf::drawPathCollection(const DrawGc& gc, const svg::RendererSVG::C
             // markers completely outside the page are left out (by their path's box at the offset)
             const auto& b = pathExtentsOf[i % nIds];
             if (b[2] + xo < 0 || b[0] + xo > canvasWidth || b[3] + yo < 0 || b[1] + yo > canvasHeight) continue;
-            if (gc0.url && error.empty()) error = "links in PDF are not supported yet";
             checkGc(gc0, fc);  // (its fill colour and effective alphas are set again by each check)
             file_.output({reprInt(1), reprInt(0), reprInt(0), reprInt(1), num(xo - lastx), num(yo - lasty), "cm",
                           pathCodes[i % nIds], "Do"});
@@ -1057,7 +1054,6 @@ void RendererPdf::drawPathCollection(const DrawGc& gc, const svg::RendererSVG::C
 void RendererPdf::drawImage(DrawGc& gc, double x, double y, int width, int height, std::vector<unsigned char> rgba,
                             const std::optional<svg::Affine>& transform) {
     if (width == 0 || height == 0) return;
-    if (gc.url && error.empty()) error = "links in PDF are not supported yet";
     if (!transform) {
         // (alpha has already been applied) gc.set_alpha(1.0): forced, and the colour's alpha with it
         if (gc.rgbIsNone) {

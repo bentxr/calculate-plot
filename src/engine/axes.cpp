@@ -1568,6 +1568,7 @@ void Axes::makeTitles() {
         t->verticalAlignment = "baseline";
         t->horizontalAlignment = has[i];
         t->figure = &figure;
+        if (*titles[i]) detached.push_back(std::move(*titles[i]));  // (it may be named)
         *titles[i] = std::move(t);
     }
     setTitleOffsetTrans(rc.number("axes.titlepad"));
@@ -1586,7 +1587,7 @@ void Axes::clear() {
     if (legend) detached.push_back(std::move(legend));
     for (auto& c : childAxes) detached.push_back(std::move(c));
     childAxes.clear();
-    containers.clear();
+    for (ErrorbarContainer& c : containers) c.removed = true;  // (their places are what names them)
     for (const bool x : {true, false}) {
         std::unique_ptr<Axis>& mine = x ? xaxis : yaxis;
         auto fresh = std::make_unique<Axis>(rc_, *this, x);

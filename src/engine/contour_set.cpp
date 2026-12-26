@@ -366,6 +366,7 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
 
 bool ContourSet::recolourLabels(std::string* error) {
     if (labelColorsGiven) {
+        for (std::size_t i = 0; clabels == 1 && i < std::min(labels.size(), array->data.size()); ++i) labels[i].text->alpha = alpha;
         if (clabels == 1) return true;  // (their own colormap)
         return *error = "changing the colours of a contour set labelled more than once, with colors, is not supported yet", false;
     }
@@ -376,7 +377,8 @@ bool ContourSet::recolourLabels(std::string* error) {
         value.dtype = array->dtype;
         value.data = {l.value};
         std::vector<colors::Rgba> rgba;
-        if (!colors::mapColors(value, *norm, *cmap, alpha, &rgba, error)) return false;
+        if (!colors::mapColors(value, *norm, *cmap, std::nullopt, &rgba, error)) return false;
+        l.text->alpha = alpha;
         l.text->color = rgba[0];
     }
     return true;

@@ -74,6 +74,8 @@ public:
     std::function<std::array<double, 2>(double, double, double, double, Renderer&)> offsetFunction;
     transforms::Bbox windowExtent(Renderer& renderer);
 
+    void setAlign(const std::string& align) { align_ = align; }
+
 private:
     std::pair<transforms::Bbox, std::vector<std::array<double, 2>>> bboxAndChildOffsets(Renderer& renderer);
     std::array<double, 2> offset(const transforms::Bbox& bbox, Renderer& renderer);
@@ -99,6 +101,7 @@ struct LegendOptions {
     std::optional<int> numpoints, scatterpoints;  // None: rcParams["legend.numpoints"] / ["legend.scatterpoints"]
     std::optional<double> markerscale;            // None: rcParams["legend.markerscale"]
     std::optional<bool> shadow;                    // None: rcParams["legend.shadow"]
+    std::optional<std::array<double, 4>> anchor;   // bbox_to_anchor: x, y, width, height in the parent's box
 };
 
 class Legend : public Artist {
@@ -114,6 +117,15 @@ public:
     // _outside_loc: 'upper', 'lower', 'left', 'right' (or what else the 'outside ...' location named) of a
     // figure legend placed outside the Axes by the constrained layout; empty for the others
     const std::string& outsideLoc() const { return outsideLoc_; }
+    // set_loc: a location, its code or a corner; what is wrong with it, or nothing
+    std::string setLoc(const std::optional<std::string>& name, std::optional<int> code, const std::optional<std::array<double, 2>>& xy);
+    void setTitle(const std::string& title);
+    void setAnchor(const std::optional<std::array<double, 4>>& anchor) { anchor_ = anchor; }  // set_bbox_to_anchor
+    void setAlignment(const std::string& align);
+    Patch& frame() { return *patch_; }
+    Text& title() { return titleBox_->text; }
+    const std::vector<Text*>& texts() const { return texts_; }
+    const std::vector<Artist*>& handles() const { return handles_; }  // legend_handles: the first artist of each entry
 
 private:
     std::array<double, 2> findOffset(double width, double height, double xdescent, double ydescent,
@@ -121,7 +133,10 @@ private:
     std::array<double, 2> anchoredBbox(int loc, const transforms::Bbox& bbox, Renderer& renderer);
     std::array<double, 2> findBestPosition(double width, double height, Renderer& renderer);
     // get_bbox_to_anchor: the parent's box as it is when asked (a tight save gives the figure another)
-    const transforms::TransformedBbox& anchor() const;
+    transforms::Bbox anchor() const;
+    std::optional<std::array<double, 4>> anchor_;
+    std::vector<Text*> texts_;
+    std::vector<Artist*> handles_;
 
     Figure& figure_;
     Axes* axes_;  // null for a figure legend

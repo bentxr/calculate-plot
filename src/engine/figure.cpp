@@ -153,9 +153,10 @@ void Figure::clear() {
     }
     subfigs.clear();
     for (Axes* ax : figureAxes()) remove(*ax);
-    texts.clear();
-    images.clear();
-    legends.clear();
+    for (auto* gone : {&texts, &images, &legends}) {  // (the calls after this one may still name them)
+        for (auto& a : *gone) detached.push_back(std::move(a));
+        gone->clear();
+    }
     suptitle = supxlabel = supylabel = nullptr;
     subplotpars = SubplotParams::defaults(rc_);
 }

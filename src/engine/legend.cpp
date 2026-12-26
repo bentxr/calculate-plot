@@ -431,6 +431,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             if (!barContainer->bars.empty()) rect->updateFrom(*barContainer->bars[0]);
             rect->transform = trans;
             handleColors.push_back(colorsOf(*rect));
+            handles_.push_back(rect.get());
             handlebox->addArtist(std::move(rect));
         } else if (const ErrorbarContainer* stem = containers[i]; stem && stem->isStem) {  // HandlerStem
             // the markers where HandlerNpoints puts them, at the heights of the scatter offsets; a stem up to
@@ -466,6 +467,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             legBase->updateFrom(*stem->stemBaseline);
             legBase->clipBox.reset(), legBase->clipPath.reset();
             handleColors.push_back(stems.empty() ? colorsOf(*legBase) : colorsOf(*stems[0]));
+            handles_.push_back(stems.empty() ? legBase.get() : stems[0].get());
             for (auto& s : stems) {
                 s->transform = trans;
                 handlebox->addArtist(std::move(s));
@@ -509,7 +511,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
                 bar->clipBox.reset();
                 bar->clipPath.reset();
                 bar->transform = trans;
-                if (handleColors.size() == i) handleColors.push_back(colorsOf(*bar));
+                if (handleColors.size() == i) handleColors.push_back(colorsOf(*bar)), handles_.push_back(bar.get());
                 handlebox->addArtist(std::move(bar));
                 if (bars->caplines.empty()) return;
                 for (const double sign : {-1.0, 1.0}) {
@@ -549,6 +551,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             legline->clipPath.reset();
             legline->transform = trans;
             handleColors.push_back(colorsOf(*legline));
+            handles_.push_back(legline.get());
             handlebox->addArtist(std::move(legline));
         } else if (auto* lines = dynamic_cast<LineCollection*>(handles[i])) {  // HandlerLineCollection
             // (its points are the scatter points: the line is shorter with several)
@@ -568,6 +571,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             HandleColors own;
             if (!edges.empty()) own.markerfacecolor = own.markeredgecolor = own.color = HandleColors::Row{edges[0]};
             handleColors.push_back(own);
+            handles_.push_back(legline.get());
             handlebox->addArtist(std::move(legline));
         } else if (auto* pc = dynamic_cast<PathCollection*>(handles[i])) {  // HandlerPathCollection
             const auto sizesOf = pc->sizes();
@@ -592,6 +596,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             handle->clipPath.reset();
             handle->offsetTransform = trans;
             handleColors.push_back(colorsOf(*handle));
+            handles_.push_back(handle.get());
             handlebox->addArtist(std::move(handle));
         } else if (auto* poly = dynamic_cast<PolyCollection*>(handles[i])) {  // HandlerPolyCollection
             auto rect = std::make_unique<Rectangle>(rc, -xd, -yd, w, h);
@@ -601,6 +606,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             rect->setLinewidth(poly->linewidths().empty() ? std::optional<double>() : poly->linewidths()[0]);
             rect->transform = trans;
             handleColors.push_back(colorsOf(*rect));
+            handles_.push_back(rect.get());
             handlebox->addArtist(std::move(rect));
         } else if (auto* step = dynamic_cast<StepPatch*>(handles[i]); step && !step->fill() && !step->hatch()) {
             // HandlerStepPatch of unfilled steps: a line across in the patch's edge colour, style and width
@@ -616,18 +622,21 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             legline->setMarker("", &unused);
             legline->transform = trans;
             handleColors.push_back(colorsOf(*legline));
+            handles_.push_back(legline.get());
             handlebox->addArtist(std::move(legline));
         } else if (auto* patch = dynamic_cast<Patch*>(handles[i])) {  // HandlerPatch (a Rectangle like the patch)
             auto rect = std::make_unique<Rectangle>(rc, -xd, -yd, w, h);
             rect->updateFrom(*patch);
             rect->transform = trans;
             handleColors.push_back(colorsOf(*rect));
+            handles_.push_back(rect.get());
             handlebox->addArtist(std::move(rect));
         } else {
             *error = "legend entries for this kind of artist are not supported yet";
         }
         if (handleColors.size() == i) handleColors.emplace_back();
         texts.push_back(&textbox->text);
+        texts_.push_back(&textbox->text);
         items.push_back({handlebox.get(), textbox.get()});
         boxes_.push_back(std::move(handlebox));
         boxes_.push_back(std::move(textbox));
@@ -678,16 +687,31 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
     legendBox_ = legendBox.get();
     boxes_.push_back(std::move(legendBox));
 
-    // set_loc
+    anchor_ = o.anchor;
+    if (const std::string problem = setLoc(o.loc, o.locCode, o.locXY); !problem.empty()) *error = problem;
+    legendBox_->offsetFunction = [this](double w, double h, double xd, double yd, Renderer& r) {
+        return findOffset(w, h, xd, yd, r);
+    };
+    // set_title (font size: title_fontsize, rcParams["legend.title_fontsize"], else the default size)
+    titleBox_->text.text = o.title ? *o.title : "";
+    titleBox_->visible = titleBox_->text.visible = !titleBox_->text.text.empty();
+    text::FontProperties titleProp = text::FontProperties::defaults(rc);
+    titleProp.size = o.titleFontsize ? text::atLeastOnePoint(*o.titleFontsize) : text::fontSizeOf(rc.value("legend.title_fontsize"), rc);
+    titleBox_->text.font = titleProp;
+}
+
+std::string Legend::setLoc(const std::optional<std::string>& name, std::optional<int> code, const std::optional<std::array<double, 2>>& xy) {
     std::string problem;  // (the first error set_loc raises)
-    if (o.locCode) {
-        loc_ = *o.locCode;
-    } else if (o.locXY) {
-        locXY_ = o.locXY;
+    locXY_.reset();
+    outsideLoc_.clear();
+    if (code) {
+        loc_ = *code;
+    } else if (xy) {
+        locXY_ = xy;
     } else {
         // rcParams["legend.loc"] when none is given: 'best' is for Axes, a figure's is 'upper right'
-        std::string loc = o.loc ? *o.loc : rc.text("legend.loc");
-        if (!o.loc && !axes_ && loc == "best") loc = "upper right";
+        std::string loc = name ? *name : rc_.text("legend.loc");
+        if (!name && !axes_ && loc == "best") loc = "upper right";
         const std::string given = loc;
         // locations outside the Axes: 'outside upper right', 'outside right upper' (the side first, swapped)...
         const std::vector<std::string> words = support::pythonSplit(loc);
@@ -727,19 +751,22 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
     }
     if (problem.empty() && !axes_ && !locXY_ && loc_ == 0)
         problem = "Automatic legend placement (loc='best') not implemented for figure legend";
-    if (!problem.empty()) *error = problem;
-    legendBox_->offsetFunction = [this](double w, double h, double xd, double yd, Renderer& r) {
-        return findOffset(w, h, xd, yd, r);
-    };
-    // set_title (font size: title_fontsize, rcParams["legend.title_fontsize"], else the default size)
-    titleBox_->text.text = o.title ? *o.title : "";
-    titleBox_->visible = titleBox_->text.visible = !titleBox_->text.text.empty();
-    text::FontProperties titleProp = text::FontProperties::defaults(rc);
-    titleProp.size = o.titleFontsize ? text::atLeastOnePoint(*o.titleFontsize) : text::fontSizeOf(rc.value("legend.title_fontsize"), rc);
-    titleBox_->text.font = titleProp;
+    return problem;
 }
 
-const transforms::TransformedBbox& Legend::anchor() const { return axes_ ? *axes_->bbox : *figure_.bbox; }
+void Legend::setTitle(const std::string& title) {
+    titleBox_->text.text = title;
+    titleBox_->visible = titleBox_->text.visible = !title.empty();
+}
+
+void Legend::setAlignment(const std::string& align) { legendBox_->setAlign(align); }
+
+transforms::Bbox Legend::anchor() const {
+    const transforms::TransformedBbox& parent = axes_ ? *axes_->bbox : *figure_.bbox;
+    if (!anchor_) return transforms::Bbox(parent.points());
+    const auto box = transforms::Bbox::fromBounds((*anchor_)[0], (*anchor_)[1], (*anchor_)[2], (*anchor_)[3]);
+    return transforms::Bbox(transforms::TransformedBbox(box, std::make_shared<transforms::BboxTransformTo>(axes_ ? axes_->bbox : figure_.bbox)).points());
+}
 
 std::array<double, 2> Legend::anchoredBbox(int loc, const transforms::Bbox& b, Renderer& renderer) {
     // offsetbox._get_anchored_bbox with pad = borderaxespad * points_to_pixels(fontsize)

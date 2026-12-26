@@ -55,6 +55,14 @@ ACTIVE = None  # the Recorder of the running test, if any
 def plain(v, names):
     """A value as a figure file writes it."""
     import numpy as np
+    from matplotlib.artist import Artist
+    from matplotlib.container import Container
+    if id(v) in names and isinstance(v, (Artist, Container, list)):
+        return {"$ref": names[id(v)]}
+    if isinstance(v, Container):
+        raise NotRecorded("a container no recorded call made")
+    if isinstance(v, dict) and all(isinstance(k, str) for k in v):
+        return {"$dict": {k: plain(x, names) for k, x in v.items()}}
     if v is None or isinstance(v, (bool, str)):
         return v
     if isinstance(v, (np.bool_,)):
@@ -136,12 +144,12 @@ class Recorder:
         self.note_rc()
         call = {}
         if receiver is not None:
-            on = self.names.get(id(receiver))
+            on = self.names.get(id(receiver)) or self.part_of_a_named_object(receiver)
             if on is None:
                 self.fail(f"{type(receiver).__name__}.{name} on an object no recorded call made")
                 return None
             call["on"] = on
-            self.used.add(on.split("[")[0])
+            self.use(on)
         call["call"] = name
         try:
             call["args"] = [plain(a, self.names) for a in args]
@@ -149,8 +157,58 @@ class Recorder:
         except NotRecorded as e:
             self.fail(f"{name}: {e}")
             return None
+        self.use_references([call["args"], call["kwargs"]])
         self.calls.append(call)
         return call
+
+    def use(self, reference):
+        self.used.add(reference.split("[")[0].split(".")[0])
+
+    def use_references(self, v):
+        if isinstance(v, dict):
+            if isinstance(v.get("$ref"), str):
+                self.use(v["$ref"])
+            for x in v.values():
+                self.use_references(x)
+        elif isinstance(v, list):
+            for x in v:
+                self.use_references(x)
+
+    def part_of_a_named_object(self, obj):
+        """The attribute of a named Axes, figure or container that an artist is, if it is one."""
+        from matplotlib.axes import Axes
+        from matplotlib.container import Container
+        from matplotlib.figure import FigureBase
+        for owner in self.keep:
+            on = self.names.get(id(owner))
+            if on is None:
+                continue
+            if isinstance(owner, Axes):
+                paths = {"xaxis": owner.xaxis, "yaxis": owner.yaxis, "xaxis.label": owner.xaxis.label, "yaxis.label": owner.yaxis.label,
+                         "title": owner.title, "patch": owner.patch, "legend_": owner.legend_}
+                for kind in ("lines", "patches", "collections", "images", "texts"):
+                    paths.update({f"{kind}[{i}]": a for i, a in enumerate(getattr(owner, kind))})
+            elif isinstance(owner, FigureBase):
+                paths = {"patch": owner.patch, **{f"texts[{i}]": a for i, a in enumerate(owner.texts)}}
+            elif isinstance(owner, Container):
+                paths = {"errorbar": getattr(owner, "errorbar", None)}
+            else:
+                continue
+            for path, a in paths.items():
+                if a is obj:
+                    return f"{on}.{path}"
+        return None
+
+    def name_items(self, items, on):
+        """Names for the artists in a list, a tuple or a container, by their places in it."""
+        from matplotlib.artist import Artist
+        from matplotlib.container import Container
+        for i, a in enumerate(items):
+            if isinstance(a, (Artist, Container)) or (isinstance(a, (list, tuple)) and a):
+                self.names.setdefault(id(a), f"{on}[{i}]")
+                self.keep.append(a)
+            if isinstance(a, (list, tuple)):
+                self.name_items(a, f"{on}[{i}]")
 
     def after(self, call, result):
         if call is None:
@@ -165,9 +223,20 @@ class Recorder:
         from matplotlib.artist import Artist
         from matplotlib.axes import Axes
         from matplotlib.figure import FigureBase
+        from matplotlib.container import Container
+        if isinstance(result, Container):
+            n = self.name(result, "container")
+            self.name_items(result, n)
+            return n
         if isinstance(result, tuple):
             parts = [self.result_names(r) for r in result]
-            return parts if all(isinstance(p, str) for p in parts) else None
+            if not any(isinstance(p, str) for p in parts):
+                return None
+            for i, p in enumerate(parts):  # (numbers and None have names too, which no call uses)
+                if not isinstance(p, str):
+                    self.counter["value"] += 1
+                    parts[i] = f"value{self.counter['value']}"
+            return parts
         if isinstance(result, FigureBase):
             return self.name(result, "fig")
         if isinstance(result, Axes):
@@ -180,11 +249,9 @@ class Recorder:
             return n
         if isinstance(result, Artist):
             return self.name(result, "artist")
-        if isinstance(result, list) and result and all(isinstance(a, Artist) for a in result):
+        if isinstance(result, list) and result and all(isinstance(a, (Artist, Container, list)) for a in result):
             n = self.name(result, "artists")
-            for i, a in enumerate(result):
-                self.names.setdefault(id(a), f"{n}[{i}]")
-                self.keep.append(a)
+            self.name_items(result, n)
             return n
         return None
 
@@ -320,9 +387,9 @@ class Plugin:
                     if img.remove_text:
                         entry["remove_text"] = True
                     try:
+                        without_text = remove_text_calls(rec, fig) if img.remove_text else []
                         model = rec.figure_file(img.savefig_kwargs)
-                        if img.remove_text:
-                            model["calls"].extend(remove_text_calls(rec, fig))
+                        model["calls"].extend(without_text)
                     except NotRecorded as e:
                         entry["status"] = "not recorded"
                         entry["why"] = str(e)
@@ -404,6 +471,7 @@ def remove_text_calls(rec, fig):
     if fig_name is None:
         calls.append({"call": "suptitle", "args": [""]})
     else:
+        rec.use(fig_name)
         calls.append({"on": fig_name, "call": "suptitle", "args": [""]})
     for ax in fig.get_axes():
         name = rec.names.get(id(ax))
@@ -411,7 +479,7 @@ def remove_text_calls(rec, fig):
             raise NotRecorded("remove_text on axes no recorded call made")
         if ax.child_axes:
             raise NotRecorded("remove_text on child axes")
-        rec.used.add(name.split("[")[0])
+        rec.use(name)
         calls.append({"on": name, "call": "set_title", "args": [""]})
         for which in ("xaxis", "yaxis"):
             for major in ("major", "minor"):
@@ -501,6 +569,7 @@ def main():
     a = parser.parse_args()
     if os.environ.get("MPL_IGNORE_SYSTEM_FONTS") != "1":
         sys.exit("set MPL_IGNORE_SYSTEM_FONTS=1")
+    os.environ["LC_ALL"] = "C.UTF-8"  # (text is shaped for the locale's language: the exported scripts' is this one)
     if a.phase1_module:
         limit()
         phase1(a.phase1_module, WORK, a.baselines)

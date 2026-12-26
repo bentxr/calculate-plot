@@ -109,6 +109,7 @@ public:
     std::vector<std::unique_ptr<Artist>> texts;         // figure texts (suptitle)
     std::vector<std::unique_ptr<Artist>> images;        // fig.figimage's FigureImages
     std::vector<std::unique_ptr<Artist>> legends;       // fig.legend's Legends
+    std::vector<std::unique_ptr<Artist>> detached;      // artists that were removed: they may still be named
     Artist* suptitle = nullptr;
     bool suptitleAutopos = true;  // (its y was not given: a layout places it)
     Artist* supxlabel = nullptr;

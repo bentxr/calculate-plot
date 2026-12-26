@@ -88,6 +88,7 @@ public:
     std::optional<std::string> hatch;
     bool hatchNumpy = false;  // the pattern is a np.str_, as stackplot's are: an SVG hatch id prints it so
     double hatchLinewidth;  // rcParams["hatch.linewidth"] when made
+    std::vector<std::optional<std::string>> urls{std::nullopt};  // set_urls (the artist's own url is not drawn)
     std::optional<std::string> capstyle;  // set_capstyle: 'butt', 'projecting' or 'round'; unset: the GC's
 
 protected:
@@ -182,6 +183,7 @@ struct ErrorbarContainer {
     std::vector<Collection*> barlinecols;
     bool hasXerr = false, hasYerr = false;
     std::string label;
+    bool removed = false;  // remove(): no longer one of the Axes' containers
     // BarContainer: the bars' values (heights; widths of horizontal bars) as bar converted them, whether
     // NumPy holds them as int64, the orientation, and where in Axes.containers their error bars are
     std::vector<double> datavalues;
@@ -203,6 +205,9 @@ public:
              bool antialiased);
     void draw(Renderer& renderer) override;
     DataLim dataLim(const transforms::TransformPtr& transData) const override;
+
+    // The rows and columns of values: one per cell, or per corner with gouraud shading
+    std::pair<int, int> valuesShape() const { return gouraud_ ? std::make_pair(rows_, cols_) : std::make_pair(rows_ - 1, cols_ - 1); }
 
 private:
     int rows_, cols_;

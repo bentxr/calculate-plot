@@ -168,7 +168,7 @@ TEST(FigureModel, AGridMayBeIndexedBySlices) {
     EXPECT_NE(py.find("fig.add_subplot(gs[1:, -1])\n"), std::string::npos) << py;
     EXPECT_NE(py.find("inner = gs[1, :2].subgridspec(1, 2)\n"), std::string::npos) << py;
     EXPECT_NE(py.find("plt.subplot(inner[::2])\n"), std::string::npos) << py;
-    for (const char* on : {"gs[0, ;]", "gs[0:1", "gs[a:]", "gs[0, :].x[1]"}) {
+    for (const char* on : {"gs[0, ;]", "gs[0:1", "gs[a:]"}) {
         const std::string json = std::string(R"({"version":1,"calls":[{"call":"figure","as":"fig"},{"on":"fig","call":"add_gridspec","as":"gs"},{"on":")") +
                                  on + R"(","call":"subgridspec","args":[1, 1]}]})";
         EXPECT_FALSE(m::parseFigure(json, nullptr).has_value()) << on;
@@ -193,7 +193,7 @@ TEST(FigureModel, AReferenceNamesAnEarlierResult) {
     EXPECT_NE(m::exportPython(f, "x").find("tri = plt.Polygon([[0, 0], [1, 1], [1, 0]])\nax.add_patch(tri)\n"), std::string::npos)
         << m::exportPython(f, "x");
     for (const char* bad : {R"({"$ref":"later"})", R"({"$ref":"nobody"})", R"({"$ref":"__import__"})", R"({"$ref":3})",
-                            R"({"$ref":"tri","x":1})", R"({"$ref":"ax.figure"})"}) {
+                            R"({"$ref":"tri","x":1})", R"({"$ref":"ax..figure"})"}) {
         const std::string json = std::string(R"({"version":1,"calls":[{"call":"subplots","as":["fig","ax"]},)") +
                                  R"({"call":"Polygon","args":[[[0,0]]],"as":"tri"},{"on":"ax","call":"add_patch","args":[)" + bad +
                                  R"(]},{"call":"Polygon","args":[[[0,0]]],"as":"later"}]})";
@@ -344,7 +344,7 @@ TEST(FigureModel, AReferenceMayIndexAResult) {
         {"call":"Polygon","args":[[[0,0]]],"as":"im"},
         {"on":"fig","call":"colorbar","args":[{"$ref":"im"}],"kwargs":{"ax":{"$ref":"axs[1]"}}}]})");
     EXPECT_NE(m::exportPython(f, "x").find("fig.colorbar(im, ax=axs[1])"), std::string::npos) << m::exportPython(f, "x");
-    for (const char* bad : {R"({"$ref":"axs[1].figure"})", R"({"$ref":"bxs[1]"})", R"({"$ref":"axs[1"})"}) {
+    for (const char* bad : {R"({"$ref":"axs[1]figure"})", R"({"$ref":"bxs[1]"})", R"({"$ref":"axs[1"})"}) {
         const std::string json = std::string(R"({"version":1,"calls":[{"call":"subplots","args":[1,2],"as":["fig","axs"]},)") +
                                  R"({"on":"fig","call":"colorbar","kwargs":{"ax":)" + bad + R"(}}]})";
         EXPECT_NE(refused(json).find("$ref"), std::string::npos) << bad;

@@ -51,8 +51,17 @@ bool isObjectReference(const std::string& s, std::string& name) {
         at = close + 1 == s.size() ? std::string::npos : close + 1;
     }
     while (at != std::string::npos) {
+        if (s[at] == '[') {  // an element of a list an attribute gives: ax.lines[0], ax.texts[-1]
+            const auto close = s.find(']', at);
+            if (close == std::string::npos) return false;
+            const std::string index = s.substr(at + 1, close - at - 1);
+            const std::size_t sign = index.empty() || index[0] != '-' ? 0 : 1;
+            if (index.size() == sign || index.size() > sign + 9 || index.find_first_not_of("0123456789", sign) != std::string::npos) return false;
+            at = close + 1 == s.size() ? std::string::npos : close + 1;
+            continue;
+        }
         if (s[at] != '.') return false;
-        const auto next = s.find('.', at + 1);
+        const auto next = s.find_first_of(".[", at + 1);
         if (!isIdentifier(s.substr(at + 1, next == std::string::npos ? std::string::npos : next - at - 1))) return false;
         at = next;
     }
@@ -130,8 +139,7 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
         if (v.members()[0].first == "$ref") {
             const Json& name = v.members()[0].second;
             std::string base;
-            if (v.members().size() == 1 && name.isString() && isObjectReference(name.asString(), base) &&
-                name.asString().find('.') == std::string::npos && known.count(base))
+            if (v.members().size() == 1 && name.isString() && isObjectReference(name.asString(), base) && known.count(base))
                 return true;
             if (error) *error = "{\"$ref\": ...} must name the result of an earlier call (or an element of it), and nothing else";
             return false;

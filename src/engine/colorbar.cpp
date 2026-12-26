@@ -206,6 +206,7 @@ public:
     }
 
     const Mappable& mappable() const override { return m_; }
+    void setAlpha(std::optional<double> alpha) override { m_.alpha = alpha; }
 
     bool update(std::string* error) override {
         if (longAxis().scale() != tickers_->scale()) return *error = "changing the colours of a colorbar whose scale was set is not supported yet", false;

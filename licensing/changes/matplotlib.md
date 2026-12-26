@@ -511,6 +511,10 @@ it comes from in its first lines. The changes, as a whole:
   file; axis.py's _copy_tick_props and reset_ticks (src/engine/axes.cpp: the first tick of an axis keeps the rcParams
   of its making and the others copy it), collections.py's _set_hatchcolor, and _tight_bbox.py's
   process_figure_for_rasterizing (src/engine/figure.cpp).
+- **Calls on artists** (src/engine/engine.cpp artistCall, setp, legendEntries): artist.py's Artist.set, update, remove and
+  setp, the setters of lines.py, text.py, patches.py, image.py, collections.py, colorizer.py and legend.py, the
+  containers of container.py and legend.py's _parse_legend_args, translated to C++ as calls of a figure file on the
+  results it named. An artist that was removed is kept by its Axes or figure (src/engine/axes.hpp, figure.hpp detached).
 - File names drop the leading underscore (e.g. src/_backend_agg.h is src/agg/backend_agg.h); includes follow.
 - RendererAgg's rasterizer takes Matplotlib's 32 768 blocks of cells on 64-bit targets and 4 096 on 32-bit ones
   (WebAssembly), which have no memory for more: a path that needs more is refused there with the same

@@ -218,6 +218,7 @@ public:
                 return true;
             }
             if (call.method == "Polygon") return polygon(call, error);
+            if (call.method == "setp") return setp(call, error);
             if (call.method == "axes") {
                 // plt.axes(arg=None, **kwargs): add_subplot() without a rect, else add_axes(rect); of the keywords
                 // the projection so far
@@ -270,9 +271,8 @@ public:
         }
         if (call.on == "colors") return colorsCall(call, error);
         if (call.on == "mtri") return triCall(call, error);
-        if (contourSets_.count(call.on)) {
+        if (contourSets_.count(call.on) && call.method == "clabel") {
             const std::string where = call.on + "." + call.method;
-            if (call.method != "clabel") return *error = "unsupported call: " + where, false;
             if (call.args.size() > 1) return *error = where + ": clabel() takes from 1 to 2 positional arguments but " + std::to_string(call.args.size() + 1) + " were given", false;
             return clabel(call.on, argument(call, 0, "levels"), call, where, error);
         }
@@ -296,7 +296,10 @@ public:
             if (owner != axes_.end() && (attribute == "xaxis" || attribute == "yaxis"))
                 return axisCall(attribute == "xaxis" ? *owner->second->xaxis : *owner->second->yaxis, call, error);
         }
-        *error = "unsupported call: " + (call.on.empty() ? "plt" : call.on) + "." + call.method;
+        Named artist;
+        std::string why;
+        if (!call.on.empty() && resolve(call.on, &artist, &why)) return artistCall(artist, call, error);
+        *error = why.empty() ? "unsupported call: " + (call.on.empty() ? "plt" : call.on) + "." + call.method : why;
         return false;
     }
 
@@ -975,7 +978,7 @@ private:
         figure_ = std::make_unique<Figure>(rc_, options);
         if (!figure_->subplotpars.valid(error)) return *error = "plt.figure: " + *error, false;
         if (!figureLayout("plt.figure", error)) return false;
-        currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
+        forgetArtists();
         axes_.clear();
         figureNames_.clear();
         subfigures_.clear();
@@ -1095,6 +1098,7 @@ private:
     // The names of the array of Axes a subplots call returns: squeezed to a single Axes or a 1-d array when it can be
     void nameAxesArray(const std::string& n, const std::vector<Axes*>& made, int nrows, int ncols, bool squeeze) {
         axesArrays_[n] = made;
+        named_.erase(n);
         for (int r = 0; r < nrows; ++r)
             for (int c = 0; c < ncols; ++c) {
                 Axes* ax = made[std::size_t(r * ncols + c)];
@@ -1118,8 +1122,7 @@ private:
         figureNames_.clear();
         subfigures_.clear();
         gridspecs_.clear();
-        mappables_.clear(), pies_.clear();
-        currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
+        forgetArtists();
         current_ = made.back();  // (each add_subplot makes its Axes the current one)
         if (call.as.empty()) return true;
         if (call.as.size() != 2) return *error = "plt.subplots returns (fig, axs): name both", false;
@@ -1453,8 +1456,7 @@ private:
             figureNames_.clear();
             subfigures_.clear();
             gridspecs_.clear();
-            mappables_.clear(), pies_.clear();
-            currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
+            forgetArtists();
             axesArrays_.clear();
             current_ = nullptr;
         } else {
@@ -1628,6 +1630,7 @@ private:
         if (call.as.empty()) return true;
         if (call.as.size() != 1)
             return *error = (call.on.empty() ? "plt" : call.on) + "." + call.method + " returns one object: name it once", false;
+        named_.erase(call.as[0]);
         if (ax) axes_[call.as[0]] = ax;
         else figureNames_.insert(call.as[0]);
         return true;
@@ -2065,6 +2068,16 @@ private:
 
     bool figureCall(const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
+        const bool label = call.method == "suptitle" || call.method == "supxlabel" || call.method == "supylabel";
+        if (!call.as.empty() && (label || call.method == "text" || call.method == "legend" || call.method == "figimage")) {
+            model::Call c = call;
+            c.as.clear();
+            if (!figureCall(c, error)) return false;
+            const Figure& f = fig();
+            Artist* made = call.method == "suptitle" ? f.suptitle : call.method == "supxlabel" ? f.supxlabel : call.method == "supylabel" ? f.supylabel
+                           : (call.method == "text" ? f.texts : call.method == "legend" ? f.legends : f.images).back().get();
+            return nameValue(call.as, Named::of(made, nullptr), where, error);
+        }
         if (call.method == "add_subplot") {
             bool isPolar = false;
             if (!keywords(call, {"projection", "polar"}, error)) return false;
@@ -2562,6 +2575,10 @@ private:
     }
 
     bool axesCall(Axes& ax, const model::Call& call, std::string* error) {
+        return call.as.empty() ? axesCallPlain(ax, call, error) : axesCallNamed(ax, call, error);
+    }
+
+    bool axesCallPlain(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
         if (!datesTaken(call, error)) return false;
         if (ax.secondary) {
@@ -5114,9 +5131,81 @@ private:
 
     // Axes.legend(**kwargs): the labelled lines, patches and collections, in the order they were added;
     // Figure.legend(**kwargs) when `ax` is null: those of every Axes of the figure, in fig.axes order
+    // _parse_legend_args: the entries' artists (or containers) and labels, given as (labels), (handles, labels) or by
+    // their keywords, or those of the Axes that have labels
+    bool legendEntries(const std::vector<Axes*>& axs, const model::Call& call, const std::string& where, std::vector<Artist*>* handles,
+                       std::vector<const ErrorbarContainer*>* containers, std::vector<std::string>* labels, std::string* error) {
+        const auto given = [&](const char* name) {
+            const Json* v = keyword(call, name);
+            return v && !v->isNull() ? v : nullptr;
+        };
+        const Json *handlesJson = given("handles"), *labelsJson = given("labels");
+        if ((handlesJson || labelsJson) && !call.args.empty())
+            return *error = where + ": When passing handles and labels, they must both be passed positionally or both as keywords.", false;
+        if (call.args.size() == 2) handlesJson = &call.args[0];
+        if (!call.args.empty()) labelsJson = &call.args.back();
+        const auto add = [&](Artist* artist, const ErrorbarContainer* container, const std::string& label) {
+            handles->push_back(artist), containers->push_back(container), labels->push_back(label);
+        };
+        std::vector<std::string> texts;
+        if (labelsJson) {
+            const Json* seq = sequence(*labelsJson);
+            if (!seq) return *error = where + ": labels must be a list of strings", false;
+            for (const Json& l : seq->items()) {
+                if (!l.isString() && !l.isNumber()) return *error = where + ": labels must be a list of strings", false;
+                texts.push_back(l.isString() ? l.asString() : repr(l));
+            }
+        }
+        if (handlesJson) {
+            std::vector<Named> objects;
+            const std::string* name = referenceOf(*handlesJson);
+            Named n;
+            std::string why;
+            const auto find = [&](const std::string& reference) {
+                return resolve(reference, &n, &why) || (*error = where + ": " + (why.empty() ? reference + " is not an artist the figure file named" : why), false);
+            };
+            if (name) {
+                if (!find(*name)) return false;
+                if (n.kind != Named::Kind::List && n.kind != Named::Kind::Container) return *error = where + ": handles must be a list of artists", false;
+                objects = n.items;
+            } else {
+                const Json* seq = sequence(*handlesJson);
+                if (!seq) return *error = where + ": handles must be a list of artists", false;
+                for (const Json& item : seq->items()) {
+                    if (!referenceOf(item)) return *error = where + ": handles must be artists of the figure file ({\"$ref\": name})", false;
+                    if (!find(*referenceOf(item))) return false;
+                    objects.push_back(n);
+                }
+            }
+            for (std::size_t i = 0; i < objects.size() && (!labelsJson || i < texts.size()); ++i) {
+                const Named& o = objects[i];
+                const bool container = o.kind == Named::Kind::Container;
+                if (!container && o.kind != Named::Kind::Artist) return *error = where + ": handles must be artists or containers", false;
+                const ErrorbarContainer* c = container ? &o.axes->containers[o.container] : nullptr;
+                add(o.artist, c, labelsJson ? texts[i] : container ? c->label : o.artist->label);
+            }
+            return true;
+        }
+        // _get_legend_handles: each Axes' children, then its containers; with labels given all but those labelled
+        // '_nolegend_', as many as there are labels
+        const auto entry = [&](Artist* artist, const ErrorbarContainer* container, const std::string& label) {
+            if (!labelsJson) {
+                if (!label.empty() && label[0] != '_') add(artist, container, label);
+            } else if (handles->size() < texts.size() && label != "_nolegend_" && !dynamic_cast<Text*>(artist) && !dynamic_cast<ImageBase*>(artist)) {
+                add(artist, container, texts[handles->size()]);
+            }
+        };
+        for (Axes* a : axs) {
+            for (const auto& child : a->children) entry(child.get(), nullptr, child->label);
+            for (const auto& c : a->containers)
+                if (!c.removed) entry(nullptr, &c, c.label);
+        }
+        return true;
+    }
+
     bool legend(Axes* ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + ".legend";
-        if (!call.args.empty()) return *error = where + ": handles and labels as arguments are not supported yet", false;
+        if (call.args.size() > 2) return *error = where + ": legend() takes 0-2 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
         LegendOptions o;
         const Json* ncols = nullptr;
         const Json* ncol = nullptr;
@@ -5142,26 +5231,12 @@ private:
             if (name == "loc") {
                 // set_loc: a name, an integer code 0-10 (a bool is one), or a pair of coordinates in the
                 // box the legend is anchored to
-                const char* const why = ": loc must be string, coordinate tuple, or an integer 0-10";
-                const Json* pair = sequence(value);
-                const auto real = [](const Json& j, double* out) {
-                    if (j.isBool()) return *out = j.asBool() ? 1 : 0, true;
-                    return j.isNumber() && (*out = j.asNumber(), true);
-                };
-                if (value.isString()) {
-                    o.loc = value.asString();
-                } else if (value.isBool()) {
-                    o.locCode = value.asBool() ? 1 : 0;
-                } else if (value.isNumber() && value.isInteger()) {
-                    if (value.asNumber() < 0 || value.asNumber() > 10) return *error = where + why, false;
-                    o.locCode = int(value.asNumber());
-                } else if (pair && pair->size() == 2) {
-                    std::array<double, 2> xy{};
-                    if (!real((*pair)[0], &xy[0]) || !real((*pair)[1], &xy[1])) return *error = where + why, false;
-                    o.locXY = xy;
-                } else {
-                    return *error = where + why, false;
-                }
+                if (!legendLoc(value, &o.loc, &o.locCode, &o.locXY))
+                    return *error = where + ": loc must be string, coordinate tuple, or an integer 0-10", false;
+            } else if (name == "bbox_to_anchor") {
+                if (!legendAnchor(value, &o.anchor)) return *error = where + ": Invalid bbox: " + repr(value), false;
+            } else if (name == "handles" || name == "labels") {
+                // (read with the entries)
             } else if (name == "title") {
                 if (!value.isString()) return *error = where + ": title must be a string", false;
                 o.title = value.asString();
@@ -5226,22 +5301,7 @@ private:
         std::vector<Axes*> axs;
         if (ax) axs.push_back(ax);
         else axs = fig().figureAxes();  // (a subfigure's own Axes; the root's every Axes)
-        for (Axes* a : axs) {
-            for (const auto& child : a->children) {
-                const std::string& l = child->label;
-                if (l.empty() || l[0] == '_') continue;
-                handles.push_back(child.get());
-                containers.push_back(nullptr);
-                labels.push_back(l);
-            }
-            // _get_legend_handles: each Axes' containers come after its children
-            for (const auto& c : a->containers) {
-                if (c.label.empty() || c.label[0] == '_') continue;
-                handles.push_back(nullptr);
-                containers.push_back(&c);
-                labels.push_back(c.label);
-            }
-        }
+        if (!legendEntries(axs, call, where, &handles, &containers, &labels, error)) return false;
         // ncols is 1 with fewer than two entries, whatever was given; and ncol counts when ncols is 1.
         // np.array_split reads the count: int() of it, 1 or more; the columns past the entries are empty.
         double columns = 1;
@@ -5261,6 +5321,7 @@ private:
         std::string problem;
         auto made = std::make_unique<Legend>(rc_, ax ? ax->figure : fig(), ax, handles, containers, labels, o, &problem);
         if (!problem.empty()) return *error = where + ": " + problem, false;
+        if (ax && ax->legend) ax->detached.push_back(std::move(ax->legend));  // (it may be named)
         if (ax) ax->legend = std::move(made);
         else fig().legends.push_back(std::move(made));
         return true;
@@ -6548,7 +6609,6 @@ private:
     bool pieLabelCall(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + ".pie_label";
         static const std::vector<const char*> names = {"container", "labels", "distance", "textprops", "rotate", "alignment"};
-        if (!call.as.empty()) return *error = where + ": naming the labels is not supported yet", false;
         if (!onlyNamed(call, names, where, error)) return false;
         if (keyword(call, "container"))
             return *error = where + ": got some positional-only arguments passed as keyword arguments: 'container'", false;
@@ -6721,6 +6781,7 @@ private:
             if (name != "xy" && name != "closed") kwargs.emplace_back(name, &v);
         if (!patchConstructor(*poly, kwargs, where, error)) return false;
         if (!call.as.empty()) {
+            named_[call.as[0]] = Named::of(poly.get(), nullptr);
             patches_[call.as[0]] = std::move(poly);
             addedPatches_.erase(call.as[0]);
         }
@@ -7031,7 +7092,6 @@ private:
     bool stackplot(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
         if (call.args.size() < 2) return *error = where + ": stackplot() needs x and at least one data set", false;
-        if (!call.as.empty()) return *error = where + ": naming stackplot's collections is not supported yet", false;
         std::vector<double> x;
         if (!numbers(call.args[0], &x)) return *error = where + ": x must be a list of numbers", false;
         std::vector<std::vector<double>> y;
@@ -7168,7 +7228,6 @@ private:
     bool brokenBarh(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
         if (call.args.size() > 2) return *error = where + ": too many positional arguments", false;
-        if (!call.as.empty()) return *error = where + ": naming broken_barh's collection is not supported yet", false;
         const Json* xr = argument(call, 0, "xranges");
         const Json* yr = argument(call, 1, "yrange");
         if (!xr || !yr) return *error = where + ": broken_barh() missing required arguments 'xranges' and 'yrange'", false;
@@ -7305,7 +7364,6 @@ private:
         const std::string where = call.on + "." + call.method;
         static const char* const names[] = {"positions", "orientation", "lineoffsets", "linelengths", "linewidths", "colors", "alpha", "linestyles"};
         if (call.args.size() > std::size(names)) return *error = where + ": too many positional arguments", false;
-        if (!call.as.empty()) return *error = where + ": naming eventplot's collections is not supported yet", false;
         const auto get = [&](std::size_t i) -> const Json* {
             const Json* v = argument(call, i, names[i]);
             return v;
@@ -7740,7 +7798,6 @@ private:
     bool ecdf(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
         if (call.args.size() > 2) return *error = where + ": too many positional arguments", false;
-        if (!call.as.empty()) return *error = where + ": naming ecdf's line is not supported yet", false;
         const Json* xj = argument(call, 0, "x");
         std::vector<double> x, weights;
         if (!xj || !numbers(*xj, &x)) return *error = where + ": x must be a list of numbers", false;
@@ -8639,6 +8696,7 @@ private:
             if (call.as.size() != 1) return *error = where + " returns one object: name it once", false;
             if (!m) return *error = where + ": there is no current image to name", false;
             mappables_[call.as[0]] = *m;
+            named_[call.as[0]] = Named::of(m->artist, m->axes);
             if (m->contour) contourSets_[call.as[0]] = {dynamic_cast<ContourSet*>(m->artist), m->axes};
             return true;
         }
@@ -8646,14 +8704,13 @@ private:
         if (call.method == "sci") {
             const Json* im = argument(call, 0, "im");
             if (!im || call.args.size() + call.kwargs.size() != 1) return *error = where + ": takes one image or collection", false;
-            const bool ref = im->isObject() && im->members().size() == 1 && im->members()[0].first == "$ref";
-            const auto it = ref ? mappables_.find(im->members()[0].second.asString()) : mappables_.end();
-            if (it == mappables_.end()) return *error = where + ": im must be an image or a collection the figure file named ({\"$ref\": name})", false;
+            const auto it = mappableNamed(*im);
+            if (!it) return *error = where + ": im must be an image or a collection the figure file named ({\"$ref\": name})", false;
             Axes& ax = gca();
-            const auto isIt = [&](const std::unique_ptr<Artist>& a) { return a.get() == it->second.artist; };
+            const auto isIt = [&](const std::unique_ptr<Artist>& a) { return a.get() == it->artist; };
             if (std::none_of(ax.children.begin(), ax.children.end(), isIt))
                 return *error = where + ": Argument must be an image or collection in this Axes", false;
-            currentImages_[&ax] = it->second;
+            currentImages_[&ax] = *it;
             return true;
         }
         if (call.method == "clim") {
@@ -8723,6 +8780,7 @@ private:
             const std::shared_ptr<colors::Norm> norm = bar->mappable().norm;
             if (!which(bar->mappable().artist, norm.get())) continue;
             const auto before = std::make_pair(norm->vmin(), norm->vmax());
+            if (const auto now = mappableOf(bar->mappable().artist, bar->mappable().axes)) bar->setAlpha(now->alpha);
             if (!bar->update(error)) return false;
             if (before != std::make_pair(norm->vmin(), norm->vmax()) &&
                 !changed([&](const Artist*, const colors::Norm* n) { return n == norm.get(); }, error))
@@ -8745,12 +8803,10 @@ private:
         std::optional<Mappable> m;
         const Json* mv = argument(call, 0, "mappable");
         if (mv && !mv->isNull()) {
-            const bool ref = mv->isObject() && mv->members().size() == 1 && mv->members()[0].first == "$ref";
-            const auto it = ref ? mappables_.find(mv->members()[0].second.asString()) : mappables_.end();
-            if (it == mappables_.end()) return *error = where + ": the mappable must be an image or a collection the figure file named ({\"$ref\": name})", false;
-            m = it->second;
+            m = mappableNamed(*mv);
+            if (!m) return *error = where + ": the mappable must be an image or a collection the figure file named ({\"$ref\": name})", false;
         } else if (pyplot) {
-            if (const Mappable* current = gci()) m = *current;
+            if (const Mappable* current = gci()) m = mappableOf(current->artist, current->axes);
             if (!m) return *error = where + ": No mappable was found to use for colorbar creation. First define a mappable such as an image (with imshow) or a contour set (with contourf).", false;
         } else {
             return *error = where + ": missing 1 required positional argument: 'mappable'", false;
@@ -9036,12 +9092,7 @@ private:
         const auto e = im->getExtent();
         for (double v : e)
             if (!std::isfinite(v)) return *error = where + ": Axis limits cannot be NaN or Inf", false;
-        im->extent = e;
-        ax.updateDatalim({{e[0], e[2]}, {e[1], e[3]}});
-        im->stickyX = {e[0], e[1]};
-        im->stickyY = {e[2], e[3]};
-        if (ax.xaxis->autoscaleOn) ax.xaxis->setLim(e[0], e[1], std::nullopt);
-        if (ax.yaxis->autoscaleOn) ax.yaxis->setLim(e[2], e[3], std::nullopt);
+        placeImage(*im, ax, e);
         AxesImage* ref = im.get();
         ax.addImage(std::move(im));
         if (made) *made = ref;
@@ -9138,7 +9189,6 @@ private:
             if (!imshow(ax, c, error, &binary, !keyword(call, "norm"))) return false;
         } else {
             // Line2D(x, y, linestyle='None', marker=marker, markersize=markersize, **kwargs) of np.nonzero
-            if (!call.as.empty()) return *error = where + ": naming spy's line is not supported yet", false;
             std::vector<double> xs, ys;
             for (int r = 0; r < z.rows; ++r)
                 for (int c = 0; c < z.cols; ++c)
@@ -9219,7 +9269,7 @@ private:
             }
         }
         fig.images.push_back(std::move(im));
-        return nameResult(call, nullptr, error);
+        return true;
     }
 
     // A 1-D or 2-D array of finite numbers (a grid's X or Y): rows x cols, row by row (a 1-D array is one row)
@@ -10628,7 +10678,6 @@ private:
         const std::string where = call.on + ".pcolor";
         if (call.args.size() != 1 && call.args.size() != 3)
             return *error = where + ": pcolor() takes 1 or 3 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
-        if (!call.as.empty()) return *error = where + ": naming pcolor's collection is not supported yet", false;
         std::vector<std::vector<double>> X, Y;
         ImageArray C;
         std::string shading;
@@ -10677,7 +10726,6 @@ private:
         const std::string where = call.on + ".pcolorfast";
         if (call.args.size() != 1 && call.args.size() != 3)
             return *error = where + ": pcolorfast() takes 1 or 3 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
-        if (!call.as.empty()) return *error = where + ": naming pcolorfast's result is not supported yet", false;
         ImageArray C;
         if (!arrayOf(call.args.back(), &C, error)) return *error = where + ": " + *error, false;
         const int nr = C.rows, nc = C.cols;
@@ -10880,6 +10928,8 @@ private:
         const auto it = patches_.find(name);
         if (!ref || it == patches_.end())
             return *error = where + ": the patch must be one the figure file made (a {\"$ref\": name})", false;
+        for (auto& entry : named_)
+            if (entry.second.artist == it->second.get()) entry.second.axes = &ax;
         ax.addPatch(std::move(it->second));
         patches_.erase(it);
         addedPatches_.insert(name);
@@ -11279,7 +11329,6 @@ private:
         }
         ax.requestAutoscaleView(true, true);
         ax.containers.push_back(container);
-        if (!call.as.empty()) barContainers_[call.as[0]] = {&ax, ax.containers.size() - 1};
         return true;
     }
 
@@ -11484,7 +11533,6 @@ private:
         mesh.args = {numbersJson(edges[0]), numbersJson(edges[1]), Json::array(rows)};
         for (const auto& kw : call.kwargs)
             if (std::none_of(names.begin(), names.end(), [&](const char* n) { return kw.first == n; })) mesh.kwargs.push_back(kw);
-        if (!call.as.empty()) mesh.as = {call.as.size() == 4 ? call.as[3] : call.as[0] + "[3]"};
         return pcolormesh(ax, mesh, error) && noteMappable(ax, mesh);
     }
 
@@ -11513,11 +11561,12 @@ private:
         for (const char* key : {"horizontalalignment", "ha", "verticalalignment", "va"})
             if (keyword(call, key)) return *error = where + ": Passing '" + key + "' to bar_label() is not supported.", false;
         const Json* ref = argument(call, 0, "container");
-        const bool isRef = ref && ref->isObject() && ref->members()[0].first == "$ref";
-        const auto found = isRef ? barContainers_.find(ref->members()[0].second.asString()) : barContainers_.end();
-        if (found == barContainers_.end())
+        Named bars;
+        std::string why;
+        if (!ref || !referenceOf(*ref) || !resolve(*referenceOf(*ref), &bars, &why) || bars.kind != Named::Kind::Container ||
+            !bars.axes->containers[bars.container].isBars)
             return *error = where + ": the container must be a bar call's result (a {\"$ref\": name})", false;
-        if (found->second.first != &ax) return *error = where + ": labels for another Axes' bars are not supported yet", false;
+        if (bars.axes != &ax) return *error = where + ": labels for another Axes' bars are not supported yet", false;
         // the view limits as they are now (a pending autoscale runs first)
         const auto yv = ax.yaxis->viewInterval();
         const bool yInverted = yv[0] > yv[1];
@@ -11531,7 +11580,7 @@ private:
                        false;
             labelType = l->asString();
         }
-        const ErrorbarContainer container = ax.containers[found->second.second];
+        const ErrorbarContainer container = ax.containers[bars.container];
         std::vector<std::vector<std::array<double, 2>>> errs;
         if (container.errorbar) {
             const ErrorbarContainer& e = ax.containers[*container.errorbar];
@@ -12285,8 +12334,8 @@ private:
             if (!readFinite(v, &n)) return *error = where + ": zorder must be a finite number", false;
             line.zorder = n;
         } else if (name == "label") {
-            if (!v.isString()) return *error = where + ": label must be a string", false;
-            line.label = v.asString();
+            if (!v.isString() && !v.isNumber()) return *error = where + ": label must be a string", false;
+            line.label = v.isString() ? v.asString() : repr(v);
         } else if (name == "visible") {
             if (!v.isBool()) return *error = where + ": visible must be True or False", false;
             line.visible = v.asBool();
@@ -12305,6 +12354,929 @@ private:
         }
         return true;
     }
+
+    // ---- Named results: the artists, lists of artists and containers that calls return, and the calls on them
+
+    // What a name of the figure file stands for besides an Axes or a figure
+    struct Named {
+        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure };  // (Value: numbers, or None: nothing to call)
+        Kind kind = Kind::Value;
+        Artist* artist = nullptr;
+        Axes* axes = nullptr;  // the artist's or the container's
+        Axis* axis = nullptr;
+        Figure* figure = nullptr;
+        std::size_t container = 0;  // where in Axes.containers
+        std::vector<Named> items;   // a list's or a container's
+        static Named of(Artist* a, Axes* ax) {
+            Named n;
+            if (a) n.kind = Kind::Artist, n.artist = a, n.axes = ax;
+            return n;
+        }
+        static Named list(std::vector<Named> items) {
+            Named n;
+            n.kind = Kind::List, n.items = std::move(items);
+            return n;
+        }
+        static Named of(Axes* ax) {
+            Named n;
+            n.kind = Kind::Axes, n.axes = ax;
+            return n;
+        }
+    };
+
+    // The container at `index` of ax.containers, with its artists as the tuple of its class holds them
+    static Named containerOf(Axes& ax, std::size_t index) {
+        const ErrorbarContainer& c = ax.containers[index];
+        Named n;
+        n.kind = Named::Kind::Container, n.axes = &ax, n.container = index;
+        if (c.isBars) {
+            for (Rectangle* r : c.bars) n.items.push_back(Named::of(r, &ax));
+        } else if (c.isStem) {
+            n.items = {Named::of(c.stemMarker, &ax), Named::of(c.stemLines, &ax), Named::of(c.stemBaseline, &ax)};
+        } else {
+            std::vector<Named> caps, bars;
+            for (Line2D* l : c.caplines) caps.push_back(Named::of(l, &ax));
+            for (Collection* b : c.barlinecols) bars.push_back(Named::of(b, &ax));
+            n.items = {Named::of(c.dataLine, &ax), Named::list(caps), Named::list(bars)};
+        }
+        return n;
+    }
+
+    // The artists of `in` that are a T, as Axes.lines, Axes.patches... list them
+    template <class T, class Artists>
+    static Named listOf(const Artists& in, Axes* ax) {
+        std::vector<Named> out;
+        for (const auto& a : in)
+            if (dynamic_cast<T*>(a.get())) out.push_back(Named::of(a.get(), ax));
+        return Named::list(out);
+    }
+
+    // An attribute of a named object; false when it has none of that name that a figure file can use
+    bool attributeOf(const Named& n, const std::string& name, Named* out) {
+        using Kind = Named::Kind;
+        if (n.kind == Kind::Axes) {
+            Axes& ax = *n.axes;
+            if (name == "title") return *out = Named::of(ax.title.get(), &ax), true;
+            if (name == "patch") return *out = Named::of(ax.patch.get(), &ax), true;
+            if (name == "legend_") return *out = Named::of(ax.legend.get(), &ax), true;
+            if (name == "lines") return *out = listOf<Line2D>(ax.children, &ax), true;
+            if (name == "patches") return *out = listOf<Patch>(ax.children, &ax), true;
+            if (name == "collections") return *out = listOf<Collection>(ax.children, &ax), true;
+            if (name == "images") return *out = listOf<ImageBase>(ax.children, &ax), true;
+            if (name == "texts") return *out = listOf<Text>(ax.children, &ax), true;
+            if (name == "containers") {
+                std::vector<Named> all;
+                for (std::size_t i = 0; i < ax.containers.size(); ++i)
+                    if (!ax.containers[i].removed) all.push_back(containerOf(ax, i));
+                return *out = Named::list(all), true;
+            }
+            if (name == "xaxis" || name == "yaxis") {
+                *out = Named();
+                out->kind = Kind::Axis, out->axes = &ax, out->axis = name == "xaxis" ? ax.xaxis.get() : ax.yaxis.get();
+                return true;
+            }
+            return false;
+        }
+        if (n.kind == Kind::Axis && name == "label") return *out = Named::of(&n.axis->label, n.axes), true;
+        if (n.kind == Kind::Figure) {
+            if (name == "patch") return *out = Named::of(n.figure->patch.get(), nullptr), true;
+            if (name == "texts") return *out = listOf<Text>(n.figure->texts, nullptr), true;
+            if (name == "legends") return *out = listOf<Legend>(n.figure->legends, nullptr), true;
+            if (name == "images") return *out = listOf<ImageBase>(n.figure->images, nullptr), true;
+            if (name == "axes") {
+                std::vector<Named> all;
+                for (Axes* ax : n.figure->figureAxes()) all.push_back(Named::of(ax));
+                return *out = Named::list(all), true;
+            }
+            return false;
+        }
+        if (n.kind != Kind::Container) return false;
+        const ErrorbarContainer& c = n.axes->containers[n.container];
+        if (c.isBars) {
+            if (name == "patches") return *out = Named::list(n.items), true;
+            if (name == "errorbar") return *out = c.errorbar ? containerOf(*n.axes, *c.errorbar) : Named(), true;
+            return false;
+        }
+        if (c.isStem) {
+            const std::size_t i = name == "markerline" ? 0 : name == "stemlines" ? 1 : name == "baseline" ? 2 : 3;
+            return i < 3 && (*out = n.items[i], true);
+        }
+        return name == "lines" && (*out = Named::list(n.items), true);
+    }
+
+    // The object a reference of the figure file stands for: a name, then indices and attributes ("b[0]",
+    // "s.markerline", "axs[1].texts[-1]"); false when the name is of none of these, with *why for an index or an
+    // attribute that is wrong
+    bool resolve(const std::string& reference, Named* out, std::string* why) {
+        // the longest name that begins it ("axs[0]" is one of its own)
+        std::size_t end = reference.size();
+        const auto named = [&](const std::string& name) {
+            if (const auto it = named_.find(name); it != named_.end()) return *out = it->second, true;
+            if (const auto it = axes_.find(name); it != axes_.end()) return *out = Named::of(it->second), true;
+            const auto sub = subfigures_.find(name);
+            if (sub == subfigures_.end() && !figureNames_.count(name)) return false;
+            *out = Named();
+            out->kind = Named::Kind::Figure, out->figure = sub != subfigures_.end() ? sub->second : &gcf();
+            return true;
+        };
+        while (!named(reference.substr(0, end))) {
+            end = reference.find_last_of(".[", end - 1);
+            if (end == std::string::npos || end == 0) return false;
+        }
+        while (end < reference.size()) {
+            if (reference[end] == '.') {
+                const std::size_t next = std::min(reference.find_first_of(".[", end + 1), reference.size());
+                const std::string name = reference.substr(end + 1, next - end - 1);
+                Named attribute;
+                if (!attributeOf(*out, name, &attribute)) return *why = reference.substr(0, end) + "." + name + " is not supported yet", false;
+                *out = attribute;
+                end = next;
+                continue;
+            }
+            const std::size_t close = reference.find(']', end);
+            const auto index = close == std::string::npos ? std::nullopt : support::pythonInt(reference.substr(end + 1, close - end - 1));
+            if (!index || (out->kind != Named::Kind::List && out->kind != Named::Kind::Container))
+                return *why = reference.substr(0, end) + " is not a list that can be indexed so", false;
+            const long long n = static_cast<long long>(out->items.size()), i = *index < 0 ? *index + n : *index;
+            if (i < 0 || i >= n) return *why = reference.substr(0, close + 1) + ": list index out of range", false;
+            const Named item = out->items[std::size_t(i)];
+            *out = item;
+            end = close + 1;
+        }
+        return true;
+    }
+
+    static const std::string* referenceOf(const Json& v) {
+        const bool is = v.isObject() && v.members().size() == 1 && v.members()[0].first == "$ref" && v.members()[0].second.isString();
+        return is ? &v.members()[0].second.asString() : nullptr;
+    }
+
+    // The image or collection a {"$ref": name} stands for, with its data as it is now
+    std::optional<Mappable> mappableNamed(const Json& v) {
+        const std::string* name = referenceOf(v);
+        if (!name) return std::nullopt;
+        Named n;
+        std::string why;
+        if (resolve(*name, &n, &why)) return n.kind == Named::Kind::Artist ? mappableOf(n.artist, n.axes) : std::nullopt;
+        const auto it = mappables_.find(*name);
+        if (it == mappables_.end()) return std::nullopt;
+        return mappableOf(it->second.artist, it->second.axes);
+    }
+
+    // Names what a call returned: one name keeps it, several unpack it
+    bool nameValue(const std::vector<std::string>& as, const Named& value, const std::string& where, std::string* error) {
+        if (as.size() > 1) {
+            if (value.kind != Named::Kind::List && value.kind != Named::Kind::Container)
+                return *error = where + " returns one object: name it once", false;
+            const std::size_t n = value.items.size();
+            if (as.size() != n)
+                return *error = where + ": " + (as.size() > n ? "not enough values to unpack (expected " + std::to_string(as.size()) + ", got " + std::to_string(n) + ")"
+                                                              : "too many values to unpack (expected " + std::to_string(as.size()) + ")"), false;
+        }
+        for (std::size_t i = 0; i < as.size(); ++i) {
+            axes_.erase(as[i]), mappables_.erase(as[i]), pies_.erase(as[i]);
+            named_[as[i]] = as.size() > 1 ? value.items[i] : value;
+        }
+        return true;
+    }
+
+    // Nothing the figure file named is left (a new figure replaces the one there was)
+    void forgetArtists() {
+        named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), quivers_.clear();
+        currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
+        for (const auto& [name, patch] : patches_)  // (made by plt.Polygon, in no figure yet)
+            if (patch) named_[name] = Named::of(patch.get(), nullptr);
+    }
+
+    // An Axes' call whose result is named
+    bool axesCallNamed(Axes& ax, const model::Call& call, std::string* error) {
+        static const std::set<std::string> lists = {"plot", "loglog", "semilogx", "semilogy", "step", "fill", "stackplot",
+                                                    "eventplot", "triplot", "bar_label", "pie_label"};
+        static const std::set<std::string> singles = {
+            "axhline", "axvline", "axline", "axhspan", "axvspan", "scatter", "fill_between", "fill_betweenx", "hlines", "vlines",
+            "text", "annotate", "broken_barh", "ecdf", "stairs", "spy", "arrow", "add_patch", "imshow", "matshow", "pcolormesh",
+            "pcolor", "pcolorfast", "tripcolor", "barbs"};
+        static const std::set<std::string> containers = {"bar", "barh", "errorbar", "stem"};
+        const std::string& m = call.method;
+        const std::string where = call.on + "." + m;
+        const std::size_t children = ax.children.size(), held = ax.containers.size();
+        model::Call c = call;
+        c.as.clear();
+        const auto added = [&]() {
+            std::vector<Named> out;
+            for (std::size_t i = children; i < ax.children.size(); ++i) out.push_back(Named::of(ax.children[i].get(), &ax));
+            return out;
+        };
+        if (lists.count(m)) return axesCall(ax, c, error) && nameValue(call.as, Named::list(added()), where, error);
+        if (singles.count(m)) return axesCall(ax, c, error) && nameValue(call.as, Named::of(ax.children.back().get(), &ax), where, error);
+        if (containers.count(m)) return axesCall(ax, c, error) && nameValue(call.as, containerOf(ax, ax.containers.size() - 1), where, error);
+        if (m == "legend") return axesCall(ax, c, error) && nameValue(call.as, Named::of(ax.legend.get(), &ax), where, error);
+        if (m == "set_xlabel" || m == "set_ylabel")
+            return axesCall(ax, c, error) && nameValue(call.as, Named::of(&(m == "set_xlabel" ? *ax.xaxis : *ax.yaxis).label, &ax), where, error);
+        if (m == "set_title") {
+            if (!axesCall(ax, c, error)) return false;
+            const Json* loc = keyword(call, "loc");
+            std::string side = loc && loc->isString() ? loc->asString() : rc_.text("axes.titlelocation");
+            for (char& ch : side) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+            Text* t = (side == "left" ? ax.leftTitle : side == "right" ? ax.rightTitle : ax.title).get();
+            return nameValue(call.as, Named::of(t, &ax), where, error);
+        }
+        if (m == "hist2d" || m == "specgram")  // (h, xedges, yedges, image), (spectrum, freqs, t, im)
+            return axesCall(ax, c, error) &&
+                   nameValue(call.as, Named::list({Named(), Named(), Named(), Named::of(ax.children.back().get(), &ax)}), where, error);
+        if (m == "hist") {  // (n, bins, patches): the container or the list of polygons of each data set, alone when there is one
+            if (!axesCall(ax, c, error)) return false;
+            std::vector<Named> sets;
+            for (std::size_t i = held; i < ax.containers.size(); ++i)
+                if (ax.containers[i].isBars) sets.push_back(containerOf(ax, i));
+            if (sets.empty()) {  // (step histograms are drawn from the last data set to the first)
+                const std::vector<Named> polygons = added();
+                for (auto it = polygons.rbegin(); it != polygons.rend(); ++it) sets.push_back(Named::list({*it}));
+            }
+            return nameValue(call.as, Named::list({Named(), Named(), sets.size() == 1 ? sets[0] : Named::list(sets)}), where, error);
+        }
+        if (m == "pie") {  // the wedges, the labels, and the texts of autopct if any
+            if (call.as.size() == 1) c.as = call.as;
+            if (!axesCallPlain(ax, c, error)) return false;
+            std::vector<Named> wedges, texts;
+            for (const Named& n : added()) {
+                if (dynamic_cast<Wedge*>(n.artist)) wedges.push_back(n);
+                if (dynamic_cast<Text*>(n.artist)) texts.push_back(n);
+            }
+            const Json* distance = argument(call, 7, "labeldistance");
+            const std::size_t labels = distance && distance->isNull() ? 0 : wedges.size();
+            const auto middle = texts.begin() + std::ptrdiff_t(std::min(labels, texts.size()));
+            std::vector<Named> parts = {Named::list(wedges), Named::list({texts.begin(), middle})};
+            if (middle != texts.end()) parts.push_back(Named::list({middle, texts.end()}));
+            if (call.as.size() > 1) return nameValue(call.as, Named::list(parts), where, error);
+            named_[call.as[0]] = Named::list(parts);
+            return true;
+        }
+        if (!axesCallPlain(ax, call, error)) return false;
+        if (call.as.size() != 1) return true;
+        const std::string& name = call.as[0];
+        named_.erase(name);
+        if (m == "contour" || m == "contourf" || m == "tricontour" || m == "tricontourf") named_[name] = Named::of(contourSets_.at(name).first, &ax);
+        else if (m == "quiver") named_[name] = Named::of(quivers_.at(name).first, &ax);
+        else if (m == "hexbin") named_[name] = Named::of(mappables_.at(name).artist, &ax);
+        return true;
+    }
+
+    // bool(v), as Python reads a flag
+    static bool truthy(const Json& v) {
+        double n = 0;
+        if (v.isNull()) return false;
+        if (v.isBool()) return v.asBool();
+        if (v.isString()) return !v.asString().empty();
+        if (const Json* seq = sequence(v)) return seq->size() > 0;
+        return !readNumber(v, &n) || n != 0;
+    }
+
+    // The properties every artist has (Artist.set_*): *taken false for a name that is not one of them
+    bool commonProperty(Artist& a, const std::string& name, const Json& v, const std::string& where, bool* taken, std::string* error) {
+        double n = 0;
+        *taken = true;
+        if (name == "visible" || name == "in_layout" || name == "rasterized" || name == "clip_on") {
+            (name == "visible" ? a.visible : name == "in_layout" ? a.inLayout : name == "rasterized" ? a.rasterized : a.clipOn) = truthy(v);
+        } else if (name == "zorder") {
+            // None: the class's
+            const double own = dynamic_cast<Line2D*>(&a) ? 2 : dynamic_cast<Text*>(&a) ? 3 : dynamic_cast<Legend*>(&a) ? 5 : dynamic_cast<ImageBase*>(&a) ? 0 : 1;
+            if (!v.isNull() && !readFinite(v, &n)) return *error = where + ": zorder must be a finite number", false;
+            a.zorder = v.isNull() ? own : n;
+        } else if (name == "gid" || name == "url") {
+            if (!v.isNull() && !v.isString()) return *error = where + ": " + name + " must be a string or None", false;
+            (name == "gid" ? a.gid : a.url) = v.isNull() ? std::nullopt : std::optional<std::string>(v.asString());
+        } else if (name == "label") {
+            if (!v.isNull() && !v.isString() && !v.isNumber()) return *error = where + ": label must be a string", false;
+            a.label = v.isNull() ? "" : v.isString() ? v.asString() : repr(v);
+        } else if (name == "snap") {
+            a.snap = v.isNull() ? std::nullopt : std::optional<bool>(truthy(v));
+        } else if (name == "sketch_params") {
+            // (scale, length=128, randomness=16); None: no sketch
+            const Json* seq = sequence(v);
+            std::array<double, 3> s{0, 128, 16};
+            if (v.isNull() || (seq && seq->size() > 0 && (*seq)[0].isNull())) return a.sketch.reset(), true;
+            if (!seq && !readNumber(v, &s[0])) return *error = where + ": scale must be a number or None", false;
+            for (std::size_t i = 0; seq && i < seq->size(); ++i)
+                if (i > 2 || (!(*seq)[i].isNull() && !readNumber((*seq)[i], &s[i]))) return *error = where + ": scale, length and randomness must be numbers", false;
+            a.sketch = s;
+        } else if (name == "clip_box" || name == "clip_path" || name == "agg_filter" || name == "path_effects") {
+            const Json* seq = sequence(v);
+            if (!v.isNull() && !(name == "path_effects" && seq && seq->size() == 0)) return *error = where + ": " + name + " other than None is not supported yet", false;
+            if (name == "clip_box") a.clipBox.reset();
+            if (name == "clip_path") a.clipPath.reset();
+        } else if (name == "animated") {
+            if (truthy(v)) return *error = where + ": animated artists are not supported yet", false;
+        } else if (name == "picker" || name == "mouseover") {
+            // (events only)
+        } else {
+            *taken = false;
+        }
+        return true;
+    }
+
+    // A property of a line; "data" as the pair of its values
+    bool lineSetter(Line2D& line, const std::string& name, const Json& v, const std::string& where, std::string* error) {
+        if (name == "data" || name == "xdata" || name == "ydata") {
+            if (dynamic_cast<AxLine*>(&line)) return *error = where + ": the data of an infinite line are not supported yet", false;
+            std::vector<double> x, y;
+            if (name == "data") {
+                const Json* pair = sequence(v);
+                if (!pair || pair->size() != 2 || !sequence((*pair)[0]) || !sequence((*pair)[1]) || !numbers((*pair)[0], &x) || !numbers((*pair)[1], &y))
+                    return *error = where + ": x and y must be sequences of numbers", false;
+                line.setData(std::move(x), std::move(y));
+                return true;
+            }
+            if (!sequence(v) || !numbers(v, &x)) return *error = where + ": " + name[0] + " must be a sequence of numbers", false;
+            name == "xdata" ? line.setXdata(std::move(x)) : line.setYdata(std::move(x));
+            return true;
+        }
+        if (name == "dashes") {  // set_linestyle((0, seq)); solid for an empty one or (None, None)
+            const Json* seq = sequence(v);
+            if (!seq) return *error = where + ": dashes must be a sequence", false;
+            const bool none = seq->size() == 0 || (seq->size() == 2 && (*seq)[0].isNull() && (*seq)[1].isNull());
+            const Json style = none ? Json::string("-") : Json::object({{"$tuple", Json::array({Json::integer(0), v})}});
+            return lineProperty(line, "linestyle", style, where, error);
+        }
+        if (v.isNull()) {
+            if (name == "markerfacecolor" || name == "markeredgecolor") return lineProperty(line, name, rc_.value("lines." + name), where, error);
+            if (name == "markerfacecoloralt") return lineProperty(line, name, Json::string("auto"), where, error);
+            if (name != "alpha" && name != "drawstyle" && name != "markevery") return *error = where + ": " + name + " cannot be None", false;
+        }
+        return lineProperty(line, name, v, where, error);
+    }
+
+    // A property of a text
+    bool textSetter(Text& t, const std::string& name, const Json& v, const std::string& where, std::string* error) {
+        if (name == "text") {  // str(s), None: no text
+            if (!v.isNull() && !v.isString() && !v.isNumber()) return *error = where + ": the text must be a string", false;
+            t.text = v.isNull() ? "" : v.isString() ? v.asString() : repr(v);
+            return true;
+        }
+        if (name == "position") {
+            const Json* xy = sequence(v);
+            if (!xy || xy->size() != 2) return *error = where + ": xy must be two numbers", false;
+            return textSetter(t, "x", (*xy)[0], where, error) && textSetter(t, "y", (*xy)[1], where, error);
+        }
+        return textProperties(t, {{name, &v}}, TextKeywords::Internal, where, error);
+    }
+
+    // A property of a patch: the look of any, the shape of a Rectangle, a Polygon or a Wedge
+    bool patchSetter(Patch& p, const std::string& name, const Json& v, const std::string& where, std::string* error) {
+        double n = 0;
+        const auto four = [&](std::initializer_list<double*> into) {
+            const Json* seq = sequence(v);
+            if (!seq || seq->size() != into.size()) return false;
+            std::size_t i = 0;
+            for (double* d : into)
+                if (!readFinite((*seq)[i++], d)) return false;
+            return true;
+        };
+        if (name == "antialiased") {
+            p.antialiased = v.isNull() ? rc_.boolean("patch.antialiased") : truthy(v);
+            return true;
+        }
+        if (name == "capstyle" || name == "joinstyle") {
+            const bool cap = name == "capstyle";
+            const std::string s = v.isString() ? v.asString() : "";
+            if (cap ? (s != "butt" && s != "projecting" && s != "round") : (s != "miter" && s != "round" && s != "bevel"))
+                return *error = where + ": " + repr(v) + " is not a valid value for " + name, false;
+            (cap ? p.capstyle : p.joinstyle) = s;
+            return true;
+        }
+        if (auto* r = dynamic_cast<Rectangle*>(&p)) {
+            if (name == "xy" || name == "bounds") {
+                double x = 0, y = 0, w = r->width, h = r->height;
+                if (!(name == "xy" ? four({&x, &y}) : four({&x, &y, &w, &h}))) return *error = where + ": " + name + " must be " + (name == "xy" ? "two" : "four") + " numbers", false;
+                r->x0 = x, r->y0 = y, r->width = w, r->height = h;
+                return true;
+            }
+            double* const one = name == "x" ? &r->x0 : name == "y" ? &r->y0 : name == "width" ? &r->width : name == "height" ? &r->height : name == "angle" ? &r->angle : nullptr;
+            if (one) return readFinite(v, one) || (*error = where + ": " + name + " must be a finite number", false);
+        } else if (auto* poly = dynamic_cast<Polygon*>(&p); poly && name == "xy") {
+            std::vector<double> xy;
+            if (!points(v, &xy)) return *error = where + ": xy must be a list of (x, y) points", false;
+            poly->setXY(std::move(xy));
+            return true;
+        } else if (auto* wedge = dynamic_cast<Wedge*>(&p)) {
+            double cx = wedge->cx, cy = wedge->cy, radius = wedge->r, a = wedge->theta1, b = wedge->theta2;
+            std::optional<double> width = wedge->width;
+            bool ok = true, shape = true;
+            if (name == "center") ok = four({&cx, &cy});
+            else if (name == "radius" || name == "theta1" || name == "theta2") ok = readFinite(v, name == "radius" ? &radius : name == "theta1" ? &a : &b);
+            else if (name == "width") ok = v.isNull() || readFinite(v, &n), width = v.isNull() ? std::nullopt : std::optional<double>(n);
+            else shape = false;
+            if (!ok) return *error = where + ": " + name + " must be made of finite numbers", false;
+            if (shape) return wedge->set(cx, cy, radius, a, b, width), true;
+        }
+        return patchProperty(p, name, v, where, error);
+    }
+
+    // set_norm: a norm the figure file made, or a scale's name; None: a new linear one. Its limits come from the data
+    // when the figure is drawn, unless they are set before.
+    bool setNorm(Artist& a, std::shared_ptr<colors::Norm>* norm, const Json& v, const std::string& where, std::string* error) {
+        for (const auto& bar : colorbars_)
+            if (bar->mappable().artist == &a) return *error = where + ": another norm for what has a colorbar is not supported yet", false;
+        for (const Marginals& m : marginals_)
+            if (m.hexagons == &a) return *error = where + ": another norm for a hexbin with marginals is not supported yet", false;
+        if (dynamic_cast<ContourSet*>(&a)) return *error = where + ": another norm for a contour set is not supported yet", false;
+        colors::Colormap unused = *colors::Colormap::named("viridis");
+        bool given = false;
+        if (!colorizer(&unused, norm, nullptr, &v, &unused, false, where, &given, error)) return false;
+        unscaled_.push_back(&a);
+        return true;
+    }
+
+    // The properties of what maps values to colours (an image or a collection): cmap, clim, norm; *taken false for others
+    bool colorizerProperty(Artist& a, std::shared_ptr<colors::Norm>* norm, const std::string& name, const Json& v, const std::string& where,
+                           bool* taken, std::string* error) {
+        *taken = true;
+        if (name == "cmap") {
+            const auto cmap = colors::Colormap::named(v.isNull() ? rc_.text("image.cmap") : v.isString() ? v.asString() : "");
+            if (!v.isNull() && !v.isString()) return *error = where + ": cmap must be a colormap name", false;
+            if (!cmap) return *error = where + ": " + repr(v) + " is not a valid value for cmap", false;
+            if (dynamic_cast<PcolorImage*>(&a)) return *error = where + ": Cannot change colors after loading data", false;
+            setCmap(a, *cmap);
+            return changed([&](const Artist* other, const colors::Norm*) { return other == &a; }, error) || (*error = where + ": " + *error, false);
+        }
+        if (name == "clim") {  // (vmin, vmax), or vmin alone
+            const Json* pair = sequence(v);
+            std::optional<double> limits[2];
+            if (pair && pair->size() != 2) return *error = where + ": clim must be (vmin, vmax)", false;
+            for (std::size_t i = 0; i < 2; ++i) {
+                const Json* one = pair ? &(*pair)[i] : i == 0 ? &v : nullptr;
+                double n = 0;
+                if (!one || one->isNull()) continue;
+                if (!readNumber(*one, &n)) return *error = where + ": vmin and vmax must be numbers", false;
+                limits[i] = n;
+            }
+            return setClim(*norm, limits[0], limits[1], error) || (*error = where + ": " + *error, false);
+        }
+        if (name == "norm") return setNorm(a, norm, v, where, error);
+        return *taken = false, true;
+    }
+
+    // A property of an image of an Axes
+    bool imageSetter(ImageBase& im, Axes* ax, const std::string& name, const Json& v, const std::string& where, std::string* error) {
+        bool taken = false;
+        if (!colorizerProperty(im, &im.norm, name, v, where, &taken, error)) return false;
+        if (taken) return true;
+        if (name == "data" || name == "array") {
+            if (dynamic_cast<PcolorImage*>(&im)) return *error = where + ": the data of a PcolorImage are not supported yet", false;
+            ImageArray data;
+            if (!arrayOf(v, &data, error) || !im.setData(data, error)) return *error = where + ": " + *error, false;
+            return true;
+        }
+        if (name == "alpha") {
+            im.alpha.reset(), im.alphaArray.reset();
+            return imageAlpha(im, &v, where, error);
+        }
+        if (name == "extent") {
+            auto* image = dynamic_cast<AxesImage*>(&im);
+            if (!image || !ax || dynamic_cast<PcolorImage*>(&im)) return *error = where + ": the extent of this image is not supported yet", false;
+            const Json* seq = sequence(v);
+            std::array<double, 4> e{};
+            if (!seq || seq->size() != 4) return *error = where + ": extent must be (left, right, bottom, top)", false;
+            for (std::size_t i = 0; i < 4; ++i)
+                if (!readFinite((*seq)[i], &e[i])) return *error = where + ": Axis limits cannot be NaN or Inf", false;
+            placeImage(*image, *ax, e);
+            return true;
+        }
+        if (!imageProperty(im, name, v, where, &taken, error)) return false;
+        return taken || (*error = where + ": unsupported keyword " + name, false);
+    }
+
+    // AxesImage.set_extent: the data limits, the sticky edges, and the view when autoscaling
+    static void placeImage(AxesImage& im, Axes& ax, const std::array<double, 4>& e) {
+        im.extent = e;
+        ax.updateDatalim({{e[0], e[2]}, {e[1], e[3]}});
+        im.stickyX = {e[0], e[1]};
+        im.stickyY = {e[2], e[3]};
+        if (ax.xaxis->autoscaleOn) ax.xaxis->setLim(e[0], e[1], std::nullopt);
+        if (ax.yaxis->autoscaleOn) ax.yaxis->setLim(e[2], e[3], std::nullopt);
+    }
+
+    // A property of a collection
+    bool collectionSetter(Collection& c, const std::string& name, const Json& v, const std::string& where, std::string* error) {
+        bool taken = false;
+        if (name == "cmap" || name == "clim" || name == "norm")
+            return colorizerProperty(c, &c.norm, name, v, where, &taken, error);
+        double n = 0;
+        if (name == "color" || name == "facecolor" || name == "edgecolor" || name == "hatchcolor") {
+            ColorArg arg;
+            if (v.isString() && (v.asString() == "none" || v.asString() == "None")) arg.kind = ColorArg::None;
+            else if (v.isString() && v.asString() == "face") arg.kind = ColorArg::Face;
+            else if (!v.isNull()) {
+                if (!colorList(v, &arg.colors)) return *error = where + ": bad " + name, false;
+                arg.kind = ColorArg::Colors;
+            }
+            if (arg.kind == ColorArg::Face && name != "edgecolor") return *error = where + ": 'face' is not a colour", false;
+            const bool lines = dynamic_cast<LineCollection*>(&c) != nullptr;
+            // (LineCollection.set_color is set_edgecolor)
+            if (name == "facecolor" || (name == "color" && !lines)) c.setFacecolor(arg);
+            if (name == "edgecolor" || name == "color") c.setEdgecolor(arg);
+            if (name == "hatchcolor" || (name == "color" && !lines)) c.setHatchcolor(arg);
+        } else if (name == "linewidth") {
+            std::vector<double> widths;
+            if (readNumber(v, &n)) widths = {n};
+            else if (!v.isNull() && !numbers(v, &widths)) return *error = where + ": bad linewidth", false;
+            if (!v.isNull() && !finiteWidths(widths)) return *error = where + ": bad linewidth", false;
+            c.setLinewidths(widths);
+        } else if (name == "linestyle") {
+            std::vector<std::string> styles;
+            const Json* seq = v.isString() ? nullptr : sequence(v);
+            if (v.isString()) styles = {v.asString()};
+            for (std::size_t i = 0; seq && i < seq->size(); ++i) {
+                if (!(*seq)[i].isString()) return *error = where + ": dash patterns are not supported yet", false;
+                styles.push_back((*seq)[i].asString());
+            }
+            for (const std::string& s : styles)
+                if (!isLinestyle(s)) return *error = where + ": bad linestyle", false;
+            if (styles.empty() || !c.setLinestyles(styles)) return *error = where + ": bad linestyle", false;
+        } else if (name == "antialiased") {
+            const Json* seq = sequence(v);
+            std::vector<bool> flags;
+            if (v.isNull() || (seq && seq->size() == 0) || dynamic_cast<QuadMesh*>(&c)) return *error = where + ": this antialiased is not supported yet", false;
+            for (std::size_t i = 0; seq && i < seq->size(); ++i) flags.push_back(truthy((*seq)[i]));
+            if (!seq) flags = {truthy(v)};
+            c.setAntialiaseds(flags);
+        } else if (name == "alpha") {
+            if (!v.isNull() && !readAlpha(v, &n)) return *error = where + ": alpha must be a number from 0 to 1 (arrays are not supported yet)", false;
+            c.setAlpha(v.isNull() ? std::nullopt : std::optional<double>(n));
+        } else if (name == "hatch") {
+            if (!v.isNull() && !v.isString()) return *error = where + ": hatch must be a string", false;
+            c.hatch = v.isNull() ? std::nullopt : std::optional<std::string>(v.asString());
+            c.hatchNumpy = false;
+        } else if (name == "capstyle") {
+            const std::string s = v.isString() ? v.asString() : "";
+            if (s != "butt" && s != "projecting" && s != "round") return *error = where + ": " + repr(v) + " is not a valid value for capstyle", false;
+            c.capstyle = s;
+        } else if (name == "offsets") {
+            std::vector<double> xy;
+            double x = 0, y = 0;
+            const Json* seq = sequence(v);
+            if (seq && seq->size() == 2 && readNumber((*seq)[0], &x) && readNumber((*seq)[1], &y)) xy = {x, y};
+            else if (!points(v, &xy)) return *error = where + ": offsets must be a list of (x, y) points", false;
+            c.offsets.clear();
+            for (std::size_t i = 0; i + 1 < xy.size(); i += 2) c.offsets.push_back({xy[i], xy[i + 1]});
+            c.maskedOffsets = false;
+        } else if (name == "sizes") {
+            auto* paths = dynamic_cast<PathCollection*>(&c);
+            std::vector<double> sizes;
+            if (!paths || !numbers(v, &sizes) || sizes.empty()) return *error = where + ": sizes must be a list of numbers, for the markers of a scatter", false;
+            paths->setSizes(sizes, 72.0);  // (made again for the figure's dpi when it is drawn)
+        } else if (name == "segments" || (name == "verts" && dynamic_cast<LineCollection*>(&c))) {
+            auto* lines = dynamic_cast<LineCollection*>(&c);
+            const Json* seq = sequence(v);
+            if (!lines || !seq) return *error = where + ": segments must be lists of points, for a collection of lines", false;
+            std::vector<std::vector<std::array<double, 2>>> segments;
+            for (const Json& item : seq->items()) {
+                std::vector<double> xy;
+                if (!points(item, &xy)) return *error = where + ": segments must be lists of (x, y) points", false;
+                segments.emplace_back();
+                for (std::size_t i = 0; i + 1 < xy.size(); i += 2) segments.back().push_back({xy[i], xy[i + 1]});
+            }
+            lines->setSegments(segments);
+        } else if (name == "urls") {
+            const Json* seq = sequence(v);
+            std::vector<std::optional<std::string>> urls;
+            for (std::size_t i = 0; seq && i < seq->size(); ++i) {
+                const Json& u = (*seq)[i];
+                if (!u.isNull() && !u.isString()) return *error = where + ": urls must be a list of strings or None", false;
+                urls.push_back(u.isNull() ? std::nullopt : std::optional<std::string>(u.asString()));
+            }
+            if (v.isNull()) urls = {std::nullopt};
+            if (urls.empty()) return *error = where + ": urls must be a list of strings or None", false;
+            c.urls = urls;
+        } else if (name == "array") {
+            return collectionArray(c, v, where, error);
+        } else {
+            return *error = where + ": unsupported keyword " + name, false;
+        }
+        return true;
+    }
+
+    static bool isLinestyle(const std::string& s) {
+        static const char* const styles[] = {"-", "--", "-.", ":", "solid", "dashed", "dashdot", "dotted", "None", "none", " ", ""};
+        return std::find(std::begin(styles), std::end(styles), s) != std::end(styles);
+    }
+
+    // Collection.set_array: the values the colormap maps (a mesh's in the shape of its cells); None: the colours it has
+    bool collectionArray(Collection& c, const Json& v, const std::string& where, std::string* error) {
+        if (dynamic_cast<ContourSet*>(&c)) return *error = where + ": other values for a contour set are not supported yet", false;
+        if (!c.rgbData.empty()) return *error = where + ": other values for a mesh of colours are not supported yet", false;
+        if (v.isNull()) return c.array.reset(), true;
+        const Json* seq = sequence(v);
+        const bool flat = seq && seq->size() > 0 && !sequence((*seq)[0]);
+        ImageArray a;  // (a list is read as one row)
+        if (!arrayOf(flat && !v.find("$array") ? Json::array({v}) : v, &a, error)) return *error = where + ": " + *error, false;
+        if (auto* mesh = dynamic_cast<QuadMesh*>(&c)) {
+            const auto [rows, cols] = mesh->valuesShape();
+            const bool fits = a.channels == 0 && (flat ? a.data.size() == std::size_t(rows) * std::size_t(cols) : a.rows == rows && a.cols == cols);
+            if (!fits) return *error = where + ": A should have shape (" + std::to_string(rows) + ", " + std::to_string(cols) + ") or (" + std::to_string(rows * cols) + ",)", false;
+        } else if (!flat) {
+            return *error = where + ": the values must be a list of numbers", false;
+        }
+        colors::MaskedArray values;
+        values.data = a.data;
+        values.mask = a.mask;
+        values.dtype = a.dtype;
+        for (std::size_t i = 0; i < values.data.size(); ++i)  // (safe_masked_invalid)
+            if (!std::isfinite(values.data[i])) values.mask.resize(values.data.size()), values.mask[i] = true;
+        if (!c.cmap) c.cmap = colors::Colormap::named(rc_.text("image.cmap"));
+        c.array = values;
+        if (!c.norm->scaled()) c.norm->autoscaleNone(colors::processValue(values));
+        return true;
+    }
+
+    // set_loc's value: a name, a code from 0 to 10, or a pair of coordinates
+    static bool legendLoc(const Json& value, std::optional<std::string>* name, std::optional<int>* code, std::optional<std::array<double, 2>>* at) {
+        const Json* pair = sequence(value);
+        const auto real = [](const Json& j, double* out) {
+            if (j.isBool()) return *out = j.asBool() ? 1 : 0, true;
+            return j.isNumber() && (*out = j.asNumber(), true);
+        };
+        if (value.isString()) return *name = value.asString(), true;
+        if (value.isBool()) return *code = value.asBool() ? 1 : 0, true;
+        if (value.isNumber() && value.isInteger()) return value.asNumber() >= 0 && value.asNumber() <= 10 && (*code = int(value.asNumber()), true);
+        std::array<double, 2> xy{};
+        if (!pair || pair->size() != 2 || !real((*pair)[0], &xy[0]) || !real((*pair)[1], &xy[1])) return false;
+        return *at = xy, true;
+    }
+
+    // set_bbox_to_anchor's value: (x, y) or (x, y, width, height) in the parent's box
+    static bool legendAnchor(const Json& value, std::optional<std::array<double, 4>>* out) {
+        const Json* seq = sequence(value);
+        std::array<double, 4> box{0, 0, 0, 0};
+        if (value.isNull()) return out->reset(), true;
+        if (!seq || (seq->size() != 2 && seq->size() != 4)) return false;
+        for (std::size_t i = 0; i < seq->size(); ++i)
+            if (!readFinite((*seq)[i], &box[i])) return false;
+        return *out = box, true;
+    }
+
+    // A property of a legend
+    bool legendSetter(Legend& l, const std::string& name, const Json& v, const std::string& where, std::string* error) {
+        if (name == "title") {
+            if (!v.isNull() && !v.isString()) return *error = where + ": the title must be a string", false;
+            l.setTitle(v.isNull() ? "" : v.asString());
+        } else if (name == "loc") {
+            std::optional<std::string> text;
+            std::optional<int> code;
+            std::optional<std::array<double, 2>> at;
+            if (!v.isNull() && !legendLoc(v, &text, &code, &at)) return *error = where + ": loc must be string, coordinate tuple, or an integer 0-10, not " + repr(v), false;
+            if (const std::string problem = l.setLoc(text, code, at); !problem.empty()) return *error = where + ": " + problem, false;
+        } else if (name == "bbox_to_anchor") {
+            std::optional<std::array<double, 4>> anchor;
+            if (!legendAnchor(v, &anchor)) return *error = where + ": Invalid bbox: " + repr(v), false;
+            l.setAnchor(anchor);
+        } else if (name == "frame_on") {
+            l.frame().visible = truthy(v);
+        } else if (name == "alignment") {
+            const std::string s = v.isString() ? v.asString() : "";
+            if (s != "center" && s != "left" && s != "right")
+                return *error = where + ": " + repr(v) + " is not a valid value for alignment; supported values are 'center', 'left', 'right'", false;
+            l.setAlignment(s);
+        } else if (name == "draggable") {
+            if (truthy(v)) return *error = where + ": a draggable legend is not supported", false;
+        } else {
+            return *error = where + ": unsupported keyword " + name, false;
+        }
+        return true;
+    }
+
+    // The aliases of the properties of an artist's class
+    static const Aliases& aliasesOf(const Artist& a) {
+        static const Aliases none;
+        if (dynamic_cast<const Line2D*>(&a)) return lineAliases();
+        if (dynamic_cast<const Text*>(&a)) return textAliases();
+        if (dynamic_cast<const Patch*>(&a)) return patchAliases();
+        return dynamic_cast<const Collection*>(&a) ? collectionAliases() : none;
+    }
+
+    // artist.set_<name>(value)
+    bool artistProperty(const Named& n, const std::string& given, const Json& v, const std::string& where, std::string* error) {
+        Artist& a = *n.artist;
+        const std::string name = fullName(given, aliasesOf(a));
+        bool taken = false;
+        if (!commonProperty(a, name, v, where, &taken, error)) return false;
+        if (taken) return true;
+        if (auto* line = dynamic_cast<Line2D*>(&a)) return lineSetter(*line, name, v, where, error);
+        if (auto* text = dynamic_cast<Text*>(&a)) return textSetter(*text, name, v, where, error);
+        if (auto* patch = dynamic_cast<Patch*>(&a)) return patchSetter(*patch, name, v, where, error);
+        if (auto* image = dynamic_cast<ImageBase*>(&a)) return imageSetter(*image, n.axes, name, v, where, error);
+        if (auto* c = dynamic_cast<Collection*>(&a)) return collectionSetter(*c, name, v, where, error);
+        if (auto* legend = dynamic_cast<Legend*>(&a)) return legendSetter(*legend, name, v, where, error);
+        return *error = where + ": the setters of this artist are not supported yet", false;
+    }
+
+    // Artist.set(**kwargs) (`once`: a property given by two of its names is an error), or Artist.update(props)
+    bool artistProperties(const Named& n, const Kw& props, bool once, const std::string& where, std::string* error) {
+        std::vector<std::string> seen;
+        const bool text = dynamic_cast<Text*>(n.artist) != nullptr;
+        for (const auto& kw : props) {
+            const std::string property = fullName(kw.first, aliasesOf(*n.artist));
+            if ((once || text) && std::find(seen.begin(), seen.end(), property) != seen.end())
+                return *error = where + ": " + kw.first + " is given twice (it is an alias of " + property + ")", false;
+            seen.push_back(property);
+        }
+        // (Text.update sets the box last)
+        for (const bool boxes : {false, true})
+            for (const auto& [name, value] : props)
+                if ((!once && text && name == "bbox") == boxes && !artistProperty(n, name, value, where, error)) return false;
+        return true;
+    }
+
+    // artist.remove(): out of the Axes or the figure (it may still be named, and is kept)
+    bool removeArtist(const Named& n, const std::string& where, std::string* error) {
+        const auto take = [&](std::vector<std::unique_ptr<Artist>>& from, std::vector<std::unique_ptr<Artist>>& to) {
+            const auto it = std::find_if(from.begin(), from.end(), [&](const auto& a) { return a.get() == n.artist; });
+            if (it == from.end()) return false;
+            to.push_back(std::move(*it));
+            from.erase(it);
+            return true;
+        };
+        if (n.axes) {
+            if (n.axes->legend.get() == n.artist) return n.axes->detached.push_back(std::move(n.axes->legend)), true;
+            if (take(n.axes->children, n.axes->detached)) return true;
+        }
+        std::vector<Figure*> figures = {&gcf()};
+        for (std::size_t i = 0; i < figures.size(); ++i) {
+            Figure& f = *figures[i];
+            for (auto* of : {&f.texts, &f.legends, &f.images})
+                if (take(*of, f.detached)) {
+                    for (Artist** label : {&f.suptitle, &f.supxlabel, &f.supylabel})
+                        if (*label == n.artist) *label = nullptr;
+                    return true;
+                }
+            for (const auto& sub : f.subfigs) figures.push_back(sub.get());
+        }
+        return *error = where + ": cannot remove artist (it is no longer in the figure, or is part of an Axes)", false;
+    }
+
+    bool removeNamed(const Named& n, const std::string& where, std::string* error) {
+        if (n.kind == Named::Kind::Artist) return removeArtist(n, where, error);
+        for (const Named& item : n.items)
+            if (item.kind != Named::Kind::Value && !removeNamed(item, where, error)) return false;
+        if (n.kind != Named::Kind::Container) return true;
+        bool& removed = n.axes->containers[n.container].removed;
+        if (removed) return *error = where + ": the container is no longer in the Axes", false;
+        return removed = true;
+    }
+
+    // A call on a named artist or container: its setters, set, update, remove, and a legend's parts
+    bool artistCall(const Named& n, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const std::string& m = call.method;
+        using Kind = Named::Kind;
+        if (n.kind == Kind::Axes) return axesCall(*n.axes, call, error);
+        if (n.kind == Kind::Axis) return axisCall(*n.axis, call, error);
+        if (n.kind != Kind::Artist && n.kind != Kind::Container) return *error = "unsupported call: " + where, false;
+        auto* legend = dynamic_cast<Legend*>(n.artist);
+        if (legend && m.rfind("get_", 0) == 0) {
+            if (!noArguments(call, error)) return false;
+            std::vector<Named> parts;
+            if (m == "get_title") return nameValue(call.as, Named::of(&legend->title(), n.axes), where, error);
+            if (m == "get_frame") return nameValue(call.as, Named::of(&legend->frame(), n.axes), where, error);
+            if (m == "get_texts") {
+                for (Text* t : legend->texts()) parts.push_back(Named::of(t, n.axes));
+            } else if (m == "get_lines" || m == "get_patches") {
+                for (Artist* h : legend->handles())
+                    if (m == "get_lines" ? dynamic_cast<Line2D*>(h) != nullptr : dynamic_cast<Patch*>(h) != nullptr) parts.push_back(Named::of(h, n.axes));
+            } else {
+                return *error = "unsupported call: " + where, false;
+            }
+            return nameValue(call.as, Named::list(parts), where, error);
+        }
+        if (!call.as.empty()) return *error = where + ": naming the result is not supported yet", false;
+        if (m == "remove") return noArguments(call, error) && removeNamed(n, where, error);
+        if (n.kind == Kind::Container) {
+            if (m != "set_label" || call.args.size() != 1 || !call.kwargs.empty()) return *error = "unsupported call: " + where, false;
+            const Json& v = call.args[0];
+            if (!v.isNull() && !v.isString() && !v.isNumber()) return *error = where + ": label must be a string", false;
+            n.axes->containers[n.container].label = v.isNull() ? "" : v.isString() ? v.asString() : repr(v);
+            return true;
+        }
+        if (m == "set") {
+            if (!call.args.empty()) return *error = where + ": set() takes 1 positional argument but " + std::to_string(call.args.size() + 1) + " were given", false;
+            return artistProperties(n, call.kwargs, true, where, error);
+        }
+        if (m == "update") {
+            Kw props;
+            if (call.args.size() != 1 || !call.kwargs.empty()) return *error = where + ": takes one dict of properties", false;
+            return properties(&call.args[0], "props", where, &props, error) && artistProperties(n, props, false, where, error);
+        }
+        if (m == "autoscale" || m == "autoscale_None") return noArguments(call, error) && autoscaleColors(*n.artist, n.axes, m == "autoscale", where, error);
+        if (m.rfind("set_", 0) != 0) return *error = "unsupported call: " + where, false;
+        // the setters of several values, by their parameters; the others take one value, by position
+        static const std::map<std::string, std::vector<const char*>> several = {
+            {"set_data", {"x", "y"}}, {"set_clim", {"vmin", "vmax"}}, {"set_bounds", {"left", "bottom", "width", "height"}},
+            {"set_sketch_params", {"scale", "length", "randomness"}}};
+        const auto names = several.find(m);
+        const std::string name = m.substr(4);
+        if (names == several.end() || (m == "set_data" && !dynamic_cast<Line2D*>(n.artist))) {
+            if (!call.kwargs.empty() || call.args.size() != 1) return *error = where + ": give it one value, by position", false;
+            return artistProperty(n, name, call.args[0], where, error);
+        }
+        if (!onlyNamed(call, names->second, where, error)) return false;
+        if (call.kwargs.empty() && call.args.size() == 1) return artistProperty(n, name, call.args[0], where, error);
+        std::vector<Json> values;
+        for (const char* parameter : names->second) {
+            const Json* v = rawArgument(call, names->second, parameter);
+            if (!v && m != "set_clim" && m != "set_sketch_params") return *error = where + ": missing " + parameter, false;
+            if (m == "set_sketch_params" && !v && values.empty()) return artistProperty(n, name, Json(), where, error);
+            values.push_back(v ? *v : Json());
+        }
+        return artistProperty(n, name, Json::array(values), where, error);
+    }
+
+    // autoscale() / autoscale_None() of an image or a collection: the norm's limits from the values
+    bool autoscaleColors(Artist& a, Axes* ax, bool all, const std::string& where, std::string* error) {
+        const auto m = mappableOf(&a, ax);
+        if (!m || !m->array) return *error = where + ": You must first set_array for mappable", false;
+        const std::shared_ptr<colors::Norm> norm = m->norm;
+        const auto before = std::make_pair(norm->vmin(), norm->vmax());
+        if (all) norm->setVmin(std::nullopt), norm->setVmax(std::nullopt);
+        norm->autoscaleNone(colors::processValue(*m->array));
+        if (before == std::make_pair(norm->vmin(), norm->vmax())) return true;
+        return changed([&](const Artist*, const colors::Norm* other) { return other == norm.get(); }, error) || (*error = where + ": " + *error, false);
+    }
+
+    // plt.setp(obj, *args, **kwargs): the properties given as name, value, ... then those given as keywords, on an
+    // object or on all of a list
+    bool setp(const model::Call& call, std::string* error) {
+        const std::string where = "plt.setp";
+        if (!call.as.empty()) return *error = where + ": naming the result is not supported yet", false;
+        if (call.args.empty()) return *error = where + ": missing 1 required positional argument: 'obj'", false;
+        if (keyword(call, "file") || keyword(call, "obj")) return *error = where + ": file and obj as keywords are not supported yet", false;
+        std::vector<Named> objects;
+        if (!objectsOf(call.args[0], &objects, where, error)) return false;
+        if (objects.empty()) return true;
+        if (call.kwargs.empty() && call.args.size() < 3) return *error = where + ": listing the properties is not supported: give a name and a value", false;
+        if (call.args.size() % 2 == 0) return *error = where + ": The set args must be string, value pairs", false;
+        Kw pairs;
+        for (std::size_t i = 1; i < call.args.size(); i += 2) {
+            if (!call.args[i].isString()) return *error = where + ": The set args must be string, value pairs", false;
+            update(pairs, {{call.args[i].asString(), call.args[i + 1]}});
+        }
+        const auto apply = [&](const Named& n, const Kw& props, bool once) {
+            if (n.kind != Named::Kind::Axes) return artistProperties(n, props, once, where, error);
+            model::Call c;
+            c.on = "plt.setp";
+            c.method = "set";
+            c.kwargs = props;
+            return axesCall(*n.axes, c, error);
+        };
+        for (const Named& n : objects)
+            if (!pairs.empty() && !apply(n, pairs, false)) return false;
+        for (const Named& n : objects)
+            if (!call.kwargs.empty() && !apply(n, call.kwargs, true)) return false;
+        return true;
+    }
+
+    // cbook.flatten of an object or of nested lists of them: artists and Axes
+    bool objectsOf(const Json& v, std::vector<Named>* out, const std::string& where, std::string* error) {
+        if (const std::string* name = referenceOf(v)) {
+            Named n;
+            std::string why;
+            if (const auto grid = axesArrays_.find(*name); grid != axesArrays_.end() && !axes_.count(*name)) {
+                for (Axes* ax : grid->second) out->push_back(Named::of(ax));
+                return true;
+            }
+            if (!resolve(*name, &n, &why)) return *error = where + ": " + (why.empty() ? *name + " is not an artist the figure file named" : why), false;
+            return flatten(n, out) || (*error = where + ": " + *name + " is not an artist, or a list of them", false);
+        }
+        const Json* list = sequence(v);
+        if (!list) return *error = where + ": give an artist of the figure file ({\"$ref\": name}) or a list of them", false;
+        for (const Json& item : list->items())
+            if (!objectsOf(item, out, where, error)) return false;
+        return true;
+    }
+    static bool flatten(const Named& n, std::vector<Named>* out) {
+        if (n.kind == Named::Kind::Artist || n.kind == Named::Kind::Axes) return out->push_back(n), true;
+        if (n.kind != Named::Kind::List && n.kind != Named::Kind::Container) return false;
+        return std::all_of(n.items.begin(), n.items.end(), [&](const Named& item) { return flatten(item, out); });
+    }
+
+public:
+    // Before the figure is drawn: what matplotlib does or raises at its first look at the artists
+    bool finish(std::string* error) {
+        for (Artist* a : unscaled_) {
+            const auto m = mappableOf(a, nullptr);
+            if (m && m->array && !m->norm->scaled()) m->norm->autoscaleNone(colors::processValue(*m->array));
+        }
+        if (!figure_) return true;
+        for (const Axes* ax : figure_->allAxes())
+            for (const auto& child : ax->children)
+                if (const auto* line = dynamic_cast<const Line2D*>(child.get()); line && !line->dataMatch())
+                    return *error = "the x and y values set on a line must have as many points (" + std::to_string(line->xdata().size()) + " and " +
+                                    std::to_string(line->ydata().size()) + " do not match)", false;
+        return true;
+    }
+
+private:
+    std::map<std::string, Named> named_;
+    std::vector<Artist*> unscaled_;  // those given another norm: its limits may still have to come from their data
 
     rc::Params rc_;
     DrawOptions options_;  // what measuring texts needs before the drawing (tight_layout)
@@ -12329,8 +13301,6 @@ private:
     std::vector<ContourSet*> labelled_;
     std::map<std::string, std::vector<Axes*>> axesArrays_;  // the arrays of Axes plt.subplots returned
     std::set<std::string> addedPatches_;
-    // The containers bar calls returned, by name: their Axes and where in its containers they are
-    std::map<std::string, std::pair<Axes*, std::size_t>> barContainers_;
     // The pies named by "as": their wedges, the values and the fractions of the whole
     struct Pie {
         std::vector<Wedge*> wedges;
@@ -12411,7 +13381,7 @@ std::string runFigure(const model::Figure& model, const DrawOptions& options, Dr
     support::raised().clear();
     const char* const singular = "Singular matrix";
     Executor executor(std::move(rc), options);
-    if (std::string error; !executor.runAll(model.calls, &error)) return error;
+    if (std::string error; !executor.runAll(model.calls, &error) || !executor.finish(&error)) return error;
     Figure* figure = executor.currentFigure();
     if (!figure) return "the figure file makes no figure";
     std::string error;

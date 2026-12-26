@@ -86,6 +86,9 @@ public:
     // along its circles
     void setInterpolationSteps(int steps);
     void setYdata(std::vector<double> y);
+    bool dataMatch() const { return x_.size() == y_.size() || x_.size() == 1 || y_.size() == 1; }  // np.broadcast_arrays takes them
+    const std::vector<double>& xdata() const { return x_; }
+    const std::vector<double>& ydata() const { return y_; }
     const Path& path();  // the data path (recached if the data changed)
     const std::string& linestyle() const { return linestyle_; }
     void draw(Renderer& renderer) override;
