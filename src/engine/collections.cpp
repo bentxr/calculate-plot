@@ -99,13 +99,19 @@ void Collection::setLinewidths(std::vector<double> lw) {
 bool Collection::setLinestyles(const std::vector<std::string>& styles) {
     std::vector<Dashes> patterns;
     for (const std::string& st : styles) {
-        std::string named = st == "-" ? "solid" : st == "--" ? "dashed" : st == "-." ? "dashdot" : st == ":" ? "dotted" : st;
-        if (named == "None" || named == "none" || named.empty() || named == " ") named = "solid";  // (undashed, still drawn)
-        if (named != "solid" && named != "dashed" && named != "dashdot" && named != "dotted") return false;
-        patterns.push_back(dashPattern(named, rc_));  // mlines._get_dash_patterns
+        const auto pattern = namedDashes(st, rc_);
+        if (!pattern) return false;
+        patterns.push_back(*pattern);
     }
     setDashPatterns(std::move(patterns));
     return true;
+}
+
+std::optional<Collection::Dashes> Collection::namedDashes(const std::string& style, const rc::Params& rc) {
+    std::string named = style == "-" ? "solid" : style == "--" ? "dashed" : style == "-." ? "dashdot" : style == ":" ? "dotted" : style;
+    if (named == "None" || named == "none" || named.empty() || named == " ") named = "solid";  // (undashed, still drawn)
+    if (named != "solid" && named != "dashed" && named != "dashdot" && named != "dotted") return std::nullopt;
+    return dashPattern(named, rc);  // mlines._get_dash_patterns
 }
 
 void Collection::setDashPatterns(std::vector<Dashes> patterns) {

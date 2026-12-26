@@ -1,0 +1,195 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "table",
+   "kwargs": {
+    "cellText": [
+     [
+      "1.25",
+      "two"
+     ],
+     [
+      "a long text here",
+      "4"
+     ]
+    ],
+    "colLabels": [
+     "A",
+     "B"
+    ],
+    "rowLabels": [
+     "first",
+     "second"
+    ],
+    "loc": "center"
+   },
+   "as": "a"
+  },
+  {
+   "on": "a",
+   "call": "auto_set_font_size",
+   "args": [
+    false
+   ]
+  },
+  {
+   "on": "a",
+   "call": "set_fontsize",
+   "args": [
+    13
+   ]
+  },
+  {
+   "on": "a",
+   "call": "auto_set_column_width",
+   "args": [
+    [
+     -1,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "table",
+   "kwargs": {
+    "cellText": [
+     [
+      "1.25",
+      "two"
+     ],
+     [
+      "a long text here",
+      "4"
+     ]
+    ],
+    "loc": "upper left"
+   },
+   "as": "b"
+  },
+  {
+   "on": "b",
+   "call": "scale",
+   "args": [
+    0.5,
+    2
+   ]
+  },
+  {
+   "on": "b",
+   "call": "auto_set_column_width",
+   "kwargs": {
+    "col": 1
+   }
+  },
+  {
+   "on": "b",
+   "call": "set_zorder",
+   "args": [
+    5
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "table",
+   "kwargs": {
+    "cellText": [
+     [
+      "1.25",
+      "two"
+     ],
+     [
+      "a long text here",
+      "4"
+     ]
+    ],
+    "colLabels": [
+     "A",
+     "B"
+    ],
+    "loc": "center"
+   },
+   "as": "c"
+  },
+  {
+   "on": "c",
+   "call": "auto_set_font_size",
+   "kwargs": {
+    "value": false
+   }
+  },
+  {
+   "on": "c",
+   "call": "set_fontsize",
+   "args": [
+    "small"
+   ]
+  },
+  {
+   "on": "c",
+   "call": "scale",
+   "kwargs": {
+    "xscale": 0.7,
+    "yscale": 1.5
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "table",
+   "kwargs": {
+    "cellText": [
+     [
+      "1.25",
+      "two"
+     ],
+     [
+      "a long text here",
+      "4"
+     ]
+    ],
+    "loc": "bottom"
+   },
+   "as": "d"
+  },
+  {
+   "on": "d",
+   "call": "auto_set_font_size",
+   "args": [
+    false
+   ]
+  },
+  {
+   "on": "d",
+   "call": "auto_set_font_size"
+  },
+  {
+   "on": "d",
+   "call": "set_fontsize",
+   "args": [
+    30
+   ]
+  }
+ ]
+}

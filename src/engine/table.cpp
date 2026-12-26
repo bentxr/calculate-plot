@@ -130,6 +130,10 @@ void Table::setFontsize(double size) {
     for (const auto& key : order_) cells_[key]->text.font.size = size;
 }
 
+void Table::scale(double x, double y) {
+    for (const auto& key : order_) cells_[key]->width *= x, cells_[key]->height *= y;
+}
+
 void Table::doCellAlignment() {
     std::map<int, double> widths, heights;
     for (const auto& key : order_) {

@@ -62,13 +62,15 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
         return *error = "'" + *origin + "' is not a valid value for origin. Supported values are None, 'lower', 'upper', 'image'", nullptr;
     if (a.colors && a.cmapGiven) return *error = "Either colors or cmap must be None", nullptr;
     if (origin && *origin == "image") origin = rc.text("image.origin");
-    std::string negativeLinestyles;
+    Collection::Dashes negativeLinestyles;
     if (a.negativeLinestyles) {
         negativeLinestyles = *a.negativeLinestyles;
     } else {
         const support::Json& v = rc.value("contour.negative_linestyle");
         if (!v.isString()) return *error = "contour.negative_linestyle as an on-off ink sequence is not supported yet", nullptr;
-        negativeLinestyles = v.asString();
+        const auto style = Collection::namedDashes(v.asString(), rc);
+        if (!style) return *error = "linestyles other than 'solid', 'dashed', 'dashdot' and 'dotted' are not supported yet", nullptr;
+        negativeLinestyles = *style;
     }
 
     const ImageArray& z = a.z;
@@ -350,9 +352,9 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
         widths = resizeSequence(*a.linewidths, nlev);
     }
     c.setLinewidths(widths);
-    std::vector<std::string> styles;
+    std::vector<Collection::Dashes> styles;
     if (!a.linestyles) {
-        styles.assign(nlev, "solid");
+        styles.assign(nlev, Collection::Dashes{0.0, std::nullopt});
         if (monochrome) {
             const double eps = -(c.zmax - c.zmin) * 1e-15;
             for (std::size_t i = 0; i < nlev; ++i)
@@ -362,7 +364,7 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
         if (a.linestyles->empty()) return *error = "division by zero", nullptr;
         styles = resizeSequence(*a.linestyles, nlev);
     }
-    if (!c.setLinestyles(styles)) return *error = "linestyles other than 'solid', 'dashed', 'dashdot' and 'dotted' are not supported yet", nullptr;
+    c.setDashPatterns(styles);
     c.label = "_nolegend_";
     c.zorder = 2;
     c.stickyX = {c.mins[0], c.maxs[0]};

@@ -77,7 +77,9 @@ Text::Text(const rc::Params& rc, double x0, double y0, std::string s)
     setColor(rc.text("text.color"));
 }
 
-double Text::rotation() const { return transformRotatesText ? transforms::transformAngle(*transform, rotation_, x, y) : rotation_; }
+double Text::rotation() const {
+    return transformRotatesText ? support::divmod(transforms::transformAngle(*transform, rotation_, x, y), 360.0).second : rotation_;
+}
 
 void Text::setRotation(double degrees) { rotation_ = support::divmod(degrees, 360.0).second; }
 

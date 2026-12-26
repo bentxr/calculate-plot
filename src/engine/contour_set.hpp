@@ -27,8 +27,8 @@ struct ContourArgs {
     std::optional<std::vector<double>> levels;  // levels as a sequence
     std::optional<long long> nlevels;           // levels as an integer: how many a locator picks (None: 7)
     std::optional<std::vector<double>> linewidths;          // one is repeated, several cycled
-    std::optional<std::vector<std::string>> linestyles;     // likewise
-    std::optional<std::string> negativeLinestyles;          // None: rcParams["contour.negative_linestyle"]
+    std::optional<std::vector<Collection::Dashes>> linestyles;  // likewise
+    std::optional<Collection::Dashes> negativeLinestyles;          // None: rcParams["contour.negative_linestyle"]
     std::optional<double> alpha;
     std::optional<std::string> origin;  // None, 'lower', 'upper' or 'image'
     std::optional<std::array<double, 4>> extent;

@@ -7178,9 +7178,23 @@ private:
         return true;
     }
 
+    // mlines._get_dash_pattern of a collection's style: a name, or (offset, on-off sequence)
+    std::optional<Collection::Dashes> dashesOf(const Json& style) {
+        if (style.isString()) return Collection::namedDashes(style.asString(), rc_);
+        const Json* pair = sequence(style);
+        double offset = 0;
+        std::vector<double> lengths;
+        if (!pair || pair->size() != 2 || !readFinite((*pair)[0], &offset)) return std::nullopt;
+        const Json& onoff = (*pair)[1];
+        if (onoff.isNull()) return dashPattern(offset, std::nullopt);
+        if (!numbers(onoff, &lengths) || !finiteWidths(lengths)) return std::nullopt;
+        return dashPattern(offset, lengths);
+    }
+
     // A list of (x, y) points: the vertices x0, y0, x1, y1, ...
     bool points(const Json& v, std::vector<double>* out) {
-        const Json* seq = sequence(v);
+        const Json* array = v.isObject() && v.members().size() == 1 ? v.find("$array") : nullptr;
+        const Json* seq = array ? array->find("data") : sequence(v);
         if (!seq || seq->items().empty()) return false;
         for (const Json& item : seq->items()) {
             const Json* xy = sequence(item);
@@ -9265,7 +9279,6 @@ private:
         static const char* const names[] = {"cellText", "cellColours", "cellLoc", "colWidths", "rowLabels", "rowColours", "rowLoc",
                                             "colLabels", "colColours", "colLoc", "loc", "bbox", "edges"};
         if (call.args.size() > std::size(names)) return *error = where + ": too many positional arguments", false;
-        if (!call.as.empty()) return *error = where + ": naming the table is not supported yet", false;
         const auto get = [&](std::size_t i) -> const Json* {
             const Json* v = argument(call, i, names[i]);
             return v && !v->isNull() ? v : nullptr;
@@ -9412,7 +9425,7 @@ private:
             double n = 0;
             if (name == "fontsize") {
                 if (!readNumber(value, &n)) return *error = where + ": fontsize must be a number", false;
-                fontsize = n;
+                fontsize = text::atLeastOnePoint(n);
             } else if (name == "zorder") {
                 if (!readFinite(value, &n)) return *error = where + ": zorder must be a number", false;
                 t->zorder = n;
@@ -12031,19 +12044,20 @@ private:
                 a.linewidths = lw;
             } else if (name == "linestyles" || name == "negative_linestyles") {
                 if (none) continue;
-                std::vector<std::string> styles;
-                if (value.isString()) styles = {value.asString()};
-                else if (const Json* seq = sequence(value)) {
-                    for (const Json& st : seq->items()) {
-                        if (!st.isString()) return *error = where + ": " + name + " as on-off ink sequences are not supported yet", false;
-                        styles.push_back(st.asString());
-                    }
-                } else {
-                    return *error = where + ": Unrecognized type for linestyles kwarg", false;
+                // one style of every level, or one a level; the style of the negative ones is always one
+                const bool negative = name == "negative_linestyles";
+                const Json* seq = sequence(value);
+                if (!value.isString() && !seq) return *error = where + ": Unrecognized type for linestyles kwarg", false;
+                std::vector<Collection::Dashes> styles;
+                for (std::size_t i = 0; i < (seq && !negative ? seq->size() : 1); ++i) {
+                    const Json& st = seq && !negative ? (*seq)[i] : value;
+                    const auto style = dashesOf(st);
+                    if (!style) return *error = where + (st.isString() ? ": linestyles other than 'solid', 'dashed', 'dashdot' and 'dotted' are not supported yet"
+                                                                       : ": a line style must be a name or (offset, on-off sequence)"), false;
+                    styles.push_back(*style);
                 }
-                if (name == "linestyles") a.linestyles = styles;
-                else if (styles.size() == 1) a.negativeLinestyles = styles[0];
-                else return *error = where + ": negative_linestyles as an on-off ink sequence is not supported yet", false;
+                if (negative) a.negativeLinestyles = styles[0];
+                else a.linestyles = styles;
             } else if (name == "alpha") {
                 if (none) continue;
                 if (!readAlpha(value, &v)) return *error = where + ": alpha must be a number from 0 to 1 (arrays are not supported yet)", false;
@@ -12196,9 +12210,19 @@ private:
                 }
                 if (rgba.empty()) return *error = where + ": an empty list of colors is not supported yet", false;
                 o.colors = rgba;
-            } else if (name == "use_clabeltext" || name == "manual") {
+            } else if (name == "use_clabeltext") {
                 if (!value.isBool()) return *error = where + ": " + name + " must be True or False", false;
-                if (value.asBool()) return *error = where + ": " + name + "=True is not supported yet", false;
+                o.turnsWithTransform = value.asBool();
+            } else if (name == "manual") {
+                if (value.isBool()) {
+                    if (value.asBool()) return *error = where + ": manual=True asks for the mouse: give the points", false;
+                    continue;
+                }
+                const Json* seq = sequence(value);
+                std::vector<double> xy;
+                if (!(seq && seq->size() == 0) && !points(value, &xy)) return *error = where + ": manual must be True, False or a list of points", false;
+                o.manual.emplace();
+                for (std::size_t i = 0; i < xy.size(); i += 2) o.manual->push_back({xy[i], xy[i + 1]});
             } else if (name == "zorder") {
                 if (none) continue;
                 if (!readFinite(value, &v)) return *error = where + ": zorder must be a number", false;
@@ -15190,7 +15214,7 @@ private:
         static const std::set<std::string> singles = {
             "axhline", "axvline", "axline", "axhspan", "axvspan", "scatter", "fill_between", "fill_betweenx", "hlines", "vlines",
             "text", "annotate", "broken_barh", "ecdf", "stairs", "spy", "arrow", "add_patch", "add_collection", "add_artist", "imshow", "matshow", "pcolormesh",
-            "pcolor", "pcolorfast", "tripcolor", "barbs"};
+            "pcolor", "pcolorfast", "tripcolor", "barbs", "table"};
         static const std::set<std::string> containers = {"bar", "barh", "errorbar", "stem"};
         const std::string& m = call.method;
         const std::string where = call.on + "." + m;
@@ -16323,6 +16347,50 @@ private:
     }
 
     // The calls of a box that are not setters of one value
+    // auto_set_font_size(value=True), set_fontsize(size), auto_set_column_width(col), scale(xscale, yscale) of a Table
+    bool tableCall(Table& t, const model::Call& call, const std::string& where, bool* taken, std::string* error) {
+        const std::string& m = call.method;
+        *taken = true;
+        if (m == "auto_set_font_size") {
+            if (!onlyNamed(call, {"value"}, where, error)) return false;
+            const Json* v = argument(call, 0, "value");
+            t.autoFontsize = !v || truthy(*v);
+            return true;
+        }
+        if (m == "set_fontsize") {
+            if (!onlyNamed(call, {"size"}, where, error)) return false;
+            const Json* v = argument(call, 0, "size");
+            double n = 0;
+            if (v && v->isString() && text::fontSize(v->asString(), rc_)) n = *text::fontSize(v->asString(), rc_);
+            else if (!v || !readNumber(*v, &n)) return *error = where + ": size must be a font size", false;
+            t.setFontsize(text::atLeastOnePoint(n));
+            return true;
+        }
+        if (m == "auto_set_column_width") {
+            if (!onlyNamed(call, {"col"}, where, error)) return false;
+            const Json* v = argument(call, 0, "col");
+            const Json* seq = v ? sequence(*v) : nullptr;
+            std::vector<int> columns;
+            for (std::size_t i = 0; v && i < (seq ? seq->size() : 1); ++i) {
+                const Json& c = seq ? (*seq)[i] : *v;
+                if (!c.isNumber() || !c.isInteger() || std::fabs(c.asNumber()) > 1e6) return *error = where + ": col must be an int or sequence of ints.", false;
+                columns.push_back(int(c.asNumber()));
+            }
+            if (columns.empty()) return *error = where + ": col must be an int or sequence of ints.", false;
+            t.autoColumns.insert(t.autoColumns.end(), columns.begin(), columns.end());
+            return true;
+        }
+        if (m == "scale") {
+            if (!onlyNamed(call, {"xscale", "yscale"}, where, error)) return false;
+            const Json *x = argument(call, 0, "xscale"), *y = argument(call, 1, "yscale");
+            double sx = 1, sy = 1;
+            if (!x || !y || !readFinite(*x, &sx) || !readFinite(*y, &sy)) return *error = where + ": give it xscale and yscale, two numbers", false;
+            t.scale(sx, sy);
+            return true;
+        }
+        return *taken = false, true;
+    }
+
     bool boxCall(OffsetBox& box, const model::Call& call, const std::string& where, bool* taken, std::string* error) {
         auto* area = dynamic_cast<DrawingArea*>(&box);
         auto* aux = dynamic_cast<AuxTransformBox*>(&box);
@@ -17073,18 +17141,9 @@ private:
             std::vector<Collection::Dashes> patterns;
             const Json* seq = sequence(v);
             const auto one = [&](const Json& style) {
-                std::string s = style.isString() ? style.asString() : "";
-                const Json* pair = sequence(style);
-                double offset = 0;
-                std::vector<double> lengths;
-                if (style.isString() && isLinestyle(s)) {
-                    s = s == "--" ? "dashed" : s == "-." ? "dashdot" : s == ":" ? "dotted" : s;
-                    return patterns.push_back(dashPattern(s, rc_)), true;
-                }
-                if (!pair || pair->size() != 2 || !readFinite((*pair)[0], &offset)) return false;
-                const Json& onoff = (*pair)[1];
-                if (!onoff.isNull() && !(numbers(onoff, &lengths) && finiteWidths(lengths))) return false;
-                return patterns.push_back(dashPattern(offset, onoff.isNull() ? std::nullopt : std::optional<std::vector<double>>(lengths))), true;
+                const auto pattern = dashesOf(style);
+                if (pattern) patterns.push_back(*pattern);
+                return pattern.has_value();
             };
             if (!one(v))
                 for (std::size_t i = 0; seq && i < seq->size(); ++i)
@@ -17751,6 +17810,7 @@ private:
         if (m == "autoscale" || m == "autoscale_None") return noArguments(call, error) && autoscaleColors(*n.artist, n.axes, m == "autoscale", where, error);
         bool taken = false;
         if (auto* box = dynamic_cast<OffsetBox*>(n.artist); box && !boxCall(*box, call, where, &taken, error)) return false;
+        if (auto* t = dynamic_cast<Table*>(n.artist); t && !taken && !tableCall(*t, call, where, &taken, error)) return false;
         if (taken) return true;
         if (dynamic_cast<Spine*>(n.artist) && m == "set_bounds") {  // set_bounds(low=None, high=None), or the pair as low
             static const std::vector<const char*> parameters = {"low", "high"};

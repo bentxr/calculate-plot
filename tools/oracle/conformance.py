@@ -690,7 +690,7 @@ def recorded_layout(func):
 def install_recorder():
     import inspect
     import matplotlib.pyplot as plt
-    from matplotlib import artist, axis, collections as mcoll, figure, image, legend, lines, offsetbox, patches, patheffects, \
+    from matplotlib import artist, axis, collections as mcoll, colorizer, figure, image, legend, lines, offsetbox, patches, patheffects, \
         spines, text, ticker
     from matplotlib.axes import Axes
     from matplotlib.colorbar import Colorbar
@@ -699,7 +699,8 @@ def install_recorder():
                 and name not in ("show", "savefig", "close", "switch_backend", "isinteractive", "ion", "ioff"):
             setattr(plt, name, recorded(f, False))
     classes = set()
-    pending = [Colorbar, artist.Artist, axis.Axis, figure.FigureBase, Axes]
+    # (set_clim, set_cmap, autoscale... of images and collections are a mixin's, which is no Artist)
+    pending = [Colorbar, artist.Artist, axis.Axis, figure.FigureBase, Axes, colorizer._ColorizerInterface]
     while pending:
         cls = pending.pop()
         if cls in classes:
@@ -789,6 +790,8 @@ class Plugin:
                     if plugin.placeholders:
                         entry["real text"] = True
                     try:
+                        if any(a.get_figure() is None for a in [*fig.artists, *fig.patches, *fig.lines, *fig.images, *fig.texts]):
+                            raise NotRecorded("an artist put in a list of the figure by hand")  # (no call says so)
                         without_text = remove_text_calls(rec, fig) if img.remove_text else []
                         model = rec.figure_file(img.savefig_kwargs, fig if plugin.figures > 1 else None, without_text)
                         model["calls"].extend(without_text)

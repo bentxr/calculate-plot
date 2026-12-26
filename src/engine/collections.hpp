@@ -48,6 +48,7 @@ public:
     // set_linestyle: named styles ('solid', 'dashed', 'dashdot', 'dotted' or their symbols)
     bool setLinestyles(const std::vector<std::string>& styles);
     using Dashes = std::pair<double, std::optional<std::vector<double>>>;
+    static std::optional<Dashes> namedDashes(const std::string& style, const rc::Params& rc);  // none for a name that is not one
     void setDashPatterns(std::vector<Dashes> patterns);  // the same, of mlines._get_dash_patterns' result
     void setAlpha(std::optional<double> a);       // _set_alpha_for_array with a scalar
     void draw(Renderer& renderer) override;

@@ -131,10 +131,62 @@ public:
             if (!colors::mapColors(indices, noNorm, colors::Colormap::listed(seq, "from_list"), cs_.alpha, &labelColors_, error))
                 return false;
         }
-        return labels(error);
+        if (!o_.manual) return labels(error);
+        for (const XY& p : *o_.manual)
+            if (!addLabelNear(p, error)) return false;
+        return true;
     }
 
 private:
+    // add_label_near, with _find_nearest_contour and _find_closest_point_on_path: the label at the point of the labelled
+    // contours nearest on the screen
+    bool addLabelNear(const XY& data, std::string* error) {
+        if (cs_.filled) return *error = "Method does not support filled contours", false;
+        const XY p = ax_.transData->transform(data[0], data[1]);
+        double least = std::numeric_limits<double>::infinity();
+        std::size_t nearest = 0, vertex = 0;
+        XY at{};
+        for (std::size_t nth = 0; nth < indices_.size(); ++nth) {
+            std::size_t start = 0;
+            for (const Component& sub : connectedComponents(cs_.paths[indices_[nth]])) {
+                const std::size_t n = sub.xys.size();
+                if (n == 0) continue;
+                std::vector<XY> c;
+                for (const XY& q : sub.xys) c.push_back(cs_.transform->transform(q[0], q[1]));
+                double d2 = std::numeric_limits<double>::infinity();
+                std::size_t leg = 0;
+                XY projection{};
+                const auto squared = [&](const XY& q) { return (q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]); };
+                if (n == 1) d2 = squared(c[0]), projection = c[0];
+                for (std::size_t i = 0; i + 1 < n; ++i) {
+                    const double dx = c[i + 1][0] - c[i][0], dy = c[i + 1][1] - c[i][1];
+                    double norm = dx * dx + dy * dy;
+                    if (norm == 0) norm = 1;
+                    double along = ((p[0] - c[i][0]) * dx + (p[1] - c[i][1]) * dy) / norm;
+                    if (!std::isnan(along)) along = std::min(std::max(along, 0.0), 1.0);
+                    const XY q{c[i][0] + along * dx, c[i][1] + along * dy};
+                    const double d = squared(q);
+                    if (i == 0 || d < d2 || std::isnan(d)) d2 = d, projection = q, leg = i + 1;
+                    if (std::isnan(d)) break;  // (np.argmin: the first that is not a number)
+                }
+                if (d2 < least) least = d2, nearest = nth, vertex = leg + start, at = projection;
+                start += n;
+            }
+        }
+        if (std::isinf(least)) return *error = "there is no contour to label", false;
+        double lw = 0, rotation = 0;
+        if (!labelWidth(nearest, &lw, error)) return false;
+        Component whole, broken;
+        for (const Component& sub : connectedComponents(cs_.paths[indices_[nearest]])) {
+            whole.xys.insert(whole.xys.end(), sub.xys.begin(), sub.xys.end());
+            whole.codes.insert(whole.codes.end(), sub.codes.begin(), sub.codes.end());
+        }
+        if (!splitPath(whole, vertex, at, lw, o_.inlineSpacing, &rotation, &broken)) return false;
+        if (!addLabel(at[0], at[1], rotation, levels_[nearest], nearest, error)) return false;
+        if (o_.inlineLabels) cs_.paths[indices_[nearest]] = compoundPath({broken}, rc_);
+        return true;
+    }
+
     // get_text: the formatter's text of the level among all labelled levels, or fmt % level
     bool text(double level, std::string* out, std::string* error) {
         if (o_.fmt) {
@@ -325,7 +377,12 @@ private:
         std::string s;
         if (!text(level, &s, error)) return false;
         auto t = std::make_unique<Text>(rc_, data[0], data[1], s);
-        t->setRotation(rotation);
+        if (o_.turnsWithTransform) {
+            t->setRotation(transforms::transformAngle(*ax_.transData->inverted(), rotation, x, y));
+            t->transformRotatesText = true;
+        } else {
+            t->setRotation(rotation);
+        }
         t->horizontalAlignment = "center";
         t->verticalAlignment = "center";
         t->zorder = zorder_;

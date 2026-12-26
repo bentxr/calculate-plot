@@ -43,6 +43,7 @@ public:
                   const std::string& loc);
     double approxTextHeight() const;  // _approx_text_height
     void setFontsize(double size);
+    void scale(double x, double y);  // the widths of the columns and the heights of the rows
     void draw(Renderer& renderer) override;
     std::string edges = "closed";
     std::vector<int> autoColumns;

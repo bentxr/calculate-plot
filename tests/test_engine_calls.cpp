@@ -3224,9 +3224,9 @@ INSTANTIATE_TEST_SUITE_P(
                 "cs.clabel: ContourLabeler.clabel() got an unexpected keyword argument 'foo'"},
         Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"fontsize": "huge"}})",
                 "cs.clabel: Size is invalid. Valid font size are xx-small, x-small, small, medium, large, x-large, xx-large, larger, smaller, None"},
-        Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"use_clabeltext": true}})",
-                "cs.clabel: use_clabeltext=True is not supported yet"},
-        Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"manual": true}})", "cs.clabel: manual=True is not supported yet"},
+        Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"use_clabeltext": 1}})", "cs.clabel: use_clabeltext must be True or False"},
+        Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"manual": true}})", "cs.clabel: manual=True asks for the mouse: give the points"},
+        Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"manual": [1, 2]}})", "cs.clabel: manual must be True, False or a list of points"},
         Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"fmt": {"$dict": {"a": "b"}}}})",
                 "cs.clabel: fmt as a formatter, a function or a dict is not supported yet"},
         Refusal{R"({"on": "cs", "call": "clabel", "as": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t"]})",
@@ -3828,4 +3828,23 @@ TEST(ArtistCalls, AnimatedArtistsOfTheFigure) {
     ASSERT_EQ(without.error, "");
     EXPECT_EQ(draw(kSubplots + text + "true}}").trace, without.trace);
     EXPECT_NE(draw(kSubplots + text + "false}}").trace, without.trace);
+}
+
+// Calls on a named table, markers given as points, and dash sequences of contours: what is not one says why.
+TEST(ArtistCalls, TablesPointMarkersAndContourDashes) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const std::string table = R"({"on": "axs[0]", "call": "table", "args": [[["1", "2"]]], "as": "t"},)";
+    EXPECT_EQ(error(table + R"({"on": "t", "call": "auto_set_font_size", "args": [false]})"), "");
+    EXPECT_EQ(error(table + R"({"on": "t", "call": "set_fontsize", "args": ["huge"]})"), "t.set_fontsize: size must be a font size");
+    EXPECT_EQ(error(table + R"({"on": "t", "call": "auto_set_column_width", "args": [0.5]})"), "t.auto_set_column_width: col must be an int or sequence of ints.");
+    EXPECT_EQ(error(table + R"({"on": "t", "call": "auto_set_column_width", "args": [[]]})"), "t.auto_set_column_width: col must be an int or sequence of ints.");
+    EXPECT_EQ(error(table + R"({"on": "t", "call": "scale", "args": [1]})"), "t.scale: give it xscale and yscale, two numbers");
+    const std::string marker = R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "kwargs": {"marker": )";
+    EXPECT_EQ(error(marker + "[[0, 0], [1, 1]]}}"), "");
+    EXPECT_EQ(error(marker + "[[0, 0], [1]]}}"), "axs[0].plot: marker must be a string, a number from 0 to 11 or a list of points");
+    EXPECT_EQ(error(marker + "\"points: 0 0 1 1\"}}"), "axs[0].plot: Unrecognized marker style 'points: 0 0 1 1'");
+    const std::string contour = R"({"on": "axs[0]", "call": "contour", "args": [[[1, 2], [3, 4]]], "kwargs": {)";
+    EXPECT_EQ(error(contour + R"("linestyles": [[0, [1, 2]]]}})"), "");
+    EXPECT_EQ(error(contour + R"("linestyles": [0, [1, 2]]}})"), "axs[0].contour: a line style must be a name or (offset, on-off sequence)");
+    EXPECT_EQ(error(contour + R"("linestyles": 3}})"), "axs[0].contour: Unrecognized type for linestyles kwarg");
 }

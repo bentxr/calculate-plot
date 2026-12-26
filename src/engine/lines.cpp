@@ -196,6 +196,9 @@ struct HalfBuilder {
 
 }  // namespace
 
+// How a marker given as points goes on from markerFromJson to MarkerStyle::set: this and its coordinates
+constexpr const char* kPointsMarker = "points:";
+
 bool markerFromJson(const support::Json& value, std::string* marker, std::string* error) {
     static const char* const codes[12] = {"tickleft",  "tickright",  "tickup",        "tickdown",
                                           "caretleft", "caretright", "caretup",       "caretdown",
@@ -203,13 +206,33 @@ bool markerFromJson(const support::Json& value, std::string* marker, std::string
     if (value.isString()) {
         for (const char* c : codes)
             if (value.asString() == c) return *error = "Unrecognized marker style " + svg::pythonStrRepr(c), false;
+        if (value.asString().rfind(kPointsMarker, 0) == 0) return *error = "Unrecognized marker style " + svg::pythonStrRepr(value.asString()), false;
         *marker = value.asString();
         return true;
     }
     double v = 0;
     if (value.isBool()) v = value.asBool() ? 1 : 0;
     else if (value.isNumber()) v = value.asNumber();
-    else return *error = "marker must be a string or a number from 0 to 11", false;
+    else {
+        // the vertices of a path: a list of (x, y); it goes on as their text
+        const auto items = [](const support::Json& s) -> const support::Json* {
+            if (s.isArray()) return &s;
+            return s.isObject() && s.members().size() == 1 && s.members()[0].first == "$tuple" ? &s.members()[0].second : nullptr;
+        };
+        const support::Json* points = items(value);
+        std::string text = kPointsMarker;
+        bool ok = points && points->size() > 0;
+        for (std::size_t i = 0; ok && i < points->size(); ++i) {
+            const support::Json* p = items((*points)[i]);
+            ok = p && p->size() == 2;
+            for (std::size_t k = 0; ok && k < 2; ++k) {
+                ok = (*p)[k].isNumber() && std::isfinite((*p)[k].asNumber());
+                if (ok) text += " " + support::pythonRepr((*p)[k].asNumber());
+            }
+        }
+        if (!ok) return *error = "marker must be a string, a number from 0 to 11 or a list of points", false;
+        return *marker = text, true;
+    }
     if (v == std::floor(v) && v >= 0 && v <= 11) {
         *marker = codes[static_cast<int>(v)];
         return true;
@@ -439,6 +462,18 @@ bool MarkerStyle::set(const std::string& marker, const std::optional<std::string
             altT = transforms::Affine2D(t.matrix());
             altT.rotateDeg(180);
         }
+    } else if (marker.rfind(kPointsMarker, 0) == 0) {  // _set_vertices, _set_custom_marker
+        std::vector<double> v;
+        const char* at = marker.c_str() + std::string(kPointsMarker).size();
+        while (*at) {
+            char* end = nullptr;
+            v.push_back(std::strtod(at, &end));
+            at = end;
+        }
+        double rescale = 0;
+        for (double n : v) rescale = std::max(rescale, std::fabs(n));
+        t.scale(0.5 / rescale);
+        path_ = Path::make(std::move(v), {}, rc);
     } else if (isMathText(marker)) {  // _set_mathtext_path: the TextPath, centred and scaled to 1 at its larger side
         if (!fonts) return *error = "the mathtext marker '" + marker + "' is not supported here yet", false;
         if (rc.boolean("text.usetex")) return *error = "usetex markers are not supported yet", false;
