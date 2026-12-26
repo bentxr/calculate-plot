@@ -818,6 +818,35 @@ TEST(TickerCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(refused("{2}"), "(the function does not use x)");
 }
 
+// Spines, the coordinates of a label, and the ticks of an axis
+TEST(AxisPartCalls, SayWhatTheyCannotTake) {
+    const auto on = [](const std::string& object, const std::string& name, const std::string& args, const std::string& kwargs = "{}") {
+        return draw(kSubplots + R"({"on": ")" + object + R"(", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(on("axs[0].spines.left", "set_position", "[\"middle\"]"), "axs[0].spines.left.set_position: position should be 'center' or 2-tuple");
+    EXPECT_EQ(on("axs[0].spines.left", "set_position", "[[\"inward\", 1]]"), "axs[0].spines.left.set_position: position[0] should be one of 'outward', 'axes', or 'data' ");
+    EXPECT_EQ(on("axs[0].spines.left", "set_position", "[[\"axes\", \"1\"]]"), "axs[0].spines.left.set_position: the amount must be a finite number");
+    EXPECT_EQ(on("axs[0].spines.left", "set_bounds", "[\"a\", 1]"), "axs[0].spines.left.set_bounds: the bounds must be finite numbers or None");
+    EXPECT_EQ(on("axs[0].spines.left", "set_color", "[\"no colour\"]").find("axs[0].spines.left.set_color: "), 0u);
+    EXPECT_EQ(on("axs[0].spines.middle", "set_visible", "[false]"), "axs[0].spines.middle is not supported yet");
+    EXPECT_EQ(on("axs[0].spines['middle']", "set_visible", "[false]"), "axs[0].spines: KeyError: 'middle'");
+    EXPECT_EQ(on("axs[0].spines[:]", "remove", "[]"), "unsupported call: axs[0].spines[:].remove");
+    EXPECT_EQ(on("axs[0].xaxis", "set_label_coords", "[1]"), "axs[0].xaxis.set_label_coords: x and y must be finite numbers");
+    EXPECT_EQ(on("axs[0].xaxis", "set_label_coords", "[1, 2, 3]"),
+              "axs[0].xaxis.set_label_coords: transform must be transData, transAxes, transFigure or transSubfigure of a named object");
+    EXPECT_EQ(on("axs[0].xaxis", "get_ticklabels", "[]", R"({"which": "all"})"),
+              "axs[0].xaxis.get_ticklabels: 'all' is not a valid value for which; supported values are 'major', 'minor', 'both'");
+    EXPECT_EQ(on("axs[0].xaxis", "get_major_ticks", "[-1]"), "axs[0].xaxis.get_major_ticks: numticks must be a whole number");
+    EXPECT_EQ(on("axs[0].xaxis", "set_pickradius", "[3]"), "unsupported call: axs[0].xaxis.set_pickradius");
+    // what a figure file may write after .spines
+    const auto readable = [](const std::string& index) {
+        std::string why;
+        return calculate_plot::model::parseFigure(kSubplotsFile + R"({"on": "axs[0].spines[)" + index + R"(]", "call": "set_visible", "args": [false]}]})", &why).has_value();
+    };
+    for (const char* good : {":", "'top'", "['top']", "['top', 'left']"}) EXPECT_TRUE(readable(good)) << good;
+    for (const char* bad : {"", "0", "top", "[:]", "'top", "['top' 'left']", "['top',]", "'top', 'left'", "'to p'", "''top''"}) EXPECT_FALSE(readable(bad)) << bad;
+}
+
 TEST(LayoutCalls, WhatCannotBeMeasuredStopsTheLayout) {
     std::string error;
     const auto figure = calculate_plot::model::parseFigure(
@@ -3217,7 +3246,7 @@ TEST(ArtistCalls, SayWhatTheyCannotDo) {
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "axhline", "args": [1], "as": ["a", "b"]})"), "axs[0].axhline returns one object: name it once");
     EXPECT_EQ(error(R"({"on": "axs[0].title", "call": "remove"})"),
               "axs[0].title.remove: cannot remove artist (it is no longer in the figure, or is part of an Axes)");
-    EXPECT_EQ(error(R"({"on": "axs[0].spines", "call": "set_visible", "args": [false]})"), "axs[0].spines is not supported yet");
+    EXPECT_EQ(error(R"({"on": "axs[0].spines", "call": "set_visible", "args": [false]})"), "unsupported call: axs[0].spines.set_visible");
 }
 
 // plt.setp takes pairs, keywords, or both; the values of an image follow the colorbar it already has.

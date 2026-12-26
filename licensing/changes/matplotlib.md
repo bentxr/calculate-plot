@@ -530,6 +530,10 @@ it comes from in its first lines. The changes, as a whole:
   translated to C++. An axis keeps its scale's own tickers as members and makes an object of them only when it is asked
   for one. A locator that would make more than a million ticks is refused. A FuncFormatter takes the functions a figure
   file can write: a format string whose fields are functions of x, or pos.
+- **Spines, ticks and axes as objects** (src/engine/axes.cpp Spine, Axis::setLabelCoords, Axis::ticks; engine.cpp
+  spineProperty, axisPartsCall): spines.py's set_position, set_bounds and SpinesProxy and axis.py's getters of ticks,
+  tick lines and labels, translated to C++ as calls of a figure file. The ticks an axis no longer uses are kept while the
+  figure lives, since they may be named.
 - File names drop the leading underscore (e.g. src/_backend_agg.h is src/agg/backend_agg.h); includes follow.
 - RendererAgg's rasterizer takes Matplotlib's 32 768 blocks of cells on 64-bit targets and 4 096 on 32-bit ones
   (WebAssembly), which have no memory for more: a path that needs more is refused there with the same

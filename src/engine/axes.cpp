@@ -108,23 +108,55 @@ transforms::TransformPtr Spine::patchTransform() const {
 }
 
 transforms::TransformPtr Spine::spineTransform() {
-    // ('outward', 0.0): the axis' grid transform, short-circuited
-    const transforms::TransformPtr base =
-        (type == "left" || type == "right") ? axes_.yaxisTransform : axes_.xaxisTransform;
-    if (!positionSet_) {  // _ensure_position_is_set -> set_position
-        positionSet_ = true;
+    const bool upright = type == "left" || type == "right";
+    const transforms::TransformPtr base = upright ? axes_.yaxisTransform : axes_.xaxisTransform;
+    if (!position_) {  // _ensure_position_is_set -> set_position
+        position_ = {"outward", 0.0};
         transform = base;
     }
-    return base;
+    double amount = position_->second;
+    if (position_->first == "outward") {
+        if (amount == 0) return base;
+        const double dots = amount * (type == "left" || type == "bottom" ? -1 : 1) / 72;
+        return transforms::compose(base, std::make_shared<transforms::ScaledTranslation>(upright ? dots : 0.0, upright ? 0.0 : dots, axes_.figure.dpiScaleTrans));
+    }
+    auto moved = std::make_shared<transforms::Affine2D>();
+    if (position_->first == "axes") {  // every point at the coordinate
+        moved->scale(upright ? 0 : 1, upright ? 1 : 0).translate(upright ? amount : 0, upright ? 0 : amount);
+        return transforms::compose(moved, base);
+    }
+    if (type == "right" || type == "top") amount -= 1;  // (their paths are at 1)
+    moved->translate(upright ? amount : 0, upright ? 0 : amount);
+    const auto across = transforms::compose(moved, axes_.transData);
+    return upright ? transforms::blend(across, axes_.transData) : transforms::blend(axes_.transData, across);
+}
+
+void Spine::setPosition(const std::string& kind, double amount) {
+    position_ = {kind, amount};
+    transform = spineTransform();
+    if (axis) axis->resetTicks();  // (their transforms are the spine's)
+}
+
+std::array<double, 2> Spine::boundsOrView() {
+    if (bounds_) return *bounds_;
+    axes_.unstaleViewLim();
+    const auto v = axes_.viewLim->points();
+    return type == "left" || type == "right" ? std::array<double, 2>{v[1], v[3]} : std::array<double, 2>{v[0], v[2]};
+}
+
+void Spine::setBounds(std::optional<double> low, std::optional<double> high) {
+    const auto old = boundsOrView();
+    bounds_ = std::array<double, 2>{low.value_or(old[0]), high.value_or(old[1])};
 }
 
 void Spine::adjustLocation() {
     axes_.unstaleViewLim();  // _get_bounds_or_viewLim reads axes.viewLim
     const auto v = axes_.viewLim->points();
+    const auto ends = boundsOrView();
     if (arc_) {  // (a top or bottom arc: a polar Axes')
         const double direction = axes_.polar ? axes_.polar->thetaDirection() : 1.0;
         const double offset = axes_.polar ? axes_.polar->thetaOffset() : 0.0;
-        double low = v[0] * direction + offset, high = v[2] * direction + offset;
+        double low = ends[0] * direction + offset, high = ends[1] * direction + offset;
         if (low > high) std::swap(low, high);
         path_ = Path::arc(low * (180.0 / M_PI), high * (180.0 / M_PI), rc_);  // np.rad2deg
         if (type == "bottom") {
@@ -137,11 +169,11 @@ void Spine::adjustLocation() {
     }
     std::vector<double> vertices = *path_.vertices;
     if (type == "left" || type == "right") {
-        vertices[1] = v[1];
-        vertices[3] = v[3];
+        vertices[1] = ends[0];
+        vertices[3] = ends[1];
     } else {
-        vertices[0] = v[0];
-        vertices[2] = v[2];
+        vertices[0] = ends[0];
+        vertices[2] = ends[1];
     }
     path_.vertices = std::make_shared<std::vector<double>>(std::move(vertices));
 }
@@ -340,6 +372,12 @@ void Tick::placeLabels() {
         label1.transform = transforms::compose(label1.transform, text1Translate);
         label2.transform = transforms::compose(label2.transform, text2Translate);
     }
+}
+
+void Tick::setPad(double points) {
+    TickParams p;
+    p.pad = points;
+    applyParams(p);
 }
 
 void Tick::copyFrom(const Tick& first) {
@@ -963,7 +1001,19 @@ std::pair<std::vector<transforms::Bbox>, std::vector<transforms::Bbox>> Axis::ti
     return out;
 }
 
+std::vector<Tick*> Axis::ticks(bool major, std::optional<std::size_t> count) {
+    const std::size_t n = count ? *count : (major ? majorTickLocs() : minorTickLocs()).size();
+    return major ? majorTicks(n) : minorTicks(n);
+}
+
+void Axis::setLabelCoords(double x, double y, const transforms::TransformPtr& of) {
+    autoLabelPosition_ = false;
+    label.transform = of ? of : axes_.transAxes;
+    label.x = x, label.y = y;
+}
+
 void Axis::updateLabelPosition(Renderer& renderer) {
+    if (!autoLabelPosition_) return;
     // _get_tick_boxes_siblings: this Axes and those its label is aligned with (align_xlabels / align_ylabels); with the
     // spine on the label's side, or the Axes' box where there is none (a polar Axes: spines.get(side, axes))
     std::vector<transforms::Bbox> bboxes, bboxes2;
@@ -1503,8 +1553,10 @@ std::vector<Tick*> Axis::updateTicks() {
 }
 
 void Axis::resetTicks() {
-    majorTicks_.clear();
-    minorTicks_.clear();
+    for (auto* ticks : {&majorTicks_, &minorTicks_}) {
+        for (auto& t : *ticks) axes_.detached.push_back(std::move(t));  // (they may be named)
+        ticks->clear();
+    }
     majorTicks(1), minorTicks(1);  // (set_clip_path goes over both lists)
 }
 

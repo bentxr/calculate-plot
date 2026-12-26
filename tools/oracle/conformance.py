@@ -236,7 +236,8 @@ class Recorder:
                 continue
             if isinstance(owner, Axes):
                 paths = {"xaxis": owner.xaxis, "yaxis": owner.yaxis, "xaxis.label": owner.xaxis.label, "yaxis.label": owner.yaxis.label,
-                         "title": owner.title, "patch": owner.patch, "legend_": owner.legend_}
+                         "xaxis.offsetText": owner.xaxis.offsetText, "yaxis.offsetText": owner.yaxis.offsetText,
+                         **{f"spines.{k}": s for k, s in owner.spines.items()}, "title": owner.title, "patch": owner.patch, "legend_": owner.legend_}
                 for kind in ("lines", "patches", "collections", "images", "texts"):
                     paths.update({f"{kind}[{i}]": a for i, a in enumerate(getattr(owner, kind))})
             elif isinstance(owner, FigureBase):

@@ -42,6 +42,9 @@ public:
     void draw(Renderer& renderer) override;
     // Spine.get_spine_transform, the position ('outward', 0) unless set
     transforms::TransformPtr spineTransform();
+    // set_position((kind, amount)): 'outward' (points from the data area), 'axes' or 'data' (a coordinate)
+    void setPosition(const std::string& kind, double amount);
+    void setBounds(std::optional<double> low, std::optional<double> high);  // set_bounds: an end not given stays where it is
     // Spine.get_window_extent: the line's box, grown by the part of its axis' ticks outside or inside.
     transforms::Bbox windowExtent();
 
@@ -52,7 +55,9 @@ private:
     void adjustLocation();
     Axes& axes_;
     Path path_;
-    bool positionSet_ = false;
+    std::array<double, 2> boundsOrView();  // _get_bounds_or_viewLim
+    std::optional<std::pair<std::string, double>> position_;
+    std::optional<std::array<double, 2>> bounds_;
     bool arc_ = false;  // _patch_type 'arc'
     std::array<double, 2> center_{};
     double width_ = 0, height_ = 0;
@@ -107,6 +112,7 @@ public:
     std::shared_ptr<transforms::ScaledTranslation> text1Translate, text2Translate;
     double basePad() const { return basePad_; }
     double padPoints() const { return pad(); }  // _pad
+    void setPad(double points);                 // set_pad
 
 private:
     double pad() const;  // the label pad: base pad plus the part of the tick outside the Axes
@@ -175,6 +181,10 @@ public:
     bool setLabelPosition(const std::string& position, std::string* error);   // set_label_position
     bool setOffsetPosition(const std::string& position, std::string* error);  // YAxis.set_offset_position
     bool isX() const { return isX_; }
+    Axes& axes() const { return axes_; }
+    // get_major_ticks(numticks) and get_minor_ticks: as many as there are locations unless a number is given
+    std::vector<Tick*> ticks(bool major, std::optional<std::size_t> count = std::nullopt);
+    void setLabelCoords(double x, double y, const transforms::TransformPtr& of);  // set_label_coords
     const TickSwitches& tickSwitches(bool major) const { return major ? majorTickKw_ : minorTickKw_; }
     // Axis.grid(visible, which, **line properties): None toggles; properties turn the grid on
     void grid(std::optional<bool> on, const std::string& which, const TickSwitches& style, bool styled);
@@ -295,6 +305,7 @@ private:
     bool isX_;
     std::string scale_ = "linear";
     ScaleOptions scaleOptions_;
+    bool autoLabelPosition_ = true;  // _autolabelpos
     std::string tickPosition_ = "bottom";  // XAxis._tick_position: where the offset text goes
     TickSwitches majorTickKw_, minorTickKw_;
     std::vector<std::unique_ptr<Tick>> majorTicks_, minorTicks_;

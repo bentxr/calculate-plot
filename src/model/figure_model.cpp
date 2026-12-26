@@ -52,6 +52,30 @@ bool isObjectReference(const std::string& s, std::string& name) {
         at = close + 1 == s.size() ? std::string::npos : close + 1;
     }
     while (at != std::string::npos) {
+        if (s[at] == '[' && at >= 7 && s.compare(at - 7, 7, ".spines") == 0) {
+            // ax.spines['top'], ax.spines[['top', 'right']], ax.spines[:]
+            const bool several = s.compare(at, 2, "[[") == 0;
+            const auto close = s.find(several ? "]]" : "]", at);
+            if (close == std::string::npos) return false;
+            const std::string inside = s.substr(at + (several ? 2 : 1), close - at - (several ? 2 : 1));
+            if (inside.empty() || inside.find_first_not_of("abcdefghijklmnopqrstuvwxyz'\", ") != std::string::npos) {
+                if (inside != ":" || several) return false;
+            } else {
+                char open = 0;  // each name in its quotes, a comma between two
+                bool comma = true;
+                for (const char c : inside) {
+                    if (open) open = c == open ? 0 : c == ',' || c == ' ' || c == '\'' || c == '"' ? '!' : open;
+                    else if (c == ',' && several && !comma) comma = true;
+                    else if ((c == '\'' || c == '"') && comma) open = c, comma = false;
+                    else if (c != ' ') return false;
+                    if (open == '!') return false;
+                }
+                if (open || comma) return false;
+            }
+            at = close + (several ? 2 : 1);
+            if (at == s.size()) at = std::string::npos;
+            continue;
+        }
         if (s[at] == '[') {  // an element of a list an attribute gives: ax.lines[0], ax.texts[-1]
             const auto close = s.find(']', at);
             if (close == std::string::npos) return false;

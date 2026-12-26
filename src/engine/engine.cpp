@@ -923,6 +923,111 @@ public:
         return true;
     }
 
+    // The parts of an axis (its ticks, their lines and labels, by the getters), its label, and what its Axes does too
+    bool axisPartsCall(Axis& axis, const model::Call& call, bool* taken, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const std::string& m = call.method;
+        Axes& ax = axis.axes();
+        *taken = true;
+        if (m == "get_label" || m == "get_offset_text")
+            return noArguments(call, error) && nameValue(call.as, Named::of(m == "get_label" ? &axis.label : &axis.offsetText, &ax), where, error);
+        const bool labels = m == "get_ticklabels" || m == "get_majorticklabels" || m == "get_minorticklabels";
+        const bool lines = m == "get_ticklines" || m == "get_majorticklines" || m == "get_minorticklines";
+        if (labels || lines || m == "get_gridlines" || m == "get_major_ticks" || m == "get_minor_ticks") {
+            std::vector<Named> parts;
+            std::string which = m.find("minor") != std::string::npos ? "minor" : "major";
+            std::optional<std::size_t> count;
+            std::vector<const char*> parameters;
+            if (m == "get_ticklabels") parameters = {"minor", "which"};
+            else if (m == "get_ticklines") parameters = {"minor"};
+            else if (m == "get_major_ticks" || m == "get_minor_ticks") parameters = {"numticks"};
+            if (!onlyNamed(call, parameters, where, error)) return false;
+            if (const Json* v = namedArgument(call, parameters, "minor"); v && truthy(*v)) which = "minor";
+            if (const Json* v = namedArgument(call, parameters, "which")) {
+                which = v->isString() ? v->asString() : "";
+                if (which != "major" && which != "minor" && which != "both")
+                    return *error = where + ": " + repr(*v) + " is not a valid value for which; supported values are 'major', 'minor', 'both'", false;
+            }
+            if (const Json* v = namedArgument(call, parameters, "numticks")) {
+                int n = 0;
+                if (!wholeNumber(*v, &n) || n < 0 || n > 100000) return *error = where + ": numticks must be a whole number", false;
+                count = std::size_t(n);
+            }
+            for (const bool major : {true, false}) {
+                if (which == (major ? "minor" : "major")) continue;
+                if (labels) axis.updateTicks();
+                const std::vector<Tick*> ticks = axis.ticks(major, count);
+                if (labels) {  // the first ones that show, then the second ones
+                    for (Tick* t : ticks) if (t->label1.visible) parts.push_back(Named::of(&t->label1, &ax));
+                    for (Tick* t : ticks) if (t->label2.visible) parts.push_back(Named::of(&t->label2, &ax));
+                } else {
+                    for (Tick* t : ticks) {
+                        if (m == "get_gridlines") parts.push_back(Named::of(&t->gridline, &ax));
+                        else if (lines) parts.push_back(Named::of(&t->tick1line, &ax)), parts.push_back(Named::of(&t->tick2line, &ax));
+                        else parts.push_back(Named::of(t, &ax));
+                    }
+                }
+            }
+            return nameValue(call.as, Named::list(parts), where, error);
+        }
+        if (!call.as.empty()) return *error = where + ": naming the result is not supported yet", false;
+        if (m == "set_label_coords") {
+            static const std::vector<const char*> parameters = {"x", "y", "transform"};
+            if (!onlyNamed(call, parameters, where, error)) return false;
+            const Json *x = namedArgument(call, parameters, "x"), *y = namedArgument(call, parameters, "y"), *t = namedArgument(call, parameters, "transform");
+            double at[2] = {0, 0};
+            if (!x || !y || !readFinite(*x, &at[0]) || !readFinite(*y, &at[1])) return *error = where + ": x and y must be finite numbers", false;
+            const auto transform = t ? transformNamed(*t) : nullptr;
+            if (t && !transform) return *error = where + ": transform must be transData, transAxes, transFigure or transSubfigure of a named object", false;
+            return axis.setLabelCoords(at[0], at[1], transform), true;
+        }
+        if (m == "set_label_text") {  // set_label_text(label, fontdict=None, **kwargs)
+            const Json* text = argument(call, 0, "label");
+            if (!text || call.args.size() > 1) return *error = where + ": give it the text, then keywords", false;
+            const Named label = Named::of(&axis.label, &ax);
+            Kw props;
+            if (const Json* f = keyword(call, "fontdict"); f && !f->isNull() && !properties(f, "fontdict", where, &props, error)) return false;
+            for (const auto& kw : call.kwargs)
+                if (kw.first != "label" && kw.first != "fontdict") update(props, {kw});
+            return artistProperty(label, "text", *text, where, error) && artistProperties(label, props, false, where, error);
+        }
+        if (m == "minorticks_on" || m == "minorticks_off") {
+            if (!noArguments(call, error)) return false;
+            return m == "minorticks_on" ? axis.minorticksOn() : axis.minorticksOff(), true;
+        }
+        if (m == "set") {
+            if (!call.args.empty()) return *error = where + ": set() takes 1 positional argument but " + std::to_string(call.args.size() + 1) + " were given", false;
+            for (const auto& [name, value] : call.kwargs) {
+                model::Call one;
+                one.on = call.on, one.method = "set_" + name, one.args = {value};
+                if (!axisCall(axis, one, error)) return false;
+            }
+            return true;
+        }
+        static const std::set<std::string> own = {"set_visible", "set_zorder", "set_gid", "set_in_layout", "set_url"};
+        if (own.count(m)) {
+            if (call.args.size() != 1 || !call.kwargs.empty()) return *error = where + ": give it one value, by position", false;
+            bool done = false;
+            return commonProperty(axis, m.substr(4), call.args[0], where, &done, error);
+        }
+        // the Axes' methods for this axis
+        static const std::map<std::string, std::string> ofAxes = {{"set_ticks", "ticks"}, {"set_ticklabels", "ticklabels"}, {"set_inverted", "inverted"}, {"grid", ""}};
+        if (const auto it = ofAxes.find(m); it != ofAxes.end()) {
+            model::Call c = call;
+            const std::string side = axis.isX() ? "x" : "y";
+            if (m == "grid") {
+                if (keyword(call, "axis")) return *error = where + ": got an unexpected keyword argument 'axis'", false;
+                if (c.args.size() == 2) c.kwargs.emplace_back("which", c.args[1]), c.args.pop_back();
+                c.kwargs.emplace_back("axis", Json::string(side));
+            } else {
+                c.method = "set_" + side + it->second;
+            }
+            return axesCall(ax, c, error);
+        }
+        *taken = false;
+        return true;
+    }
+
     // A call on ax.xaxis or ax.yaxis
     bool axisCall(Axis& axis, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
@@ -955,7 +1060,8 @@ public:
         static const std::set<std::string> tickers = {"set_major_locator", "set_minor_locator", "set_major_formatter", "set_minor_formatter",
                                                       "get_major_locator", "get_minor_locator", "get_major_formatter", "get_minor_formatter"};
         if (tickers.count(call.method)) return axisTickerCall(axis, call, error);
-        return *error = "unsupported call: " + where, false;
+        bool taken = false;
+        return axisPartsCall(axis, call, &taken, error) && (taken || (*error = "unsupported call: " + where, false));
     }
 
     // Axes.tick_params(axis='both', **kwargs) (`ax`) or Axis.set_tick_params(which='major', reset=False,
@@ -3080,6 +3186,24 @@ private:
     }
 
     bool axesCall(Axes& ax, const model::Call& call, std::string* error) {
+        // get_xticklabels and its like: the axis' own getters
+        static const std::map<std::string, const char*> getters = {
+            {"ticklabels", "get_ticklabels"}, {"majorticklabels", "get_majorticklabels"}, {"minorticklabels", "get_minorticklabels"},
+            {"ticklines", "get_ticklines"}, {"gridlines", "get_gridlines"}};
+        if (call.method.size() > 5 && (call.method.compare(0, 5, "get_x") == 0 || call.method.compare(0, 5, "get_y") == 0)) {
+            Axis& axis = call.method[4] == 'x' ? *ax.xaxis : *ax.yaxis;
+            const std::string what = call.method.substr(5);
+            if (const auto it = getters.find(what); it != getters.end()) {
+                model::Call c = call;
+                c.method = it->second;
+                return axisCall(axis, c, error);
+            }
+            if (what == "axis" && noArguments(call, error)) {
+                Named n;
+                n.kind = Named::Kind::Axis, n.axes = &ax, n.axis = &axis;
+                return nameValue(call.as, n, call.on + "." + call.method, error);
+            }
+        }
         return call.as.empty() ? axesCallPlain(ax, call, error) : axesCallNamed(ax, call, error);
     }
 
@@ -3317,9 +3441,27 @@ private:
             }
             return true;
         }
+        // Text objects give their text: a list an earlier call returned, or some of them
+        const auto textOf = [&](const Json& item, std::vector<Named>* found) {
+            const std::string* name = referenceOf(item);
+            Named n;
+            std::string why;
+            if (!name || !resolve(*name, &n, &why)) return false;
+            *found = n.kind == Named::Kind::List ? n.items : std::vector<Named>{n};
+            return std::all_of(found->begin(), found->end(), [](const Named& t) { return dynamic_cast<Text*>(t.artist) != nullptr; });
+        };
+        std::vector<Named> texts;
+        if (textOf(v, &texts)) {
+            for (const Named& t : texts) out->push_back(dynamic_cast<Text*>(t.artist)->text);
+            return true;
+        }
         const Json* seq = sequence(v);
         if (!seq) return *error = where + ": labels must be a list", false;
         for (const Json& item : seq->items()) {
+            if (textOf(item, &texts) && texts.size() == 1) {
+                out->push_back(dynamic_cast<Text*>(texts[0].artist)->text);
+                continue;
+            }
             std::string label;
             if (!labelText(item, &label)) return *error = where + ": labels must be strings, numbers, True, False or None (others are not supported yet)", false;
             out->push_back(label);
@@ -12785,7 +12927,7 @@ private:
 
     // What a name of the figure file stands for besides an Axes or a figure
     struct Named {
-        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure };  // (Value: numbers, or None: nothing to call)
+        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines };  // (Value: numbers, or None: nothing to call)
         Kind kind = Kind::Value;
         Artist* artist = nullptr;
         Axes* axes = nullptr;  // the artist's or the container's
@@ -12856,6 +12998,11 @@ private:
                     if (!ax.containers[i].removed) all.push_back(containerOf(ax, i));
                 return *out = Named::list(all), true;
             }
+            if (name == "spines") {
+                *out = Named();
+                out->kind = Kind::Spines, out->axes = &ax;
+                return true;
+            }
             if (name == "xaxis" || name == "yaxis") {
                 *out = Named();
                 out->kind = Kind::Axis, out->axes = &ax, out->axis = name == "xaxis" ? ax.xaxis.get() : ax.yaxis.get();
@@ -12864,6 +13011,21 @@ private:
             return false;
         }
         if (n.kind == Kind::Axis && name == "label") return *out = Named::of(&n.axis->label, n.axes), true;
+        if (n.kind == Kind::Axis && name == "offsetText") return *out = Named::of(&n.axis->offsetText, n.axes), true;
+        if (n.kind == Kind::Spines && n.items.empty()) {
+            for (const auto& spine : n.axes->spines)
+                if (spine->name == name) return *out = Named::of(spine.get(), n.axes), true;
+            return false;
+        }
+        if (auto* tick = n.kind == Kind::Artist ? dynamic_cast<Tick*>(n.artist) : nullptr) {
+            Artist* part = name == "tick1line"  ? static_cast<Artist*>(&tick->tick1line)
+                           : name == "tick2line" ? &tick->tick2line
+                           : name == "gridline"  ? &tick->gridline
+                           : name == "label1"    ? static_cast<Artist*>(&tick->label1)
+                           : name == "label2"    ? &tick->label2
+                                                 : nullptr;
+            return part && (*out = Named::of(part, n.axes), true);
+        }
         if (n.kind == Kind::Figure) {
             if (name == "patch") return *out = Named::of(n.figure->patch.get(), nullptr), true;
             if (name == "texts") return *out = listOf<Text>(n.figure->texts, nullptr), true;
@@ -12918,6 +13080,27 @@ private:
                 if (!attributeOf(*out, name, &attribute)) return *why = reference.substr(0, end) + "." + name + " is not supported yet", false;
                 *out = attribute;
                 end = next;
+                continue;
+            }
+            if (out->kind == Named::Kind::Spines) {  // ['top'], [['top', 'right']] or [:]
+                const bool several = reference.compare(end, 2, "[[") == 0;
+                const std::size_t last = reference.find(several ? "]]" : "]", end);
+                std::vector<Named> spines;
+                if (reference.compare(end, 3, "[:]") == 0) {
+                    for (const auto& spine : out->axes->spines) spines.push_back(Named::of(spine.get(), out->axes));
+                } else {
+                    for (std::size_t at = reference.find_first_of("'\"", end); at < last;) {
+                        const std::size_t stop = reference.find(reference[at], at + 1);
+                        const std::string name = reference.substr(at + 1, stop - at - 1);
+                        Named spine;
+                        if (!attributeOf(*out, name, &spine)) return *why = reference.substr(0, end) + ": KeyError: '" + name + "'", false;
+                        spines.push_back(spine);
+                        at = reference.find_first_of("'\"", stop + 1);
+                    }
+                }
+                if (several || spines.size() != 1) out->items = spines;
+                else *out = Named(spines[0]);
+                end = last + (several ? 2 : 1);
                 continue;
             }
             const std::size_t close = reference.find(']', end);
@@ -14467,10 +14650,49 @@ private:
     }
 
     // artist.set_<name>(value)
+    // The properties a spine has of its own, or reads otherwise than a patch
+    bool spineProperty(Spine& spine, const std::string& name, const Json& v, const std::string& where, bool* taken, std::string* error) {
+        *taken = true;
+        const Json* pair = sequence(v);
+        if (name == "position") {
+            double amount = 0;
+            if (v.isString() && (v.asString() == "center" || v.asString() == "zero"))
+                return spine.setPosition(v.asString() == "center" ? "axes" : "data", v.asString() == "center" ? 0.5 : 0), true;
+            if (!pair || pair->size() != 2) return *error = where + ": position should be 'center' or 2-tuple", false;
+            const std::string kind = (*pair)[0].isString() ? (*pair)[0].asString() : "";
+            if (kind != "outward" && kind != "axes" && kind != "data") return *error = where + ": position[0] should be one of 'outward', 'axes', or 'data' ", false;
+            if (!readFinite((*pair)[1], &amount)) return *error = where + ": the amount must be a finite number", false;
+            return spine.setPosition(kind, amount), true;
+        }
+        if (name == "bounds") {
+            std::optional<double> ends[2];
+            if (!v.isNull() && (!pair || pair->size() != 2)) return *error = where + ": the bounds must be (low, high)", false;
+            for (std::size_t i = 0; pair && i < 2; ++i) {
+                double end = 0;
+                if ((*pair)[i].isNull()) continue;
+                if (!readFinite((*pair)[i], &end)) return *error = where + ": the bounds must be finite numbers or None", false;
+                ends[i] = end;
+            }
+            return spine.setBounds(ends[0], ends[1]), true;
+        }
+        if (name == "color") return patchSetter(spine, "edgecolor", v, where, error);
+        *taken = false;
+        return true;
+    }
+
     bool artistProperty(const Named& n, const std::string& given, const Json& v, const std::string& where, std::string* error) {
         Artist& a = *n.artist;
         const std::string name = fullName(given, aliasesOf(a));
         bool taken = false;
+        if (auto* spine = dynamic_cast<Spine*>(&a); spine && !spineProperty(*spine, name, v, where, &taken, error)) return false;
+        if (taken) return true;
+        if (auto* tick = dynamic_cast<Tick*>(&a)) {
+            double pad = 0;
+            if (name == "pad") return readFinite(v, &pad) ? (tick->setPad(pad), true) : (*error = where + ": pad must be a finite number", false);
+            if (name == "url")
+                for (Text* label : {&tick->label1, &tick->label2})
+                    if (!commonProperty(*label, name, v, where, &taken, error)) return false;
+        }
         if (!commonProperty(a, name, v, where, &taken, error)) return false;
         if (taken) return true;
         if (auto* line = dynamic_cast<Line2D*>(&a)) return lineSetter(*line, name, v, where, error);
@@ -14544,6 +14766,12 @@ private:
         using Kind = Named::Kind;
         if (n.kind == Kind::Axes) return axesCall(*n.axes, call, error);
         if (n.kind == Kind::Axis) return axisCall(*n.axis, call, error);
+        if (n.kind == Kind::Spines) {  // SpinesProxy: set and the set_ methods of each
+            if (n.items.empty() || (m != "set" && m.rfind("set_", 0) != 0)) return *error = "unsupported call: " + where, false;
+            for (const Named& spine : n.items)
+                if (!artistCall(spine, call, error)) return false;
+            return true;
+        }
         if (n.kind != Kind::Artist && n.kind != Kind::Container) return *error = "unsupported call: " + where, false;
         auto* legend = dynamic_cast<Legend*>(n.artist);
         if (legend && m.rfind("get_", 0) == 0) {
@@ -14581,6 +14809,13 @@ private:
         }
         if (m == "autoscale" || m == "autoscale_None") return noArguments(call, error) && autoscaleColors(*n.artist, n.axes, m == "autoscale", where, error);
         bool taken = false;
+        if (dynamic_cast<Spine*>(n.artist) && m == "set_bounds") {  // set_bounds(low=None, high=None), or the pair as low
+            static const std::vector<const char*> parameters = {"low", "high"};
+            if (!onlyNamed(call, parameters, where, error)) return false;
+            const Json *low = namedArgument(call, parameters, "low"), *high = namedArgument(call, parameters, "high");
+            if (low && !high && sequence(*low)) return artistProperty(n, "bounds", *low, where, error);
+            return artistProperty(n, "bounds", Json::array({low ? *low : Json(), high ? *high : Json()}), where, error);
+        }
         if (auto* patch = dynamic_cast<Patch*>(n.artist); patch && !patchCall(*patch, call, where, &taken, error)) return false;
         if (auto* c = dynamic_cast<Collection*>(n.artist); c && !collectionCall(*c, call, where, &taken, error)) return false;
         if (taken) return true;
