@@ -11,6 +11,7 @@
 #include "support/base64.hpp"
 #include "support/pyformat.hpp"
 #include "support/sha256.hpp"
+#include "text/mathtext_fonts.hpp"
 #include "text/text_render.h"
 
 #include <algorithm>
@@ -875,6 +876,96 @@ void RendererSVG::drawMathtextAsPath(const Gc& gc, double x, double y, const std
         p.codes = std::make_shared<std::vector<unsigned char>>(std::vector<unsigned char>{1, 2, 2, 2, 2, 79});
         writer_.element("path", "", {{"d", convertPath(p, std::nullopt, false, false)}});
     }
+    writer_.end("g");
+    if (gc.url) writer_.end("a");
+    if (!clip.empty()) writer_.end("g");
+}
+
+namespace {
+
+using Css = std::vector<std::pair<std::string, std::string>>;
+
+Css colorCss(const Gc& gc) {
+    Css out;
+    const std::string color = rgb2hex(gc.rgb);
+    if (color != "#000000") out.emplace_back("fill", color);
+    const double alpha = gc.forcedAlpha ? gc.alpha : (gc.rgb.size() == 4 ? gc.rgb[3] : 1.0);
+    if (alpha != 1) out.emplace_back("opacity", shortFloat(alpha));
+    return out;
+}
+
+Css fontCss(const TextStyle& font, double size) {
+    Css out;
+    if (font.style != "normal") out.emplace_back("font-style", font.style);
+    if (font.variant != "normal") out.emplace_back("font-variant", font.variant);
+    if (font.weight != "400") out.emplace_back("font-weight", font.weight);
+    out.emplace_back("font-size", shortFloat(size) + "px");
+    std::string families;
+    for (const std::string& name : font.families) families += (families.empty() ? "" : ", ") + name;
+    out.emplace_back("font-family", families);
+    if (font.stretch != "normal") out.emplace_back("font-stretch", font.stretch);
+    return out;
+}
+
+Css joined(Css a, const Css& b) {
+    a.insert(a.end(), b.begin(), b.end());
+    return a;
+}
+
+}  // namespace
+
+// _draw_text_as_text
+void RendererSVG::drawTextAsText(const Gc& gc, double x, double y, const std::string& s, double size, double angle, const TextStyle& font) {
+    const Attributes clip = clipAttrs(gc);
+    if (!clip.empty()) writer_.start("g", clip);
+    if (gc.url) writer_.start("a", {{"xlink:href", *gc.url}, {"target", "_blank"}});
+    Css style = fontCss(font, size);
+    if (font.anchor && (angle == 0 || font.anchor->rotationMode == "anchor")) {
+        // the anchor point, moved to the height of the text across its direction
+        double ax = font.anchor->x, ay = height_ - font.anchor->y;
+        const double radians = angle * (3.14159265358979323846 / 180.0), across = std::sin(radians), along = std::cos(radians);
+        const double offset = across * (x - ax) + along * (y - ay);
+        ax += offset * across;
+        ay += offset * along;
+        const std::string& ha = font.anchor->horizontal;
+        style.emplace_back("text-anchor", ha == "left" ? "start" : ha == "right" ? "end" : "middle");
+        writer_.element("text", s, {{"style", css(joined(style, colorCss(gc)))},
+                                    {"x", shortFloat(ax)},
+                                    {"y", shortFloat(ay)},
+                                    {"transform", generateTransform({{"rotate", {-angle, ax, ay}}})}});
+    } else {
+        writer_.element("text", s, {{"style", css(joined(style, colorCss(gc)))},
+                                    {"transform", generateTransform({{"translate", {x, y}}, {"rotate", {-angle}}})}});
+    }
+    if (gc.url) writer_.end("a");
+    if (!clip.empty()) writer_.end("g");
+}
+
+void RendererSVG::drawMathtextAsText(const Gc& gc, double x, double y, const std::string& s, double angle, const std::vector<TextGlyph>& glyphs,
+                                     const std::vector<std::array<double, 4>>& rects) {
+    const Attributes clip = clipAttrs(gc);
+    if (!clip.empty()) writer_.start("g", clip);
+    if (gc.url) writer_.start("a", {{"xlink:href", *gc.url}, {"target", "_blank"}});
+    writer_.comment(s);
+    const Css color = colorCss(gc);
+    writer_.start("g", {{"style", css(color)}, {"transform", generateTransform({{"translate", {x, y}}, {"rotate", {-angle}}})}});
+    writer_.start("text");
+    // the characters by font, each font's from left to right
+    std::vector<std::pair<std::string, std::vector<std::tuple<double, double, unsigned long>>>> spans;
+    for (const TextGlyph& g : glyphs) {
+        const std::string style = css(joined(fontCss(g.font, g.size), color));
+        auto span = std::find_if(spans.begin(), spans.end(), [&](const auto& one) { return one.first == style; });
+        if (span == spans.end()) span = spans.insert(spans.end(), {style, {}});
+        span->second.emplace_back(g.ox, -g.oy, g.code == 32 ? 0xa0 : g.code);  // (a non-breaking space)
+    }
+    for (auto& [style, characters] : spans) {
+        std::sort(characters.begin(), characters.end());
+        for (const auto& [cx, cy, code] : characters)
+            writer_.element("tspan", text::mathtext::utf8(char32_t(code)), {{"x", shortFloat(cx)}, {"y", shortFloat(cy)}, {"style", style}});
+    }
+    writer_.end("text");
+    for (const auto& r : rects)
+        writer_.element("rect", "", {{"x", shortFloat(r[0])}, {"y", shortFloat(-r[1] - 1)}, {"width", shortFloat(r[2])}, {"height", shortFloat(r[3])}});
     writer_.end("g");
     if (gc.url) writer_.end("a");
     if (!clip.empty()) writer_.end("g");

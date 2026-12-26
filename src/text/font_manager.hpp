@@ -50,6 +50,12 @@ struct FontEntry {
 // matplotlib's bundled fonts as its font manager lists them (data/fonts.json).
 const std::vector<FontEntry>& bundledFonts();
 
+// The families as an SVG's font-family lists them (_draw_text_as_text): each generic one after the names configured for
+// it, a name in Python's quotes, none twice
+std::vector<std::string> cssFamilies(const FontProperties& prop, const rc::Params& rc);
+// weight_dict.get(weight, weight)
+FontValue weightNumber(const FontValue& weight);
+
 // Whether a name is one of weight_dict (ultralight ... black) or of stretch_dict (ultra-condensed ...).
 bool isFontWeightName(const std::string& name);
 bool isFontStretchName(const std::string& name);

@@ -6,6 +6,7 @@
 #include "text/font_manager.hpp"
 
 #include "support/fontconfig_pattern.hpp"
+#include "support/pyformat.hpp"
 #include "support/pyparse.hpp"
 
 #include "rc/rc_params.hpp"
@@ -257,6 +258,27 @@ double fontSizeOf(const support::Json& value, const rc::Params& rc) {
 std::string findFont(const FontProperties& prop, const rc::Params& rc, const std::vector<FontEntry>* fonts) {
     const auto found = findFontCached(prop, fonts ? *fonts : bundledFonts(), true, rc);
     return found ? *found : std::string();
+}
+
+std::vector<std::string> cssFamilies(const FontProperties& prop, const rc::Params& rc) {
+    std::vector<std::string> out;
+    const auto add = [&](const std::string& name) {
+        const std::string normal = name == "sans" || name == "sans serif" ? "sans-serif" : name;
+        const std::string written = isAlias(normal) ? normal : support::pythonStrRepr(normal);
+        if (std::find(out.begin(), out.end(), written) == out.end()) out.push_back(written);
+    };
+    for (const std::string& family : prop.family) {
+        if (isAlias(family))
+            for (const std::string& name : expandAliases(family, rc)) add(name);
+        add(family);
+    }
+    return out;
+}
+
+FontValue weightNumber(const FontValue& weight) {
+    const auto* name = std::get_if<std::string>(&weight);
+    const auto it = name ? kWeight.find(*name) : kWeight.end();
+    return it == kWeight.end() ? weight : FontValue(it->second);
 }
 
 std::vector<std::string> findFontsByProps(const FontProperties& prop, const rc::Params& rc,

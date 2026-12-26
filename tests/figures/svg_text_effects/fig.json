@@ -1,0 +1,94 @@
+{
+ "version": 1,
+ "rc": {
+  "svg.fonttype": "none"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "label": "line"
+   },
+   "on": "a"
+  },
+  {
+   "call": "legend",
+   "args": [],
+   "kwargs": {},
+   "on": "a"
+  },
+  {
+   "call": "set_xlabel",
+   "args": [
+    "words"
+   ],
+   "kwargs": {},
+   "on": "a"
+  },
+  {
+   "call": "withStroke",
+   "args": [],
+   "kwargs": {
+    "linewidth": 3,
+    "foreground": "yellow"
+   },
+   "on": "patheffects",
+   "as": "e"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.5,
+    2,
+    "outlined"
+   ],
+   "kwargs": {
+    "path_effects": [
+     {
+      "$ref": "e"
+     }
+    ]
+   },
+   "on": "a"
+  },
+  {
+   "call": "set_xticks",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     "one",
+     "two",
+     "three"
+    ]
+   ],
+   "kwargs": {
+    "rotation": 45,
+    "ha": "right"
+   },
+   "on": "a"
+  }
+ ]
+}

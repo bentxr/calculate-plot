@@ -34,6 +34,12 @@ struct FontSpec {
 struct TextOptions {
     std::optional<std::vector<std::string>> features;
     std::optional<text::Language> language;
+    // where the text is anchored, in pixels, and how: what an SVG that keeps its texts as text writes
+    struct Anchor {
+        double x = 0, y = 0;
+        std::string horizontal, rotationMode;
+    };
+    std::optional<Anchor> anchor;
 };
 
 // get_text_width_height_descent, in pixels.

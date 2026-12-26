@@ -213,7 +213,7 @@ TEST(EveryRcParam, IsInAFigureOrInertOrRefused) {
     std::set<std::string> covered(Params::inertKeys().begin(), Params::inertKeys().end());
     covered.insert(Params::unsupportedKeys().begin(), Params::unsupportedKeys().end());
     // Honoured where no case can show it (the recorder sets svg.hashsalt itself), or with one value and refused by name with others:
-    covered.insert({"svg.hashsalt", "svg.fonttype", "svg.image_inline", "pdf.fonttype", "ps.fonttype", "pdf.use14corefonts", "boxplot.bootstrap"});
+    covered.insert({"svg.hashsalt", "svg.image_inline", "pdf.fonttype", "ps.fonttype", "pdf.use14corefonts", "boxplot.bootstrap"});
     const auto defaults = calculate_plot::support::parseJson(readFile(fs::path(CALCULATE_PLOT_SOURCE_DIR) / "data/rcdefaults.json"), nullptr);
     ASSERT_TRUE(defaults.has_value());
     std::string missing;
@@ -241,7 +241,6 @@ TEST(EveryRcParam, ValuesNotDrawnYetAreNamed) {
         return pdf.error.empty() ? calculate_plot::render::replayPdfTrace(pdf.trace, fonts).error : pdf.error;
     };
     EXPECT_EQ(errors(""), "");
-    EXPECT_NE(errors(R"("svg.fonttype": "none")").find("svg.fonttype"), std::string::npos);
     EXPECT_NE(errors(R"("svg.image_inline": false)").find("svg.image_inline"), std::string::npos);
     EXPECT_NE(errors(R"("ps.fonttype": 42)").find("ps.fonttype"), std::string::npos);
     EXPECT_NE(errors(R"("pdf.use14corefonts": true)").find("pdf.use14corefonts"), std::string::npos);

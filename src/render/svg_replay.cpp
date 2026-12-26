@@ -4,6 +4,7 @@
 
 #include "render/trace_reader.hpp"
 #include "support/base64.hpp"
+#include "support/pyformat.hpp"
 #include "svg/svg_renderer.h"
 #include "text/text_render.h"
 
@@ -131,6 +132,20 @@ std::vector<std::string> strings(Reader& in, const Json& j) {
     return out;
 }
 
+// The font of a text that stays text: a weight and a stretch are numbers or names
+svg::TextStyle textStyle(Reader& in, const Json& j) {
+    const auto either = [&](const char* name) {
+        const Json& v = in.field(j, name);
+        return v.isNumber() ? std::to_string(in.integer(v)) : in.text(v);
+    };
+    svg::TextStyle out;
+    out.style = in.text(in.field(j, "style"));
+    out.variant = in.text(in.field(j, "variant"));
+    out.weight = either("weight");
+    out.stretch = either("stretch");
+    return out;
+}
+
 svg::Metadata metadata(Reader& in, const Json& j) {
     svg::Metadata m;
     if (j.isNull()) return m;
@@ -155,7 +170,9 @@ SvgReplayResult replaySvgTrace(std::string_view traceJson, const std::string& fo
     }
     Reader in;
     if (in.integer(in.field(*trace, "version")) != 1) in.fail("unsupported trace version");
-    if (in.text(in.field(*trace, "fonttype")) != "path") in.fail("only svg.fonttype 'path' is supported");
+    const std::string fonttype = in.text(in.field(*trace, "fonttype"));
+    if (fonttype != "path" && fonttype != "none") in.fail("svg.fonttype must be 'path' or 'none'");
+    const bool asText = fonttype == "none";
     const Json& events = in.field(*trace, "events");
     if (!events.isArray() || events.size() == 0 || in.text(in.field(events[0], "op")) != "begin")
         in.fail("a trace starts with its 'begin' event");
@@ -266,12 +283,21 @@ SvgReplayResult replaySvgTrace(std::string_view traceJson, const std::string& fo
             if (ismath.isBool() && ismath.asBool()) {
                 const Json& math = in.field(e, "math");
                 std::vector<svg::Glyph> glyphs;
+                std::vector<svg::TextGlyph> characters;
                 const Json& list = in.field(math, "glyphs");
                 if (!list.isArray()) in.fail("expected a list of glyphs");
-                for (const Json& g : list.items())
+                for (const Json& g : list.items()) {
+                    if (asText) {
+                        svg::TextGlyph c{textStyle(in, in.field(g, "css")), in.number(in.field(g, "size")), (unsigned long)in.integer(in.field(g, "code")),
+                                         in.number(in.field(g, "ox")), in.number(in.field(g, "oy"))};
+                        c.font.families = {support::pythonStrRepr(in.text(in.field(in.field(g, "css"), "name")))};
+                        characters.push_back(c);
+                        continue;
+                    }
                     glyphs.push_back(svg::Glyph{in.text(in.field(g, "font")), in.number(in.field(g, "size")),
                                                 unsigned(in.integer(in.field(g, "index"))), in.number(in.field(g, "ox")),
                                                 in.number(in.field(g, "oy"))});
+                }
                 std::vector<std::array<double, 4>> rects;
                 const Json& rectList = in.field(math, "rects");
                 if (!rectList.isArray()) in.fail("expected a list of rectangles");
@@ -279,7 +305,15 @@ SvgReplayResult replaySvgTrace(std::string_view traceJson, const std::string& fo
                     const auto v = in.numbers(rect, 4);
                     rects.push_back({v[0], v[1], v[2], v[3]});
                 }
-                if (in.error.empty()) r.drawMathtextAsPath(gc, x, y, s, size, angle, glyphs, rects);
+                if (in.error.empty() && asText) r.drawMathtextAsText(gc, x, y, s, angle, characters, rects);
+                else if (in.error.empty()) r.drawMathtextAsPath(gc, x, y, s, size, angle, glyphs, rects);
+            } else if (ismath.isBool() && asText) {
+                const Json& css = in.field(e, "css");
+                svg::TextStyle font = textStyle(in, css);
+                font.families = strings(in, in.field(css, "families"));
+                if (const Json& a = in.field(css, "anchor"); a.isArray() && a.size() == 4)
+                    font.anchor = svg::TextStyle::Anchor{in.number(a[0]), in.number(a[1]), in.text(a[2]), in.text(a[3])};
+                if (in.error.empty()) r.drawTextAsText(gc, x, y, s, size, angle, font);
             } else if (ismath.isBool()) {
                 const auto names = strings(in, in.field(e, "fonts"));
                 std::optional<std::vector<std::string>> features;

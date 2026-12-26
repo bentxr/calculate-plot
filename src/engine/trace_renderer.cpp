@@ -3,6 +3,7 @@
 #include "engine/hatch.hpp"
 #include "rc/rc_params.hpp"
 #include "support/base64.hpp"
+#include "text/font_manager.hpp"
 #include "text/mathtext.hpp"
 
 namespace calculate_plot::engine {
@@ -687,10 +688,35 @@ void SvgTraceRenderer::drawText(const GC& gc, double x, double y, const std::str
     writeLanguage(mtext.language);
     events_.key("clip_transform");
     writeClipTransform(gc);
+    const bool asText = rc_.text("svg.fonttype") == "none";
+    const auto fontValue = [&](const char* key, const text::FontValue& v) {
+        events_.key(key);
+        if (const int* number = std::get_if<int>(&v)) events_.value(static_cast<long long>(*number));
+        else events_.value(std::get<std::string>(v));
+    };
+    if (asText && !ismath) {  // what _draw_text_as_text reads of the font and of the Text
+        events_.key("css").beginObject();
+        events_.key("style").value(font.props.style);
+        events_.key("variant").value(font.props.variant);
+        fontValue("weight", text::weightNumber(font.props.weight));
+        fontValue("stretch", font.props.stretch);
+        events_.key("families").beginArray();
+        for (const auto& name : text::cssFamilies(font.props, rc_)) events_.value(name);
+        events_.endArray();
+        events_.key("anchor");
+        if (mtext.anchor) {
+            events_.beginArray().value(mtext.anchor->x).value(mtext.anchor->y);
+            events_.value(mtext.anchor->horizontal).value(mtext.anchor->rotationMode).endArray();
+        } else {
+            events_.null();
+        }
+        events_.endObject();
+    }
     if (ismath) {
         // record_svg's "math": the layout TextToPath draws, at FONT_SCALE and 72 dpi
+        // (at the text's own size where it stays text)
         text::FontProperties scaled = font.props;
-        scaled.size = 100.0;
+        if (!asText) scaled.size = 100.0;
         std::string error;
         const auto parse = text::parseMath(fonts_, s, 72.0, scaled, rc_, &error);
         if (!parse) error_ = error;
@@ -703,6 +729,20 @@ void SvgTraceRenderer::drawText(const GC& gc, double x, double y, const std::str
                 events_.key("index").value(static_cast<long long>(g.index));
                 events_.key("ox").value(g.ox);
                 events_.key("oy").value(g.oy);
+                if (asText) {  // ttfFontProperty(font)
+                    events_.key("code").value(static_cast<long long>(g.num));
+                    for (const text::FontEntry& entry : text::bundledFonts()) {
+                        if (entry.file != g.file) continue;
+                        events_.key("css").beginObject();
+                        events_.key("name").value(entry.name);
+                        events_.key("style").value(entry.style);
+                        events_.key("variant").value(entry.variant);
+                        fontValue("weight", entry.weight);
+                        fontValue("stretch", entry.stretch);
+                        events_.endObject();
+                        break;
+                    }
+                }
                 events_.endObject();
             }
         events_.endArray().key("rects").beginArray();

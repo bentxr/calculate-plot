@@ -361,6 +361,7 @@ void Text::draw(Renderer& renderer) {
         if (single) {
             options.features = features;
             options.language = language;
+            options.anchor = TextOptions::Anchor{posx, posy, horizontalAlignment, rotationMode};
         }
         drawn.drawText(gc, lx, ly, clean, spec, angle, ismath, options);
     }

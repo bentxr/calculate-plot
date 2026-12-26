@@ -1,0 +1,119 @@
+{
+ "version": 1,
+ "rc": {
+  "svg.fonttype": "none"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      5
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "set_title",
+   "args": [
+    "Text and $\\alpha^2$"
+   ],
+   "kwargs": {
+    "color": "navy"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    0.06,
+    "$\\frac{a+b}{\\sqrt{c}}$ words"
+   ],
+   "kwargs": {},
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    0.19,
+    "$\\mathrm{rm}\\ \\mathit{it}\\ \\mathbf{bf}\\ \\mathtt{tt}\\ \\mathcal{C}\\ \\mathbb{R}$"
+   ],
+   "kwargs": {
+    "size": 14
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    0.32,
+    "$\\sum_{i=0}^\\infty x_i$"
+   ],
+   "kwargs": {
+    "rotation": 30,
+    "color": "green",
+    "alpha": 0.5
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    0.45,
+    "$\\beta$"
+   ],
+   "kwargs": {
+    "math_fontfamily": "cm"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    0.5800000000000001,
+    "$\\int_0^1 f(x)\\,dx = \\leq$"
+   ],
+   "kwargs": {
+    "math_fontfamily": "stix"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    0.71,
+    "$x < y > z$ $\\overline{ab}$"
+   ],
+   "kwargs": {
+    "math_fontfamily": "stixsans"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    0.8400000000000001,
+    "price \\$5"
+   ],
+   "kwargs": {},
+   "on": "a"
+  }
+ ]
+}

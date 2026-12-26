@@ -1043,6 +1043,44 @@ TEST(LayoutCalls, WhatCannotBeMeasuredStopsTheLayout) {
               "fig.tight_layout: LastResortHE-Regular.ttf: FT_New_Face failed with FreeType error 1");
 }
 
+// svg.fonttype 'none': a text with a link stays text inside it, and so does mathtext (as matplotlib 3.11.2 writes them)
+TEST(SvgText, StaysTextInsideItsLink) {
+    std::string error;
+    const auto figure = calculate_plot::model::parseFigure(R"json({"version": 1, "rc": {"svg.fonttype": "none"}, "calls": [
+        {"call": "figure", "as": ["fig"]},
+        {"on": "fig", "call": "text", "args": [0.5, 0.5, "here"], "kwargs": {"family": "DejaVu Sans"}, "as": "t"},
+        {"on": "t", "call": "set_url", "args": ["https://example.org/?a=1&b=2"]},
+        {"on": "fig", "call": "text", "args": [0.5, 0.7, "$x$"], "kwargs": {"family": "DejaVu Sans"}, "as": "m"},
+        {"on": "m", "call": "set_url", "args": ["https://example.org/?a=1&b=2"]}]})json", &error);
+    ASSERT_TRUE(figure.has_value()) << error;
+    calculate_plot::engine::DrawOptions options;
+    options.fontDirectory = std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf";
+    const auto drawing = calculate_plot::engine::drawSvg(*figure, options);
+    ASSERT_EQ(drawing.error, "");
+    const auto written = calculate_plot::render::replaySvgTrace(drawing.trace, options.fontDirectory);
+    ASSERT_EQ(written.error, "");
+    const auto from = written.svg.find("<g id=\"text_1\">");
+    ASSERT_NE(from, std::string::npos);
+    EXPECT_EQ(written.svg.substr(from), R"svg(<g id="text_1">
+   <a xlink:href="https://example.org/?a=1&amp;b=2" target="_blank">
+    <text style="font-size: 10px; font-family: 'DejaVu Sans'; text-anchor: start" x="230.4" y="172.8" transform="rotate(-0 230.4 172.8)">here</text>
+   </a>
+  </g>
+  <g id="text_2">
+   <a xlink:href="https://example.org/?a=1&amp;b=2" target="_blank">
+    <!-- $x$ -->
+    <g transform="translate(230.4 103.68)">
+     <text>
+      <tspan x="0" y="-0.53125" style="font-style: oblique; font-size: 10px; font-family: 'DejaVu Sans'">x</tspan>
+     </text>
+    </g>
+   </a>
+  </g>
+ </g>
+</svg>
+)svg");
+}
+
 // Settings that matplotlib takes and then breaks on when they are used stop the drawing with the reason.
 TEST(RcCalls, SettingsThatBreakWhenUsed) {
     const auto errors = [](const std::string& rc, const std::string& calls) {

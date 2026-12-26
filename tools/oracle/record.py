@@ -20,6 +20,7 @@ import numpy as np
 
 import matplotlib
 from matplotlib.backends.backend_agg import FigureCanvasAgg, RendererAgg
+from matplotlib import font_manager
 from matplotlib.font_manager import fontManager
 
 TRACE_VERSION = 1
@@ -217,6 +218,23 @@ def font_name(path):
     return path.name
 
 
+def css_families(prop):
+    """The families as _draw_text_as_text writes them: the configured names of a generic one before it, names quoted."""
+    aliases = font_manager.font_family_aliases
+    normal = lambda name: "sans-serif" if name in ("sans", "sans serif") else name
+    names = []
+    for entry in map(normal, prop.get_family()):
+        if entry in aliases:
+            names += [normal(name) for name in font_manager.FontManager._expand_aliases(entry)]
+        names.append(entry)
+    return list(dict.fromkeys(name if name in aliases else repr(name) for name in names))
+
+
+def css_entry(font):
+    entry = font_manager.ttfFontProperty(font)
+    return {"name": entry.name, "style": entry.style, "variant": entry.variant, "weight": entry.weight, "stretch": entry.stretch}
+
+
 def font_paths(prop):
     return [font_name(f) for f in fontManager._find_fonts_by_props(prop)]
 
@@ -406,14 +424,24 @@ def record_svg(fig, metadata):
                  else list(mtext.get_fontfeatures()),
                  "language": None if mtext is None else mtext.get_language(),
                  "clip_transform": clip_transform_text(g)}
+        as_text = matplotlib.rcParams["svg.fonttype"] == "none"
+        if as_text and not ismath:
+            # what _draw_text_as_text reads of the font and of the Text
+            anchor = None if mtext is None else [*(float(v) for v in mtext.get_transform().transform(mtext.get_unitless_position())),
+                                                 mtext.get_ha(), mtext.get_rotation_mode()]
+            event["css"] = {"style": prop.get_style(), "variant": prop.get_variant(),
+                            "weight": font_manager.weight_dict.get(prop.get_weight(), prop.get_weight()),
+                            "stretch": prop.get_stretch(), "families": css_families(prop), "anchor": anchor}
         if ismath is True:
-            # The mathtext layout (ported later); recorded as TextToPath uses it, at FONT_SCALE.
+            # The mathtext layout: as TextToPath uses it, at FONT_SCALE, or at the text's own size where it stays text.
             p = prop.copy()
-            p.set_size(self._text2path.FONT_SCALE)
+            if not as_text:
+                p.set_size(self._text2path.FONT_SCALE)
             width, height, descent, glyphs, rects = self._text2path.mathtext_parser.parse(s, 72, p)
             event["math"] = {"glyphs": [{"font": font_name(font.fname), "size": number(fontsize),
-                                         "index": int(index), "ox": number(ox), "oy": number(oy)}
-                                        for font, fontsize, _ccode, index, ox, oy in glyphs],
+                                         "index": int(index), "ox": number(ox), "oy": number(oy),
+                                         **({"code": int(code), "css": css_entry(font)} if as_text else {})}
+                                        for font, fontsize, code, index, ox, oy in glyphs],
                              "rects": [numbers(r) for r in rects]}
         return event
     wrap("draw_text", text)

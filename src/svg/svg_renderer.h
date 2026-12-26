@@ -89,6 +89,23 @@ struct Glyph {  // a mathtext glyph as TextToPath receives it
     double ox, oy;
 };
 
+// The font of a text that stays text: what CSS says of it
+struct TextStyle {
+    std::string style = "normal", variant = "normal", weight = "400", stretch = "normal";
+    std::vector<std::string> families;  // as written, in quotes where they are names
+    struct Anchor {
+        double x = 0, y = 0;
+        std::string horizontal, rotationMode;
+    };
+    std::optional<Anchor> anchor;  // of the Text, where it has one line
+};
+struct TextGlyph {  // a mathtext glyph that stays a character
+    TextStyle font;
+    double size = 0;
+    unsigned long code = 0;
+    double ox = 0, oy = 0;
+};
+
 class RendererSVG {
 public:
     RendererSVG(double width, double height, double imageDpi, const Metadata& metadata, std::string hashsalt,
@@ -121,6 +138,9 @@ public:
                         const std::optional<text::Language>& language);
     void drawMathtextAsPath(const Gc& gc, double x, double y, const std::string& s, double size, double angle,
                             const std::vector<Glyph>& glyphs, const std::vector<std::array<double, 4>>& rects);
+    void drawTextAsText(const Gc& gc, double x, double y, const std::string& s, double size, double angle, const TextStyle& font);
+    void drawMathtextAsText(const Gc& gc, double x, double y, const std::string& s, double angle, const std::vector<TextGlyph>& glyphs,
+                            const std::vector<std::array<double, 4>>& rects);
     // Writes the clip paths and hatches and closes the document; returns the SVG text.
     std::string finalize();
 

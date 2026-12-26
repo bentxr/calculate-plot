@@ -541,6 +541,9 @@ it comes from in its first lines. The changes, as a whole:
   collections and texts (backend_bases.py), translated to C++. pyplot.py's xkcd is a call, or a block, of a
   figure file. The effects are made by calls of a figure file, and the
   keywords of the graphics context are checked there, not when drawing. A TickedStroke of more than a million ticks is refused.
+- **SVG text kept as text** (src/svg/svg_renderer.* drawTextAsText, drawMathtextAsText; font_manager.* cssFamilies; the trace of
+  trace_renderer.cpp and svg_replay.cpp): backend_svg.py's _draw_text_as_text, translated to C++; the trace carries the font's
+  properties and the text's anchor.
 - **Date locators and formatters as objects** (src/axes/dates.* DateLocator, ConciseDateFormatter; tickers.*; engine.cpp datesCall):
   dates.py's YearLocator ... MicrosecondLocator, AutoDateLocator, DateFormatter, AutoDateFormatter and ConciseDateFormatter, translated
   to C++ as calls of a figure file. Time zones other than UTC, RRuleLocator with a rule of the user and formats that glibc's

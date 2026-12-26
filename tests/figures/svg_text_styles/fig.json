@@ -1,0 +1,197 @@
+{
+ "version": 1,
+ "rc": {
+  "svg.fonttype": "none"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      5
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "set_ylim",
+   "args": [
+    0,
+    12
+   ],
+   "kwargs": {},
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    0.3,
+    "bold & <tags>"
+   ],
+   "kwargs": {
+    "weight": "bold"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    1.3,
+    "weight 550"
+   ],
+   "kwargs": {
+    "weight": 550
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    2.3,
+    "semibold"
+   ],
+   "kwargs": {
+    "weight": "semibold"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    3.3,
+    "regular"
+   ],
+   "kwargs": {
+    "weight": "regular"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    4.3,
+    "italic"
+   ],
+   "kwargs": {
+    "style": "italic",
+    "color": "C1"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    5.3,
+    "oblique mono"
+   ],
+   "kwargs": {
+    "style": "oblique",
+    "family": "monospace"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    6.3,
+    "families \u00e9"
+   ],
+   "kwargs": {
+    "family": [
+     "O'Neil Sans",
+     "sans",
+     "serif"
+    ]
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    7.3,
+    "half seen"
+   ],
+   "kwargs": {
+    "alpha": 0.5,
+    "color": "red"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    8.3,
+    "a colour with alpha"
+   ],
+   "kwargs": {
+    "color": {
+     "$tuple": [
+      0,
+      0,
+      1,
+      0.25
+     ]
+    }
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    9.3,
+    "small caps"
+   ],
+   "kwargs": {
+    "variant": "small-caps",
+    "stretch": "expanded",
+    "size": "x-large"
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    10.3,
+    "a link"
+   ],
+   "kwargs": {
+    "clip_on": true
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.05,
+    11.3,
+    "stretch 300"
+   ],
+   "kwargs": {
+    "stretch": 300,
+    "size": 7.123456
+   },
+   "on": "a"
+  }
+ ]
+}
