@@ -10846,6 +10846,8 @@ private:
             if (!g->isBool()) return *error = where + ": use_gridspec must be True or False", false;
             useGridspec = g->asBool();
         }
+        // (a list of one Axes is a list: only an Axes itself has its cell split)
+        if (const Json* a = argument(call, 2, "ax"); a && !a->isNull() && !axesOf(*a)) useGridspec = false;
         ColorbarOptions o;
         for (const auto& kw : call.kwargs) {
             const std::string& name = kw.first;

@@ -6,7 +6,10 @@ matplotlib runs it (its fixtures, styles and test settings), one test module per
 notes the calls the test makes on pyplot, on figures, axes and axes' axis, and on the artists those
 calls return, and writes them as a figure file with the rcParams the test draws with (savefig's
 keywords as savefig.* settings), and its changes of the rcParams between calls. What the recorder cannot write (a call on an object no recorded call
-made, an argument that is no plain value, several figures) makes the test "not recorded".
+made, an argument that is no plain value) makes the test "not recorded". Of a test with several figures each is
+written with the calls that are its own; a colormap, a norm, a triangulation or a grid no recorded call made is written
+as the call that makes it as it is when it is used, and a masked array as floats, not a number where masked.
+Tests that draw their texts as placeholders draw them as texts here (entry "real text"), so those meet no baseline.
 Phase 2: each figure file is drawn by cplot and, as a check of the recording, by matplotlib from the
 exported script; both are compared at tolerance 0 (matplotlib.testing.compare.compare_images) with the
 image matplotlib drew for the test, and cplot's also with the baseline (which matplotlib itself may
@@ -58,12 +61,15 @@ def plain(v, names):
     """A value as a figure file writes it."""
     import numpy as np
     from matplotlib.artist import Artist
+    from matplotlib.colorbar import Colorbar
     from matplotlib.container import Container
     from matplotlib.path import Path
     from matplotlib.patheffects import AbstractPathEffect
     from matplotlib.transforms import CompositeAffine2D, CompositeGenericTransform, Transform
-    if id(v) in names and isinstance(v, (AbstractPathEffect, Artist, Container, list, Path, Transform)):
+    if id(v) in names and isinstance(v, (AbstractPathEffect, Artist, Colorbar, Container, list, Path, Transform, *made_on_use())):
         return {"$ref": names[id(v)]}
+    if registered_colormap(v):
+        return v.name
     if isinstance(v, (CompositeGenericTransform, CompositeAffine2D)):
         return {"$add": [plain(v._a, names), plain(v._b, names)]}
     if isinstance(v, Container):
@@ -84,7 +90,9 @@ def plain(v, names):
             return {"$float": "inf" if f > 0 else "-inf"}
         return f
     if isinstance(v, np.ma.MaskedArray):
-        raise NotRecorded("a masked array")
+        if v.dtype.kind not in "biuf":
+            raise NotRecorded(f"a masked array of {v.dtype}")
+        return plain(v.astype(float).filled(np.nan), names)
     if isinstance(v, KeptArray):
         return {"$array": {"dtype": v.array.dtype.name, "data": plain(v.array, names)}}
     if isinstance(v, datetime.datetime) and v.tzinfo is None:
@@ -108,6 +116,20 @@ def plain(v, names):
     if id(v) in names:
         raise NotRecorded(f"an object as an argument ({type(v).__name__})")
     raise NotRecorded(f"an argument of type {type(v).__module__}.{type(v).__qualname__}")
+
+
+def made_on_use():
+    """The classes whose objects Recorder.make_objects writes when a call uses them."""
+    from matplotlib.colors import Colormap, Normalize
+    from matplotlib.gridspec import SubplotSpec
+    from matplotlib.tri import Triangulation
+    return Colormap, Normalize, SubplotSpec, Triangulation
+
+
+def registered_colormap(v):
+    import matplotlib
+    from matplotlib.colors import Colormap
+    return isinstance(v, Colormap) and v.name in matplotlib.colormaps and v == matplotlib.colormaps[v.name]
 
 
 TIME_UNITS = {"D", "h", "m", "s", "ms", "us", "ns"}
@@ -226,6 +248,89 @@ class Recorder:
             self.use_references(args)
             self.calls.append({"on": "mtransforms", "call": method, "args": args, "kwargs": {}, "_as": self.name(v, "transform")})
 
+    def make_objects(self, values):
+        """The calls that make the colormaps, norms, triangulations and grids among the arguments that have no name yet."""
+        from matplotlib import colors as mc
+        from matplotlib.gridspec import SubplotSpec
+        from matplotlib.tri import Triangulation
+        for v in values:
+            if isinstance(v, (list, tuple)):
+                self.make_objects(v)
+            if not isinstance(v, made_on_use()) or registered_colormap(v):
+                continue
+            if isinstance(v, SubplotSpec):  # (a new object each time: its place in its grid)
+                self.names[id(v)] = self.place(v)
+                self.keep.append(v)
+                continue
+            if id(v) in self.names:
+                continue
+            on, kwargs, method = "colors", {}, type(v).__name__
+            if isinstance(v, mc.Colormap) and v.colorbar_extend:
+                raise NotRecorded("a colormap with a colorbar_extend of its own")
+            if isinstance(v, mc.Colormap) and not self.made_alike(v):  # (with_alpha: its colours are not its makers')
+                method, kwargs = "ListedColormap", {"colors": v._lut[:v.N], "name": v.name}
+            elif type(v) is mc.ListedColormap:
+                kwargs = {"colors": v.colors, "name": v.name}
+            elif type(v) is mc.LinearSegmentedColormap:
+                kwargs = {"name": v.name, "segmentdata": v._segmentdata, "N": v.N, "gamma": v._gamma}
+            elif isinstance(v, Triangulation) and type(v) is Triangulation:
+                on, kwargs = "mtri", {"x": v.x, "y": v.y, "triangles": v.triangles}
+                if v.mask is not None:
+                    kwargs["mask"] = v.mask
+            elif type(v) in (mc.Normalize, mc.LogNorm):
+                kwargs = {"vmin": v.vmin, "vmax": v.vmax, "clip": v.clip}
+            elif type(v) is mc.TwoSlopeNorm:
+                kwargs = {"vcenter": v.vcenter, "vmin": v.vmin, "vmax": v.vmax}
+            elif type(v) is mc.PowerNorm:
+                kwargs = {"gamma": v.gamma, "vmin": v.vmin, "vmax": v.vmax, "clip": v.clip}
+            elif type(v) is mc.BoundaryNorm:
+                kwargs = {"boundaries": v.boundaries, "ncolors": v.Ncmap, "clip": v.clip, "extend": v.extend}
+            else:
+                raise NotRecorded(f"an object of type {type(v).__qualname__}")
+            if isinstance(v, mc.Colormap):
+                bad, under, over = v._rgba_bad, v._rgba_under, v._rgba_over
+                kwargs.update({k: c for k, c in (("bad", bad), ("under", under), ("over", over)) if c is not None})
+            written = {k: plain(x, self.names) for k, x in kwargs.items()}
+            self.calls.append({"on": on, "call": method, "args": [], "kwargs": written, "_as": self.name(v, "object")})
+
+    @staticmethod
+    def made_alike(v):
+        """Whether the constructor's arguments a colormap keeps give its colours."""
+        from matplotlib import colors as mc
+        if type(v) is mc.ListedColormap:
+            new = mc.ListedColormap(v.colors, v.name)
+        elif type(v) is mc.LinearSegmentedColormap:
+            new = mc.LinearSegmentedColormap(v.name, v._segmentdata, v.N, v._gamma)
+        else:
+            return False
+        new._ensure_inited()
+        v._ensure_inited()
+        return new.N == v.N and bool((new._lut[:v.N] == v._lut[:v.N]).all())
+
+    def place(self, spec):
+        """A SubplotSpec as the cells of its grid, which a call makes if it has no name."""
+        from matplotlib.gridspec import GridSpec, GridSpecFromSubplotSpec
+        grid = spec.get_gridspec()
+        if id(grid) not in self.names:
+            shape = {"nrows": grid.nrows, "ncols": grid.ncols, "width_ratios": grid.get_width_ratios(),
+                     "height_ratios": grid.get_height_ratios()}
+            if type(grid) is GridSpecFromSubplotSpec:
+                on, call = self.place(grid._subplot_spec), "subgridspec"
+                shape.update({k: v for k, v in (("wspace", grid._wspace), ("hspace", grid._hspace)) if v is not None})
+            elif type(grid) is GridSpec:
+                import matplotlib.pyplot as plt
+                on, call = self.name_of(grid.figure if grid.figure is not None else plt.gcf()), "add_gridspec"
+                shape.update({k: getattr(grid, k) for k in ("left", "right", "top", "bottom", "wspace", "hspace") if getattr(grid, k) is not None})
+            else:
+                raise NotRecorded(f"a grid of type {type(grid).__qualname__}")
+            if on is None:
+                raise NotRecorded("a grid of a figure no recorded call made")
+            self.use(on)
+            self.calls.append({"on": on, "call": call, "args": [], "kwargs": {k: plain(v, self.names) for k, v in shape.items()},
+                               "_as": self.name(grid, "grid")})
+        cells = [f"{r.start}" if len(r) == 1 else f"{r.start}:{r.stop}" for r in (spec.rowspan, spec.colspan)]
+        return f"{self.names[id(grid)]}[{', '.join(cells)}]"
+
     def name_transforms(self, owner, n):
         for attribute in ("transData", "transAxes", "transFigure", "transSubfigure", "dpi_scale_trans"):
             t = getattr(owner, attribute, None)
@@ -241,7 +346,7 @@ class Recorder:
         if module is not None:
             call["on"] = module
         elif receiver is not None:
-            on = self.names.get(id(receiver)) or self.part_of_a_named_object(receiver)
+            on = self.name_of(receiver)
             if on is None:
                 self.fail(f"{type(receiver).__name__}.{name} on an object no recorded call made")
                 return None
@@ -254,9 +359,13 @@ class Recorder:
         if name in ("QuadMesh", "FillBetweenPolyCollection"):
             args = [kept(a) for a in args]
             kwargs = {k: kept(v) if k in ("coordinates", "t", "f1", "f2") else v for k, v in kwargs.items()}
+        if name == "streamplot":
+            args = [kept(a) for a in args]
+            kwargs = {k: kept(v) if k in ("x", "y", "u", "v", "linewidth", "color") else v for k, v in kwargs.items()}
         try:
             self.name_paths([*args, *kwargs.values()])
             self.make_transforms([*args, *kwargs.values()])
+            self.make_objects([*args, *kwargs.values()])
             call["args"] = [plain(a, self.names) for a in args]
             call["kwargs"] = {k: plain(v, self.names) for k, v in kwargs.items()}
         except NotRecorded as e:
@@ -279,37 +388,63 @@ class Recorder:
             for x in v:
                 self.use_references(x)
 
+    def name_of(self, obj):
+        """An object's name: its own, or as a part of a named object, of its Axes or of pyplot's current figure."""
+        from matplotlib.figure import Figure
+        if id(obj) in self.names:
+            return self.names[id(obj)]
+        on = self.part_of_a_named_object(obj)
+        if on is None and type(obj) is Figure and getattr(obj, "number", None) is not None:  # (pyplot's: of several each is written alone)
+            self.calls.append({"call": "gcf", "args": [], "kwargs": {}, "_as": self.name(obj, "fig"), "_fig": id(obj)})
+            on = self.names[id(obj)]
+        if on is None:
+            for owner in (getattr(obj, "axes", None), getattr(obj, "figure", None)):
+                if owner is None or owner is obj or isinstance(owner, list):
+                    continue
+                name = self.name_of(owner)
+                path = next((path for path, a in self.parts(owner).items() if a is obj), None) if name else None
+                if path:
+                    return f"{name}.{path}"
+        return on
+
     def part_of_a_named_object(self, obj):
         """The attribute of a named Axes, figure or container that an artist is, if it is one."""
-        from matplotlib.axes import Axes
-        from matplotlib.container import Container
-        from matplotlib.figure import FigureBase
-        from matplotlib.legend import Legend
-        from matplotlib.text import Annotation
         for owner in self.keep:
             on = self.names.get(id(owner))
             if on is None:
                 continue
-            if isinstance(owner, Axes):
-                paths = {"xaxis": owner.xaxis, "yaxis": owner.yaxis, "xaxis.label": owner.xaxis.label, "yaxis.label": owner.yaxis.label,
-                         "xaxis.offsetText": owner.xaxis.offsetText, "yaxis.offsetText": owner.yaxis.offsetText,
-                         **{f"spines.{k}": s for k, s in owner.spines.items()}, "title": owner.title, "patch": owner.patch, "legend_": owner.legend_}
-                for kind in ("lines", "patches", "collections", "images", "texts"):
-                    paths.update({f"{kind}[{i}]": a for i, a in enumerate(getattr(owner, kind))})
-            elif isinstance(owner, FigureBase):
-                paths = {"patch": owner.patch, **{f"texts[{i}]": a for i, a in enumerate(owner.texts)}}
-            elif isinstance(owner, Annotation):
-                paths = {"arrow_patch": owner.arrow_patch}
-            elif isinstance(owner, Legend):
-                paths = {"legendPatch": owner.legendPatch}
-            elif isinstance(owner, Container):
-                paths = {"errorbar": getattr(owner, "errorbar", None)}
-            else:
-                continue
-            for path, a in paths.items():
+            for path, a in self.parts(owner).items():
                 if a is obj:
                     return f"{on}.{path}"
         return None
+
+    def parts(self, owner):
+        """The artists that are attributes of an object, by their names in it."""
+        from matplotlib.axes import Axes
+        from matplotlib.colorbar import Colorbar
+        from matplotlib.container import Container
+        from matplotlib.figure import FigureBase
+        from matplotlib.legend import Legend
+        from matplotlib.text import Annotation
+        if isinstance(owner, Axes):
+            paths = {"xaxis": owner.xaxis, "yaxis": owner.yaxis, "xaxis.label": owner.xaxis.label, "yaxis.label": owner.yaxis.label,
+                     "xaxis.offsetText": owner.xaxis.offsetText, "yaxis.offsetText": owner.yaxis.offsetText,
+                     **{f"spines.{k}": s for k, s in owner.spines.items()}, "title": owner.title, "patch": owner.patch, "legend_": owner.legend_}
+            for kind in ("lines", "patches", "collections", "images", "texts"):
+                paths.update({f"{kind}[{i}]": a for i, a in enumerate(getattr(owner, kind))})
+        elif isinstance(owner, FigureBase):
+            paths = {"patch": owner.patch, **{f"axes[{i}]": a for i, a in enumerate(owner.axes)}, **{f"texts[{i}]": a for i, a in enumerate(owner.texts)}}
+        elif isinstance(owner, Colorbar):
+            paths = {"ax": owner.ax, "outline": owner.outline}
+        elif isinstance(owner, Annotation):
+            paths = {"arrow_patch": owner.arrow_patch}
+        elif isinstance(owner, Legend):
+            paths = {"legendPatch": owner.legendPatch}
+        elif isinstance(owner, Container):
+            paths = {"errorbar": getattr(owner, "errorbar", None)}
+        else:
+            return {}
+        return paths
 
     def name_items(self, items, on):
         """Names for the artists in a list, a tuple or a container, by their places in it."""
@@ -322,9 +457,51 @@ class Recorder:
             if isinstance(a, (list, tuple)):
                 self.name_items(a, f"{on}[{i}]")
 
-    def after(self, call, result):
+    def figure_of(self, receiver, call):
+        """The figure a call belongs to (its id): its receiver's, or pyplot's current one; None for an object of no figure yet."""
+        import matplotlib.pyplot as plt
+        if "on" in call and receiver is None:
+            return None  # (a class of a module)
+        if receiver is None:
+            return id(plt.gcf()) if plt.get_fignums() else None
+        get = getattr(receiver, "get_figure", None)
+        figure = get(root=True) if get else None
+        return id(figure) if figure is not None else None
+
+    def calls_of(self, fig, more):
+        """The calls of one of several figures, and the names they use: its own, and those that make what they use; `more` calls follow them."""
+        def base(name):
+            return name.split("[")[0].split(".")[0]
+        mine, used, made = [], set(), set()
+        everything, self.used = self.used, used
+        try:
+            for c in more:
+                self.use(c["on"])
+            for c in reversed(self.calls):
+                names = c.get("_as")
+                names = names if isinstance(names, list) else [names]
+                rc = c.get("on") == "plt.rcParams"
+                needed = any(n in used for n in names if n) or ("on" in c and base(c["on"]) in used)
+                if not rc and c.get("_fig") != id(fig) and not (c.get("_fig") is None and needed):
+                    continue
+                if c.get("_getter") and not any(n in used for n in names if n):
+                    continue
+                made.update(n for n in names if n)
+                if "on" in c:
+                    self.use(c["on"])
+                self.use_references([c["args"], c["kwargs"]])
+                mine.append(c)
+        finally:
+            self.used = everything
+        missing = used - made - {"plt", "mpl", *MODULE_NAMES}
+        if missing:
+            raise NotRecorded("a figure that uses objects of another one")
+        return mine[::-1], used
+
+    def after(self, call, result, receiver=None):
         if call is None:
             return
+        call["_fig"] = self.figure_of(receiver, call)
         if call["call"] == "xkcd":  # (what it changes is not a change of its own)
             self.rc = rc_now(self.names)
         if call["call"].startswith(("get_", "is_")):
@@ -340,6 +517,7 @@ class Recorder:
         import numpy as np
         from matplotlib.artist import Artist
         from matplotlib.axes import Axes
+        from matplotlib.colorbar import Colorbar
         from matplotlib.figure import FigureBase
         from matplotlib.container import Container
         from matplotlib.patheffects import AbstractPathEffect
@@ -357,6 +535,8 @@ class Recorder:
                     self.counter["value"] += 1
                     parts[i] = f"value{self.counter['value']}"
             return parts
+        if isinstance(result, Colorbar):
+            return self.name(result, "colorbar")
         if isinstance(result, AbstractPathEffect):
             return self.name(result, "effect")
         if isinstance(result, FigureBase):
@@ -384,7 +564,7 @@ class Recorder:
             return n
         return None
 
-    def figure_file(self, savefig_kwargs):
+    def figure_file(self, savefig_kwargs, fig=None, more=()):
         import matplotlib
         rc = {}
         defaults = {k: rc_value(k, matplotlib.rcParamsDefault[k]) for k in matplotlib.rcParamsDefault if k != "backend"}
@@ -404,14 +584,16 @@ class Recorder:
             else:
                 raise NotRecorded(f"savefig({k}=...)")
         calls = []
-        for c in self.calls:
+        own, used = self.calls_of(fig, more) if fig is not None else (self.calls, self.used)
+        for c in own:
             c = dict(c)
+            c.pop("_fig", None)
             names = c.pop("_as", None)
             flat = names if isinstance(names, list) else [names]
             # a getter whose result no call uses is left out: were it to change the figure, the images would differ
-            if c.pop("_getter", False) and not any(n in self.used for n in flat):
+            if c.pop("_getter", False) and not any(n in used for n in flat):
                 continue
-            if names is not None and any(n in self.used for n in flat):
+            if names is not None and any(n in used for n in flat):
                 c["as"] = names
             if not c["args"]:
                 del c["args"]
@@ -432,7 +614,7 @@ def recorded(func, receiver_first):
             receiver, rest = (args[0], args[1:]) if receiver_first else (None, args)
             call = rec.before(func.__name__, receiver, rest, kwargs)
             result = func(*args, **kwargs)
-            rec.after(call, result)
+            rec.after(call, result, receiver)
             return result
         finally:
             _depth.n = 0
@@ -442,6 +624,9 @@ def recorded(func, receiver_first):
 
 MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker",
            "matplotlib.patheffects": "patheffects", "matplotlib.offsetbox": "offsetbox"}
+
+
+MODULE_NAMES = {*MODULES.values(), "colors", "mtri", "mpath", "mtransforms", "mdates", "sankey"}
 
 
 def recorded_constructor(cls):
@@ -483,12 +668,13 @@ def install_recorder():
     from matplotlib import artist, axis, collections as mcoll, figure, image, legend, lines, offsetbox, patches, patheffects, \
         spines, text, ticker
     from matplotlib.axes import Axes
+    from matplotlib.colorbar import Colorbar
     for name, f in list(vars(plt).items()):
         if not name.startswith("_") and inspect.isfunction(f) and f.__module__ == "matplotlib.pyplot" \
                 and name not in ("show", "savefig", "close", "switch_backend", "isinteractive", "ion", "ioff"):
             setattr(plt, name, recorded(f, False))
     classes = set()
-    pending = [artist.Artist, axis.Axis, figure.FigureBase, Axes]
+    pending = [Colorbar, artist.Artist, axis.Axis, figure.FigureBase, Axes]
     while pending:
         cls = pending.pop()
         if cls in classes:
@@ -566,21 +752,17 @@ class Plugin:
                 if rec is None:
                     entry["status"] = "not recorded"
                     entry["why"] = "no recorder"
-                elif plugin.placeholders:
-                    entry["status"] = "not recorded"
-                    entry["why"] = "text drawn as placeholders (fixture text_placeholders)"
-                elif plugin.figures > 1:
-                    entry["status"] = "not recorded"
-                    entry["why"] = "the test makes several figures"
                 elif rec.problem:
                     entry["status"] = "not recorded"
                     entry["why"] = rec.problem
                 else:
                     if img.remove_text:
                         entry["remove_text"] = True
+                    if plugin.placeholders:
+                        entry["real text"] = True
                     try:
                         without_text = remove_text_calls(rec, fig) if img.remove_text else []
-                        model = rec.figure_file(img.savefig_kwargs)
+                        model = rec.figure_file(img.savefig_kwargs, fig if plugin.figures > 1 else None, without_text)
                         model["calls"].extend(without_text)
                     except NotRecorded as e:
                         entry["status"] = "not recorded"
@@ -627,6 +809,8 @@ class Plugin:
         self.figures = None
         self.placeholders = "text_placeholders" in getattr(item, "fixturenames", ())
         self.before = set(plt.get_fignums())
+        if self.placeholders:  # (its patches undone: the texts are drawn)
+            item._request.getfixturevalue("monkeypatch").undo()
         ACTIVE = Recorder()
         try:
             yield
@@ -665,15 +849,13 @@ def is_image_comparison(function, seen=None):
 
 def remove_text_calls(rec, fig):
     """remove_ticks_and_titles, as calls on the figure's axes (all must be named)."""
-    fig_name = rec.names.get(id(fig))
-    calls = []
+    fig_name = rec.name_of(fig)
     if fig_name is None:
-        calls.append({"call": "suptitle", "args": [""]})
-    else:
-        rec.use(fig_name)
-        calls.append({"on": fig_name, "call": "suptitle", "args": [""]})
+        raise NotRecorded("remove_text on a figure no recorded call made")
+    rec.use(fig_name)
+    calls = [{"on": fig_name, "call": "suptitle", "args": [""]}]
     for ax in fig.get_axes():
-        name = rec.names.get(id(ax))
+        name = rec.name_of(ax)
         if name is None:
             raise NotRecorded("remove_text on axes no recorded call made")
         if ax.child_axes:
