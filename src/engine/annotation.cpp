@@ -5,6 +5,7 @@
 #include "engine/annotation.hpp"
 
 #include "engine/axes.hpp"
+#include "engine/polar.hpp"
 #include "support/raised.hpp"
 #include "engine/figure.hpp"
 
@@ -34,8 +35,7 @@ bool split(const std::string& name, std::string* bbox, std::string* unit) {
 }  // namespace
 
 std::string annotationCoordsError(const std::string& name, bool offset) {
-    if (name == "data") return "";
-    if (name == "polar") return "polar coordinates are not supported yet";
+    if (name == "data" || name == "polar") return "";
     std::string bbox, unit;
     if (!split(name, &bbox, &unit) || (bbox != "figure" && bbox != "subfigure" && bbox != "axes" && bbox != "offset"))
         return "'" + name + "' is not a valid coordinate";
@@ -55,8 +55,13 @@ Annotation::Annotation(const rc::Params& rc, Axes& axes, std::string s, std::arr
     transformSet = true;
 }
 
-transforms::TransformPtr AnnotationBase::oneTransform(Renderer& renderer, const std::string& name) {
+transforms::TransformPtr AnnotationBase::oneTransform(Renderer& renderer, const AnnotationCoords::One& coords) {
+    if (coords.box) return std::make_shared<transforms::BboxTransformTo>(std::make_shared<transforms::Bbox>(coords.box(renderer)));
+    if (coords.transform) return coords.transform;
+    const std::string& name = coords.name;
     if (name == "data") return noteAxes_->transData;
+    if (name == "polar")  // PolarAxes.PolarTransform() + transData
+        return transforms::compose(std::make_shared<PolarTransform>(nullptr, nullptr, true, noteAxes_->figure.rc()), noteAxes_->transData);
     std::string bbox, unit;
     split(name, &bbox, &unit);
     std::array<double, 2> xy0{0, 0};
@@ -76,9 +81,8 @@ transforms::TransformPtr AnnotationBase::oneTransform(Renderer& renderer, const 
 }
 
 transforms::TransformPtr AnnotationBase::coordsTransform(Renderer& renderer, const AnnotationCoords& coords) {
-    if (coords.box) return std::make_shared<transforms::BboxTransformTo>(std::make_shared<transforms::Bbox>(coords.box(renderer)));
-    if (coords.names.size() == 2) return transforms::blend(oneTransform(renderer, coords.names[0]), oneTransform(renderer, coords.names[1]));
-    return oneTransform(renderer, coords.names[0]);
+    if (coords.parts.size() == 2) return transforms::blend(oneTransform(renderer, coords.parts[0]), oneTransform(renderer, coords.parts[1]));
+    return oneTransform(renderer, coords.parts[0]);
 }
 
 std::array<double, 2> AnnotationBase::positionXY(Renderer& renderer) {
@@ -131,7 +135,7 @@ void Annotation::updatePositions(Renderer& renderer) {
     // patchA: none when given as None or the text is empty; else a box 4 points larger than the text's
     if (arrowProps_.patchAGiven || (!bboxPatch && text.empty())) {
         patchA_.reset();
-        arrow_->patchA = nullptr;
+        arrow_->patchA = arrowProps_.patchAGiven ? arrowProps_.patchA : nullptr;
         return;
     }
     if (bboxPatch) {  // the text's box

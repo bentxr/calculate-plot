@@ -1,0 +1,143 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    1
+   ],
+   "kwargs": {
+    "xticks": [],
+    "title": "one",
+    "facecolor": "lightyellow",
+    "aspect": "equal"
+   },
+   "as": "a"
+  },
+  {
+   "on": "a",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     4
+    ]
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    2
+   ],
+   "kwargs": {
+    "sharex": {
+     "$ref": "a"
+    },
+    "xlabel": "x",
+    "yscale": "log",
+    "ylim": {
+     "$tuple": [
+      1,
+      1000
+     ]
+    }
+   },
+   "as": "b"
+  },
+  {
+   "on": "b",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     10,
+     500
+    ]
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    [
+     0.1,
+     0.1,
+     0.35,
+     0.3
+    ]
+   ],
+   "kwargs": {
+    "autoscalex_on": false,
+    "frameon": false,
+    "xlim": [
+     0,
+     3
+    ],
+    "label": "named"
+   },
+   "as": "d"
+  },
+  {
+   "on": "d",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     2,
+     1,
+     2,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    4
+   ],
+   "kwargs": {
+    "projection": "polar",
+    "facecolor": "0.9",
+    "frame_on": true
+   },
+   "as": "e"
+  },
+  {
+   "on": "e",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     2,
+     3
+    ]
+   ]
+  }
+ ]
+}

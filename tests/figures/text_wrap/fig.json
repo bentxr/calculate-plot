@@ -1,0 +1,172 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      5,
+      4
+     ]
+    }
+   },
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    [
+     0.2,
+     0.2,
+     0.6,
+     0.5
+    ]
+   ],
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.4,
+    0.1,
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "ha": "left",
+    "rotation": 15,
+    "wrap": true
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.6,
+    0.5,
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "ha": "left",
+    "rotation": -15,
+    "wrap": true,
+    "color": "r"
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.5,
+    0.5,
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "ha": "right",
+    "rotation": -105,
+    "wrap": true,
+    "color": "g"
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.5,
+    0.9,
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "fontsize": 12,
+    "style": "oblique",
+    "ha": "center",
+    "va": "top",
+    "wrap": true,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "round",
+      "fc": "w",
+      "alpha": 0.5
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.1,
+    0.3,
+    "two\nThis is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true,
+    "ma": "center",
+    "rotation": 200,
+    "color": "b"
+   }
+  },
+  {
+   "on": "ax",
+   "call": "set_title",
+   "args": [
+    "A title that is This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true
+   }
+  },
+  {
+   "on": "fig",
+   "call": "suptitle",
+   "args": [
+    "The suptitle says: This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true,
+    "fontsize": 9
+   }
+  },
+  {
+   "on": "ax",
+   "call": "set_xlabel",
+   "args": [
+    "The  label  This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "An annotation This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure",
+    {
+     "$tuple": [
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "kwargs": {
+    "xytext": {
+     "$tuple": [
+      30,
+      -20
+     ]
+    },
+    "textcoords": "offset points",
+    "wrap": true,
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->"
+     }
+    },
+    "size": 7
+   }
+  }
+ ]
+}

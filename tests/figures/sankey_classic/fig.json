@@ -1,0 +1,50 @@
+{
+ "version": 1,
+ "rc": {
+  "_internal.classic_mode": true
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "sankey",
+   "call": "Sankey",
+   "args": [
+    {
+     "$ref": "ax"
+    }
+   ],
+   "as": "s"
+  },
+  {
+   "on": "s",
+   "call": "add",
+   "args": [
+    "x",
+    {
+     "$array": {
+      "dtype": "float64",
+      "data": [
+       0.5,
+       0.5,
+       -1.0
+      ]
+     }
+    },
+    -1
+   ],
+   "kwargs": {
+    "rotation": null
+   }
+  },
+  {
+   "on": "s",
+   "call": "finish"
+  }
+ ]
+}

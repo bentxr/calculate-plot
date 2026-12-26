@@ -599,6 +599,8 @@
     "src/engine/path.hpp",
     "src/engine/quiver.cpp",
     "src/engine/quiver.hpp",
+    "src/engine/sankey.cpp",
+    "src/engine/sankey.hpp",
     "src/engine/streamplot.cpp",
     "src/engine/streamplot.hpp",
     "src/engine/table.cpp",

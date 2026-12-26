@@ -1,0 +1,414 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      5
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "as": "lines"
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "figure points",
+    {
+     "$tuple": [
+      60,
+      50
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "figure points",
+    "color": "C0",
+    "fontsize": 6,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "figure pixels",
+    {
+     "$tuple": [
+      90,
+      130
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "figure pixels",
+    "color": "C1",
+    "fontsize": 7,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "figure fraction",
+    {
+     "$tuple": [
+      0.6,
+      0.7
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "figure fraction",
+    "color": "C2",
+    "fontsize": 8,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "figure fontsize",
+    {
+     "$tuple": [
+      12,
+      9
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "figure fontsize",
+    "color": "C3",
+    "fontsize": 9,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "subfigure points",
+    {
+     "$tuple": [
+      60,
+      50
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "subfigure points",
+    "color": "C4",
+    "fontsize": 6,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "subfigure pixels",
+    {
+     "$tuple": [
+      90,
+      130
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "subfigure pixels",
+    "color": "C5",
+    "fontsize": 7,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "subfigure fraction",
+    {
+     "$tuple": [
+      0.6,
+      0.7
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "subfigure fraction",
+    "color": "C6",
+    "fontsize": 8,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "subfigure fontsize",
+    {
+     "$tuple": [
+      12,
+      9
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "subfigure fontsize",
+    "color": "C7",
+    "fontsize": 9,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "axes points",
+    {
+     "$tuple": [
+      60,
+      50
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "axes points",
+    "color": "C8",
+    "fontsize": 6,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "axes pixels",
+    {
+     "$tuple": [
+      90,
+      130
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "axes pixels",
+    "color": "C9",
+    "fontsize": 7,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "axes fraction",
+    {
+     "$tuple": [
+      0.6,
+      0.7
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "axes fraction",
+    "color": "C0",
+    "fontsize": 8,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "axes fontsize",
+    {
+     "$tuple": [
+      12,
+      9
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "axes fontsize",
+    "color": "C1",
+    "fontsize": 9,
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "off points",
+    {
+     "$tuple": [
+      0.2,
+      0.3
+     ]
+    }
+   ],
+   "kwargs": {
+    "xytext": {
+     "$tuple": [
+      2,
+      -2
+     ]
+    },
+    "textcoords": "offset points",
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->",
+      "shrinkA": 0
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "off pixels",
+    {
+     "$tuple": [
+      0.4,
+      0.3
+     ]
+    }
+   ],
+   "kwargs": {
+    "xytext": {
+     "$tuple": [
+      2,
+      -3
+     ]
+    },
+    "textcoords": "offset pixels",
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->",
+      "shrinkA": 0
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "off fontsize",
+    {
+     "$tuple": [
+      0.6000000000000001,
+      0.3
+     ]
+    }
+   ],
+   "kwargs": {
+    "xytext": {
+     "$tuple": [
+      2,
+      -4
+     ]
+    },
+    "textcoords": "offset fontsize",
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->",
+      "shrinkA": 0
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "mixed",
+    {
+     "$tuple": [
+      0.5,
+      20
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$tuple": [
+      "data",
+      "axes points"
+     ]
+    },
+    "xytext": {
+     "$tuple": [
+      5,
+      0.5
+     ]
+    },
+    "textcoords": {
+     "$tuple": [
+      "offset fontsize",
+      "figure fraction"
+     ]
+    },
+    "arrowprops": {
+     "$dict": {
+      "width": 1
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "out",
+    {
+     "$tuple": [
+      1.5,
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "out drawn",
+    {
+     "$tuple": [
+      1.05,
+      0.5
+     ]
+    }
+   ],
+   "kwargs": {
+    "annotation_clip": false
+   }
+  }
+ ]
+}

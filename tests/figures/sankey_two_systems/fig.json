@@ -1,0 +1,106 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "sankey",
+   "call": "Sankey",
+   "args": [
+    {
+     "$ref": "ax"
+    }
+   ],
+   "kwargs": {
+    "unit": null
+   },
+   "as": "s"
+  },
+  {
+   "on": "s",
+   "call": "add",
+   "kwargs": {
+    "flows": [
+     0.25,
+     0.15,
+     0.6,
+     -0.1,
+     -0.05,
+     -0.25,
+     -0.15,
+     -0.1,
+     -0.35
+    ],
+    "label": "one",
+    "orientations": [
+     -1,
+     1,
+     0,
+     1,
+     1,
+     1,
+     -1,
+     -1,
+     0
+    ]
+   }
+  },
+  {
+   "on": "s",
+   "call": "add",
+   "kwargs": {
+    "flows": [
+     -0.25,
+     0.15,
+     0.1
+    ],
+    "label": "two",
+    "orientations": [
+     -1,
+     -1,
+     -1
+    ],
+    "prior": 0,
+    "connect": {
+     "$tuple": [
+      0,
+      0
+     ]
+    },
+    "labels": [
+     "a",
+     null,
+     "c"
+    ]
+   }
+  },
+  {
+   "on": "s",
+   "call": "finish",
+   "as": "d"
+  },
+  {
+   "on": "d[-1].patch",
+   "call": "set_hatch",
+   "args": [
+    "/"
+   ]
+  },
+  {
+   "on": "s.diagrams[0].texts[0]",
+   "call": "set_text",
+   "args": [
+    "named"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "legend"
+  }
+ ]
+}

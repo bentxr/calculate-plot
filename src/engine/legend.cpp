@@ -175,8 +175,8 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
                const LegendOptions& o, std::string* error)
     : Artist(rc), figure_(figure), axes_(axes) {
     zorder = 5;
-    // FontProperties(size=fontsize or rcParams["legend.fontsize"]).get_size_in_points()
-    fontsize_ = o.fontsize ? text::atLeastOnePoint(*o.fontsize) : text::fontSizeOf(rc.value("legend.fontsize"), rc);
+    // prop, else FontProperties(size=fontsize or rcParams["legend.fontsize"]); get_size_in_points()
+    fontsize_ = o.prop ? o.prop->size : o.fontsize ? text::atLeastOnePoint(*o.fontsize) : text::fontSizeOf(rc.value("legend.fontsize"), rc);
     borderpad_ = rcOr(rc, o.borderpad, "legend.borderpad");
     labelspacing_ = rcOr(rc, o.labelspacing, "legend.labelspacing");
     handlelength_ = rcOr(rc, o.handlelength, "legend.handlelength");
@@ -238,7 +238,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
     const double fontsize = fontsize_;
     const double descent = 0.35 * fontsize * (handleheight_ - 0.7);
     const double height = fontsize * handleheight_ - descent;
-    text::FontProperties prop = text::FontProperties::defaults(rc);
+    text::FontProperties prop = o.prop ? *o.prop : text::FontProperties::defaults(rc);
     prop.size = fontsize_;
     std::vector<std::pair<OffsetBox*, OffsetBox*>> items;
     std::vector<HandleColors> handleColors;  // of the first artist of each entry (the legend handle)
@@ -531,8 +531,8 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
     // set_title (font size: title_fontsize, rcParams["legend.title_fontsize"], else the default size)
     titleBox_->text.text = o.title ? *o.title : "";
     titleBox_->visible = titleBox_->text.visible = !titleBox_->text.text.empty();
-    text::FontProperties titleProp = text::FontProperties::defaults(rc);
-    titleProp.size = o.titleFontsize ? text::atLeastOnePoint(*o.titleFontsize) : text::fontSizeOf(rc.value("legend.title_fontsize"), rc);
+    text::FontProperties titleProp = o.titleProp ? *o.titleProp : text::FontProperties::defaults(rc);
+    if (!o.titleProp) titleProp.size = o.titleFontsize ? text::atLeastOnePoint(*o.titleFontsize) : text::fontSizeOf(rc.value("legend.title_fontsize"), rc);
     titleBox_->text.font = titleProp;
 }
 

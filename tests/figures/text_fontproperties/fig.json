@@ -1,0 +1,219 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.1,
+    0.8,
+    "dict"
+   ],
+   "kwargs": {
+    "fontproperties": {
+     "$dict": {
+      "family": "serif",
+      "size": 20,
+      "weight": "bold",
+      "style": "italic"
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.1,
+    0.6,
+    "pattern"
+   ],
+   "kwargs": {
+    "fontproperties": "monospace-14:bold",
+    "size": 9
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.1,
+    0.4,
+    "none"
+   ],
+   "kwargs": {
+    "size": 22,
+    "font": null
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.5,
+    0.4,
+    "font"
+   ],
+   "kwargs": {
+    "font": {
+     "$dict": {
+      "size": "x-large",
+      "stretch": "condensed"
+     }
+    },
+    "color": "r"
+   }
+  },
+  {
+   "on": "ax",
+   "call": "set_title",
+   "args": [
+    "title"
+   ],
+   "kwargs": {
+    "fontproperties": {
+     "$dict": {
+      "size": 9
+     }
+    },
+    "weight": "bold"
+   }
+  },
+  {
+   "on": "ax",
+   "call": "set_xlabel",
+   "args": [
+    "x label"
+   ],
+   "kwargs": {
+    "font_properties": {
+     "$dict": {
+      "family": "cursive",
+      "variant": "small-caps"
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "suptitle",
+   "args": [
+    "above"
+   ],
+   "kwargs": {
+    "fontproperties": {
+     "$dict": {
+      "weight": "heavy"
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    3,
+    0.5,
+    3.5
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.6,
+    0.6,
+    42
+   ],
+   "as": "n"
+  },
+  {
+   "on": "n",
+   "call": "set_fontproperties",
+   "args": [
+    {
+     "$dict": {
+      "size": 30
+     }
+    }
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    7,
+    {
+     "$tuple": [
+      0.8,
+      0.8
+     ]
+    }
+   ],
+   "kwargs": {
+    "font": "serif:italic:size=17",
+    "xycoords": "axes fraction",
+    "bbox": {
+     "$dict": {
+      "pad": 2
+     }
+    }
+   },
+   "as": "a"
+  },
+  {
+   "on": "a",
+   "call": "set_anncoords",
+   "args": [
+    "figure fraction"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_xticks",
+   "args": [
+    [
+     0,
+     0.5,
+     1
+    ],
+    [
+     "a",
+     "b",
+     "c"
+    ]
+   ],
+   "kwargs": {
+    "fontproperties": {
+     "$dict": {
+      "size": 15
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.3,
+    0.2,
+    "$x^2$"
+   ],
+   "kwargs": {
+    "fontproperties": {
+     "$dict": {
+      "math_fontfamily": "cm",
+      "size": 18
+     }
+    }
+   }
+  }
+ ]
+}

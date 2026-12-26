@@ -1,0 +1,149 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    3
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      9,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "a[0]",
+   "call": "plot",
+   "args": [
+    [
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "two"
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "plot",
+   "args": [
+    [
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "two"
+   }
+  },
+  {
+   "on": "a[2]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "a[2]",
+   "call": "plot",
+   "args": [
+    [
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "two"
+   }
+  },
+  {
+   "on": "a[0]",
+   "call": "legend",
+   "kwargs": {
+    "prop": {
+     "$dict": {
+      "family": "serif",
+      "weight": "bold"
+     }
+    },
+    "fontsize": 20,
+    "title": "t",
+    "title_fontproperties": {
+     "$dict": {
+      "style": "italic"
+     }
+    }
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "legend",
+   "kwargs": {
+    "prop": {
+     "$dict": {
+      "size": 6
+     }
+    },
+    "title": "title",
+    "title_fontproperties": {
+     "$dict": {
+      "size": 15,
+      "weight": "bold"
+     }
+    }
+   }
+  },
+  {
+   "on": "a[2]",
+   "call": "legend",
+   "kwargs": {
+    "prop": "monospace:size=13",
+    "title": "x",
+    "title_fontproperties": "serif",
+    "title_fontsize": null
+   }
+  }
+ ]
+}

@@ -1,0 +1,98 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Ellipse",
+   "args": [
+    {
+     "$tuple": [
+      0.2,
+      0.8
+     ]
+    },
+    0.2,
+    0.1
+   ],
+   "kwargs": {
+    "fc": "y"
+   },
+   "as": "e"
+  },
+  {
+   "on": "ax",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "e"
+    }
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "text",
+    {
+     "$tuple": [
+      0.8,
+      0.2
+     ]
+    }
+   ],
+   "kwargs": {
+    "xytext": {
+     "$tuple": [
+      0.15,
+      0.78
+     ]
+    },
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->",
+      "patchA": {
+       "$ref": "e"
+      },
+      "shrinkA": 2
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "",
+    {
+     "$tuple": [
+      0.2,
+      0.2
+     ]
+    }
+   ],
+   "kwargs": {
+    "xytext": {
+     "$tuple": [
+      0.2,
+      0.8
+     ]
+    },
+    "arrowprops": {
+     "$dict": {
+      "facecolor": "b",
+      "patchA": {
+       "$ref": "e"
+      }
+     }
+    }
+   }
+  }
+ ]
+}

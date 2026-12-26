@@ -1,0 +1,58 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplot",
+   "args": [
+    1,
+    2,
+    1
+   ],
+   "kwargs": {
+    "yticks": [
+     0,
+     1,
+     3
+    ],
+    "ylabel": "y"
+   }
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "call": "axes",
+   "args": [
+    {
+     "$tuple": [
+      0.6,
+      0.2,
+      0.3,
+      0.6
+     ]
+    }
+   ],
+   "kwargs": {
+    "facecolor": "c",
+    "box_aspect": 1
+   }
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     3,
+     2,
+     1
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "contour",
+   "args": [
+    [
+     [
+      1,
+      2,
+      3,
+      4
+     ],
+     [
+      2,
+      3,
+      4,
+      5
+     ],
+     [
+      3,
+      4,
+      6,
+      7
+     ],
+     [
+      4,
+      6,
+      8,
+      9
+     ]
+    ]
+   ],
+   "as": "cs"
+  },
+  {
+   "on": "cs",
+   "call": "clabel",
+   "kwargs": {
+    "inline": true,
+    "fontsize": 9
+   },
+   "as": "labels"
+  },
+  {
+   "on": "labels[0]",
+   "call": "set_color",
+   "args": [
+    "r"
+   ]
+  },
+  {
+   "on": "labels[-1]",
+   "call": "set_rotation",
+   "args": [
+    0
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "clabel",
+   "args": [
+    {
+     "$ref": "cs"
+    },
+    [
+     3
+    ]
+   ],
+   "kwargs": {
+    "fontsize": 20
+   },
+   "as": "more"
+  },
+  {
+   "on": "cs.labelTexts[1]",
+   "call": "set_bbox",
+   "args": [
+    {
+     "$dict": {
+      "fc": "w",
+      "ec": "none",
+      "pad": 1
+     }
+    }
+   ]
+  },
+  {
+   "on": "more[-1]",
+   "call": "set_fontweight",
+   "args": [
+    "bold"
+   ]
+  }
+ ]
+}

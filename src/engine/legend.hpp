@@ -29,6 +29,7 @@ struct LegendOptions {
     std::optional<std::array<double, 2>> locXY;   // or the lower left corner, as fractions of the anchor box
     std::optional<std::string> title;
     std::optional<double> fontsize, titleFontsize;  // in points
+    std::optional<text::FontProperties> prop, titleProp;  // (then the sizes above are not looked at)
     std::optional<bool> frameon, fancybox;
     std::optional<double> framealpha;
     std::optional<colors::Spec> facecolor, edgecolor;

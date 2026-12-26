@@ -1,0 +1,94 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.5,
+    0.5,
+    "a",
+    {
+     "$dict": {
+      "color": "r",
+      "size": 20,
+      "ha": "center"
+     }
+    }
+   ],
+   "kwargs": {
+    "size": 14
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.1,
+    0.9,
+    "b"
+   ],
+   "kwargs": {
+    "fontdict": {
+     "$dict": {
+      "family": "serif",
+      "weight": "bold"
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "set_title",
+   "args": [
+    "t"
+   ],
+   "kwargs": {
+    "fontdict": {
+     "$dict": {
+      "fontsize": 8,
+      "color": "g"
+     }
+    },
+    "color": "b"
+   }
+  },
+  {
+   "on": "ax",
+   "call": "set_xlabel",
+   "args": [
+    "x"
+   ],
+   "kwargs": {
+    "fontdict": {
+     "$dict": {
+      "style": "italic",
+      "size": 15
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "set_ylabel",
+   "args": [
+    "y"
+   ],
+   "kwargs": {
+    "fontdict": {
+     "$dict": {
+      "rotation": 0
+     }
+    },
+    "labelpad": 20
+   }
+  }
+ ]
+}

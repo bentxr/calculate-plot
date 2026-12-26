@@ -549,6 +549,15 @@ it comes from in its first lines. The changes, as a whole:
 - **Offset boxes** (src/engine/offsetbox.hpp and .cpp; annotation.hpp AnnotationBase; engine.cpp offsetboxCall, anchoredBox,
   boxSetter, boxCall): offsetbox.py's boxes and image.py's BboxImage, translated to C++ as calls of a figure file; the legend
   packs its entries with the same classes. A packer's `sep` must be a number. The Draggable classes are not included.
+- **Wrapped texts and fonts of texts** (src/engine/text.cpp Text::wrapped; engine.cpp fontProperties): text.py's
+  _get_wrapped_text and font_manager.py's FontProperties._from_any, translated to C++. A font file as a font is refused.
+- **Coordinates of annotations** (src/engine/annotation.cpp oneTransform; engine.cpp annotationCoords, windowBox): text.py's
+  _get_xy_transform with artists, transforms and pairs of them, translated to C++; functions are refused.
+- **Sankey diagrams** (src/engine/sankey.hpp and .cpp; engine.cpp sankeyCall, sankeyAdd): sankey.py, translated to C++ as
+  calls of a figure file. The geometry is apart from the patch and the texts; a function as the format is refused, and what
+  matplotlib writes to its log is not written.
+- **Keywords of new Axes** (engine.cpp axesKeywords, axesProperties): _base.py's _AxesBase.__init__, translated to C++, for
+  every call that makes Axes.
 - **Spines, ticks and axes as objects** (src/engine/axes.cpp Spine, Axis::setLabelCoords, Axis::ticks; engine.cpp
   spineProperty, axisPartsCall): spines.py's set_position, set_bounds and SpinesProxy and axis.py's getters of ticks,
   tick lines and labels, translated to C++ as calls of a figure file. The ticks an axis no longer uses are kept while the

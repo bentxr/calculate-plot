@@ -14,6 +14,7 @@
 #include "rc/rc_params.hpp"
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -134,9 +135,10 @@ public:
     transforms::Bbox tightbbox(Renderer& renderer);
 
     // Figure.subplots(nrows, ncols, sharex=, sharey=): the axes in row-major order. The sharing is
-    // "none", "all", "row" or "col".
+    // "none", "all", "row" or "col". `each` is called with every Axes as it is made (subplot_kw).
     std::vector<Axes*> subplots(int nrows, int ncols, const std::string& sharex = "none",
-                                const std::string& sharey = "none", const GridSpec* ratios = nullptr, bool polar = false);
+                                const std::string& sharey = "none", const GridSpec* ratios = nullptr, bool polar = false,
+                                const std::function<void(Axes&)>& each = nullptr);
     // Figure.add_subplot(nrows, ncols, index): an Axes in cells num1 ... num2 (row-major, from 0) of a
     // grid of that shape: the one an Axes of the figure already uses (GridSpec._check_gridspec_exists),
     // or a new one.

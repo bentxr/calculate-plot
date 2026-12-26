@@ -25,6 +25,7 @@
 #include "engine/offsetbox.hpp"
 #include "engine/patches.hpp"
 #include "engine/path_effects.hpp"
+#include "engine/sankey.hpp"
 #include "engine/tight_layout.hpp"
 #include "engine/violin.hpp"
 #include "model/time_values.hpp"
@@ -254,15 +255,12 @@ public:
                 if (call.args.size() > 1) return *error = "plt.axes: too many positional arguments", false;
                 const Json* rect = call.args.empty() ? keyword(call, "arg") : &call.args[0];
                 if (!rect || rect->isNull()) rect = keyword(call, "position");
-                for (const auto& kw : call.kwargs)
-                    if (kw.first != "arg" && kw.first != "position" && kw.first != "projection" && kw.first != "polar")
-                        return *error = "plt.axes: keyword arguments are not supported yet", false;
                 if (!rect || rect->isNull()) {
                     bool isPolar = false;
                     if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), "plt.axes", &isPolar, error)) return false;
                     gcf();
                     current_ = figure_->addSubplot(1, 1, 0, 0, isPolar);
-                    return nameResult(call, current_, error);
+                    return axesProperties(*current_, axesKeywords(call, {"projection", "polar", "arg", "position"}), "plt.axes", error) && nameResult(call, current_, error);
                 }
                 gcf();
                 return addAxes(call, rect, error);
@@ -306,6 +304,7 @@ public:
         if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
         if (call.on == "offsetbox") return offsetboxCall(call, error);
         if (call.on == "patheffects") return effectsCall(call, error);
+        if (call.on == "sankey" || sankeys_.count(call.on)) return sankeyCall(call, error);
         if (transforms_.count(call.on)) return transformObjectCall(call, error);
         if (locators_.count(call.on) || formatters_.count(call.on)) return tickerObjectCall(call, error);
         if (call.on == "mpath" || call.on == "mpath.Path") return pathCall(call, error);
@@ -1689,7 +1688,7 @@ private:
         static const Aliases aliases = {
             {"c", "color"}, {"family", "fontfamily"}, {"name", "fontname"}, {"size", "fontsize"}, {"stretch", "fontstretch"},
             {"style", "fontstyle"}, {"variant", "fontvariant"}, {"weight", "fontweight"}, {"ha", "horizontalalignment"},
-            {"va", "verticalalignment"}, {"ma", "multialignment"}};
+            {"va", "verticalalignment"}, {"ma", "multialignment"}, {"font", "fontproperties"}, {"font_properties", "fontproperties"}};
         return aliases;
     }
     static std::string fullName(const std::string& name, const Aliases& aliases) {
@@ -1991,12 +1990,41 @@ private:
         return *error = where + ": Unknown projection " + repr(*projection), false;
     }
 
+    // Axes.__init__'s other keywords (but `own`, which the call reads): the axis it shares, its colour, frame, box and
+    // scales, then the properties of Artist.set in the order given. The label is only a name.
+    using AxesKeywords = std::vector<std::pair<std::string, const Json*>>;
+    static AxesKeywords axesKeywords(const model::Call& call, std::initializer_list<const char*> own) {
+        AxesKeywords given;
+        for (const auto& kw : call.kwargs)
+            if (std::none_of(own.begin(), own.end(), [&](const char* n) { return kw.first == n; })) given.emplace_back(kw.first, &kw.second);
+        return given;
+    }
+    bool axesProperties(Axes& ax, const AxesKeywords& given, const std::string& where, std::string* error) {
+        const auto does = [&](const std::string& method, const Json& v) {
+            model::Call c;
+            c.on = where.substr(0, where.find('.')), c.method = method, c.args = {v};
+            return positionalArguments(c, error) && axesCall(ax, c, error);
+        };
+        const std::pair<const char*, const char*> first[] = {{"sharex", "sharex"}, {"sharey", "sharey"}, {"box_aspect", "set_box_aspect"}, {"facecolor", "set_facecolor"},
+                                                             {"frameon", "set_frame_on"}, {"xscale", "set_xscale"}, {"yscale", "set_yscale"}};
+        for (const auto& [name, method] : first)
+            for (const auto& [key, v] : given)
+                if (key == name && !v->isNull() && !does(method, *v)) return false;
+        for (const auto& [key, v] : given) {
+            if (key == "label" || std::any_of(std::begin(first), std::end(first), [&, k = key](const auto& f) { return k == f.first; })) continue;
+            if (!axesSetters().count(key)) return *error = where + ": unsupported keyword " + key, false;
+            if (!does("set_" + key, *v)) return false;
+        }
+        return true;
+    }
+
     // The arguments of plt.subplots and Figure.subplots (nrows=1, ncols=1, sharex=, sharey=, squeeze=, width_ratios=,
     // height_ratios=, subplot_kw=); plt.subplots' others go to the figure (`options`), Figure.subplots has none
     struct SubplotsArguments {
         int nrows = 1, ncols = 1;
         bool squeeze = true, polar = false;
         std::string sharex = "none", sharey = "none";
+        AxesKeywords properties;  // (of subplot_kw)
         GridSpec ratios{1, 1};  // (width_ratios and height_ratios: the grid's)
     };
     bool subplotsArguments(const model::Call& call, const std::string& where, FigureOptions* figureOptions, SubplotsArguments* out,
@@ -2043,7 +2071,7 @@ private:
                 for (const auto& [key, item] : value.members()[0].second.members()) {
                     if (key == "projection") projection = &item;
                     else if (key == "polar") polarFlag = &item;
-                    else return *error = where + ": subplot_kw " + key + " is not supported yet", false;
+                    else out->properties.emplace_back(key, &item);
                 }
                 if (!projectionOf(projection, polarFlag, where, &polarSubplots, error)) return false;
             } else if (!figureOptions) {
@@ -2099,7 +2127,11 @@ private:
         figure_ = std::make_unique<Figure>(rc_, options);
         if (!figure_->subplotpars.valid(error)) return *error = "plt.subplots: " + *error, false;
         if (!figureLayout("plt.subplots", error)) return false;
-        const std::vector<Axes*> made = figure_->subplots(nrows, ncols, k.sharex, k.sharey, &k.ratios, k.polar);
+        bool taken = true;
+        const std::vector<Axes*> made = figure_->subplots(nrows, ncols, k.sharex, k.sharey, &k.ratios, k.polar, [&](Axes& ax) {
+            taken = taken && axesProperties(ax, k.properties, "plt.subplots", error);
+        });
+        if (!taken) return false;
         axes_.clear();
         figureNames_.clear();
         subfigures_.clear();
@@ -2120,7 +2152,11 @@ private:
         const std::string where = call.on + ".subplots";
         SubplotsArguments k;
         if (!subplotsArguments(call, where, nullptr, &k, error)) return false;
-        const std::vector<Axes*> made = fig().subplots(k.nrows, k.ncols, k.sharex, k.sharey, &k.ratios, k.polar);
+        bool taken = true;
+        const std::vector<Axes*> made = fig().subplots(k.nrows, k.ncols, k.sharex, k.sharey, &k.ratios, k.polar, [&](Axes& ax) {
+            taken = taken && axesProperties(ax, k.properties, where, error);
+        });
+        if (!taken) return false;
         current_ = made.back();
         if (call.as.empty()) return true;
         if (call.as.size() != 1) return *error = where + " returns one array of Axes: name it once", false;
@@ -2307,7 +2343,7 @@ private:
         return true;
     }
     // the keywords of each add_subplot: the projection (a label keyword changes nothing drawn)
-    bool mosaicSubplotKw(const Json* kw, const Json** projection, const Json** polar, const std::string& where, const std::string& what,
+    bool mosaicSubplotKw(const Json* kw, const Json** projection, const Json** polar, AxesKeywords* others, const std::string& where, const std::string& what,
                          std::string* error) {
         if (!kw || kw->isNull()) return true;
         if (!(kw->isObject() && kw->members().size() == 1 && kw->members()[0].first == "$dict"))
@@ -2315,7 +2351,7 @@ private:
         for (const auto& [key, item] : kw->members()[0].second.members()) {
             if (key == "projection") *projection = &item;
             else if (key == "polar") *polar = &item;
-            else if (key != "label") return *error = where + ": " + what + " " + key + " is not supported yet", false;
+            else others->emplace_back(key, &item);
         }
         return true;
     }
@@ -2370,11 +2406,18 @@ private:
                 }
                 // add_subplot(gs[slc], label=str(name), **subplot_kw, **per_subplot_kw.get(name, {}))
                 const Json *projection = nullptr, *polar = nullptr;
-                if (!mosaicSubplotKw(o.subplotKw, &projection, &polar, where, "subplot_kw", error)) return false;
+                AxesKeywords others;
+                if (!mosaicSubplotKw(o.subplotKw, &projection, &polar, &others, where, "subplot_kw", error)) return false;
                 for (const auto& [key, kw] : o.perSubplotKw)
                     if (sameLabel(key, *e.name)) {
                         const Json *p = nullptr, *q = nullptr;
-                        if (!mosaicSubplotKw(kw, &p, &q, where, "per_subplot_kw", error)) return false;
+                        AxesKeywords own;
+                        if (!mosaicSubplotKw(kw, &p, &q, &own, where, "per_subplot_kw", error)) return false;
+                        for (const auto& [name, v] : own) {  // (dict.update keeps a key where it was)
+                            const auto kept = std::find_if(others.begin(), others.end(), [&, n = name](const auto& other) { return other.first == n; });
+                            if (kept == others.end()) others.emplace_back(name, v);
+                            else kept->second = v;
+                        }
                         if (p) projection = p;
                         if (q) polar = q;
                     }
@@ -2382,6 +2425,7 @@ private:
                 if (!projectionOf(projection, polar, where, &isPolar, error)) return false;
                 Axes* ax = fig.addSubplot(gs.span(e.slice[0], e.slice[1], e.slice[2], e.slice[3]), isPolar);
                 current_ = ax;
+                if (!axesProperties(*ax, others, where, error)) return false;
                 made.emplace_back(*e.name, ax);
             } else {
                 // gs[j, k].subgridspec(rows, cols)
@@ -2987,8 +3031,6 @@ private:
         bool isPolar = false;
         if (call.method == "add_axes") {
             if (call.args.size() != 1) return *error = where + "a rect (left, bottom, width, height) is supported so far", false;
-            for (const auto& [name, value] : call.kwargs)
-                if (name != "projection" && name != "polar") return *error = where + "the keyword " + name + " is not supported yet", false;
         }
         if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where.substr(0, where.size() - 2), &isPolar, error))
             return false;
@@ -3001,13 +3043,14 @@ private:
             if (!std::isfinite(v)) return *error = where + "all entries in rect must be finite not " + repr(*rect), false;
         if (r[2] < 0 || r[3] < 0) return *error = where + "Width and height specified must be non-negative", false;
         current_ = fig().addAxes(r[0], r[1], r[2], r[3], isPolar);
-        return nameResult(call, current_, error);
+        return axesProperties(*current_, axesKeywords(call, {"projection", "polar", "rect", "arg", "position"}), where.substr(0, where.size() - 2), error) &&
+               nameResult(call, current_, error);
     }
 
     // plt.subplot(*args): the figure's Axes of that grid and cells, else a new one; either is current
     bool subplot(const model::Call& call, std::string* error) {
         bool isPolar = false;
-        if (!keywords(call, {"projection", "polar"}, error)) return false;
+        const AxesKeywords others = axesKeywords(call, {"projection", "polar"});
         if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), "plt.subplot", &isPolar, error)) return false;
         std::optional<SubplotSpec> ss;
         if (subplotSpecArgument(call, &ss, "plt.subplot", error)) {
@@ -3022,8 +3065,10 @@ private:
                     break;
                 }
             if (!found && !gridParamsValid(*ss->gridspec, "plt.subplot", error)) return false;
+            // (it compares the keywords each was made with)
+            if (found && !others.empty()) return *error = "plt.subplot: keywords for a place that has an Axes are not supported yet", false;
             current_ = found ? found : f.addSubplot(*ss, isPolar);
-            return nameResult(call, current_, error);
+            return axesProperties(*current_, others, "plt.subplot", error) && nameResult(call, current_, error);
         }
         int spec[4];
         if (!subplotSpecOf(call, spec, error)) return false;
@@ -3045,8 +3090,10 @@ private:
                     break;
                 }
             }
+        // (it compares the keywords each was made with)
+        if (found && !others.empty()) return *error = "plt.subplot: keywords for a place that has an Axes are not supported yet", false;
         current_ = found ? found : f.addSubplot(spec[0], spec[1], spec[2], spec[3], isPolar);
-        return nameResult(call, current_, error);
+        return axesProperties(*current_, others, "plt.subplot", error) && nameResult(call, current_, error);
     }
 
     bool figureCall(const model::Call& call, std::string* error) {
@@ -3063,18 +3110,18 @@ private:
         }
         if (call.method == "add_subplot") {
             bool isPolar = false;
-            if (!keywords(call, {"projection", "polar"}, error)) return false;
             if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where, &isPolar, error)) return false;
+            const AxesKeywords others = axesKeywords(call, {"projection", "polar"});
             std::optional<SubplotSpec> ss;
             if (subplotSpecArgument(call, &ss, where, error)) {  // add_subplot(gs[...])
                 if (!ss || !gridParamsValid(*ss->gridspec, where, error)) return false;
                 current_ = fig().addSubplot(*ss, isPolar);
-                return nameResult(call, current_, error);
+                return axesProperties(*current_, others, where, error) && nameResult(call, current_, error);
             }
             int spec[4];
             if (!subplotSpecOf(call, spec, error)) return false;
             current_ = fig().addSubplot(spec[0], spec[1], spec[2], spec[3], isPolar);
-            return nameResult(call, current_, error);
+            return axesProperties(*current_, others, where, error) && nameResult(call, current_, error);
         }
         if (call.method == "gca") return noArguments(call, error) && nameResult(call, &gca(), error);
         if (call.method == "subplot_mosaic") return subplotMosaic(call, false, error);
@@ -3385,9 +3432,9 @@ private:
             {"c", "color"},           {"family", "fontfamily"},   {"name", "fontname"},
             {"size", "fontsize"},     {"stretch", "fontstretch"}, {"style", "fontstyle"},
             {"variant", "fontvariant"}, {"weight", "fontweight"}, {"ha", "horizontalalignment"},
-            {"va", "verticalalignment"}, {"ma", "multialignment"}};
-        std::vector<std::pair<std::string, const Json*>> given, normal;
-        if (!otherKeywords(call, {"t", "x", "y"}, &given, error)) return false;
+            {"va", "verticalalignment"}, {"ma", "multialignment"}, {"font", "fontproperties"}, {"font_properties", "fontproperties"}};
+        std::vector<std::pair<std::string, const Json*>> given, normal, all;  // (fontdict: Figure.text's, when it makes the text)
+        if (!otherKeywords(call, {"t", "x", "y"}, &given, error, label ? nullptr : &all)) return false;
         const auto has = [&](const std::string& name) {
             return std::find_if(normal.begin(), normal.end(), [&](const auto& g) { return g.first == name; }) != normal.end();
         };
@@ -3405,8 +3452,9 @@ private:
                                                                 {"rotation", &rotation},
                                                                 {"fontsize", &rc_.value(title ? "figure.titlesize" : "figure.labelsize")},
                                                                 {"fontweight", &rc_.value(title ? "figure.titleweight" : "figure.labelweight")}};
+        const bool font = has("fontproperties");  // (then its size and weight are not the title's own)
         for (const auto& [name, value] : defaults)
-            if (!has(name)) normal.emplace_back(name, value);
+            if (!has(name) && !(font && std::string(name).rfind("font", 0) == 0)) normal.emplace_back(name, value);
         if (label) {
             auto& old = static_cast<Text&>(*label);
             if (!textProperties(old, normal, TextKeywords::Update, where, error)) return false;
@@ -3414,9 +3462,14 @@ private:
             old.x = x, old.y = y;
         } else {
             auto made = std::make_unique<Text>(rc_, x, y, t->asString());
-            if (!textProperties(*made, normal, TextKeywords::Construct, where, error)) return false;
+            for (const auto& [name, value] : normal) {  // {**fontdict, **kwargs}
+                const auto kept = std::find_if(all.begin(), all.end(), [&, n = name](const auto& g) { return g.first == n; });
+                if (kept == all.end()) all.emplace_back(name, value);
+                else kept->second = value;
+            }
+            if (!textProperties(*made, all, TextKeywords::Construct, where, error)) return false;
             made->transform = fig().transSubfigure;
-            made->figure = &fig().root();
+            made->figure = &fig();
             label = made.get();
             fig().texts.push_back(std::move(made));
         }
@@ -4622,16 +4675,11 @@ private:
             // Artist.set: set_<name>(value) for each keyword, in the order given
             if (!call.args.empty())
                 return *error = where + ": set() takes 1 positional argument but " + std::to_string(call.args.size() + 1) + " were given", false;
-            static const char* const setters[] = {"title", "xlabel", "ylabel", "xlim", "ylim", "xscale", "yscale", "aspect",
-                                                  "xticks", "yticks", "frame_on", "facecolor", "fc", "box_aspect", "anchor", "axisbelow",
-                                                  "xbound", "ybound", "xinverted", "yinverted", "xticklabels", "yticklabels", "position",
-                                                  "subplotspec", "prop_cycle", "adjustable", "autoscale_on", "autoscalex_on", "autoscaley_on", "visible", "zorder", "alpha",
-                                                  "in_layout", "gid", "url", "snap", "sketch_params", "clip_on", "clip_box", "clip_path",
-                                                  "rasterized", "rasterization_zorder"};
+            const std::set<std::string>& setters = axesSetters();
             if (keyword(call, "fc") && keyword(call, "facecolor"))
                 return *error = where + ": Got both 'fc' and 'facecolor', which are aliases of one another", false;
             for (const auto& [name, value] : call.kwargs) {
-                if (std::find(std::begin(setters), std::end(setters), name) == std::end(setters))
+                if (!setters.count(name))
                     return *error = where + ": set(" + name + "=...) is not supported yet", false;
                 model::Call c;
                 c.on = call.on;
@@ -4642,8 +4690,8 @@ private:
             return true;
         }
         if (call.method == "set_title") {
-            std::vector<std::pair<std::string, const Json*>> given;
-            if (!otherKeywords(call, {"label", "loc", "pad", "y"}, &given, error)) return false;
+            std::vector<std::pair<std::string, const Json*>> given, fontdict;
+            if (!otherKeywords(call, {"label", "loc", "pad", "y"}, &given, error, &fontdict)) return false;
             std::string label, loc = rc_.text("axes.titlelocation");
             if (!(call.args.size() == 1 ? text(&call.args[0], &label) : text(keyword(call, "label"), &label))) {
                 *error = where + ": the title must be a string";
@@ -4668,13 +4716,14 @@ private:
                 if (!readNumber(*v, &n)) return *error = where + ": y must be a number", false;
                 y = n;
             }
-            // title.update(default), then title._internal_update(kwargs)
-            return textProperties(ax.setTitle(label, loc, pad, y), given, TextKeywords::Internal, where, error);
+            // title.update(default), title.update(fontdict), then title._internal_update(kwargs)
+            Text& title = ax.setTitle(label, loc, pad, y);
+            return textProperties(title, fontdict, TextKeywords::Update, where, error) && textProperties(title, given, TextKeywords::Internal, where, error);
         }
         if (call.method == "set_xlabel" || call.method == "set_ylabel") {
             const bool isX = call.method == "set_xlabel";
-            std::vector<std::pair<std::string, const Json*>> given;
-            if (!otherKeywords(call, {isX ? "xlabel" : "ylabel", "labelpad", "loc"}, &given, error)) return false;
+            std::vector<std::pair<std::string, const Json*>> given, fontdict;
+            if (!otherKeywords(call, {isX ? "xlabel" : "ylabel", "labelpad", "loc"}, &given, error, &fontdict)) return false;
             std::string label;
             if (!(call.args.size() == 1 ? text(&call.args[0], &label) : text(keyword(call, isX ? "xlabel" : "ylabel"), &label))) {
                 *error = where + ": the label must be a string";
@@ -4704,8 +4753,8 @@ private:
                 if (!okLoc) return *error = where + ": bad loc " + loc, false;
                 axis.setLabelText(label, loc);
             }
-            // Axis.set_label_text: label.update(kwargs)
-            return textProperties(axis.label, given, TextKeywords::Update, where, error);
+            // Axis.set_label_text: label.update(fontdict), label.update(kwargs)
+            return textProperties(axis.label, fontdict, TextKeywords::Update, where, error) && textProperties(axis.label, given, TextKeywords::Update, where, error);
         }
         if (call.method == "set_xlim" || call.method == "set_ylim") {
             // set_xlim(left=None, right=None, *, emit=True, auto=False)
@@ -4890,6 +4939,17 @@ private:
         if (!pair || pair->size() != 2)
             return *error = where + ": functions must be (forward, inverse), two functions", false;
         return function((*pair)[0], forward, where, error) && function((*pair)[1], inverse, where, error);
+    }
+
+    // The properties of Axes.set
+    static const std::set<std::string>& axesSetters() {
+        static const std::set<std::string> setters = {"title", "xlabel", "ylabel", "xlim", "ylim", "xscale", "yscale", "aspect",
+                                                  "xticks", "yticks", "frame_on", "facecolor", "fc", "box_aspect", "anchor", "axisbelow",
+                                                  "xbound", "ybound", "xinverted", "yinverted", "xticklabels", "yticklabels", "position",
+                                                  "subplotspec", "prop_cycle", "adjustable", "autoscale_on", "autoscalex_on", "autoscaley_on", "visible", "zorder", "alpha",
+                                                  "in_layout", "gid", "url", "snap", "sketch_params", "clip_on", "clip_box", "clip_path",
+                                                  "rasterized", "rasterization_zorder"};
+        return setters;
     }
 
     // A one-dimensional list of numbers (ints and floats alike).
@@ -5664,7 +5724,7 @@ private:
             {"c", "color"},           {"family", "fontfamily"},   {"name", "fontname"},
             {"size", "fontsize"},     {"stretch", "fontstretch"}, {"style", "fontstyle"},
             {"variant", "fontvariant"}, {"weight", "fontweight"}, {"ha", "horizontalalignment"},
-            {"va", "verticalalignment"}, {"ma", "multialignment"}};
+            {"va", "verticalalignment"}, {"ma", "multialignment"}, {"font", "fontproperties"}, {"font_properties", "fontproperties"}};
         static const char* const own[] = {"color", "verticalalignment", "horizontalalignment", "multialignment",
                                           "rotation", "linespacing", "rotation_mode", "usetex", "wrap",
                                           "transform_rotates_text", "parse_math", "antialiased"};
@@ -5725,7 +5785,10 @@ private:
                 t.transformRotatesText = v.isBool() && v.asBool();
             } else if (property == "transform") {
                 return takeTransform(t, v, where, error);
-            } else if (property == "usetex" || property == "wrap") {
+            } else if (property == "wrap") {
+                if (!v.isBool() && !v.isNull()) return bad(name, "must be True or False");
+                t.wrap = v.isBool() && v.asBool();
+            } else if (property == "usetex") {
                 if (!v.isNull() && !(v.isBool() && !v.asBool())) return bad(name, "is not supported yet");
             } else if (property == "parse_math" || property == "antialiased") {
                 const char* key = property == "parse_math" ? "text.parse_math" : "text.antialiased";
@@ -5895,6 +5958,12 @@ private:
                 return patchProperty(*t.bboxPatch, "facecolor", v, where, error);
             } else if (property == "path_effects") {
                 return effectsOf(v, &t.pathEffects, where, error);
+            } else if (property == "fontproperties") {
+                return fontProperties(v, &t.font, name, where, error);
+            } else if (auto* note = property == "anncoords" ? dynamic_cast<Annotation*>(&t) : nullptr) {
+                AnnotationCoords coords;
+                if (!annotationCoords(v, true, &coords, where, error)) return false;
+                note->setTextcoords(std::move(coords));
             } else {
                 *error = where + ": unsupported keyword " + name;
                 return false;
@@ -5907,6 +5976,9 @@ private:
                     if (name == parameter && !set(name, *value, true)) return false;
         std::vector<std::string> seen;
         const Json* bbox = nullptr;
+        const bool fontFirst = mode != TextKeywords::Internal;  // (Text.update sets the font first: it has the lowest priority)
+        for (const auto& [name, value] : given)
+            if (fontFirst && canonical(name) == "fontproperties" && !set(name, *value, false)) return false;
         for (const auto& [name, value] : given) {
             if (isOwn(name)) continue;
             const std::string property = canonical(name);
@@ -5919,9 +5991,41 @@ private:
                 bbox = value;
                 continue;
             }
-            if (!set(name, *value, false)) return false;
+            if (!(fontFirst && property == "fontproperties") && !set(name, *value, false)) return false;
         }
         if (bbox && !set("bbox", *bbox, false)) return false;
+        return true;
+    }
+
+    // Text(str(s)): a text, or a number as it is written; None: no text
+    static bool textOf(const Json* v, std::string* out) {
+        if (!v || (!v->isNull() && !v->isString() && !(v->isNumber() && !v->isBool()))) return false;
+        *out = v->isNull() ? "" : v->isString() ? v->asString() : repr(*v);
+        return true;
+    }
+
+    // FontProperties._from_any: None for the rcParams', a fontconfig pattern, or a dict of its arguments
+    bool fontProperties(const Json& v, text::FontProperties* out, const std::string& name, const std::string& where, std::string* error) {
+        *out = text::FontProperties::defaults(rc_);
+        if (v.isNull()) return true;
+        if (v.isString()) {
+            std::optional<std::string> file;
+            if (!text::fontPropertiesFromPattern(v.asString(), rc_, out, &file, error)) return *error = where + ": " + name + ": " + *error, false;
+            return !file || (*error = where + ": " + name + ": a font file is not supported yet", false);
+        }
+        Kw given;
+        if (!properties(&v, name.c_str(), where, &given, error)) return false;
+        static const std::map<std::string, const char*> setters = {{"family", "fontfamily"}, {"style", "fontstyle"}, {"variant", "fontvariant"}, {"weight", "fontweight"},
+                                                                   {"stretch", "fontstretch"}, {"size", "fontsize"}, {"math_fontfamily", "math_fontfamily"}};
+        Text probe(rc_, 0, 0, "");
+        for (const auto& [key, value] : given) {
+            if (value.isNull()) continue;
+            if (key == "fname") return *error = where + ": " + name + ": a font file is not supported yet", false;
+            const auto setter = setters.find(key);
+            if (setter == setters.end()) return *error = where + ": FontProperties.__init__() got an unexpected keyword argument '" + key + "'", false;
+            if (!textProperties(probe, {{setter->second, &value}}, TextKeywords::Internal, where, error)) return false;
+        }
+        *out = probe.font;
         return true;
     }
 
@@ -5940,7 +6044,9 @@ private:
             pad = n;
         }
         std::string style;
-        if (!boxstyle || boxstyle->isNull()) {
+        const bool object = boxstyle && referenceOf(*boxstyle);  // a BoxStyle, which has its own pad
+        if (object) {
+        } else if (!boxstyle || boxstyle->isNull()) {
             style = "square";
             pad = (pad ? *pad : 4) / t.font.size;  // to a fraction of the font size
         } else {
@@ -5948,13 +6054,15 @@ private:
             style = boxstyle->asString();
             if (!pad) pad = 0.3;
         }
-        if (style.find("pad") == std::string::npos) {
+        if (!object && style.find("pad") == std::string::npos) {
             char text[64];
             std::snprintf(text, sizeof text, ",pad=%0.2f", *pad);
             style += text;
         }
         auto patch = std::make_unique<FancyBboxPatch>(rc_);
-        if (!BoxStyle::make(style, {}, &patch->boxStyle, error)) return *error = where + ": " + *error, false;
+        if (object ? !styleOf(*boxstyle, {}, boxStyles_, "bbox's boxstyle", where, &patch->boxStyle, error)
+                   : !BoxStyle::make(style, {}, &patch->boxStyle, error) && (*error = where + ": " + *error, true))
+            return false;
         patch->transform = std::make_shared<transforms::IdentityTransform>();
         patch->transformSet = true;
         std::vector<std::pair<std::string, const Json*>> kwargs;
@@ -5984,7 +6092,8 @@ private:
         double x = 0, y = 0;
         if (!values[0] || !readNumber(*values[0], &x) || !values[1] || !readNumber(*values[1], &y))
             return *error = where + ": x and y must be numbers", false;
-        if (!values[2] || !values[2]->isString()) return *error = where + ": the text must be a string", false;
+        std::string words;
+        if (!textOf(values[2], &words)) return *error = where + ": the text must be a string", false;
         // {'verticalalignment': 'baseline', 'horizontalalignment': 'left', 'transform': transData,
         //  'clip_on': False, **kwargs}: a later one replaces an earlier one where it stands
         const Json baseline = *support::parseJson("\"baseline\"", nullptr), left = *support::parseJson("\"left\"", nullptr),
@@ -5996,31 +6105,43 @@ private:
                 if (g.first == name) return void(g.second = &value);
             given.emplace_back(name, &value);
         };
-        // (a figure file has no dictionaries yet: the keywords say the same)
-        if (values[3] && !values[3]->isNull()) return *error = where + ": fontdict is not supported yet", false;
+        Kw fontdict;
+        if (values[3] && !values[3]->isNull() && !properties(values[3], "fontdict", where, &fontdict, error)) return false;
+        for (const auto& [name, value] : fontdict) put(name, value);
         for (const auto& [name, value] : call.kwargs)
             if (name != "x" && name != "y" && name != "s" && name != "fontdict") put(name, value);
-        auto t = std::make_unique<Text>(rc_, x, y, values[2]->asString());
+        auto t = std::make_unique<Text>(rc_, x, y, words);
         if (!textProperties(*t, given, TextKeywords::Construct, where, error)) return false;
         ax.addText(std::move(t));
         return true;
     }
 
-    // A coordinate system of annotate: a name, or a pair of names
+    // A coordinate system of annotate: a name, an artist or a transform the figure file named, or a pair of them
     bool annotationCoords(const Json& v, bool offset, AnnotationCoords* out, const std::string& where, std::string* error) {
-        std::vector<std::string> names;
-        if (v.isString()) {
-            names = {v.asString()};
-        } else if (const Json* pair = v.isObject() ? sequence(v) : nullptr; pair && pair->size() == 2 && (*pair)[0].isString() &&
-                                                                            (*pair)[1].isString()) {
-            names = {(*pair)[0].asString(), (*pair)[1].asString()};
-        } else {
-            return *error = where + ": coordinates must be a name or a tuple of two names (not supported yet otherwise)", false;
+        std::vector<const Json*> given = {&v};
+        if (const Json* pair = v.isObject() ? sequence(v) : nullptr) {
+            given.clear();
+            for (const Json& part : pair->items()) given.push_back(&part);
+            if (given.size() != 2) return *error = where + ": a tuple of coordinates must have two", false;
         }
-        // (xycoords: no 'offset ...' even inside a tuple)
-        for (const auto& n : names)
-            if (std::string why = annotationCoordsError(n, offset); !why.empty()) return *error = where + ": " + why, false;
-        out->names = names;
+        AnnotationCoords made;
+        for (const Json* part : given) {
+            AnnotationCoords::One one;
+            if (part->isString()) {
+                one.name = part->asString();
+                // (xycoords: no 'offset ...' even inside a tuple)
+                if (std::string why = annotationCoordsError(one.name, offset); !why.empty()) return *error = where + ": " + why, false;
+            } else if (!(one.transform = transformNamed(*part))) {
+                Named named;
+                std::string why;
+                const std::string* name = referenceOf(*part);
+                if (!name) return *error = where + ": 'xycoords' must be an instance of str, tuple[str, str], Artist, Transform, or Callable, not a " + pythonTypeName(*part), false;
+                if (!resolve(*name, &named, &why)) return *error = where + ": " + (why.empty() ? *name + " is no artist or transform" : why), false;
+                if (!(one.box = windowBox(named))) return *error = where + ": the box of " + *name + " as coordinates is not supported yet", false;
+            }
+            made.parts.push_back(std::move(one));
+        }
+        *out = std::move(made);
         return true;
     }
 
@@ -6072,9 +6193,8 @@ private:
                                         : !styleOf(j, {}, connectionStyles_, "connectionstyle", where, &arrow->connectionStyle, error))
                     return false;
             } else if (key == "patchA" || key == "patchB") {
-                if (key == "patchA" && !j.isNull()) return *error = where + ": arrowprops' patchA other than None is not supported yet", false;
-                if (key == "patchA") ap.patchAGiven = true;
-                else if (!arrowEnd(j, "arrowprops' patchB", where, &arrow->patchB, error)) return false;
+                if (!arrowEnd(j, "arrowprops' " + key, where, key == "patchA" ? &arrow->patchA : &arrow->patchB, error)) return false;
+                if (key == "patchA") ap.patchAGiven = true, ap.patchA = arrow->patchA;
             } else if (key == "shrinkA" || key == "shrinkB" || key == "mutation_scale" || key == "mutation_aspect") {
                 if (key == "mutation_aspect" && j.isNull()) continue;  // (get_mutation_aspect: 1)
                 if (!readFinite(j, &n)) return *error = where + ": arrowprops' " + key + " must be a finite number", false;
@@ -6098,7 +6218,8 @@ private:
         static const char* const names[] = {"text", "xy", "xytext", "xycoords", "textcoords", "arrowprops", "annotation_clip"};
         const Json* v[7];
         for (std::size_t i = 0; i < 7; ++i) v[i] = argument(call, i, names[i]);
-        if (!v[0] || !v[0]->isString()) return *error = where + ": the text must be a string", false;
+        std::string words;
+        if (!textOf(v[0], &words)) return *error = where + ": the text must be a string", false;
         const auto pair = [&](const Json* j, std::array<double, 2>* out) {
             const Json* s = j ? sequence(*j) : nullptr;
             return s && s->size() == 2 && readNumber((*s)[0], &(*out)[0]) && readNumber((*s)[1], &(*out)[1]);
@@ -6106,8 +6227,7 @@ private:
         std::array<double, 2> xy{}, xytext{};
         if (!v[1]) return *error = where + ": xy is required", false;
         if (!pair(v[1], &xy)) return *error = where + ": xy must be a pair of numbers", false;
-        AnnotationCoords xycoords, textcoords;
-        xycoords.names = {"data"};
+        AnnotationCoords xycoords = AnnotationCoords::named("data"), textcoords;
         if (v[3] && !annotationCoords(*v[3], false, &xycoords, where, error)) return false;
         // textcoords None: the xycoords; xytext None: xy
         textcoords = xycoords;
@@ -6122,7 +6242,7 @@ private:
             if (!v[6]->isBool()) return *error = where + ": annotation_clip must be True, False or None", false;
             clip = v[6]->asBool();
         }
-        auto a = std::make_unique<Annotation>(rc_, ax, v[0]->asString(), xy, xytext, xycoords, textcoords, clip);
+        auto a = std::make_unique<Annotation>(rc_, ax, words, xy, xytext, xycoords, textcoords, clip);
         std::vector<std::pair<std::string, const Json*>> given;
         for (const auto& [name, value] : call.kwargs)
             if (std::find(std::begin(names), std::end(names), name) == std::end(names)) given.emplace_back(name, &value);
@@ -6141,14 +6261,19 @@ private:
         return true;
     }
 
-    // The keywords of a call but those the call takes itself; fontdict only as None
+    // The keywords of a call but those the call takes itself; `fontdict`: where its dict goes, for the calls that have one
     bool otherKeywords(const model::Call& call, std::initializer_list<const char*> own,
-                       std::vector<std::pair<std::string, const Json*>>* given, std::string* error) {
+                       std::vector<std::pair<std::string, const Json*>>* given, std::string* error,
+                       std::vector<std::pair<std::string, const Json*>>* fontdict = nullptr) {
         for (const auto& keyword : call.kwargs) {
             const std::string& name = keyword.first;
             if (name == "fontdict") {
-                // (a figure file has no dictionaries yet: the keywords say the same)
-                if (!keyword.second.isNull()) return *error = call.on + "." + call.method + ": fontdict is not supported yet", false;
+                if (keyword.second.isNull()) continue;
+                const std::string where = call.on + "." + call.method;
+                if (!fontdict) return *error = where + ": Text.set() got an unexpected keyword argument 'fontdict'", false;
+                const Json* dict = dictionary(keyword.second);
+                if (!dict) return *error = where + ": fontdict must be a dict ({\"$dict\": {...}}) or None", false;
+                for (const auto& [key, value] : dict->members()) fontdict->emplace_back(key, &value);
                 continue;
             }
             if (std::find_if(own.begin(), own.end(), [&](const char* o) { return name == o; }) == own.end())
@@ -6166,14 +6291,18 @@ private:
         double x = 0, y = 0;
         if (!values[0] || !readNumber(*values[0], &x) || !values[1] || !readNumber(*values[1], &y))
             return *error = where + ": x and y must be numbers", false;
-        if (!values[2] || !values[2]->isString()) return *error = where + ": the text must be a string", false;
-        if (values[3] && !values[3]->isNull()) return *error = where + ": fontdict is not supported yet", false;
+        std::string words;
+        if (!textOf(values[2], &words)) return *error = where + ": the text must be a string", false;
+        Kw fontdict;
+        if (values[3] && !values[3]->isNull() && !properties(values[3], "fontdict", where, &fontdict, error)) return false;
+        for (const auto& [name, value] : call.kwargs)  // {**fontdict, **kwargs}
+            if (name != "x" && name != "y" && name != "s" && name != "fontdict") update(fontdict, {{name, value}});
         std::vector<std::pair<std::string, const Json*>> given;
-        if (!otherKeywords(call, {"x", "y", "s"}, &given, error)) return false;
-        auto t = std::make_unique<Text>(rc_, x, y, values[2]->asString());
+        for (const auto& [name, value] : fontdict) given.emplace_back(name, &value);
+        auto t = std::make_unique<Text>(rc_, x, y, words);
         if (!textProperties(*t, given, TextKeywords::Construct, where, error)) return false;
         if (!t->transformSet) t->transform = fig().transSubfigure;
-        t->figure = &fig().root();
+        t->figure = &fig();
         fig().texts.push_back(std::move(t));
         return true;
     }
@@ -6300,6 +6429,16 @@ private:
             } else if (name == "title") {
                 if (!value.isString()) return *error = where + ": title must be a string", false;
                 o.title = value.asString();
+            } else if (name == "prop" || name == "title_fontproperties") {
+                text::FontProperties font;
+                if (!fontProperties(value, &font, name, where, error)) return false;
+                const Json* dict = dictionary(value);
+                const bool title = name[0] == 't';
+                if (title && keyword(call, "title_fontsize") && !keyword(call, "title_fontsize")->isNull())
+                    return *error = where + ": title_fontsize and title_fontproperties can't be specified at the same time. Only use one of them. ", false;
+                // the rcParams' size where a dict says none, and always for the title when it is a pattern
+                if (dict ? !dict->find("size") : title) font.size = text::fontSizeOf(rc_.value(title ? "legend.title_fontsize" : "legend.fontsize"), rc_);
+                (title ? o.titleProp : o.prop) = font;
             } else if (name == "fontsize" || name == "title_fontsize") {
                 // FontProperties.set_size: a number, a number as text, or the name of a size
                 std::optional<double>& target = name == "fontsize" ? o.fontsize : o.titleFontsize;
@@ -10785,7 +10924,6 @@ private:
     // use_clabeltext=False, manual=False, rightside_up=True, zorder=None), and Axes.clabel(CS, levels=None,
     // **kwargs) which calls it: labels placed automatically on the named contour set
     bool clabel(const std::string& setName, const Json* levels, const model::Call& call, const std::string& where, std::string* error) {
-        if (!call.as.empty()) return *error = where + ": naming the labels is not supported yet", false;
         const auto it = contourSets_.find(setName);
         if (it == contourSets_.end()) return *error = where + ": the contour set must be one the figure file named ({\"$ref\": name})", false;
         ContourSet& cs = *it->second.first;
@@ -10849,7 +10987,7 @@ private:
         AggTraceRenderer renderer(size[0], size[1], figure_->dpi, figure_->rc(), options_.locale, options_.fontDirectory);
         if (!engine::clabel(cs, ax, renderer, o, error)) return *error = where + ": " + *error, false;
         if (!renderer.error().empty()) return *error = where + ": " + renderer.error(), false;
-        return true;
+        return call.as.empty() || nameValue(call.as, labelTexts(cs, &ax), where, error);
     }
 
     // Axes.hexbin(x, y, C=None, gridsize=100, bins=None, xscale='linear', yscale='linear', extent=None, cmap=None,
@@ -11760,16 +11898,7 @@ private:
             } else if (name == "labelcolor") {
                 if (!value.isNull()) textKw.push_back({"color", &value});
             } else if (name == "fontproperties") {
-                if (value.isNull()) continue;
-                const Json* d = value.isObject() && value.members().size() == 1 && value.members()[0].first == "$dict" ? &value.members()[0].second : nullptr;
-                if (!d) return *error = where + ": fontproperties must be a dict ({\"$dict\": {...}})", false;
-                static const std::map<std::string, std::string> fontKeys = {{"family", "fontfamily"}, {"style", "fontstyle"}, {"variant", "fontvariant"},
-                                                                            {"weight", "fontweight"}, {"stretch", "fontstretch"}, {"size", "fontsize"}};
-                for (const auto& [k, fv] : d->members()) {
-                    const auto f = fontKeys.find(k);
-                    if (f == fontKeys.end()) return *error = where + ": FontProperties.__init__() got an unexpected keyword argument '" + k + "'", false;
-                    textKw.push_back({f->second, &fv});
-                }
+                textKw.push_back({"fontproperties", &value});
             } else if (name == "zorder") {
                 if (value.isNull()) continue;
                 if (!readFinite(value, &v)) return *error = where + ": zorder must be a number", false;
@@ -12758,15 +12887,13 @@ private:
                     if (std::isnan(e) || (dat >= 0 ? e > endpt : e < endpt)) endpt = e;
                 }
             }
-            AnnotationCoords xycoords, textcoords;
-            xycoords.names = {"data"};
-            textcoords.names = {"offset points"};
+            AnnotationCoords xycoords = AnnotationCoords::named("data"), textcoords = AnnotationCoords::named("offset points");
             std::array<double, 2> xy{};
             if (labelType == "center") {
                 xy = {0.5, 0.5};
                 // Bbox.intersection(bar.get_window_extent(r), bar.get_clip_box()) or Bbox.null()
-                xycoords.names.clear();
-                xycoords.box = [bar](Renderer&) {
+                xycoords = AnnotationCoords::named("");
+                xycoords.parts[0].box = [bar](Renderer&) {
                     const auto a = bar->windowExtent().points();
                     const auto b = bar->clipBox->points();
                     const auto nanMax = [](double p, double q) { return std::isnan(p) || std::isnan(q) ? std::nan("") : std::max(p, q); };
@@ -13479,7 +13606,7 @@ private:
 
     // What a name of the figure file stands for besides an Axes or a figure
     struct Named {
-        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines };  // (Value: numbers, or None: nothing to call)
+        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines, Sankey, Diagram };  // (Value: numbers, or None: nothing to call)
         Kind kind = Kind::Value;
         Artist* artist = nullptr;
         Axes* axes = nullptr;  // the artist's or the container's
@@ -13503,6 +13630,31 @@ private:
             return n;
         }
     };
+
+    // get_window_extent of something the figure file named, asked when it is drawn; none for what has no box of its own
+    static std::function<transforms::Bbox(Renderer&)> windowBox(const Named& n) {
+        using Kind = Named::Kind;
+        if (n.kind == Kind::Axes) return [ax = n.axes](Renderer&) { return transforms::Bbox(ax->bbox->points()); };
+        if (n.kind == Kind::Figure) return [f = n.figure](Renderer&) { return transforms::Bbox(f->bbox->points()); };
+        if (n.kind != Kind::Artist) return nullptr;
+        if (auto* t = dynamic_cast<Text*>(n.artist)) return [t](Renderer& r) { return t->windowExtent(r); };
+        if (auto* s = dynamic_cast<Spine*>(n.artist)) return [s](Renderer&) { return s->windowExtent(); };
+        if (auto* p = dynamic_cast<Patch*>(n.artist)) return [p](Renderer&) { return p->windowExtent(); };
+        if (auto* l = dynamic_cast<Line2D*>(n.artist)) return [l](Renderer& r) { return l->windowExtent(r.dpi()); };
+        if (auto* l = dynamic_cast<Legend*>(n.artist)) return [l](Renderer& r) { return l->tightbbox(r); };
+        if (auto* b = dynamic_cast<OffsetBox*>(n.artist)) return [b](Renderer& r) { return b->windowExtent(r); };
+        if (auto* b = dynamic_cast<AnnotationBbox*>(n.artist)) return [b](Renderer& r) { return b->windowExtent(r); };
+        if (auto* c = dynamic_cast<Collection*>(n.artist))
+            return [c](Renderer&) { return transforms::Bbox(c->dataLim(std::make_shared<transforms::IdentityTransform>()).points); };
+        return nullptr;
+    }
+
+    // ContourLabeler.labelTexts: the labels of every clabel call
+    static Named labelTexts(const ContourSet& cs, Axes* ax) {
+        std::vector<Named> texts;
+        for (const ContourSet::Label& label : cs.labels) texts.push_back(Named::of(label.text, ax));
+        return Named::list(texts);
+    }
 
     // The container at `index` of ax.containers, with its artists as the tuple of its class holds them
     static Named containerOf(Axes& ax, std::size_t index) {
@@ -13578,6 +13730,18 @@ private:
                                                  : nullptr;
             return part && (*out = Named::of(part, n.axes), true);
         }
+        if (n.kind == Kind::Sankey) {
+            if (name == "diagrams") return *out = Named::list(n.items), true;
+            return name == "ax" && (*out = Named::of(n.axes), true);
+        }
+        if (n.kind == Kind::Diagram) {
+            const std::size_t i = name == "patch" ? 0 : name == "text" ? 1 : name == "texts" ? 2 : 3;
+            return i < 3 && (*out = n.items[i], true);
+        }
+        if (n.kind == Kind::Artist && name == "labelTexts") {
+            const auto* cs = dynamic_cast<ContourSet*>(n.artist);
+            return cs && (*out = labelTexts(*cs, n.axes), true);
+        }
         if (n.kind == Kind::Artist && name == "arrow_patch") {
             auto* note = dynamic_cast<Annotation*>(n.artist);
             auto* boxed = dynamic_cast<AnnotationBbox*>(n.artist);
@@ -13636,6 +13800,11 @@ private:
         const auto named = [&](const std::string& name) {
             if (const auto it = named_.find(name); it != named_.end()) return *out = it->second, true;
             if (const auto it = axes_.find(name); it != axes_.end()) return *out = Named::of(it->second), true;
+            if (const auto it = sankeys_.find(name); it != sankeys_.end()) {
+                *out = Named();
+                out->kind = Named::Kind::Sankey, out->axes = it->second->axes, out->items = it->second->diagrams;
+                return true;
+            }
             const auto sub = subfigures_.find(name);
             if (sub == subfigures_.end() && !figureNames_.count(name)) return false;
             *out = Named();
@@ -13718,7 +13887,7 @@ private:
                                                               : "too many values to unpack (expected " + std::to_string(as.size()) + ")"), false;
         }
         for (std::size_t i = 0; i < as.size(); ++i) {
-            axes_.erase(as[i]), mappables_.erase(as[i]), pies_.erase(as[i]);
+            axes_.erase(as[i]), mappables_.erase(as[i]), pies_.erase(as[i]), sankeys_.erase(as[i]);
             named_[as[i]] = as.size() > 1 ? value.items[i] : value;
         }
         return true;
@@ -13726,7 +13895,7 @@ private:
 
     // Nothing the figure file named is left (a new figure replaces the one there was)
     void forgetArtists() {
-        named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), quivers_.clear();
+        named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), quivers_.clear(), sankeys_.clear();
         currentImages_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
         for (const auto& [name, patch] : patches_)  // (in no figure yet)
             if (patch) named_[name] = Named::of(patch.get(), nullptr);
@@ -13755,6 +13924,11 @@ private:
         if (singles.count(m)) return axesCall(ax, c, error) && nameValue(call.as, Named::of(ax.children.back().get(), &ax), where, error);
         if (containers.count(m)) return axesCall(ax, c, error) && nameValue(call.as, containerOf(ax, ax.containers.size() - 1), where, error);
         if (m == "legend") return axesCall(ax, c, error) && nameValue(call.as, Named::of(ax.legend.get(), &ax), where, error);
+        if (m == "clabel") {
+            if (!axesCall(ax, c, error)) return false;
+            const auto& [set, of] = contourSets_.at(*referenceOf(*argument(call, 0, "CS")));
+            return nameValue(call.as, labelTexts(*set, of), where, error);
+        }
         if (m == "set_xlabel" || m == "set_ylabel")
             return axesCall(ax, c, error) && nameValue(call.as, Named::of(&(m == "set_xlabel" ? *ax.xaxis : *ax.yaxis).label, &ax), where, error);
         if (m == "set_title") {
@@ -15008,14 +15182,13 @@ private:
         if (!inside || !pair("xy", &xy) || (xybox = xy, !pair("xybox", &xybox)) || !pair("box_alignment", &alignment) || !number("pad", &pad) ||
             !boxFontsize(get("fontsize"), &size, where, error))
             return false;
-        AnnotationCoords xycoords, boxcoords;
-        xycoords.names = {"data"};
+        AnnotationCoords xycoords = AnnotationCoords::named("data"), boxcoords;
         if (get("xycoords") && !annotationCoords(*get("xycoords"), false, &xycoords, where, error)) return false;
         boxcoords = xycoords;
         if (valued("boxcoords") && !annotationCoords(*valued("boxcoords"), true, &boxcoords, where, error)) return false;
         for (const AnnotationCoords* c : {&xycoords, &boxcoords})
-            for (const std::string& name : c->names)
-                if (name.find("fontsize") != std::string::npos) return *error = where + ": 'AnnotationBbox' object has no attribute 'get_size'", false;
+            for (const AnnotationCoords::One& one : c->parts)
+                if (one.name.find("fontsize") != std::string::npos) return *error = where + ": 'AnnotationBbox' object has no attribute 'get_size'", false;
         std::optional<bool> clip;
         if (valued("annotation_clip")) clip = truthy(*valued("annotation_clip"));
         auto note = std::make_unique<AnnotationBbox>(rc_, *inside, xy, xybox, xycoords, boxcoords, clip, !get("frameon") || truthy(*get("frameon")), pad, size);
@@ -15033,6 +15206,223 @@ private:
             !artistProperties(Named::of(note->patch.get(), nullptr), frame, true, where, error))
             return false;
         return keepWith(std::move(note));
+    }
+
+    // matplotlib.sankey: Sankey(...), and add() and finish() of one
+    struct SankeyDiagrams {
+        Sankey geometry;
+        Axes* axes;
+        std::optional<std::string> unit;
+        std::string format;
+        std::vector<Named> diagrams;  // each its patch, its text and the list of its flows' texts
+    };
+    bool sankeyCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const auto valued = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        if (call.as.size() > 1 && call.method != "finish") return *error = where + " returns one object: name it once", false;
+        const auto keep = [&](const std::shared_ptr<SankeyDiagrams>& made) {
+            if (call.as.empty()) return true;
+            named_.erase(call.as[0]), axes_.erase(call.as[0]), mappables_.erase(call.as[0]), pies_.erase(call.as[0]);
+            sankeys_[call.as[0]] = made;
+            return true;
+        };
+        if (call.on == "sankey") {
+            if (call.method != "Sankey") return *error = where + " is not supported yet", false;
+            static const Constructor signature = {
+                {"ax", "scale", "unit", "format", "gap", "radius", "shoulder", "offset", "head_angle", "margin", "tolerance"}, 0, {}};
+            if (!bind(call, signature, where, &given, &rest, error)) return false;
+            Sankey::Settings s;
+            const std::pair<const char*, double*> numbersOf[] = {{"scale", &s.scale}, {"gap", &s.gap}, {"radius", &s.radius}, {"shoulder", &s.shoulder}, {"offset", &s.offset},
+                                                                 {"head_angle", &s.headAngle}, {"margin", &s.margin}, {"tolerance", &s.tolerance}};
+            for (const auto& [name, out] : numbersOf)
+                if (const auto it = given.find(name); it != given.end() && !readFinite(*it->second, out)) return *error = where + ": " + name + " must be a finite number", false;
+            std::optional<std::string> unit = "";
+            std::string format = "%G";
+            if (const auto it = given.find("unit"); it != given.end()) {
+                if (it->second->isNull()) unit.reset();
+                else if (!it->second->isString()) return *error = where + ": unit must be a string or None", false;
+                else unit = it->second->asString();
+            }
+            if (const auto it = given.find("format"); it != given.end()) {
+                if (!it->second->isString()) return *error = where + ": format must be a format string (a callable is not supported)", false;
+                format = it->second->asString();
+            }
+            std::optional<Sankey> geometry;
+            if (!Sankey::make(s, &geometry, error)) return *error = where + ": " + *error, false;
+            Axes* ax = nullptr;
+            if (const Json* a = valued("ax")) {
+                Named n;
+                std::string why;
+                const std::string* name = referenceOf(*a);
+                if (!name || !resolve(*name, &n, &why) || n.kind != Named::Kind::Axes) return *error = where + ": ax must be an Axes of the figure ({\"$ref\": name})", false;
+                ax = n.axes;
+            } else {  // plt.figure().add_subplot(1, 1, 1, xticks=[], yticks=[])
+                model::Call figure, subplot;
+                figure.method = "figure";
+                subplot.on = "plt", subplot.method = "add_subplot";
+                subplot.args = {Json::integer(1), Json::integer(1), Json::integer(1)};
+                subplot.kwargs = {{"xticks", Json::array({})}, {"yticks", Json::array({})}};
+                if (!run(figure, error) || !figureCall(subplot, error)) return false;
+                ax = &gca();
+            }
+            auto made = std::make_shared<SankeyDiagrams>(SankeyDiagrams{*geometry, ax, unit, format, {}});
+            if (!rest.empty()) {
+                model::Call add;
+                add.on = where;
+                for (const auto& [name, v] : rest) add.kwargs.emplace_back(name, *v);
+                if (!sankeyAdd(*made, add, where, error)) return false;
+            }
+            return keep(made);
+        }
+        const std::shared_ptr<SankeyDiagrams> of = sankeys_.at(call.on);
+        if (call.method == "add") return sankeyAdd(*of, call, where, error) && keep(of);
+        if (call.method != "finish") return *error = where + " is not supported yet", false;
+        if (!noArguments(call, error)) return false;
+        const auto limits = of->geometry.limits();
+        model::Call axis, aspect;
+        axis.on = aspect.on = call.on;
+        axis.method = "axis", aspect.method = "set_aspect";
+        std::vector<Json> box;
+        for (double v : limits) {
+            if (!std::isfinite(v)) return *error = where + ": Axis limits cannot be NaN or Inf", false;
+            box.push_back(Json::real(v));
+        }
+        axis.args = {Json::array(box)};
+        aspect.args = {Json::string("equal")}, aspect.kwargs = {{"adjustable", Json::string("datalim")}};
+        return axesCall(*of->axes, axis, error) && axesCall(*of->axes, aspect, error) && nameValue(call.as, Named::list(of->diagrams), where, error);
+    }
+
+    // Sankey.add(patchlabel='', flows=None, orientations=None, labels='', trunklength=1.0, pathlengths=0.25, prior=None,
+    // connect=(0, 0), rotation=0, **kwargs)
+    bool sankeyAdd(SankeyDiagrams& of, const model::Call& call, const std::string& where, std::string* error) {
+        static const Constructor signature = {{"patchlabel", "flows", "orientations", "labels", "trunklength", "pathlengths", "prior", "connect", "rotation"}, 0, {}};
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() ? nullptr : it->second;
+        };
+        const auto valued = [&](const char* name) { return get(name) && !get(name)->isNull() ? get(name) : nullptr; };
+        const auto finite = [&](const char* name, const std::vector<double>& values) {
+            for (double v : values)
+                if (!std::isfinite(v)) return *error = where + ": " + name + " must be finite numbers", false;
+            return true;
+        };
+        Sankey::System s;
+        s.flows = {1.0, -1.0};
+        const Json* flows = valued("flows");
+        const bool array = flows && flows->isObject() && flows->members()[0].first == "$array" && flows->members()[0].second.find("data");
+        const bool wholeArray = array && integerList(*flows);
+        if (array) flows = flows->members()[0].second.find("data");
+        if (flows && !numbers(*flows, &s.flows)) return *error = where + ": flows must be a list of numbers", false;
+        if (!finite("flows", s.flows)) return false;
+        const std::size_t n = s.flows.size();
+        if (n == 0) return *error = where + ": flows must not be empty", false;
+        const auto incompatible = [&](const char* name, std::size_t count) {
+            return *error = where + ": The shapes of 'flows' (" + std::to_string(n) + ",) and '" + name + "' (" + std::to_string(count) + ",) are incompatible", false;
+        };
+        double one = 0;
+        s.orientations.assign(n, 0.0);
+        if (const Json* o = valued("orientations")) {
+            std::vector<double> values;
+            if (readNumber(*o, &one)) values = {one};
+            else if (!numbers(*o, &values)) return *error = where + ": orientations must be numbers", false;
+            if (values.size() != 1 && values.size() != n) return incompatible("orientations", values.size());
+            s.orientations = values.size() == 1 ? std::vector<double>(n, values[0]) : values;
+        }
+        std::vector<std::optional<std::string>> labels(n, std::string());
+        if (const Json* l = get("labels")) {
+            const Json* seq = sequence(*l);
+            const std::size_t count = seq ? seq->size() : 1;
+            if (count != 1 && count != n) return incompatible("labels", count);
+            for (std::size_t i = 0; i < n; ++i) {
+                const Json& label = seq ? (*seq)[count == 1 ? 0 : i] : *l;
+                if (!label.isNull() && !label.isString()) return *error = where + ": labels must be strings or None", false;
+                labels[i] = label.isNull() ? std::nullopt : std::optional<std::string>(label.asString());
+            }
+        }
+        if (const Json* t = get("trunklength"); t && !readFinite(*t, &s.trunklength)) return *error = where + ": trunklength must be a finite number", false;
+        if (const Json* p = get("pathlengths"); p && !readFinite(*p, &s.pathlength)) {
+            std::vector<double> values;
+            if (!numbers(*p, &values)) return *error = where + ": pathlengths must be numbers", false;
+            if (!finite("pathlengths", values)) return false;
+            s.pathlengths = values;
+        }
+        const auto index = [](const Json& v, long long* out) {
+            double value = 0;
+            return v.isNumber() && v.isInteger() && readFinite(v, &value) && std::abs(value) < 1e15 && (*out = static_cast<long long>(value), true);
+        };
+        if (const Json* p = valued("prior")) {
+            long long value = 0;
+            if (!index(*p, &value)) return *error = where + ": prior must be an integer or None", false;
+            s.prior = value;
+        }
+        if (const Json* c = get("connect")) {
+            const Json* seq = sequence(*c);
+            if (!seq || seq->size() != 2 || !index((*seq)[0], &s.connect[0]) || !index((*seq)[1], &s.connect[1]))
+                return *error = where + ": connect must be two integers", false;
+        }
+        if (const Json* r = valued("rotation"); r && !readFinite(*r, &s.rotation)) return *error = where + ": rotation must be a finite number", false;
+        const Json* patchlabel = get("patchlabel");
+        if (patchlabel && !patchlabel->isString()) return *error = where + ": patchlabel must be a string", false;
+
+        // what goes with each flow: its label, and how much it is unless the unit is None
+        const bool whole = array ? wholeArray : flows && integers(*flows);
+        std::vector<std::string> quantities(n);
+        for (std::size_t i = 0; of.unit && i < n; ++i) {
+            const support::Formatted f = support::percentFormat(of.format, std::abs(s.flows[i]), whole, true);
+            if (f.kind != support::Formatted::Text)
+                return *error = where + ": " + (f.kind == support::Formatted::Raised ? f.text : "this format is not supported yet"), false;
+            quantities[i] = f.text + *of.unit;
+        }
+        Sankey::Outline outline;
+        if (!of.geometry.add(s, &outline, error)) return *error = where + ": " + *error, false;
+
+        Axes& ax = *of.axes;
+        const auto write = [&](const Sankey::Point& at, const std::string& text, Named* out) {
+            model::Call t;
+            t.on = call.on, t.method = "text";
+            t.args = {Json::real(at[0]), Json::real(at[1]), Json::string(text)};
+            t.kwargs = {{"ha", Json::string("center")}, {"va", Json::string("center")}};
+            if (!axesCall(ax, t, error)) return false;
+            return *out = Named::of(ax.children.back().get(), &ax), true;
+        };
+        Named diagram;
+        diagram.kind = Named::Kind::Diagram, diagram.axes = &ax, diagram.items.resize(3);
+        if (!write(outline.center, patchlabel ? patchlabel->asString() : "", &diagram.items[1])) return false;
+        // fc and lw, whatever name they have (the short one wins), else the next colour of the cycle and the rcParams' width
+        const bool classic = rc_.boolean("_internal.classic_mode");
+        Json fc = classic ? Json::string("#bfd1d4") : Json(), lw = classic ? Json::real(0.5) : Json();
+        std::vector<std::pair<std::string, const Json*>> properties;
+        for (const char* name : {"facecolor", "fc", "linewidth", "lw"})
+            for (const auto& [key, v] : rest)
+                if (key == name) (key[0] == 'f' ? fc : lw) = *v;
+        if (fc.isNull()) fc = colorJson(ax.nextPatchColor());
+        properties.emplace_back("fc", &fc);
+        if (!lw.isNull()) properties.emplace_back("lw", &lw);
+        for (const auto& [key, v] : rest)
+            if (key != "facecolor" && key != "fc" && key != "linewidth" && key != "lw") properties.emplace_back(key, v);
+        std::vector<double> vertices;
+        for (const Sankey::Point& p : outline.vertices) vertices.insert(vertices.end(), {p[0], p[1]});
+        auto patch = std::make_unique<PathPatch>(rc_, Path::make(std::move(vertices), outline.codes, rc_));
+        patch->setEdgeDefault(true);
+        if (!patchConstructor(*patch, properties, where, error)) return false;
+        diagram.items[0] = Named::of(&ax.addPatch(std::move(patch)), &ax);
+        std::vector<Named> texts(n);
+        for (std::size_t i = 0; i < n; ++i) {
+            std::string text;
+            if (labels[i] && outline.angles[i]) text = *labels[i] + (of.unit ? (labels[i]->empty() ? "" : "\n") + quantities[i] : "");
+            if (!write(outline.labels[i], text, &texts[i])) return false;
+        }
+        diagram.items[2] = Named::list(texts);
+        of.diagrams.push_back(diagram);
+        return true;
     }
 
     // AnchoredOffsetbox.__init__, of a child or of an AnchoredText's text
@@ -16193,6 +16583,7 @@ private:
     std::map<std::string, std::shared_ptr<const PathEffect>> effects_;  // the path effects the figure file made
     std::map<std::string, transforms::TransformPtr> transforms_;  // the transforms the figure file made or was given
     std::map<std::string, Path> paths_;             // the paths mpath.Path calls made
+    std::map<std::string, std::shared_ptr<SankeyDiagrams>> sankeys_;
     std::map<std::string, BoxStyle> boxStyles_;
     std::map<std::string, ArrowStyle> arrowStyles_;
     std::map<std::string, ConnectionStyle> connectionStyles_;

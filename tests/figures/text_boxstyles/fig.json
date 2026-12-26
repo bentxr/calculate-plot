@@ -1,0 +1,320 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      5
+     ]
+    }
+   },
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.1,
+    0.1,
+    "square"
+   ],
+   "kwargs": {
+    "size": 9,
+    "rotation": 0,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "square,pad=0.5",
+      "fc": "C0",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.4,
+    0.1,
+    "circle"
+   ],
+   "kwargs": {
+    "size": 10,
+    "rotation": 10,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "circle",
+      "fc": "C1",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.7,
+    0.1,
+    "ellipse"
+   ],
+   "kwargs": {
+    "size": 11,
+    "rotation": 20,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "ellipse,pad=0.2",
+      "fc": "C2",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.1,
+    0.32,
+    "larrow"
+   ],
+   "kwargs": {
+    "size": 12,
+    "rotation": 0,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "larrow",
+      "fc": "C3",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.4,
+    0.32,
+    "rarrow"
+   ],
+   "kwargs": {
+    "size": 13,
+    "rotation": 10,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "rarrow,pad=0.4",
+      "fc": "C4",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.7,
+    0.32,
+    "darrow"
+   ],
+   "kwargs": {
+    "size": 14,
+    "rotation": 20,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "darrow",
+      "fc": "C5",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.1,
+    0.54,
+    "round"
+   ],
+   "kwargs": {
+    "size": 15,
+    "rotation": 0,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "round,pad=0.3,rounding_size=0.8",
+      "fc": "C6",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.4,
+    0.54,
+    "round4"
+   ],
+   "kwargs": {
+    "size": 16,
+    "rotation": 10,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "round4",
+      "fc": "C7",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.7,
+    0.54,
+    "sawtooth"
+   ],
+   "kwargs": {
+    "size": 17,
+    "rotation": 20,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "sawtooth,tooth_size=0.4",
+      "fc": "C8",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.1,
+    0.76,
+    "roundtooth"
+   ],
+   "kwargs": {
+    "size": 18,
+    "rotation": 0,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "roundtooth,pad=0.5",
+      "fc": "C9",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.4,
+    0.76,
+    "round"
+   ],
+   "kwargs": {
+    "size": 19,
+    "rotation": 10,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "round,rounding_size=0.2",
+      "fc": "C0",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.7,
+    0.76,
+    "larrow"
+   ],
+   "kwargs": {
+    "size": 20,
+    "rotation": 20,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "larrow,pad=0.1",
+      "fc": "C1",
+      "ec": "k",
+      "alpha": 0.4
+     }
+    }
+   }
+  },
+  {
+   "on": "mpatches",
+   "call": "BoxStyle",
+   "args": [
+    "Round"
+   ],
+   "kwargs": {
+    "pad": 0.6
+   },
+   "as": "bs"
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.75,
+    0.9,
+    "object"
+   ],
+   "kwargs": {
+    "bbox": {
+     "$dict": {
+      "boxstyle": {
+       "$ref": "bs"
+      },
+      "fc": "w",
+      "ls": "--",
+      "lw": 2,
+      "hatch": "//",
+      "mutation_aspect": 0.5
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "text",
+   "args": [
+    0.4,
+    0.95,
+    "pad"
+   ],
+   "kwargs": {
+    "bbox": {
+     "$dict": {
+      "pad": 9,
+      "fc": "none"
+     }
+    }
+   }
+  }
+ ]
+}

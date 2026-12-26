@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      7,
+      4
+     ]
+    }
+   },
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "subfigures",
+   "args": [
+    1,
+    2
+   ],
+   "as": [
+    "sa",
+    "sb"
+   ]
+  },
+  {
+   "on": "sa",
+   "call": "text",
+   "args": [
+    0.3,
+    0.7,
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true,
+    "ha": "left"
+   }
+  },
+  {
+   "on": "sa",
+   "call": "text",
+   "args": [
+    0.7,
+    0.4,
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true,
+    "ha": "right",
+    "rotation": 30
+   }
+  },
+  {
+   "on": "sb",
+   "call": "text",
+   "args": [
+    0.5,
+    0.7,
+    "This is a very $\\overline{\\mathrm{long}}$ line of Mathtext, \\$5 and more."
+   ],
+   "kwargs": {
+    "size": 20,
+    "wrap": true,
+    "ha": "center"
+   }
+  },
+  {
+   "on": "sb",
+   "call": "text",
+   "args": [
+    0.95,
+    0.3,
+    "Alonglineoftexttowrap"
+   ],
+   "kwargs": {
+    "wrap": true
+   }
+  },
+  {
+   "on": "sb",
+   "call": "text",
+   "args": [
+    0.0,
+    0.1,
+    "non wrapped"
+   ],
+   "kwargs": {
+    "wrap": true
+   }
+  },
+  {
+   "on": "sb",
+   "call": "suptitle",
+   "args": [
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true
+   }
+  }
+ ]
+}

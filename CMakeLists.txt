@@ -102,6 +102,7 @@ add_library(calculate-plot STATIC
     src/engine/table.cpp
     src/engine/spectral.cpp
     src/engine/polar.cpp
+    src/engine/sankey.cpp
     src/tables/csv.cpp
     src/tables/csv_writer.cpp
     src/tables/evaluate.cpp

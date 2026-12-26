@@ -66,17 +66,19 @@ public:
     std::string verticalAlignment = "baseline";
     std::optional<std::string> multialignment;
     std::optional<double> linespacing;  // nullopt: 'normal' (the font's own line metrics)
-    std::string rotationMode = "default";
+    mutable std::string rotationMode = "default";  // (wrapping a text sets it, for good: 'anchor')
+    bool wrap = false;  // set_wrap: lines as wide as the figure allows (get_figure(), a subfigure's own box)
     bool antialiased;
     bool parseMath;
     std::optional<std::vector<std::string>> features;  // Text.set_fontfeatures
     std::optional<text::Language> language;            // Text.set_language
-    const Figure* figure = nullptr;  // the root figure, whose dpi the layout uses
+    const Figure* figure = nullptr;  // get_figure(): the figure or the subfigure it is in
     // set_bbox: the box drawn behind the text (FancyBboxPatch), placed around its layout when drawn
     std::unique_ptr<FancyBboxPatch> bboxPatch;
     void updateBboxPositionSize(Renderer& renderer);
 
 private:
+    std::string wrapped(Renderer& renderer) const;  // _get_wrapped_text
     double rotation_ = 0;
 };
 

@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      4,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_title",
+   "args": [
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true,
+    "loc": "left"
+   }
+  },
+  {
+   "on": "ax",
+   "call": "text",
+   "args": [
+    0.8,
+    0.5,
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true
+   }
+  },
+  {
+   "on": "fig",
+   "call": "savefig",
+   "args": [
+    "x.png"
+   ],
+   "kwargs": {
+    "bbox_inches": "tight"
+   }
+  }
+ ]
+}

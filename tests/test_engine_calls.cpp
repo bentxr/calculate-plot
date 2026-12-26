@@ -108,7 +108,7 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].text: x and y must be numbers"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2], "kwargs": {}})",
                 "axs[0].text: the text must be a string"},
-        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, 3], "kwargs": {}})",
+        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, [3]], "kwargs": {}})",
                 "axs[0].text: the text must be a string"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t", null, 5], "kwargs": {}})",
                 "axs[0].text: too many positional arguments"},
@@ -121,9 +121,9 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t", null], "kwargs": {"fontdict": null}})",
                 "axs[0].text: got multiple values for argument 'fontdict'"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"fontdict": 3}})",
-                "axs[0].text: fontdict is not supported yet"},
+                "axs[0].text: fontdict must be a dict ({\"$dict\": {...}}) or None"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t", "bold"], "kwargs": {}})",
-                "axs[0].text: fontdict is not supported yet"},
+                "axs[0].text: fontdict must be a dict ({\"$dict\": {...}}) or None"},
         // Text.set_language's checks, worded as matplotlib 3.11.2 words them (four of them are not
         // f-strings there: their braces are part of the message)
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"language": 5}})",
@@ -171,8 +171,8 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"transform": "data"}})",
                 "axs[0].text: transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
                 "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})"},
-        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"fontproperties": null}})",
-                "axs[0].text: unsupported keyword fontproperties"},
+        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"fontproperties": 3}})",
+                "axs[0].text: fontproperties must be a dict ({\"$dict\": {...}}) or None"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"color": 3}})",
                 "axs[0].text: color is not a colour"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"color": "no such colour"}})",
@@ -213,8 +213,8 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].text: rotation_mode must be a string"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"usetex": true}})",
                 "axs[0].text: usetex is not supported yet"},
-        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"wrap": true}})",
-                "axs[0].text: wrap is not supported yet"},
+        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"wrap": "yes"}})",
+                "axs[0].text: wrap must be True or False"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"transform_rotates_text": "yes"}})",
                 "axs[0].text: transform_rotates_text must be True or False"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"parse_math": "yes"}})",
@@ -336,7 +336,7 @@ INSTANTIATE_TEST_SUITE_P(
     Engine, TextKeywordRefusals,
     testing::Values(
         Refusal{R"({"on": "axs[0]", "call": "set_title", "args": ["t"], "kwargs": {"fontdict": 3}})",
-                "axs[0].set_title: fontdict is not supported yet"},
+                "axs[0].set_title: fontdict must be a dict ({\"$dict\": {...}}) or None"},
         Refusal{R"({"on": "axs[0]", "call": "set_title", "args": ["t"], "kwargs": {"colour": "red"}})",
                 "axs[0].set_title: unsupported keyword colour"},
         Refusal{R"({"on": "axs[0]", "call": "set_title", "args": ["t"], "kwargs": {"fontsize": "huge"}})",
@@ -372,7 +372,7 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "axs[0]", "call": "set_xlabel", "args": ["t"], "kwargs": {"labelpad": "big"}})",
                 "axs[0].set_xlabel: labelpad must be a number"},
         Refusal{R"({"on": "axs[0]", "call": "set_xlabel", "args": ["t"], "kwargs": {"fontdict": {"$tuple": [1]}}})",
-                "axs[0].set_xlabel: fontdict is not supported yet"},
+                "axs[0].set_xlabel: fontdict must be a dict ({\"$dict\": {...}}) or None"},
         Refusal{R"({"on": "axs[0]", "call": "set_xlabel", "args": ["t"], "kwargs": {"y": "low"}})",
                 "axs[0].set_xlabel: y must be a number"},
         Refusal{R"({"on": "axs[0]", "call": "set_xlabel", "args": ["t"], "kwargs": {"color": null}})",
@@ -398,7 +398,7 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "fig", "call": "suptitle", "args": ["t"], "kwargs": {"colour": "red"}})",
                 "fig.suptitle: unsupported keyword colour"},
         Refusal{R"({"on": "fig", "call": "suptitle", "args": ["t"], "kwargs": {"fontdict": 1}})",
-                "fig.suptitle: fontdict is not supported yet"},
+                "fig.suptitle: fontdict must be a dict ({\"$dict\": {...}}) or None"},
         Refusal{R"({"on": "fig", "call": "suptitle", "args": ["t"], "kwargs": {"fontweight": "heavyish"}})",
                 "fig.suptitle: fontweight is invalid: heavyish"},
         Refusal{R"({"on": "fig", "call": "suptitle", "args": ["t"], "kwargs": {"rotation": "diagonal"}})",
@@ -410,9 +410,9 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "fig", "call": "text", "args": [1, 2], "kwargs": {}})",
                 "fig.text: the text must be a string"},
         Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t", 3], "kwargs": {}})",
-                "fig.text: fontdict is not supported yet"},
+                "fig.text: fontdict must be a dict ({\"$dict\": {...}}) or None"},
         Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t"], "kwargs": {"fontdict": 3}})",
-                "fig.text: fontdict is not supported yet"},
+                "fig.text: fontdict must be a dict ({\"$dict\": {...}}) or None"},
         Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t", null, 5], "kwargs": {}})",
                 "fig.text: too many positional arguments"},
         Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t"], "kwargs": {"s": "u"}})",
@@ -679,7 +679,7 @@ TEST(LegendCalls, NoneForAKeywordNotTakenYetIsItsDefault) {
     const std::string plot = R"({"on": "axs[0]", "call": "plot", "args": [[0, 1], [0, 1]], "kwargs": {"label": "a"}},)";
     const auto plain = draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend"})");
     ASSERT_EQ(plain.error, "");
-    for (const char* name : {"handles", "labels", "reverse", "scatteryoffsets", "prop",
+    for (const char* name : {"handles", "labels", "reverse", "scatteryoffsets", "prop",  // (a name of each kind: the ones taken say what they want)
                              "handleheight", "mode", "linewidth", "bbox_to_anchor", "bbox_transform", "handler_map",
                              "title_fontproperties", "draggable"}) {
         const auto none = draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend", "kwargs": {")" + name + R"(": null}})");
@@ -688,7 +688,8 @@ TEST(LegendCalls, NoneForAKeywordNotTakenYetIsItsDefault) {
         const std::string given = name;
         const std::string why = given == "handles" ? "handles must be a list of artists" : given == "labels" ? "labels must be a list of strings"
                                 : given == "bbox_to_anchor" ? "Invalid bbox: 1" : given == "bbox_transform" ? "bbox_transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
-                                                                            "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})" : "unsupported keyword " + given;
+                                                                            "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})" : given == "prop" || given == "title_fontproperties" ? given + " must be a dict ({\"$dict\": {...}}) or None"
+                                : "unsupported keyword " + given;
         EXPECT_EQ(draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend", "kwargs": {")" + name + R"(": 1}})").error,
                   "axs[0].legend: " + why);
     }
@@ -1916,8 +1917,8 @@ TEST(SubplotCalls, AxesAtARect) {
     EXPECT_EQ(error(R"({"on": "fig", "call": "add_axes", "args": [[0.1, 0.1, -0.5, 0.5]]})"), "fig.add_axes: Width and height specified must be non-negative");
     EXPECT_EQ(error(R"({"on": "fig", "call": "add_axes", "args": [[0.1, {"$float": "inf"}, 0.5, 0.5]]})"),
               "fig.add_axes: all entries in rect must be finite not [0.1, inf, 0.5, 0.5]");
-    EXPECT_EQ(error(R"({"call": "axes", "args": [[0.1, 0.1, 0.5, 0.5]], "kwargs": {"facecolor": "r"}})"),
-              "plt.axes: keyword arguments are not supported yet");
+    EXPECT_EQ(error(R"({"call": "axes", "args": [[0.1, 0.1, 0.5, 0.5]], "kwargs": {"wobble": "r"}})"),
+              "plt.axes: unsupported keyword wobble");
     EXPECT_EQ(error(R"({"call": "plot", "args": [[1, 2]]}, {"call": "waitforbuttonpress"})"), "unsupported call: plt.waitforbuttonpress");
     EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "loglog", "args": [[1, 2]], "kwargs": {"base": 2}})").error, "");
     EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "loglog", "args": [[1, 2]], "kwargs": {"basex": 2}})").error,
@@ -2000,10 +2001,76 @@ TEST(AnnotateCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"xycoords": "offset points"})"), "axs[0].annotate: xycoords cannot be an offset coordinate");
     EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"textcoords": "axes"})"), "axs[0].annotate: 'axes' is not a valid coordinate");
     EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"textcoords": "figure inches"})"), "axs[0].annotate: 'inches' is not a recognized unit");
-    EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"xycoords": "polar"})"), "axs[0].annotate: polar coordinates are not supported yet");
+    EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"xycoords": "polar"})"), "");
+    EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"xycoords": {"$ref": "axs[1]"}})"), "");
+    EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"xycoords": 3})").find("axs[0].annotate: 'xycoords' must be an instance of str"), 0u);
+    EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"xycoords": {"$tuple": ["data"]}})"), "axs[0].annotate: a tuple of coordinates must have two");
+    EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"xycoords": {"$ref": "axs[0].xaxis"}})"), "axs[0].annotate: the box of axs[0].xaxis as coordinates is not supported yet");
+    EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"wrap": "yes"})"), "axs[0].annotate: wrap must be True or False");
     EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"annotation_clip": "yes"})"), "axs[0].annotate: annotation_clip must be True, False or None");
     EXPECT_EQ(error(R"(["a", [1, 2]])", R"({"fontsize": "huge"})").find("axs[0].annotate:"), 0u);
     EXPECT_EQ(draw(kSubplots + R"({"call": "annotate", "args": ["a", [1, 2]]})").error, "");  // (plt.annotate)
+}
+
+// matplotlib.sankey: what Sankey() and add() refuse
+TEST(SankeyCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
+    const auto made = [](const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "sankey", "call": "Sankey", "args": [{"$ref": "axs[0]"}], "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(made("{}"), "");
+    EXPECT_EQ(made(R"({"gap": -1})"), "sankey.Sankey: 'gap' is negative, which is not allowed because it would cause the paths to overlap");
+    EXPECT_EQ(made(R"({"gap": 0.05})"), "sankey.Sankey: 'radius' is greater than 'gap', which is not allowed because it would cause the paths to overlap");
+    EXPECT_EQ(made(R"({"head_angle": -1})").find("sankey.Sankey: 'head_angle' is negative"), 0u);
+    EXPECT_EQ(made(R"({"tolerance": -1})"), "sankey.Sankey: 'tolerance' is negative, but it must be a magnitude");
+    EXPECT_EQ(made(R"({"scale": "a"})"), "sankey.Sankey: scale must be a finite number");
+    EXPECT_EQ(made(R"({"unit": 3})"), "sankey.Sankey: unit must be a string or None");
+    EXPECT_EQ(made(R"({"format": 3})"), "sankey.Sankey: format must be a format string (a callable is not supported)");
+    EXPECT_EQ(made(R"({"wobble": 3})").find("sankey.Sankey: "), 0u);  // (it is add's, and then the patch's)
+    EXPECT_EQ(draw(kSubplots + R"({"on": "sankey", "call": "Sankey", "args": [3]})").error.find("sankey.Sankey: ax must be an Axes"), 0u);
+    EXPECT_EQ(draw(kSubplots + R"({"on": "sankey", "call": "River"})").error, "sankey.River is not supported yet");
+    const auto add = [](const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "sankey", "call": "Sankey", "args": [{"$ref": "axs[0]"}], "kwargs": {"flows": [1, 1e-9, -1]}, "as": "s"},
+                                   {"on": "s", "call": "add", "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(add("{}"), "");
+    EXPECT_EQ(add(R"({"flows": "a"})"), "s.add: flows must be a list of numbers");
+    EXPECT_EQ(add(R"({"flows": []})").find("s.add: flows must"), 0u);
+    EXPECT_EQ(add(R"({"orientations": [0, 0, 0]})"), "s.add: The shapes of 'flows' (2,) and 'orientations' (3,) are incompatible");
+    EXPECT_EQ(add(R"({"orientations": [0, 5]})"), "s.add: The value of orientations[1] is 5, but it must be -1, 0, or 1");
+    EXPECT_EQ(add(R"({"labels": ["a", "b", "c"]})"), "s.add: The shapes of 'flows' (2,) and 'labels' (3,) are incompatible");
+    EXPECT_EQ(add(R"({"labels": 3})"), "s.add: labels must be strings or None");
+    EXPECT_EQ(add(R"({"trunklength": -1})"), "s.add: 'trunklength' is negative, which is not allowed because it would cause poor layout");
+    EXPECT_EQ(add(R"({"pathlengths": [1]})"), "s.add: The lengths of 'flows' (2) and 'pathlengths' (1) are incompatible");
+    EXPECT_EQ(add(R"({"prior": -1})"), "s.add: The index of the prior diagram is negative");
+    EXPECT_EQ(add(R"({"prior": 1})"), "s.add: The index of the prior diagram is 1, but there are only 1 other diagrams");
+    EXPECT_EQ(add(R"({"prior": 0, "connect": [-1, 0]})"), "s.add: At least one of the connection indices is negative");
+    EXPECT_EQ(add(R"({"prior": 0, "connect": [3, 0]})"), "s.add: The connection index to the source diagram is 3, but that diagram has only 3 flows");
+    EXPECT_EQ(add(R"({"prior": 0, "connect": [2, 2]})"), "s.add: The connection index to this diagram is 2, but this diagram has only 2 flows");
+    EXPECT_EQ(add(R"({"prior": 0, "connect": [1, 0]})").find("s.add: The connection cannot be made"), 0u);
+    EXPECT_EQ(add(R"({"prior": 0})"), "s.add: The scaled sum of the connected flows is 2.0, which is not within the tolerance (1e-06)");
+    EXPECT_EQ(add(R"({"prior": 0, "connect": [2, 0]})"), "");
+    EXPECT_EQ(add(R"({"wobble": 1})").find("s.add: "), 0u);
+}
+
+// What stands for a font: None, a fontconfig pattern or a dict
+TEST(TextCalls, FontPropertiesAreReadAsMatplotlibReadsThem) {
+    const auto error = [](const std::string& font) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "text", "args": [0, 0, "a"], "kwargs": {"fontproperties": )" + font + "}}").error;
+    };
+    EXPECT_EQ(error("null"), "");
+    EXPECT_EQ(error(R"("serif:bold")"), "");
+    EXPECT_EQ(error(R"("serif:wobble")"), "axs[0].text: fontproperties: 'serif:wobble' is not a fontconfig pattern");
+    EXPECT_EQ(error(R"("serif:file=x.ttf")"), "axs[0].text: fontproperties: a font file is not supported yet");
+    EXPECT_EQ(error(R"({"$dict": {"fname": "x.ttf"}})"), "axs[0].text: fontproperties: a font file is not supported yet");
+    EXPECT_EQ(error(R"({"$dict": {"wobble": 1}})"), "axs[0].text: FontProperties.__init__() got an unexpected keyword argument 'wobble'");
+    EXPECT_EQ(error("3"), "axs[0].text: fontproperties must be a dict ({\"$dict\": {...}}) or None");
+    EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "legend", "kwargs": {"title_fontsize": 3, "title_fontproperties": "serif"}})").error.find(
+                  "axs[0].legend: title_fontsize and title_fontproperties can't be specified at the same time"), 0u);
+}
+
+// A new figure forgets the diagrams of the one before
+TEST(SankeyCalls, AreForgottenWithTheirFigure) {
+    EXPECT_NE(draw(kSubplots + R"({"on": "sankey", "call": "Sankey", "args": [{"$ref": "axs[0]"}], "as": "s"}, {"call": "figure"}, {"on": "s", "call": "add"})").error, "");
 }
 
 // Axes.bar_label(container, labels=None, *, fmt='%g', label_type='edge', padding=0, **kwargs): the
@@ -2887,7 +2954,8 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"manual": true}})", "cs.clabel: manual=True is not supported yet"},
         Refusal{R"({"on": "cs", "call": "clabel", "kwargs": {"fmt": {"$dict": {"a": "b"}}}})",
                 "cs.clabel: fmt as a formatter, a function or a dict is not supported yet"},
-        Refusal{R"({"on": "cs", "call": "clabel", "as": "labels"})", "cs.clabel: naming the labels is not supported yet"},
+        Refusal{R"({"on": "cs", "call": "clabel", "as": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t"]})",
+                "cs.clabel: not enough values to unpack (expected 20, got 7)"},
         Refusal{R"({"on": "axs[0]", "call": "clabel", "args": [[1, 2]]})",
                 "axs[0].clabel: the contour set must be one the figure file named ({\"$ref\": name})"},
         Refusal{R"({"on": "cs", "call": "set_array", "args": [[1]]})", "cs.set_array: other values for a contour set are not supported yet"}));
@@ -3024,8 +3092,8 @@ INSTANTIATE_TEST_SUITE_P(
                 "fig.add_axes: the projection 'mollweide' is not supported yet"},
         Refusal{R"({"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"projection": "3d"}}}})",
                 "plt.subplots: the projection '3d' is not supported yet"},
-        Refusal{R"({"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"facecolor": "red"}}}})",
-                "plt.subplots: subplot_kw facecolor is not supported yet"},
+        Refusal{R"({"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"wobble": "red"}}}})",
+                "plt.subplots: unsupported keyword wobble"},
         Refusal{R"({"call": "subplot", "args": [111], "kwargs": {"polar": "yes"}})", "plt.subplot: polar must be True or False"},
         Refusal{POLAR R"({"on": "ax", "call": "set_xscale", "args": ["log"]})",
                 "ax.set_xscale: The xscale cannot be set on a polar plot"},

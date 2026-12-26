@@ -1,0 +1,109 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "sankey",
+   "call": "Sankey",
+   "args": [
+    {
+     "$ref": "a[0]"
+    }
+   ],
+   "kwargs": {
+    "radius": 0,
+    "head_angle": 0,
+    "tolerance": 0.2
+   },
+   "as": "s"
+  },
+  {
+   "on": "s",
+   "call": "add",
+   "kwargs": {
+    "flows": [
+     1,
+     0.1,
+     -0.5,
+     -0.3,
+     -0.3
+    ],
+    "orientations": [
+     1,
+     0,
+     -1,
+     1,
+     0
+    ],
+    "pathlengths": 0.5,
+    "edgecolor": "r"
+   }
+  },
+  {
+   "on": "s",
+   "call": "finish"
+  },
+  {
+   "on": "sankey",
+   "call": "Sankey",
+   "args": [
+    {
+     "$ref": "a[1]"
+    },
+    1.0,
+    "u",
+    "%.2e",
+    0.3,
+    0.05
+   ],
+   "as": "t"
+  },
+  {
+   "on": "t",
+   "call": "add"
+  },
+  {
+   "on": "t",
+   "call": "add",
+   "args": [
+    "P",
+    [
+     1,
+     -1
+    ],
+    0,
+    [
+     "in",
+     "out"
+    ],
+    2.0,
+    0.1,
+    0,
+    {
+     "$tuple": [
+      1,
+      0
+     ]
+    },
+    45
+   ],
+   "kwargs": {
+    "ls": "--"
+   }
+  },
+  {
+   "on": "t",
+   "call": "finish"
+  }
+ ]
+}

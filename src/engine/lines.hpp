@@ -92,6 +92,7 @@ public:
     const Path& path();  // the data path (recached if the data changed)
     const std::string& linestyle() const { return linestyle_; }
     void draw(Renderer& renderer) override;
+    transforms::Bbox windowExtent(double dpi);  // get_window_extent: its finite points, and half a marker around them
     // Line2D.update_from: the style (not the data, the antialiasing or markevery) and the Artist part
     void updateFrom(const Line2D& other);
 

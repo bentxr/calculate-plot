@@ -416,8 +416,8 @@ AnnotationBbox::AnnotationBbox(const rc::Params& rc, OffsetBox& box, std::array<
 bool AnnotationBbox::needsAxes() const {
     if (clip_ && *clip_) return true;
     for (const AnnotationCoords* c : {&xycoords_, &boxcoords_})
-        for (const std::string& name : c->names)
-            if (name == "data" || name.rfind("axes", 0) == 0) return true;
+        for (const AnnotationCoords::One& one : c->parts)
+            if (one.name == "data" || one.name == "polar" || one.name.rfind("axes", 0) == 0) return true;
     return false;
 }
 

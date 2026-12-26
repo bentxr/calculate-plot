@@ -103,6 +103,59 @@ void Text::updateFrom(const Text& o) {
 
 void Text::setColor(const std::string& c) { color = *colors::toRgba(c, std::nullopt, rc_, nullptr); }
 
+std::string Text::wrapped(Renderer& renderer) const {
+    if (!wrap || !figure) return text;
+    // _get_wrap_line_width: from the anchor to the figure's edges, along the text
+    const std::array<double, 2> anchor = transform->transform(x, y);
+    const double x0 = anchor[0], y0 = anchor[1];
+    const auto box = figure->bbox->points();
+    rotationMode = "anchor";
+    const auto toEdge = [&](double angle) {  // _get_dist_to_box
+        const auto cosine = [](double degrees) { return std::cos(degrees * (kPi / 180.0)); };
+        double h1 = 0, h2 = 0;
+        if (angle > 270) {
+            const double quad = angle - 270;
+            h1 = (y0 - box[1]) / cosine(quad), h2 = (box[2] - x0) / cosine(90 - quad);
+        } else if (angle > 180) {
+            const double quad = angle - 180;
+            h1 = (x0 - box[0]) / cosine(quad), h2 = (y0 - box[1]) / cosine(90 - quad);
+        } else if (angle > 90) {
+            const double quad = angle - 90;
+            h1 = (box[3] - y0) / cosine(quad), h2 = (x0 - box[0]) / cosine(90 - quad);
+        } else {
+            h1 = (box[2] - x0) / cosine(angle), h2 = (box[3] - y0) / cosine(90 - angle);
+        }
+        return h2 < h1 ? h2 : h1;  // min(h1, h2)
+    };
+    const double angle = rotation();
+    const double left = toEdge(angle), right = toEdge(support::divmod(180 + angle, 360).second);
+    const double width = horizontalAlignment == "left" ? left : horizontalAlignment == "right" ? right : 2 * (right < left ? right : left);
+    const FontSpec spec{text::findFontsByProps(font, rc_), font.size, font};
+    const auto tooWide = [&](const std::string& line) {  // (measured as it is written, whatever parse_math says)
+        return std::ceil(line.empty() ? 0.0 : renderer.textWidthHeightDescent(line, spec, isMathText(line)).width) > width;
+    };
+    std::string out;
+    bool first = true;
+    const auto put = [&](const std::string& line) { out += (first ? "" : "\n") + line, first = false; };
+    for (const std::string& given : splitLines(text)) {
+        std::string line;
+        bool empty = true;
+        std::size_t at = 0;
+        for (;;) {  // the words, split at each space
+            const std::size_t end = given.find(' ', at);
+            const std::string word = given.substr(at, end == std::string::npos ? std::string::npos : end - at);
+            const std::string longer = empty ? word : line + " " + word;
+            if (!empty && tooWide(longer)) put(line), line = word;
+            else line = longer;
+            empty = false;
+            if (end == std::string::npos) break;
+            at = end + 1;
+        }
+        put(line);
+    }
+    return out;
+}
+
 Text::Layout Text::layout(Renderer& renderer) const {
     // _preprocess_math
     const auto preprocess = [this](const std::string& line) -> std::pair<std::string, bool> {
@@ -111,13 +164,13 @@ Text::Layout Text::layout(Renderer& renderer) const {
         return {replaceAll(line, "\\$", "$"), false};
     };
     double thisx = 0.0, thisy = 0.0;
-    const std::vector<std::string> lines = splitLines(text);
+    const std::vector<std::string> lines = splitLines(wrapped(renderer));
     struct Wad {
         double w, a, d;
     };
     std::vector<Wad> wads;
     std::vector<double> xs, ys;
-    const double dpi = figure ? figure->dpi : renderer.dpi();
+    const double dpi = figure ? figure->root().dpi : renderer.dpi();
     const FontSpec spec{text::findFontsByProps(font, rc_), font.size, font};
 
     // The font's own line metrics (OS/2, else hhea), scaled to the size at the figure's dpi.

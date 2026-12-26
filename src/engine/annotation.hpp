@@ -19,12 +19,17 @@ class Axes;
 class Figure;
 
 // A coordinate system of an annotation: one name ('data', 'axes fraction', 'figure pixels', 'offset
-// points', ...), or one for x and one for y; or a box given at draw time (a callable returning a
-// BboxBase: bar_label's labels in the middle of their bars).
+// points', ...), an artist's box (bar_label's labels in the middle of their bars too) or a transform; or one of
+// these for x and one for y.
 struct AnnotationCoords {
-    std::vector<std::string> names;
-    std::function<transforms::Bbox(Renderer&)> box;
-    bool isData() const { return !box && names.size() == 1 && names[0] == "data"; }  // (xycoords == "data")
+    struct One {
+        std::string name;                                 // '' for the two others
+        std::function<transforms::Bbox(Renderer&)> box;   // an artist's window extent: fractions of it
+        transforms::TransformPtr transform;
+    };
+    std::vector<One> parts;  // one, or one for x and one for y
+    static AnnotationCoords named(const std::string& name) { return {{{name, nullptr, nullptr}}}; }
+    bool isData() const { return parts.size() == 1 && parts[0].name == "data"; }  // (xycoords == "data")
 };
 
 // Why `name` is not a coordinate system matplotlib takes (or one not supported yet); "" when it is.
@@ -44,7 +49,7 @@ protected:
         : noteAxes_(axes), noteFigure_(figure), xy_(xy), xycoords_(std::move(xycoords)), clip_(clip) {}
     virtual double fontPoints() const = 0;  // get_size
     transforms::TransformPtr coordsTransform(Renderer& renderer, const AnnotationCoords& coords);  // _get_xy_transform
-    transforms::TransformPtr oneTransform(Renderer& renderer, const std::string& name);
+    transforms::TransformPtr oneTransform(Renderer& renderer, const AnnotationCoords::One& coords);
     std::array<double, 2> positionXY(Renderer& renderer);  // _get_position_xy: the annotated point in pixels
     Axes* noteAxes_;
     const Figure* noteFigure_;
@@ -68,10 +73,12 @@ public:
         bool hasArrowstyle = false;
         std::optional<double> mutationScale;
         double shrink = 0.0, width = 4, headwidth = 12, headlength = 12;
-        bool patchAGiven = false;  // patchA=None given (no box around the text)
+        bool patchAGiven = false;  // the arrow starts at the edge of this one (none for None), not of the text's box
+        bezier::Inside patchA;
     };
     void setArrow(std::unique_ptr<FancyArrowPatch> arrow, const ArrowProps& props, std::array<double, 2> relpos);
     FancyArrowPatch* arrow() { return arrow_.get(); }
+    void setTextcoords(AnnotationCoords coords) { textcoords_ = std::move(coords); }  // set_anncoords
 
 private:
     double fontPoints() const override { return font.size; }

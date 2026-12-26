@@ -189,7 +189,8 @@ const GridSpec* Figure::existingGrid(int nrows, int ncols) const {
     return nullptr;
 }
 
-std::vector<Axes*> Figure::subplots(int nrows, int ncols, const std::string& sharex, const std::string& sharey, const GridSpec* ratios, bool polar) {
+std::vector<Axes*> Figure::subplots(int nrows, int ncols, const std::string& sharex, const std::string& sharey, const GridSpec* ratios, bool polar,
+                                    const std::function<void(Axes&)>& each) {
     gridspecs.push_back(std::make_unique<GridSpec>(nrows, ncols));
     gridspecs.back()->figure = this;
     if (ratios) {  // width_ratios / height_ratios
@@ -212,6 +213,7 @@ std::vector<Axes*> Figure::subplots(int nrows, int ncols, const std::string& sha
             if (withX) ax->share(true, *withX);
             if (withY) ax->share(false, *withY);
             out.push_back(ax);
+            if (each) each(*ax);
         }
     // turn off redundant tick labeling
     if (sharex == "col" || sharex == "all")

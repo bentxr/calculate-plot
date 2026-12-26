@@ -636,6 +636,21 @@ std::vector<double> Line2D::vertices(std::size_t start, std::size_t stop, bool w
     return out;
 }
 
+transforms::Bbox Line2D::windowExtent(double dpi) {
+    const double inf = std::numeric_limits<double>::infinity();
+    std::array<double, 4> box = {inf, inf, -inf, -inf};
+    const Path& points = path();
+    std::string error;
+    const auto toDisplay = displayTransform(&error);
+    for (std::size_t i = 0; toDisplay && i < points.size(); ++i) {
+        const auto p = toDisplay->transform((*points.vertices)[2 * i], (*points.vertices)[2 * i + 1]);
+        if (!std::isfinite(p[0]) || !std::isfinite(p[1])) continue;
+        box = {std::min(box[0], p[0]), std::min(box[1], p[1]), std::max(box[2], p[0]), std::max(box[3], p[1])};
+    }
+    const double pad = markerStyle.isNone() ? 0.0 : (markersize / 72.0 * dpi) * 0.5;
+    return transforms::Bbox({box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad});
+}
+
 void Line2D::updateFrom(const Line2D& o) {
     // Artist.update_from
     transform = o.transform;

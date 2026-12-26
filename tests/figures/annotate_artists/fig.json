@@ -1,0 +1,456 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      9,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   "as": "ls"
+  },
+  {
+   "on": "a[0]",
+   "call": "annotate",
+   "args": [
+    "first",
+    {
+     "$tuple": [
+      0.2,
+      0.8
+     ]
+    }
+   ],
+   "kwargs": {
+    "bbox": {
+     "$dict": {
+      "boxstyle": "round",
+      "fc": "w"
+     }
+    }
+   },
+   "as": "t1"
+  },
+  {
+   "on": "a[0]",
+   "call": "annotate",
+   "args": [
+    "right of it",
+    {
+     "$tuple": [
+      1,
+      0.5
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "t1"
+    },
+    "xytext": {
+     "$tuple": [
+      30,
+      0
+     ]
+    },
+    "textcoords": "offset points",
+    "va": "center",
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->"
+     }
+    }
+   },
+   "as": "t2"
+  },
+  {
+   "on": "a[0]",
+   "call": "annotate",
+   "args": [
+    "above",
+    {
+     "$tuple": [
+      0,
+      1
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "t2"
+    },
+    "va": "bottom",
+    "color": "r"
+   }
+  },
+  {
+   "on": "a[0]",
+   "call": "annotate",
+   "args": [
+    "mixed",
+    {
+     "$tuple": [
+      0.5,
+      -20
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$tuple": [
+      {
+       "$ref": "t1"
+      },
+      "axes points"
+     ]
+    },
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "mpatches",
+   "call": "Circle",
+   "args": [
+    {
+     "$tuple": [
+      0.7,
+      0.3
+     ]
+    },
+    0.1
+   ],
+   "as": "p"
+  },
+  {
+   "on": "a[0]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "p"
+    }
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "annotate",
+   "args": [
+    "patch",
+    {
+     "$tuple": [
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "p"
+    },
+    "ha": "center"
+   }
+  },
+  {
+   "on": "a[0]",
+   "call": "annotate",
+   "args": [
+    "line",
+    {
+     "$tuple": [
+      0.5,
+      1
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "ls[0]"
+    }
+   }
+  },
+  {
+   "on": "a[0]",
+   "call": "scatter",
+   "args": [
+    [
+     0.1,
+     0.3
+    ],
+    [
+     0.4,
+     0.5
+    ]
+   ],
+   "as": "sc"
+  },
+  {
+   "on": "a[0]",
+   "call": "annotate",
+   "args": [
+    "points",
+    {
+     "$tuple": [
+      1,
+      0
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "sc"
+    },
+    "color": "g"
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "annotate",
+   "args": [
+    "other axes",
+    {
+     "$tuple": [
+      0.9,
+      0.1
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "a[0]"
+    },
+    "color": "b",
+    "annotation_clip": false
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "annotate",
+   "args": [
+    "figure",
+    {
+     "$tuple": [
+      0.5,
+      0.95
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "fig"
+    }
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "annotate",
+   "args": [
+    "by data",
+    {
+     "$tuple": [
+      0.2,
+      0.5
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "a[1].transData"
+    },
+    "xytext": {
+     "$tuple": [
+      0.6,
+      0.7
+     ]
+    },
+    "textcoords": {
+     "$ref": "a[1].transAxes"
+    },
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "-|>",
+      "connectionstyle": "arc3,rad=0.3"
+     }
+    }
+   }
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "tr"
+  },
+  {
+   "on": "tr",
+   "call": "translate",
+   "args": [
+    10,
+    20
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "annotate",
+   "args": [
+    "sum",
+    {
+     "$tuple": [
+      0.5,
+      0.5
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$add": [
+      {
+       "$ref": "a[1].transData"
+      },
+      {
+       "$ref": "tr"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "annotate",
+   "args": [
+    "polar",
+    {
+     "$tuple": [
+      0.9,
+      0.8
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": "polar",
+    "xytext": {
+     "$tuple": [
+      0.5,
+      0.4
+     ]
+    },
+    "textcoords": "polar",
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->"
+     }
+    }
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "legend",
+   "args": [
+    [],
+    []
+   ],
+   "kwargs": {
+    "title": "legend",
+    "loc": "lower right"
+   },
+   "as": "g"
+  },
+  {
+   "on": "a[1]",
+   "call": "annotate",
+   "args": [
+    "on the legend",
+    {
+     "$tuple": [
+      0,
+      1
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "g"
+    }
+   }
+  },
+  {
+   "on": "offsetbox",
+   "call": "TextArea",
+   "args": [
+    "box"
+   ],
+   "as": "ta"
+  },
+  {
+   "on": "offsetbox",
+   "call": "AnnotationBbox",
+   "args": [
+    {
+     "$ref": "ta"
+    },
+    {
+     "$tuple": [
+      1,
+      1
+     ]
+    }
+   ],
+   "kwargs": {
+    "xycoords": {
+     "$ref": "t1"
+    },
+    "boxcoords": {
+     "$tuple": [
+      "offset points",
+      {
+       "$ref": "a[0].transAxes"
+      }
+     ]
+    },
+    "xybox": {
+     "$tuple": [
+      20,
+      0.95
+     ]
+    },
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->"
+     }
+    }
+   },
+   "as": "ab"
+  },
+  {
+   "on": "a[0]",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "ab"
+    }
+   ]
+  }
+ ]
+}

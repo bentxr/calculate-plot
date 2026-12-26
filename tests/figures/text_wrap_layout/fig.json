@@ -1,0 +1,45 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      3
+     ]
+    },
+    "layout": "constrained"
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "set_title",
+   "args": [
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "set_ylabel",
+   "args": [
+    "This is a really long string that I'd rather have wrapped so that it doesn't go outside of the figure"
+   ],
+   "kwargs": {
+    "wrap": true
+   }
+  }
+ ]
+}

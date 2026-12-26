@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "suptitle",
+   "args": [
+    "above"
+   ],
+   "kwargs": {
+    "fontdict": {
+     "$dict": {
+      "color": "r",
+      "fontsize": 3,
+      "style": "italic"
+     }
+    }
+   }
+  },
+  {
+   "on": "fig",
+   "call": "supxlabel",
+   "args": [
+    "x"
+   ],
+   "kwargs": {
+    "fontdict": {
+     "$dict": {
+      "alpha": 0.5
+     }
+    },
+    "size": 20
+   }
+  }
+ ]
+}

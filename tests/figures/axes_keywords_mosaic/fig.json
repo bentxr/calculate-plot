@@ -1,0 +1,52 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplot_mosaic",
+   "args": [
+    "AB"
+   ],
+   "kwargs": {
+    "subplot_kw": {
+     "$dict": {
+      "xticks": []
+     }
+    },
+    "per_subplot_kw": {
+     "$dict": {
+      "B": {
+       "$dict": {
+        "yscale": "log",
+        "facecolor": "y"
+       }
+      }
+     }
+    }
+   },
+   "as": [
+    "fig",
+    "m"
+   ]
+  },
+  {
+   "on": "m['A']",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "m['B']",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     20
+    ]
+   ]
+  }
+ ]
+}

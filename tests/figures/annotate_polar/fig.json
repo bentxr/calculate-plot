@@ -1,0 +1,89 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "kwargs": {
+    "subplot_kw": {
+     "$dict": {
+      "projection": "polar"
+     }
+    }
+   },
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     1,
+     2,
+     1.5
+    ]
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "data",
+    {
+     "$tuple": [
+      1,
+      2
+     ]
+    }
+   ],
+   "kwargs": {
+    "xytext": {
+     "$tuple": [
+      2,
+      1
+     ]
+    },
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->"
+     }
+    }
+   }
+  },
+  {
+   "on": "ax",
+   "call": "annotate",
+   "args": [
+    "frac",
+    {
+     "$tuple": [
+      1,
+      2
+     ]
+    }
+   ],
+   "kwargs": {
+    "xytext": {
+     "$tuple": [
+      0.05,
+      0.05
+     ]
+    },
+    "textcoords": "figure fraction",
+    "arrowprops": {
+     "$dict": {
+      "facecolor": "k",
+      "shrink": 0.05
+     }
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "sharex": true,
+    "subplot_kw": {
+     "$dict": {
+      "facecolor": "0.95",
+      "xlabel": "x",
+      "ylim": {
+       "$tuple": [
+        0,
+        5
+       ]
+      },
+      "frameon": false
+     }
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "on": "a[1, 0]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     6
+    ]
+   ]
+  }
+ ]
+}
