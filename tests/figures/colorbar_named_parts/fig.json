@@ -1,0 +1,222 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    3
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      9,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {
+    "alpha": 0.4
+   },
+   "on": "a[0]",
+   "as": "i1"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i1"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[0]"
+    }
+   },
+   "on": "fig",
+   "as": "b1"
+  },
+  {
+   "call": "set_edgecolor",
+   "args": [
+    "face"
+   ],
+   "kwargs": {},
+   "on": "b1.solids"
+  },
+  {
+   "call": "set_visible",
+   "args": [
+    false
+   ],
+   "kwargs": {},
+   "on": "b1.outline"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1]",
+   "as": "i2"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i2"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[1]"
+    },
+    "extend": "both",
+    "drawedges": true
+   },
+   "on": "fig",
+   "as": "b2"
+  },
+  {
+   "call": "set_edgecolor",
+   "args": [
+    "r"
+   ],
+   "kwargs": {},
+   "on": "b2.outline"
+  },
+  {
+   "call": "set_linewidth",
+   "args": [
+    2
+   ],
+   "kwargs": {},
+   "on": "b2.outline"
+  },
+  {
+   "call": "set_color",
+   "args": [
+    "w"
+   ],
+   "kwargs": {},
+   "on": "b2.dividers"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[2]",
+   "as": "i3"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i3"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[2]"
+    }
+   },
+   "on": "fig",
+   "as": "b3"
+  },
+  {
+   "call": "MultipleLocator",
+   "args": [
+    5
+   ],
+   "kwargs": {},
+   "on": "mticker",
+   "as": "loc"
+  },
+  {
+   "call": "set_ticks",
+   "args": [
+    {
+     "$ref": "loc"
+    }
+   ],
+   "kwargs": {},
+   "on": "b3"
+  },
+  {
+   "call": "invert_yaxis",
+   "args": [],
+   "kwargs": {},
+   "on": "b3.ax"
+  }
+ ]
+}

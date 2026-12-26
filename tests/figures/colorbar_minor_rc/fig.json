@@ -1,0 +1,186 @@
+{
+ "version": 1,
+ "rc": {
+  "xtick.minor.visible": true,
+  "ytick.minor.visible": true
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 0]",
+   "as": "i1"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i1"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[0, 0]"
+    }
+   },
+   "on": "fig",
+   "as": "b1"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 1]",
+   "as": "i2"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i2"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[0, 1]"
+    },
+    "orientation": "horizontal"
+   },
+   "on": "fig",
+   "as": "b2"
+  },
+  {
+   "call": "contourf",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1, 0]",
+   "as": "f"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "f"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[1, 0]"
+    }
+   },
+   "on": "fig",
+   "as": "b3"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      1,
+      10
+     ],
+     [
+      100,
+      1000
+     ]
+    ]
+   ],
+   "kwargs": {
+    "norm": "log"
+   },
+   "on": "a[1, 1]",
+   "as": "i4"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i4"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[1, 1]"
+    }
+   },
+   "on": "fig",
+   "as": "b4"
+  }
+ ]
+}

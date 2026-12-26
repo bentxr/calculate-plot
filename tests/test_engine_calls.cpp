@@ -2818,6 +2818,28 @@ TEST_P(DateRefusals, NameTheCallAndTheReason) {
     EXPECT_EQ(drawing.error, GetParam().error);
 }
 
+// The colorbar as an object
+TEST(ColorbarObject, WhatItsCallsRefuse) {
+    const auto after = [](const std::string& call) {
+        return draw(R"({"call": "imshow", "args": [[[1, 2], [3, 4]]], "as": "im"}, {"call": "colorbar", "as": "cb"}, )" + call).error;
+    };
+    EXPECT_EQ(after(R"({"on": "cb", "call": "set_ticks", "args": [[1, 2]]})"), "");
+    EXPECT_EQ(after(R"({"on": "cb.long_axis", "call": "set_ticks", "args": [[1, 2]]})"), "");
+    EXPECT_EQ(after(R"({"call": "sca", "args": [{"$ref": "cb.ax"}]})"), "");
+    EXPECT_EQ(after(R"({"on": "cb", "call": "update_normal", "args": [{"$ref": "im"}]})"), "");
+    EXPECT_EQ(after(R"({"on": "cb", "call": "set_ticks"})"), "cb.set_ticks: Colorbar.set_ticks() missing 1 required positional argument: 'ticks'");
+    EXPECT_EQ(after(R"({"on": "cb", "call": "drag_pan"})"), "unsupported call: cb.drag_pan");
+    EXPECT_EQ(after(R"({"on": "cb", "call": "add_lines", "args": [[1, 2], "red", 1]})"), "cb.add_lines: colors must be a list of one for each level");
+    EXPECT_EQ(after(R"({"on": "cb", "call": "add_lines", "args": [[1, 2], ["r", "g"], [1]]})"),
+              "cb.add_lines: linewidths must be a number, or a list of one for each level");
+    EXPECT_EQ(after(R"({"on": "cb", "call": "add_lines", "args": [[99], ["r"], [1]]})"), "");  // (drawn at the end of the bar)
+    EXPECT_EQ(after(R"({"call": "contourf", "args": [[[1, 2], [3, 4]]], "as": "cs"}, {"on": "cb", "call": "add_lines", "args": [{"$ref": "cs"}]})"),
+              "cb.add_lines: If a single artist is passed to add_lines, it must be a ContourSet of lines");
+    // once removed, the colorbar and its Axes are gone
+    EXPECT_NE(after(R"({"on": "cb", "call": "remove"}, {"on": "cb", "call": "set_label", "args": ["x"]})"), "");
+    EXPECT_NE(after(R"({"on": "cb", "call": "remove"}, {"on": "cb.ax", "call": "set_title", "args": ["x"]})"), "");
+}
+
 // matplotlib.dates' locators and formatters, made by a figure file
 TEST(DateCalls, LocatorsAndFormattersAreReadAsMatplotlibReadsThem) {
     const auto made = [](const std::string& name, const std::string& rest = "", const std::string& before = "") {

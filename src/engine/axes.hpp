@@ -201,6 +201,7 @@ public:
     // The scale of the axis this one joins (Axes.sharex), with its locators and formatters
     void takeScale(const Axis& other);
     void takeTickers(const Axis& other);  // and with every locator and formatter set on it
+    void takeLocator(const Axis& other, bool major);  // only its major or its minor locator
     const ScaleOptions& scaleOptions() const { return scaleOptions_; }
     const std::string& scale() const { return scale_; }
     bool logScale() const { return scale_ == "log" || scale_ == "functionlog"; }  // a LogScale (FuncScaleLog is one)

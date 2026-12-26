@@ -1,0 +1,193 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 0]",
+   "as": "i1"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i1"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[0, 0]"
+    }
+   },
+   "on": "fig",
+   "as": "b1"
+  },
+  {
+   "call": "remove",
+   "args": [],
+   "kwargs": {},
+   "on": "b1"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0, 1]",
+   "as": "i2"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i2"
+    }
+   ],
+   "kwargs": {
+    "ax": [
+     {
+      "$ref": "a[0, 1]"
+     },
+     {
+      "$ref": "a[1, 1]"
+     }
+    ]
+   },
+   "on": "fig",
+   "as": "b2"
+  },
+  {
+   "call": "remove",
+   "args": [],
+   "kwargs": {},
+   "on": "b2"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1, 0]",
+   "as": "i3"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i3"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[1, 0]"
+    }
+   },
+   "on": "fig",
+   "as": "b3"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i3"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[1, 0]"
+    },
+    "location": "left"
+   },
+   "on": "fig",
+   "as": "b4"
+  },
+  {
+   "call": "remove",
+   "args": [],
+   "kwargs": {},
+   "on": "b4"
+  },
+  {
+   "call": "set_cmap",
+   "args": [
+    "gray"
+   ],
+   "kwargs": {},
+   "on": "i3"
+  }
+ ]
+}

@@ -323,6 +323,7 @@ public:
             if (call.args.size() > 1) return *error = where + ": clabel() takes from 1 to 2 positional arguments but " + std::to_string(call.args.size() + 1) + " were given", false;
             return clabel(call.on, argument(call, 0, "levels"), call, where, error);
         }
+        if (colorbarNames_.count(call.on)) return colorbarCall(call, error);
         const auto ax = axes_.find(call.on);
         if (ax != axes_.end()) return axesCall(*ax->second, call, error);
         if (figureNames_.count(call.on)) return figureCall(call, error);
@@ -3321,7 +3322,7 @@ private:
             if (!noArguments(call, error)) return false;
             fig().clear();
             current_ = nullptr;
-            currentImages_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
+            currentImages_.clear(), colorbarNames_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
             return true;
         }
         if (call.method == "delaxes") {
@@ -9865,6 +9866,7 @@ private:
     // What a name given again stood for (colours: a colormap, a norm, a light, an array)
     void forgetName(const std::string& name) {
         named_.erase(name), axes_.erase(name), mappables_.erase(name), pies_.erase(name), sankeys_.erase(name), norms_.erase(name);
+        if (colorbarNames_.erase(name)) axes_.erase(name + ".ax");
         colormaps_.erase(name), usedColormaps_.erase(name), lights_.erase(name), arrays_.erase(name), bivariate_.erase(name), multivariate_.erase(name);
     }
 
@@ -10817,7 +10819,7 @@ private:
         if (call.args.size() > (pyplot ? 3u : 4u)) return *error = where + ": too many positional arguments", false;
         for (std::size_t i = 0; i < call.args.size(); ++i)
             if (keyword(call, positional[i])) return *error = where + ": got multiple values for argument '" + positional[i] + "'", false;
-        if (!call.as.empty()) return *error = where + ": naming the colorbar is not supported yet", false;
+        if (call.as.size() > 1) return *error = where + ": returns one object: name it once", false;
         Figure& fig = gcf();
         std::optional<Mappable> m;
         const Json* mv = argument(call, 0, "mappable");
@@ -10929,7 +10931,110 @@ private:
         if (cax && cax->figure.parent) return *error = where + ": colorbars of Axes in subfigures are not supported yet", false;
         std::unique_ptr<LiveColorbar> made;
         if (!makeColorbar(fig, *m, cax, parents, useGridspec, o, &made, error)) return *error = where + ": " + *error, false;
+        if (!call.as.empty()) {
+            forgetName(call.as[0]);
+            colorbarNames_[call.as[0]] = made.get();
+            axes_[call.as[0] + ".ax"] = &made->axes();
+        }
         colorbars_.push_back(std::move(made));
+        return true;
+    }
+
+    // A call on a colorbar the figure file named
+    bool colorbarCall(const model::Call& call, std::string* error) {
+        LiveColorbar& bar = *colorbarNames_.at(call.on);
+        const std::string where = call.on + "." + call.method, &m = call.method;
+        const auto refuse = [&](const std::string& why) { return *error = where + ": " + why, false; };
+        if (!call.as.empty()) return refuse("naming what it returns is not supported yet");
+        Axes& ax = bar.axes();
+        const std::string letter = bar.vertical() ? "y" : "x";
+        const auto through = [&](const std::string& method) {  // the Axes' own call
+            model::Call c = call;
+            c.on = call.on + ".ax", c.method = method;
+            return axesCall(ax, c, error);
+        };
+        if (m == "set_label") return through("set_" + letter + "label");
+        if (m == "set_ticklabels") return through("set_" + letter + "ticklabels");
+        if (m == "set_ticks") {
+            const Json* ticks = argument(call, 0, "ticks");
+            if (!ticks) return refuse("Colorbar.set_ticks() missing 1 required positional argument: 'ticks'");
+            if (const std::string* name = referenceOf(*ticks); name && locators_.count(*name)) {
+                if (call.args.size() + call.kwargs.size() > 1) return refuse("with a locator, nothing else is supported");
+                (bar.vertical() ? *ax.yaxis : *ax.xaxis).setLocator(true, locators_.at(*name));
+            } else if (!through("set_" + letter + "ticks")) {
+                return false;
+            }
+            return bar.keepLocator(true), true;
+        }
+        if (m == "add_lines") {
+            static const std::vector<const char*> names = {"levels", "colors", "linewidths", "erase"};
+            const Json* first = !call.args.empty() ? &call.args[0] : keyword(call, "CS") ? keyword(call, "CS") : keyword(call, "levels");
+            const std::string* name = first ? referenceOf(*first) : nullptr;
+            const bool contour = name && contourSets_.count(*name);
+            if (!contour && (!onlyNamed(call, names, where, error) || !first)) return error->empty() ? refuse("give it a ContourSet, or levels, colors and linewidths") : false;
+            bool erase = true;
+            if (const Json* e = contour ? argument(call, 1, "erase") : argument(call, 3, "erase")) erase = truthy(*e);
+            if (contour) {
+                const ContourSet& cs = *contourSets_.at(*name).first;
+                if (cs.filled) return refuse("If a single artist is passed to add_lines, it must be a ContourSet of lines");
+                return bar.addLines(cs, erase, error) || refuse(*error);
+            }
+            std::vector<double> levels, widths;
+            if (!numbers(*first, &levels)) return refuse("levels must be a list of numbers");
+            const Json *c = argument(call, 1, "colors"), *w = argument(call, 2, "linewidths");
+            if (!c || !w) return refuse("colors and linewidths must be given");
+            double width = 0;
+            if (readFinite(*w, &width)) widths = {width};
+            else if (!numbers(*w, &widths) || widths.size() != levels.size()) return refuse("linewidths must be a number, or a list of one for each level");
+            std::vector<colors::Spec> colours;
+            const Json* list = sequence(*c);
+            if (!list || list->size() != levels.size()) return refuse("colors must be a list of one for each level");
+            for (const Json& one : list->items()) {
+                colors::Spec spec;
+                std::string why;
+                if (!color(one, &spec, {}, &why)) return refuse(why.empty() ? "colors must be colours" : why);
+                colours.push_back(spec);
+            }
+            return bar.addLines(levels, colours, widths, erase, error) || refuse(*error);
+        }
+        if (m == "set_alpha") {  // (only a drawing again reads it, after taking the mappable's)
+            double alpha = 0;
+            const Json* a = argument(call, 0, "alpha");
+            return (a && (a->isNull() || readFinite(*a, &alpha))) || refuse("alpha must be a number or None");
+        }
+        if (m == "update_normal") {
+            if (call.args.size() + call.kwargs.size() > 1) return refuse("takes one mappable");
+            if (const Json* given = argument(call, 0, "mappable"); given && !given->isNull()) {
+                const auto other = mappableNamed(*given);
+                if (!other || other->artist != bar.mappable().artist) return refuse("another mappable is not supported yet");
+            }
+            if (const auto now = mappableOf(bar.mappable().artist, bar.mappable().axes)) bar.setAlpha(now->alpha);
+            return bar.update(error) || refuse(*error);
+        }
+        if (m != "minorticks_on" && m != "minorticks_off" && m != "update_ticks" && m != "remove" && m != "get_ticks") return *error = "unsupported call: " + where, false;
+        if (m == "get_ticks") return true;
+        if (!noArguments(call, error)) return false;
+        if (m == "minorticks_on") return bar.minorticksOn(error);
+        if (m == "update_ticks") return bar.updateTicks(error) || refuse(*error);
+        if (m == "minorticks_off") {
+            (bar.vertical() ? *ax.yaxis : *ax.xaxis).minorticksOff();
+            return bar.keepLocator(false), true;
+        }
+        // remove: the Axes of the colorbar goes, and the mappable's gets the cell or the position it had
+        Axes* owner = bar.mappable().axes;
+        for (Axes* other : ax.figure.root().figureAxes())
+            other->colorbars.erase(std::remove(other->colorbars.begin(), other->colorbars.end(), &ax), other->colorbars.end());
+        const std::optional<SubplotSpec> split = ax.subplotSpec && ax.subplotSpec->gridspec->parent ? ax.subplotSpec->gridspec->parent : std::nullopt;
+        for (auto it = colorbarNames_.begin(); it != colorbarNames_.end();)
+            if (it->second == &bar) axes_.erase(it->first + ".ax"), it = colorbarNames_.erase(it);
+            else ++it;
+        colorbars_.erase(std::find_if(colorbars_.begin(), colorbars_.end(), [&](const auto& one) { return one.get() == &bar; }));
+        current_.remove(ax);
+        currentImages_.erase(&ax);
+        Figure::remove(ax);
+        if (!owner) return true;
+        if (split) owner->setSubplotspec(*split);
+        else owner->setPosition(transforms::Bbox(owner->originalPosition->points()));
         return true;
     }
 
@@ -14403,12 +14508,13 @@ private:
 
     // What a name of the figure file stands for besides an Axes or a figure
     struct Named {
-        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines, Sankey, Diagram };  // (Value: numbers, or None: nothing to call)
+        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines, Sankey, Diagram, Colorbar };  // (Value: numbers, or None: nothing to call)
         Kind kind = Kind::Value;
         Artist* artist = nullptr;
         Axes* axes = nullptr;  // the artist's or the container's
         Axis* axis = nullptr;
         Figure* figure = nullptr;
+        LiveColorbar* bar = nullptr;
         std::size_t container = 0;  // where in Axes.containers
         std::vector<Named> items;   // a list's or a container's
         static Named of(Artist* a, Axes* ax) {
@@ -14527,6 +14633,23 @@ private:
                                                  : nullptr;
             return part && (*out = Named::of(part, n.axes), true);
         }
+        if (n.kind == Kind::Colorbar) {
+            const auto all = [&](const std::vector<Artist*>& artists) {
+                std::vector<Named> items;
+                for (Artist* a : artists) items.push_back(Named::of(a, n.axes));
+                return Named::list(items);
+            };
+            if (name == "ax") return *out = Named::of(n.axes), true;
+            if (name == "long_axis") return attributeOf(Named::of(n.axes), n.bar->vertical() ? "yaxis" : "xaxis", out);
+            if (name == "outline") return *out = Named::of(n.bar->outline(), n.axes), true;
+            if (name == "dividers") return *out = Named::of(n.bar->dividers(), n.axes), true;
+            if (name == "lines") return *out = all(n.bar->lines()), true;
+            const auto& solids = n.bar->solids();
+            const bool patches = !solids.empty() && dynamic_cast<Patch*>(solids[0]);
+            if (name == "solids_patches") return *out = patches ? all(solids) : Named::list({}), true;
+            if (name == "solids") return *out = patches || solids.empty() ? Named() : Named::of(solids[0], n.axes), true;
+            return false;
+        }
         if (n.kind == Kind::Sankey) {
             if (name == "diagrams") return *out = Named::list(n.items), true;
             return name == "ax" && (*out = Named::of(n.axes), true);
@@ -14597,6 +14720,11 @@ private:
         const auto named = [&](const std::string& name) {
             if (const auto it = named_.find(name); it != named_.end()) return *out = it->second, true;
             if (const auto it = axes_.find(name); it != axes_.end()) return *out = Named::of(it->second), true;
+            if (const auto it = colorbarNames_.find(name); it != colorbarNames_.end()) {
+                *out = Named();
+                out->kind = Named::Kind::Colorbar, out->bar = it->second, out->axes = &it->second->axes();
+                return true;
+            }
             if (const auto it = sankeys_.find(name); it != sankeys_.end()) {
                 *out = Named();
                 out->kind = Named::Kind::Sankey, out->axes = it->second->axes, out->items = it->second->diagrams;
@@ -14693,7 +14821,7 @@ private:
     // Nothing the figure file named is left (a new figure replaces the one there was)
     void forgetArtists() {
         named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), quivers_.clear(), sankeys_.clear();
-        currentImages_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
+        currentImages_.clear(), colorbarNames_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
         for (const auto& [name, patch] : patches_)  // (in no figure yet)
             if (patch) named_[name] = Named::of(patch.get(), nullptr);
     }
@@ -17398,6 +17526,7 @@ private:
     std::map<const Axes*, Mappable> currentImages_;         // pyplot's current image of each Axes (sci)
     // What follows a change of colours: the colorbars, the bars along the edges of a hexbin, the contour sets with labels
     std::vector<std::unique_ptr<LiveColorbar>> colorbars_;
+    std::map<std::string, LiveColorbar*> colorbarNames_;
     struct Marginals {
         Collection *hexagons, *horizontal, *vertical;
     };

@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {}
+  },
+  {
+   "call": "colorbar",
+   "args": [],
+   "kwargs": {},
+   "as": "cbar"
+  },
+  {
+   "call": "set_label",
+   "args": [
+    "pyplot's"
+   ],
+   "kwargs": {},
+   "on": "cbar"
+  },
+  {
+   "call": "set_ylabel",
+   "args": [
+    "again"
+   ],
+   "kwargs": {
+    "rotation": 270,
+    "labelpad": 12
+   },
+   "on": "cbar.ax"
+  },
+  {
+   "call": "set_yticks",
+   "args": [
+    [
+     0,
+     12
+    ],
+    [
+     "min",
+     "max"
+    ]
+   ],
+   "kwargs": {},
+   "on": "cbar.ax"
+  }
+ ]
+}

@@ -202,7 +202,7 @@ public:
         }
         if (!drawAll(error)) return false;
         // contour lines: add_lines(levels, the lines' colours, their widths)
-        return !m_.contour || filled_ || addLines(error);
+        return !m_.contour || filled_ || addLines(*m_.contour, true, error);
     }
 
     const Mappable& mappable() const override { return m_; }
@@ -211,12 +211,75 @@ public:
     bool update(std::string* error) override {
         if (longAxis().scale() != tickers_->scale()) return *error = "changing the colours of a colorbar whose scale was set is not supported yet", false;
         if (!drawAll(error)) return false;
-        return !m_.contour || filled_ || addLines(error);
+        return !m_.contour || filled_ || addLines(*m_.contour, true, error);
+    }
+
+    Axes& axes() override { return ax_; }
+    bool vertical() const override { return vertical_; }
+    Artist* outline() override { return outline_; }
+    Artist* dividers() override { return dividers_; }
+    const std::vector<Artist*>& solids() const override { return solids_; }
+    const std::vector<Artist*>& lines() const override { return lines_; }
+    void keepLocator(bool major) override { tickers_->takeLocator(longAxis().tickerAxis(), major); }
+    bool minorticksOn(std::string* error) override {
+        ax_.xaxis->minorticksOn();
+        ax_.yaxis->minorticksOn();
+        return shortAxis().setTicks({}, std::nullopt, error, true);
+    }
+    bool updateTicks(std::string* error) override { return updateTicks(insideRange(), error); }
+
+    // A LineCollection across the colorbar at each level inside it, clipped to the Axes widened by the widest line
+    bool addLines(const std::vector<double>& levels, std::vector<colors::Spec> given, std::vector<double> givenWidths, bool erase,
+                  std::string* error) override {
+        std::vector<double> y;
+        if (!locate(levels, &y, error)) return false;
+        const double rtol = (y_.back() - y_.front()) * 1e-10;
+        std::vector<std::vector<std::array<double, 2>>> segments;
+        std::vector<colors::Spec> colours;
+        std::vector<double> widths;
+        for (std::size_t i = 0; i < y.size(); ++i) {
+            if (!(y[i] < y_.back() + rtol && y[i] > y_.front() - rtol)) continue;
+            segments.push_back(vertical_ ? std::vector<std::array<double, 2>>{{0, y[i]}, {1, y[i]}}
+                                         : std::vector<std::array<double, 2>>{{y[i], 0}, {y[i], 1}});
+            colours.push_back(given[i % given.size()]);
+            widths.push_back(givenWidths[i % givenWidths.size()]);
+        }
+        if (widths.empty()) return *error = "zero-size array to reduction operation maximum which has no identity", false;
+        auto col = std::make_unique<LineCollection>(ax_.rc(), segments);
+        col->setLinewidths(widths);
+        col->setEdgecolor(ColorArg{ColorArg::Colors, colours});
+        // the clip path: the Axes' unit square, its bottom lowered and its top raised by the widest line, in inches
+        const double fac = *std::max_element(widths.begin(), widths.end()) / 72;
+        const transforms::Matrix toDisplay = ax_.transAxes->matrix(), fromDisplay = transforms::inverse(toDisplay);
+        const transforms::Matrix inches = ax_.figure.dpiScaleTrans->matrix(), fromInches = transforms::inverse(inches);
+        std::vector<double> xy{0, 0, 1, 0, 1, 1, 0, 1, 0, 0};
+        for (std::size_t k = 0; k < 5; ++k) {
+            const auto display = transforms::apply(toDisplay, xy[2 * k], xy[2 * k + 1]);
+            auto p = transforms::apply(fromInches, display[0], display[1]);
+            p[1] += (k == 2 || k == 3) ? fac : -fac;
+            const auto d = transforms::apply(inches, p[0], p[1]);
+            const auto a = transforms::apply(fromDisplay, d[0], d[1]);
+            xy[2 * k] = a[0], xy[2 * k + 1] = a[1];
+        }
+        col->clipPath = ClipPath{Path::make(xy, {}, ax_.rc(), true), ax_.transAxes};
+        if (erase) removeArtists(&lines_);
+        lines_.push_back(col.get());
+        ax_.addCollection(std::move(col), false);
+        return true;
+    }
+
+    // add_lines(cs.levels, cs.to_rgba(cs.cvalues, cs.alpha), cs.get_linewidths())
+    bool addLines(const ContourSet& cs, bool erase, std::string* error) override {
+        std::vector<colors::Rgba> rgba;
+        if (!colors::mapColors(*cs.array, *cs.norm, *cs.cmap, cs.alpha, &rgba, error)) return false;
+        std::vector<colors::Spec> colours;
+        for (const colors::Rgba& c : rgba) colours.push_back(colors::Spec(std::vector<double>(c.begin(), c.end())));
+        return addLines(cs.levels, colours, cs.linewidths(), erase, error);
     }
 
 private:
     // The artists of the drawing before go
-    void removeArtists(std::vector<const Artist*>* artists) {
+    void removeArtists(std::vector<Artist*>* artists) {
         const auto drawn = [&](const std::unique_ptr<Artist>& a) { return std::find(artists->begin(), artists->end(), a.get()) != artists->end(); };
         ax_.children.erase(std::remove_if(ax_.children.begin(), ax_.children.end(), drawn), ax_.children.end());
         artists->clear();
@@ -224,10 +287,9 @@ private:
 
     // _draw_all
     bool drawAll(std::string* error) {
-        if (ax_.rc().boolean(vertical_ ? "ytick.minor.visible" : "xtick.minor.visible"))
-            return *error = "colorbars with minor ticks are not supported yet", false;
+        if (ax_.rc().boolean(vertical_ ? "ytick.minor.visible" : "xtick.minor.visible") && !minorticksOn(error)) return false;
         if (!longAxis().setLabelPosition(ticklocation_, error) || !longAxis().setTicksPosition(ticklocation_, error)) return false;
-        if (!shortAxis().setTicks({}, std::nullopt, error)) return false;
+        if (!shortAxis().setTicks({}, std::nullopt, error) || !shortAxis().setTicks({}, std::nullopt, error, true)) return false;
         if (!processValues(error)) return false;
         const auto inside = insideRange();
         vmin_ = boundaries_[inside.first];
@@ -549,50 +611,6 @@ private:
         return true;
     }
 
-    // add_lines(cs.levels, cs.to_rgba(cs.cvalues, cs.alpha), cs.get_linewidths()): a LineCollection across the
-    // colorbar at each level inside it, clipped to the Axes widened by the widest line
-    bool addLines(std::string* error) {
-        const ContourSet& cs = *m_.contour;
-        std::vector<colors::Rgba> rgba;
-        if (!colors::mapColors(*cs.array, *m_.norm, *m_.cmap, cs.alpha, &rgba, error)) return false;
-        std::vector<double> y;
-        if (!locate(cs.levels, &y, error)) return false;
-        const double rtol = (y_.back() - y_.front()) * 1e-10;
-        std::vector<std::vector<std::array<double, 2>>> segments;
-        std::vector<colors::Spec> colours;
-        std::vector<double> widths;
-        const std::vector<double>& lw = cs.linewidths();
-        for (std::size_t i = 0; i < y.size(); ++i) {
-            if (!(y[i] < y_.back() + rtol && y[i] > y_.front() - rtol)) continue;
-            segments.push_back(vertical_ ? std::vector<std::array<double, 2>>{{0, y[i]}, {1, y[i]}}
-                                         : std::vector<std::array<double, 2>>{{y[i], 0}, {y[i], 1}});
-            colours.push_back(colors::Spec(std::vector<double>(rgba[i].begin(), rgba[i].end())));
-            widths.push_back(lw[i % lw.size()]);
-        }
-        if (widths.empty()) return *error = "zero-size array to reduction operation maximum which has no identity", false;
-        auto col = std::make_unique<LineCollection>(ax_.rc(), segments);
-        col->setLinewidths(widths);
-        col->setEdgecolor(ColorArg{ColorArg::Colors, colours});
-        // the clip path: the Axes' unit square, its bottom lowered and its top raised by the widest line, in inches
-        const double fac = *std::max_element(widths.begin(), widths.end()) / 72;
-        const transforms::Matrix toDisplay = ax_.transAxes->matrix(), fromDisplay = transforms::inverse(toDisplay);
-        const transforms::Matrix inches = ax_.figure.dpiScaleTrans->matrix(), fromInches = transforms::inverse(inches);
-        std::vector<double> xy{0, 0, 1, 0, 1, 1, 0, 1, 0, 0};
-        for (std::size_t k = 0; k < 5; ++k) {
-            const auto display = transforms::apply(toDisplay, xy[2 * k], xy[2 * k + 1]);
-            auto p = transforms::apply(fromInches, display[0], display[1]);
-            p[1] += (k == 2 || k == 3) ? fac : -fac;
-            const auto d = transforms::apply(inches, p[0], p[1]);
-            const auto a = transforms::apply(fromDisplay, d[0], d[1]);
-            xy[2 * k] = a[0], xy[2 * k + 1] = a[1];
-        }
-        col->clipPath = ClipPath{Path::make(xy, {}, ax_.rc(), true), ax_.transAxes};
-        removeArtists(&lines_);
-        lines_.push_back(col.get());
-        ax_.addCollection(std::move(col), false);
-        return true;
-    }
-
     // Whether the mappable is a contour set with a hatch
     bool hatched() const {
         if (!m_.contour) return false;
@@ -686,7 +704,7 @@ private:
     Polygon* outline_ = nullptr;
     LineCollection* dividers_ = nullptr;
     std::unique_ptr<Axis> tickers_;  // the locators and the formatter of the first drawing
-    std::vector<const Artist*> extendPatches_, solids_, lines_;
+    std::vector<Artist*> extendPatches_, solids_, lines_;
 };
 
 }  // namespace

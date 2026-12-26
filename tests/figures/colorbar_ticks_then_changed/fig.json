@@ -1,0 +1,287 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    4
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      12,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0]",
+   "as": "i0"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i0"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[0]"
+    }
+   },
+   "on": "fig",
+   "as": "b0"
+  },
+  {
+   "call": "set_ticks",
+   "args": [
+    [
+     0,
+     5,
+     10
+    ]
+   ],
+   "kwargs": {
+    "labels": [
+     "x",
+     "y",
+     "z"
+    ]
+   },
+   "on": "b0"
+  },
+  {
+   "call": "set_clim",
+   "args": [
+    -2,
+    14
+   ],
+   "kwargs": {},
+   "on": "i0"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[1]",
+   "as": "i1"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i1"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[1]"
+    }
+   },
+   "on": "fig",
+   "as": "b1"
+  },
+  {
+   "call": "minorticks_on",
+   "args": [],
+   "kwargs": {},
+   "on": "b1"
+  },
+  {
+   "call": "set_clim",
+   "args": [
+    -2,
+    14
+   ],
+   "kwargs": {},
+   "on": "i1"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[2]",
+   "as": "i2"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i2"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[2]"
+    }
+   },
+   "on": "fig",
+   "as": "b2"
+  },
+  {
+   "call": "minorticks_on",
+   "args": [],
+   "kwargs": {},
+   "on": "b2"
+  },
+  {
+   "call": "minorticks_off",
+   "args": [],
+   "kwargs": {},
+   "on": "b2"
+  },
+  {
+   "call": "set_clim",
+   "args": [
+    -2,
+    14
+   ],
+   "kwargs": {},
+   "on": "i2"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      12
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[3]",
+   "as": "i3"
+  },
+  {
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "i3"
+    }
+   ],
+   "kwargs": {
+    "ax": {
+     "$ref": "a[3]"
+    }
+   },
+   "on": "fig",
+   "as": "b3"
+  },
+  {
+   "call": "set_ticks",
+   "args": [
+    [
+     1,
+     3
+    ]
+   ],
+   "kwargs": {
+    "minor": true
+   },
+   "on": "b3"
+  },
+  {
+   "call": "update_ticks",
+   "args": [],
+   "kwargs": {},
+   "on": "b3"
+  },
+  {
+   "call": "set_clim",
+   "args": [
+    -2,
+    14
+   ],
+   "kwargs": {},
+   "on": "i3"
+  }
+ ]
+}

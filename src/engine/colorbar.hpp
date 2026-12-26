@@ -60,6 +60,20 @@ public:
     virtual void setAlpha(std::optional<double> alpha) = 0;  // set_alpha(mappable.get_alpha()), before update
     // update_normal: drawn again with the mappable's colormap and limits as they are now. It may set the norm's limits.
     virtual bool update(std::string* error) = 0;
+    // What its methods and attributes work with
+    virtual Axes& axes() = 0;
+    virtual bool vertical() const = 0;
+    virtual Artist* outline() = 0;
+    virtual Artist* dividers() = 0;
+    virtual const std::vector<Artist*>& solids() const = 0;  // one mesh, or the patches of a hatched contour set
+    virtual const std::vector<Artist*>& lines() const = 0;
+    virtual void keepLocator(bool major) = 0;  // _locator / _minorlocator: the long axis' as it is now, which a drawing again sets
+    virtual bool minorticksOn(std::string* error) = 0;
+    virtual bool updateTicks(std::string* error) = 0;
+    // add_lines(levels, colors, linewidths, erase): one colour and one width, or one of each level; and of a contour set
+    virtual bool addLines(const std::vector<double>& levels, std::vector<colors::Spec> colours, std::vector<double> widths, bool erase,
+                          std::string* error) = 0;
+    virtual bool addLines(const ContourSet& cs, bool erase, std::string* error) = 0;
 };
 
 // Figure.colorbar(mappable, cax=None, ax=None, use_gridspec=True, **kwargs): the colorbar's Axes made beside the

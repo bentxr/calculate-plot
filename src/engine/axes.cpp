@@ -699,6 +699,17 @@ void Axis::takeScale(const Axis& other) {
     logitFormatter = other.logitFormatter, logitMinorFormatter = other.logitMinorFormatter;
 }
 
+void Axis::takeLocator(const Axis& other, bool major) {
+    if (major) {
+        majorLocatorObject = other.majorLocatorObject;
+        fixedLocs = other.fixedLocs, fixedNbins = other.fixedNbins;
+        fixedIntegers = other.fixedIntegers, fixedFrom = other.fixedFrom;
+    } else {
+        minorLocatorObject = other.minorLocatorObject;
+        minorLocator = other.minorLocator, nullMinorLocator = other.nullMinorLocator, fixedMinorLocs = other.fixedMinorLocs;
+    }
+}
+
 void Axis::takeTickers(const Axis& other) {
     takeScale(other);
     dateTickers = other.dateTickers, dateFormatterAlone = other.dateFormatterAlone;
