@@ -40,6 +40,10 @@ struct LegendOptions {
     std::optional<int> numpoints, scatterpoints;  // None: rcParams["legend.numpoints"] / ["legend.scatterpoints"]
     std::optional<double> markerscale;            // None: rcParams["legend.markerscale"]
     std::optional<bool> shadow;                    // None: rcParams["legend.shadow"]
+    ShadowStyle shadowStyle{2, -2, 0.7, nullptr};
+    bool shadowAsked = true;  // false: `shadow` was falsy to Python, though it draws one
+    std::optional<double> handleheight;            // None: rcParams["legend.handleheight"]
+    bool expand = false;                           // mode="expand": as wide as the box it is anchored to
     std::optional<std::array<double, 4>> anchor;   // bbox_to_anchor: x, y, width, height in the parent's box
     transforms::TransformPtr anchorTransform;      // bbox_transform: what the anchor's box goes through instead
 };
@@ -91,6 +95,8 @@ private:
     std::optional<std::array<double, 2>> locXY_;
     std::unique_ptr<FancyBboxPatch> patch_;
     bool shadow_ = false;
+    ShadowStyle shadowStyle_;
+    bool expand_ = false;
     std::vector<std::unique_ptr<OffsetBox>> boxes_;  // owns every box below
     TextArea* titleBox_ = nullptr;
     Packer* legendBox_ = nullptr;

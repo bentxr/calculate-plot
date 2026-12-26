@@ -1,0 +1,82 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    3
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      9,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "pie",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "shadow": {
+     "$dict": {
+      "ox": -0.04,
+      "edgecolor": "none",
+      "shade": 0.9
+     }
+    }
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "pie",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "shadow": {
+     "$dict": {
+      "ox": 0.05,
+      "oy": 0.1,
+      "facecolor": "green",
+      "alpha": 0.8,
+      "lw": 3
+     }
+    }
+   }
+  },
+  {
+   "on": "axs[2]",
+   "call": "pie",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "shadow": {
+     "$dict": {}
+    }
+   }
+  }
+ ]
+}

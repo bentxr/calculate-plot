@@ -1,0 +1,300 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     4
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "second"
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     2,
+     2,
+     3
+    ],
+    "o"
+   ],
+   "kwargs": {
+    "label": "c"
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "legend",
+   "kwargs": {
+    "mode": "expand",
+    "ncols": 3,
+    "loc": "upper left"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     4
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "second"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     2,
+     2,
+     3
+    ],
+    "o"
+   ],
+   "kwargs": {
+    "label": "c"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "legend",
+   "kwargs": {
+    "mode": "expand",
+    "ncols": 2,
+    "bbox_to_anchor": {
+     "$tuple": [
+      0,
+      1.02,
+      1,
+      0.1
+     ]
+    },
+    "loc": "lower left",
+    "borderaxespad": 0,
+    "title": "wide"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     4
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "second"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     2,
+     2,
+     3
+    ],
+    "o"
+   ],
+   "kwargs": {
+    "label": "c"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "legend",
+   "kwargs": {
+    "mode": "expand"
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     4
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "second"
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     2,
+     2,
+     3
+    ],
+    "o"
+   ],
+   "kwargs": {
+    "label": "c"
+   }
+  },
+  {
+   "on": "fig",
+   "call": "legend",
+   "kwargs": {
+    "mode": "expand",
+    "ncols": 4,
+    "loc": "lower center"
+   }
+  }
+ ]
+}

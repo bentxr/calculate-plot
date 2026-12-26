@@ -681,7 +681,7 @@ TEST(LegendCalls, NoneForAKeywordNotTakenYetIsItsDefault) {
     const auto plain = draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend"})");
     ASSERT_EQ(plain.error, "");
     for (const char* name : {"handles", "labels", "reverse", "scatteryoffsets", "prop",  // (a name of each kind: the ones taken say what they want)
-                             "handleheight", "mode", "linewidth", "bbox_to_anchor", "bbox_transform", "handler_map",
+                             "linewidth", "bbox_to_anchor", "bbox_transform", "handler_map",
                              "title_fontproperties", "draggable"}) {
         const auto none = draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend", "kwargs": {")" + name + R"(": null}})");
         EXPECT_EQ(none.error, "") << name;
@@ -2823,6 +2823,38 @@ class DateRefusals : public testing::TestWithParam<Refusal> {};
 TEST_P(DateRefusals, NameTheCallAndTheReason) {
     const auto drawing = draw(kSubplots + GetParam().call);
     EXPECT_EQ(drawing.error, GetParam().error);
+}
+
+// legend's and pie's shadow as a dict, legend's mode
+TEST(LegendCalls, ShadowDictAndMode) {
+    const auto error = [](const std::string& kwargs) {
+        return draw(kSubplots + R"({"on": "axs[0]", "call": "plot", "args": [[0, 1]], "kwargs": {"label": "a"}}, {"on": "axs[0]", "call": "legend", "kwargs": )" +
+                    kwargs + "}").error;
+    };
+    EXPECT_EQ(error(R"({"mode": "expand", "handleheight": 2})"), "");
+    EXPECT_EQ(error(R"({"mode": "other"})"), "");  // (as None)
+    EXPECT_EQ(error(R"({"handleheight": "2"})"), "axs[0].legend: handleheight must be a number");
+    EXPECT_EQ(error(R"({"shadow": {"$dict": {"ox": 1, "color": "r"}}})"), "");
+    EXPECT_EQ(error(R"({"shadow": {"$dict": {"ox": "1"}}})"), "axs[0].legend: ox must be a finite number");
+    EXPECT_EQ(error(R"({"shadow": {"$dict": {"shade": 2}}})"), "axs[0].legend: shade must be between 0 and 1.");
+    EXPECT_NE(error(R"({"shadow": {"$dict": {"nothing": 2}}})"), "");
+    EXPECT_NE(draw(kSubplots + R"({"on": "axs[0]", "call": "pie", "args": [[1, 2]], "kwargs": {"shadow": {"$dict": {"shade": -1}}}})").error, "");
+}
+
+// plt.figure(num): the figure's own number or name is the current figure again
+TEST(PyplotCalls, FigureNumbersAndNames) {
+    EXPECT_EQ(draw(R"({"call": "figure", "args": [2]}, {"call": "figure", "kwargs": {"num": 2}}, {"call": "plot", "args": [[1, 2]]})").error, "");
+    EXPECT_EQ(draw(R"({"call": "figure"}, {"call": "figure", "args": [1]}, {"call": "plot", "args": [[1, 2]]})").error, "");
+    // (subplots' figure and the one plt.plot makes have numbers too)
+    const auto kept = draw(R"({"call": "subplots", "as": ["f", "ax"]}, {"call": "figure", "args": [1]}, {"on": "ax", "call": "plot", "args": [[1, 2]]})");
+    EXPECT_EQ(kept.error, "");
+    EXPECT_EQ(kept.trace, draw(R"({"call": "plot", "args": [[1, 2]]}, {"call": "figure", "args": [1]})").trace);
+    EXPECT_EQ(draw(R"({"call": "figure", "args": ["a"]}, {"call": "figure", "args": ["b"]}, {"call": "figure", "args": ["a"]})").error,
+              "plt.figure: going back to an earlier figure is not supported yet");
+    EXPECT_EQ(draw(R"({"call": "figure", "args": [1]}, {"call": "figure", "args": [1], "kwargs": {"clear": true}})").error, "plt.figure: clear=True is not supported yet");
+    EXPECT_EQ(draw(R"({"call": "figure", "args": [[1]]})").error, "plt.figure: num must be a number or a text");
+    EXPECT_EQ(draw(R"({"call": "figure", "args": [1, null, null, 4]})").error, "plt.figure: figure() takes from 0 to 3 positional arguments but 4 were given");
+    EXPECT_EQ(draw(R"({"call": "twinx", "args": [3]})").error, "plt.twinx: ax must be an Axes that a call gave");
 }
 
 // errorbar's limits and errorevery

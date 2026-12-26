@@ -170,6 +170,12 @@ protected:
 
 // patches.Shadow: another patch's path and look, darkened (shade), half transparent, and shifted by
 // (ox, oy) points.
+// How a shadow is made: Shadow(patch, ox, oy, shade=, **kwargs), the keywords as what sets them on it
+struct ShadowStyle {
+    double ox = 0, oy = 0, shade = 0.7;
+    std::function<void(Patch&)> set;
+};
+
 class Shadow : public Patch {
 public:
     Shadow(const rc::Params& rc, const Patch& patch, double ox, double oy, double shade = 0.7);

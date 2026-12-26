@@ -207,9 +207,10 @@ public:
             if (call.method == "gca") return noArguments(call, error) && nameResult(call, &gca(), error);
             if (call.method == "twinx" || call.method == "twiny") {  // pyplot: of the current Axes (ax=None)
                 const Json* a = call.args.empty() ? keyword(call, "ax") : &call.args[0];
-                if ((a && !a->isNull()) || call.args.size() > 1 || call.kwargs.size() > (call.args.empty() && a ? 1u : 0u))
-                    return *error = "plt." + call.method + ": only ax=None is supported yet", false;
-                Axes* t = gca().twin(call.method == "twinx", error);
+                if (call.args.size() > 1 || call.kwargs.size() > (call.args.empty() && a ? 1u : 0u)) return *error = "plt." + call.method + ": takes one argument, ax", false;
+                Axes* of = a && !a->isNull() ? axesOf(*a) : &gca();
+                if (!of) return *error = "plt." + call.method + ": ax must be an Axes that a call gave", false;
+                Axes* t = of->twin(call.method == "twinx", error);
                 if (!t) return *error = "plt." + call.method + ": " + *error, false;
                 current_ = t;
                 return nameResult(call, t, error);
@@ -2241,16 +2242,49 @@ private:
         return true;
     }
 
-    // plt.figure(figsize=, dpi=, facecolor=, edgecolor=, frameon=)
+    void numberFigure() {  // (a figure that no number was asked for: the next one)
+        figureNumber_ = figureNumbers_.empty() ? 1 : figureNumbers_.rbegin()->first + 1;
+        figureNumbers_[figureNumber_] = "";
+    }
+
+    // plt.figure(num=None, figsize=None, dpi=None, *, facecolor=, edgecolor=, frameon=, clear=). One figure at a time is kept:
+    // its own number or name makes it the current one again, that of an earlier figure is refused
     bool figure(const model::Call& call, std::string* error) {
-        if (!call.args.empty()) {
-            *error = "plt.figure: positional arguments are not supported";
-            return false;
+        if (call.args.size() > 3)
+            return *error = "plt.figure: figure() takes from 0 to 3 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
+        const Json* num = argument(call, 0, "num");
+        long long number = figureNumbers_.empty() ? 1 : figureNumbers_.rbegin()->first + 1;
+        std::string label;
+        if (num && !num->isNull()) {
+            bool again = false;
+            if (num->isString()) {
+                label = num->asString();
+                for (const auto& [n, l] : figureNumbers_)
+                    if (l == label && !again) number = n, again = true;
+            } else if (num->isBool() || (num->isNumber() && std::isfinite(num->asNumber()))) {
+                number = num->isBool() ? num->asBool() : static_cast<long long>(num->asNumber());
+                again = figureNumbers_.count(number) > 0;
+            } else {
+                return *error = "plt.figure: num must be a number or a text", false;
+            }
+            if (again && (!figure_ || number != figureNumber_)) return *error = "plt.figure: going back to an earlier figure is not supported yet", false;
+            if (again) {
+                if (const Json* clear = keyword(call, "clear"); clear && truthy(*clear)) return *error = "plt.figure: clear=True is not supported yet", false;
+                return nameResult(call, nullptr, error);
+            }
         }
         FigureOptions options;
         layoutKeywords_ = LayoutKeywords();
-        for (const auto& [name, value] : call.kwargs)
+        static const char* const places[] = {"num", "figsize", "dpi"};
+        for (std::size_t i = 1; i < call.args.size(); ++i)
+            if (!call.args[i].isNull() && !figureKeyword(places[i], call.args[i], options, "plt.figure", error)) return false;
+        for (const auto& [name, value] : call.kwargs) {
+            if (name == "num" || name == "clear") continue;
+            if ((name == "figsize" || name == "dpi") && value.isNull()) continue;
             if (!figureKeyword(name, value, options, "plt.figure", error)) return false;
+        }
+        figureNumbers_[number] = label;
+        figureNumber_ = number;
         if (figure_ && !patches_.empty()) retired_.push_back(std::move(figure_));
         figure_ = std::make_unique<Figure>(rc_, options);
         if (!figure_->subplotpars.valid(error)) return *error = "plt.figure: " + *error, false;
@@ -2422,6 +2456,7 @@ private:
         const int nrows = k.nrows, ncols = k.ncols;
         if (figure_ && !patches_.empty()) retired_.push_back(std::move(figure_));
         figure_ = std::make_unique<Figure>(rc_, options);
+        numberFigure();
         if (!figure_->subplotpars.valid(error)) return *error = "plt.subplots: " + *error, false;
         if (!figureLayout("plt.subplots", error)) return false;
         bool taken = true;
@@ -2774,6 +2809,7 @@ private:
                     return false;
             if (figure_ && !patches_.empty()) retired_.push_back(std::move(figure_));
             figure_ = std::make_unique<Figure>(rc_, options);
+            numberFigure();
             if (!figure_->subplotpars.valid(error)) return *error = where + ": " + *error, false;
             if (!figureLayout(where, error)) return false;
             axes_.clear();
@@ -2928,6 +2964,7 @@ private:
     Figure& gcf() {
         if (!figure_) {
             figure_ = std::make_unique<Figure>(rc_, FigureOptions{});
+            numberFigure();
             axes_.clear();
             figureNames_.clear();
             subfigures_.clear();
@@ -5251,13 +5288,18 @@ private:
         return setters;
     }
 
+    // The items of a list, a tuple or an array of float64 or int64, whose numbers are as a list's; nullptr for anything else
+    static const Json* numberRows(const Json& v) {
+        if (const Json* s = sequence(v)) return s;
+        if (!v.isObject() || v.members().size() != 1 || v.members()[0].first != "$array") return nullptr;
+        const Json *type = v.members()[0].second.find("dtype"), *data = v.members()[0].second.find("data");
+        if (!type || !type->isString() || !data || (type->asString() != "float64" && type->asString() != "int64")) return nullptr;
+        return sequence(*data);
+    }
+
     // A one-dimensional list of numbers (ints and floats alike).
     bool numbers(const Json& v, std::vector<double>* out) {
-        const Json* s = sequence(v);
-        if (!s && v.isObject() && v.members().size() == 1 && v.members()[0].first == "$array") {  // (of float64 or int64: the numbers as they are)
-            const Json *type = v.members()[0].second.find("dtype"), *data = v.members()[0].second.find("data");
-            if (type && type->isString() && (type->asString() == "float64" || type->asString() == "int64") && data) s = sequence(*data);
-        }
+        const Json* s = numberRows(v);
         if (!s) return false;
         out->clear();
         for (const Json& x : s->items()) {
@@ -6859,10 +6901,16 @@ private:
                     return *error = where + ": bad " + name, false;
                 (name == "facecolor" ? o.facecolor : o.edgecolor) = c;
             } else if (name == "shadow") {
-                // a bool, or 0 or 1 (a dict of the shadow's properties cannot be written in a figure file yet)
-                if (value.isBool()) o.shadow = value.asBool();
+                // a bool, 0 or 1, or a dict: the shift, the shade and properties of the shadow's patch
+                if (const Json* dict = dictionary(value)) {
+                    o.shadow = true;
+                    o.shadowAsked = !dict->members().empty();  // (an empty dict: a shadow, but the frame's alpha is the rcParams')
+                    if (!shadowOf(*dict, {2, -2, 0.7, nullptr}, &o.shadowStyle, where, error)) return false;
+                } else if (value.isBool()) o.shadow = value.asBool();
                 else if (value.isNumber() && (value.asNumber() == 0 || value.asNumber() == 1)) o.shadow = value.asNumber() == 1;
                 else return *error = where + ": Legend shadow must be a dict or bool", false;
+            } else if (name == "mode") {  // (any other text is as None)
+                o.expand = value.isString() && value.asString() == "expand";
             } else if (name == "numpoints" || name == "scatterpoints") {
                 // counts of points (np.linspace takes an integer only)
                 if (!value.isNumber() || !value.isInteger() || std::abs(value.asNumber()) > 1e6)
@@ -6870,11 +6918,11 @@ private:
                 (name == "numpoints" ? o.numpoints : o.scatterpoints) = int(value.asNumber());
             } else {
                 static const char* const numeric[] = {"framealpha", "borderpad", "labelspacing", "handlelength",
-                                                      "handletextpad", "borderaxespad", "columnspacing", "markerscale"};
+                                                      "handletextpad", "borderaxespad", "columnspacing", "markerscale", "handleheight"};
                 std::optional<double>* targets[] = {&o.framealpha, &o.borderpad, &o.labelspacing, &o.handlelength,
-                                                    &o.handletextpad, &o.borderaxespad, &o.columnspacing, &o.markerscale};
+                                                    &o.handletextpad, &o.borderaxespad, &o.columnspacing, &o.markerscale, &o.handleheight};
                 bool found = false;
-                for (int i = 0; i < 8; ++i)
+                for (int i = 0; i < 9; ++i)
                     if (name == numeric[i]) {
                         if (!readNumber(value, &n)) return *error = where + ": " + name + " must be a number", false;
                         *targets[i] = n;
@@ -8004,6 +8052,26 @@ private:
         return true;
     }
 
+    // Shadow(patch, ox, oy, shade=0.7, **kwargs) of a dict over the defaults of what draws the shadow
+    bool shadowOf(const Json& dict, ShadowStyle style, ShadowStyle* out, const std::string& where, std::string* error) {
+        std::vector<std::pair<std::string, Json>> rest;
+        for (const auto& [name, value] : dict.members()) {
+            double* number = name == "ox" ? &style.ox : name == "oy" ? &style.oy : name == "shade" ? &style.shade : nullptr;
+            if (!number) rest.emplace_back(name, value);
+            else if (!readFinite(value, number)) return *error = where + ": " + name + " must be a finite number", false;
+        }
+        if (!(style.shade >= 0 && style.shade <= 1)) return *error = where + ": shade must be between 0 and 1.", false;
+        Rectangle probe(rc_, 0, 0, 1, 1);
+        for (const auto& [name, value] : rest)
+            if (!patchProperty(probe, name, value, where, error)) return false;
+        style.set = [this, rest, where](Patch& p) {
+            std::string e;
+            for (const auto& [name, value] : rest) patchProperty(p, name, value, where, &e);
+        };
+        *out = style;
+        return true;
+    }
+
     // Axes.pie(x, explode=None, labels=None, colors=None, autopct=None, pctdistance=0.6, shadow=False,
     // labeldistance=1.1, startangle=0, radius=1, counterclock=True, wedgeprops=None, textprops=None,
     // center=(0, 0), frame=False, rotatelabels=False, *, normalize=True, hatch=None): an equal aspect,
@@ -8110,7 +8178,13 @@ private:
                 return *error = where + ": center must be (x, y)", false;
         }
         bool shadow = false;
-        if (!flag("shadow", false, &shadow)) return false;
+        ShadowStyle shadowStyle{-0.02, -0.02, 0.7, nullptr};
+        if (const Json* given = arg("shadow"); given && dictionary(*given)) {
+            shadow = !dictionary(*given)->members().empty();  // ("if shadow:")
+            if (!shadowOf(*dictionary(*given), shadowStyle, &shadowStyle, where, error)) return false;
+        } else if (!flag("shadow", false, &shadow)) {
+            return false;
+        }
         // the wedges
         double theta1 = startangle / 360;
         std::vector<Wedge*> wedges;
@@ -8145,8 +8219,9 @@ private:
             Wedge& added = static_cast<Wedge&>(ax.addPatch(std::move(w)));
             wedges.push_back(&added);
             if (shadow) {
-                auto s = std::make_unique<Shadow>(rc_, added, -0.02, -0.02);
+                auto s = std::make_unique<Shadow>(rc_, added, shadowStyle.ox, shadowStyle.oy, shadowStyle.shade);
                 s->label = "_nolegend_";
+                if (shadowStyle.set) shadowStyle.set(*s);
                 ax.addPatch(std::move(s));
             }
             theta1 = theta2;
@@ -12436,7 +12511,7 @@ private:
         double d = 0;
         out->clear();
         if (readNumber(v, &d)) return *out = {d}, *rows = 1, *cols = 1, true;
-        const Json* s = sequence(v);
+        const Json* s = numberRows(v);
         if (!s) return false;
         if (s->size() && sequence((*s)[0])) {
             *rows = s->size(), *cols = 0;
@@ -17750,6 +17825,8 @@ private:
     std::map<std::string, std::shared_ptr<TickFormatter>> formatters_;  // (none: a NullFormatter)
     std::map<std::string, std::unique_ptr<Artist>> patches_;
     std::vector<std::unique_ptr<Artist>> unnamed_;  // those whose name another took before they were added
+    std::map<long long, std::string> figureNumbers_;  // the numbers of the figures made so far, and their names
+    long long figureNumber_ = 0;                      // the current figure's
     std::vector<std::unique_ptr<Figure>> retired_;  // figures that were replaced: a kept shadow or arrow may follow their patches
     std::map<std::string, std::shared_ptr<const PathEffect>> effects_;  // the path effects the figure file made
     std::map<std::string, transforms::TransformPtr> transforms_;  // the transforms the figure file made or was given

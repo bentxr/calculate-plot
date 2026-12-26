@@ -180,11 +180,12 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
     borderpad_ = rcOr(rc, o.borderpad, "legend.borderpad");
     labelspacing_ = rcOr(rc, o.labelspacing, "legend.labelspacing");
     handlelength_ = rcOr(rc, o.handlelength, "legend.handlelength");
-    handleheight_ = rc.number("legend.handleheight");
+    handleheight_ = o.handleheight ? *o.handleheight : rc.number("legend.handleheight");
     handletextpad_ = rcOr(rc, o.handletextpad, "legend.handletextpad");
     borderaxespad_ = rcOr(rc, o.borderaxespad, "legend.borderaxespad");
     columnspacing_ = rcOr(rc, o.columnspacing, "legend.columnspacing");
     shadow_ = o.shadow ? *o.shadow : rc.boolean("legend.shadow");
+    shadowStyle_ = o.shadowStyle;
     const int numpoints = o.numpoints ? *o.numpoints : int(rc.number("legend.numpoints"));
     const int scatterpoints = o.scatterpoints ? *o.scatterpoints : int(rc.number("legend.scatterpoints"));
     const double markerscale = o.markerscale ? *o.markerscale : rc.number("legend.markerscale");
@@ -223,7 +224,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
     // alpha=framealpha, else 1 with a shadow asked for by the keyword, else rcParams["legend.framealpha"]:
     // None there leaves the colours their own alpha
     std::optional<double> framealpha = o.framealpha;
-    if (!framealpha && o.shadow && *o.shadow) framealpha = 1.0;
+    if (!framealpha && o.shadow && *o.shadow && o.shadowAsked) framealpha = 1.0;
     if (!framealpha && !rc.value("legend.framealpha").isNull()) framealpha = rc.number("legend.framealpha");
     if (framealpha && !(0 <= *framealpha && *framealpha <= 1)) {  // Artist.set_alpha
         *error = "framealpha is outside the 0-1 range";
@@ -512,8 +513,11 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
                                                   itemboxes));
         columns.push_back(boxes_.back().get());
     }
-    boxes_.push_back(std::make_unique<Packer>(rc, false, 0, columnspacing_ * fontsize, "baseline", columns));
-    OffsetBox* handleBox = boxes_.back().get();
+    auto handlePacker = std::make_unique<Packer>(rc, false, 0, columnspacing_ * fontsize, "baseline", columns);
+    if (o.expand) handlePacker->mode = "expand";
+    expand_ = o.expand;
+    OffsetBox* handleBox = handlePacker.get();
+    boxes_.push_back(std::move(handlePacker));
     auto title = std::make_unique<TextArea>(rc, figure, "", false);
     titleBox_ = title.get();
     boxes_.push_back(std::move(title));
@@ -712,10 +716,15 @@ void Legend::draw(Renderer& renderer) {
     if (!visible) return;
     renderer.openGroup("legend", gid);
     const double fontsize = renderer.pointsToPixels(fontsize_);
+    if (expand_) legendBox_->width = anchor().bounds()[2] - 2 * (borderaxespad_ + borderpad_) * fontsize;  // (the box less the pads)
     const auto b = legendBox_->windowExtent(renderer).bounds();
     patch_->setBounds(b[0], b[1], b[2], b[3]);
     patch_->mutationScale = fontsize;
-    if (shadow_) Shadow(patch_->rc(), *patch_, 2, -2).draw(renderer);
+    if (shadow_) {
+        Shadow shadow(patch_->rc(), *patch_, shadowStyle_.ox, shadowStyle_.oy, shadowStyle_.shade);
+        if (shadowStyle_.set) shadowStyle_.set(shadow);
+        shadow.draw(renderer);
+    }
     patch_->draw(renderer);
     legendBox_->draw(renderer);
     renderer.closeGroup("legend");

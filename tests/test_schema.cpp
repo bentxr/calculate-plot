@@ -64,6 +64,8 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
     is("axes.axhspan.hatch", true);
     is("axes.legend.shadow", true);
     is("axes.legend.ncols", true);
+    is("axes.legend.mode", true);
+    is("axes.legend.handleheight", true);
     is("axes.plot.gapcolor", false);
     is("axes.scatter.hatch", false);
     is("axes.fill.closed", true);
@@ -94,8 +96,8 @@ TEST(Schema, WhatCannotBeToldIsCounted) {
     }
     std::printf("schema: %d taken, %d not supported yet, %d not told\n", taken, refused, unknown);
     EXPECT_EQ(taken + refused + unknown, 900);
-    EXPECT_EQ(taken, 695);
-    EXPECT_EQ(refused, 131);
+    EXPECT_EQ(taken, 699);
+    EXPECT_EQ(refused, 127);
     EXPECT_EQ(unknown, 74) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
 }
 

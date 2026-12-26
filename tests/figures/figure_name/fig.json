@@ -1,0 +1,67 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "args": [
+    "first"
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      4,
+      3
+     ]
+    }
+   }
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "call": "figure",
+   "args": [
+    "second",
+    {
+     "$tuple": [
+      3,
+      3
+     ]
+    }
+   ],
+   "kwargs": {
+    "dpi": null
+   }
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     2,
+     1
+    ]
+   ]
+  },
+  {
+   "call": "figure",
+   "args": [
+    "second"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     3,
+     1
+    ]
+   ]
+  }
+ ]
+}

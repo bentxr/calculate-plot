@@ -65,8 +65,9 @@ def plain(v, names):
     from matplotlib.container import Container
     from matplotlib.path import Path
     from matplotlib.patheffects import AbstractPathEffect
+    from matplotlib.ticker import TickHelper
     from matplotlib.transforms import CompositeAffine2D, CompositeGenericTransform, Transform
-    if id(v) in names and isinstance(v, (AbstractPathEffect, Artist, Colorbar, Container, list, Path, Transform, *made_on_use())):
+    if id(v) in names and isinstance(v, (AbstractPathEffect, Artist, Colorbar, Container, list, Path, TickHelper, Transform, *made_on_use())):
         return {"$ref": names[id(v)]}
     if registered_colormap(v):
         return v.name
@@ -105,6 +106,8 @@ def plain(v, names):
         return {"$array": {"dtype": v.dtype.name, "data": data.tolist()}}
     if isinstance(v, np.ndarray) and v.dtype.kind == "U":
         return plain(v.tolist(), names)
+    if isinstance(v, np.ndarray) and v.dtype == object and v.ndim and all(isinstance(x, Artist) for x in v.flat):
+        return [plain(x, names) for x in v.flat]  # (of Axes, for a colorbar's ax: read as the flat list)
     if isinstance(v, np.ndarray):
         if v.dtype.kind not in "biuf":
             raise NotRecorded(f"an array of {v.dtype}")
@@ -144,6 +147,8 @@ class KeptArray:
 
 def kept(v):
     import numpy as np
+    if isinstance(v, np.ma.MaskedArray) and v.ndim and v.dtype.kind == "f":
+        v = np.ma.filled(v, np.nan)
     return KeptArray(v) if isinstance(v, np.ndarray) and not isinstance(v, np.ma.MaskedArray) and v.ndim else v
 
 

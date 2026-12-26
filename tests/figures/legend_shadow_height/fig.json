@@ -1,0 +1,220 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     4
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "second"
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     2,
+     2,
+     3
+    ],
+    "o"
+   ],
+   "kwargs": {
+    "label": "c"
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "legend",
+   "kwargs": {
+    "shadow": {
+     "$dict": {
+      "ox": 6,
+      "oy": -5,
+      "shade": 0.2
+     }
+    }
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     4
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "second"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     2,
+     2,
+     3
+    ],
+    "o"
+   ],
+   "kwargs": {
+    "label": "c"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "legend",
+   "kwargs": {
+    "shadow": {
+     "$dict": {
+      "color": "red",
+      "alpha": 0.9
+     }
+    },
+    "handleheight": 3
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "fill_between",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "area"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "legend",
+   "kwargs": {
+    "handleheight": 0.4,
+    "shadow": {
+     "$dict": {}
+    }
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "bar",
+   "args": [
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "label": "bars"
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "legend",
+   "kwargs": {
+    "handleheight": 2.5,
+    "shadow": true
+   }
+  }
+ ]
+}
