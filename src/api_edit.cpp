@@ -85,6 +85,40 @@ std::string close(const Document& d, const std::vector<Json>& calls, std::string
     return text;
 }
 
+// The table that {"$column": {"table": name, ...}} or {"$expr": ...} refers to, or nothing for another value
+const Json* tableOf(const Json& value) {
+    if (!value.isObject() || value.members().empty() || (value.members()[0].first != "$column" && value.members()[0].first != "$expr")) return nullptr;
+    const Json* table = value.members()[0].second.find("table");
+    return table && table->isString() ? table : nullptr;
+}
+
+void tablesOf(const Json& value, std::vector<std::string>* tables) {
+    if (const Json* table = tableOf(value)) {
+        if (std::find(tables->begin(), tables->end(), table->asString()) == tables->end()) tables->push_back(table->asString());
+        return;
+    }
+    for (const Json& x : value.items()) tablesOf(x, tables);
+    for (const auto& m : value.members()) tablesOf(m.second, tables);
+}
+
+Json renamed(const Json& value, const std::string& from, const std::string& to) {
+    std::vector<std::string> tables;
+    tablesOf(value, &tables);
+    if (std::find(tables.begin(), tables.end(), from) == tables.end()) return value;  // (large data are not copied)
+    if (value.isArray()) {
+        std::vector<Json> items;
+        for (const Json& x : value.items()) items.push_back(renamed(x, from, to));
+        return Json::array(std::move(items));
+    }
+    std::vector<std::pair<std::string, Json>> members;
+    if (tableOf(value)) {
+        for (const auto& m : value.members()[0].second.members()) members.emplace_back(m.first, m.first == "table" ? Json::string(to) : m.second);
+        return Json::object({{value.members()[0].first, Json::object(std::move(members))}});
+    }
+    for (const auto& m : value.members()) members.emplace_back(m.first, renamed(m.second, from, to));
+    return Json::object(std::move(members));
+}
+
 // The call's object with one member replaced, added (last) or removed (nullopt)
 Json withMember(const Json& call, const std::string& key, std::optional<Json> value) {
     std::vector<std::pair<std::string, Json>> members;
@@ -205,6 +239,54 @@ std::string removeCall(std::string_view figureFile, std::size_t call, std::strin
     auto calls = d->calls;
     calls.erase(calls.begin() + std::ptrdiff_t(call));
     return close(*d, calls, error);
+}
+
+std::vector<std::string> figureTables(std::string_view figureFile, std::string* error) {
+    const support::CLocale cLocale;
+    std::vector<std::string> tables;
+    const auto d = open(figureFile, error);
+    if (!d) return tables;
+    error->clear();
+    for (const Json& call : d->calls) tablesOf(call, &tables);
+    return tables;
+}
+
+std::string renameTable(std::string_view figureFile, const std::string& table, const std::string& name, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = open(figureFile, error);
+    if (!d) return std::string();
+    std::vector<Json> calls;
+    for (const Json& call : d->calls) calls.push_back(renamed(call, table, name));
+    return close(*d, calls, error);
+}
+
+std::string removeTable(std::string_view figureFile, const std::string& table, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = open(figureFile, error);
+    if (!d) return std::string();
+    std::set<std::string> gone;  // the names of what is no longer made
+    const std::function<std::vector<Json>(const std::vector<Json>&)> kept = [&](const std::vector<Json>& calls) {
+        std::vector<Json> out;
+        for (const Json& call : calls) {
+            std::vector<std::string> tables, used;
+            if (const Json* on = call.find("on"); on && on->isString()) used.push_back(rootName(on->asString()));
+            for (const char* part : {"args", "kwargs"})
+                if (const Json* values = call.find(part)) tablesOf(*values, &tables), namesOf(*values, &used);
+            const bool goes = std::find(tables.begin(), tables.end(), table) != tables.end() ||
+                              std::any_of(used.begin(), used.end(), [&](const std::string& n) { return gone.count(n) > 0; });
+            if (const Json* as = call.find("as")) {
+                std::vector<std::string> names;
+                if (as->isString()) names.push_back(as->asString());
+                for (const Json& n : as->items()) names.push_back(n.asString());
+                for (const std::string& n : names) goes ? void(gone.insert(n)) : void(gone.erase(n));  // (a name may be given again)
+            }
+            if (goes) continue;
+            const Json* inside = call.find("calls");
+            out.push_back(inside ? withMember(call, "calls", Json::array(kept(inside->items()))) : call);
+        }
+        return out;
+    };
+    return close(*d, kept(d->calls), error);
 }
 
 std::vector<std::string> styleNames() {

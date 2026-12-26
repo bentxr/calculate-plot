@@ -146,3 +146,61 @@ TEST(Edit, WithBlocksKeepTheirCalls) {
     EXPECT_NE(edited.find(R"("calls":[{"call":"subplots","as":["fig","ax"]}]})"), std::string::npos) << edited;
     EXPECT_NE(edited.find(R"("args":["b"])"), std::string::npos) << edited;
 }
+
+// Figures that refer to tables: which, by another name, and without one
+namespace {
+const char* const kTables =
+    R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, )"
+    R"({"on": "ax", "call": "scatter", "args": [{"$column": {"table": "stars", "column": "ra"}}, {"$expr": {"table": "stars", "expression": "dec * 2", "subset": "bright"}}], )"
+    R"("kwargs": {"label": "stars", "c": {"$column": {"table": "gaia", "column": "bv"}}}}, )"
+    R"({"on": "ax", "call": "hist", "args": [[{"$column": {"table": "gaia", "column": "mag"}}]]}, {"on": "ax", "call": "set_title", "args": ["stars"]}]})";
+}  // namespace
+
+TEST(EditTables, NamesTheTablesOfAFigure) {
+    std::string error;
+    EXPECT_EQ(cp::figureTables(kTables, &error), (std::vector<std::string>{"stars", "gaia"}));
+    EXPECT_EQ(cp::figureTables(kFigure, &error), std::vector<std::string>());
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(cp::figureTables("{", &error), std::vector<std::string>());
+    EXPECT_NE(error, "");
+}
+
+TEST(EditTables, RenamesATableAndNothingElse) {
+    std::string error;
+    const std::string renamed = cp::renameTable(kTables, "stars", "my \"stars\"", &error);
+    ASSERT_EQ(error, "");
+    EXPECT_EQ(cp::figureTables(renamed, &error), (std::vector<std::string>{"my \"stars\"", "gaia"}));
+    const auto calls = cp::figureCalls(renamed, &error);
+    ASSERT_EQ(calls.size(), 4u);
+    EXPECT_EQ(calls[1].arguments[1], R"({"$expr":{"table":"my \"stars\"","expression":"dec * 2","subset":"bright"}})");
+    EXPECT_EQ(calls[1].keywords[0].second, "\"stars\"");  // a label that reads the same
+    EXPECT_EQ(calls[3].arguments[0], "\"stars\"");
+    EXPECT_EQ(cp::renameTable(renamed, "my \"stars\"", "stars", &error), cp::renameTable(kTables, "none", "other", &error));
+    EXPECT_NE(cp::renameTable(kTables, "stars", "gaia", &error), "");  // (whether the name is free is the caller's to know)
+    EXPECT_EQ(cp::renameTable("{", "a", "b", &error), "");
+    EXPECT_NE(error, "");
+}
+
+TEST(EditTables, RemovesTheCallsThatUseATable) {
+    std::string error;
+    const std::string without = cp::removeTable(kTables, "gaia", &error);  // both use it, one of them only for its colours
+    ASSERT_EQ(error, "");
+    const auto calls = cp::figureCalls(without, &error);
+    ASSERT_EQ(calls.size(), 2u);
+    EXPECT_EQ(calls[1].method, "set_title");
+    EXPECT_EQ(cp::figureCalls(cp::removeTable(kTables, "stars", &error), &error).size(), 3u);
+    EXPECT_EQ(cp::figureCalls(cp::removeTable(kTables, "none", &error), &error).size(), 4u);
+    // and with them what is made of what they drew, however far; a block of calls keeps its others
+    const char* const named = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, )"
+                              R"({"on": "ax", "call": "scatter", "args": [{"$column": {"table": "t", "column": "a"}}, [1]], "as": ["s"]}, {"on": "fig", "call": "colorbar", "args": [{"$ref": "s"}]}]})";
+    EXPECT_EQ(cp::figureCalls(cp::removeTable(named, "t", &error), &error).size(), 1u);
+    EXPECT_EQ(error, "");
+    const char* const chain = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, )"
+                              R"({"on": "ax", "call": "scatter", "args": [{"$column": {"table": "t", "column": "a"}}, [1]], "as": "s"}, )"
+                              R"({"on": "fig", "call": "colorbar", "args": [{"$ref": "s"}], "as": "cb"}, {"on": "cb.ax", "call": "set_title", "args": ["b"]}, )"
+                              R"({"on": "ax", "call": "set_title", "args": ["s"]}]})";
+    const auto left = cp::figureCalls(cp::removeTable(chain, "t", &error), &error);
+    EXPECT_EQ(error, "");
+    ASSERT_EQ(left.size(), 2u);
+    EXPECT_EQ(left[1].on, "ax");
+}
