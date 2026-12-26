@@ -696,6 +696,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
     boxes_.push_back(std::move(legendBox));
 
     anchor_ = o.anchor;
+    anchorTransform_ = o.anchorTransform;
     if (const std::string problem = setLoc(o.loc, o.locCode, o.locXY); !problem.empty()) *error = problem;
     legendBox_->offsetFunction = [this](double w, double h, double xd, double yd, Renderer& r) {
         return findOffset(w, h, xd, yd, r);
@@ -773,6 +774,7 @@ transforms::Bbox Legend::anchor() const {
     const transforms::TransformedBbox& parent = axes_ ? *axes_->bbox : *figure_.bbox;
     if (!anchor_) return transforms::Bbox(parent.points());
     const auto box = transforms::Bbox::fromBounds((*anchor_)[0], (*anchor_)[1], (*anchor_)[2], (*anchor_)[3]);
+    if (anchorTransform_) return transforms::Bbox(transforms::TransformedBbox(box, anchorTransform_).points());
     return transforms::Bbox(transforms::TransformedBbox(box, std::make_shared<transforms::BboxTransformTo>(axes_ ? axes_->bbox : figure_.bbox)).points());
 }
 

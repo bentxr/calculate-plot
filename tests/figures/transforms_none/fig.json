@@ -1,0 +1,9 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [8, 4]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[0, 1, 2], [3, 1, 2]]},
+ {"on": "axs[0]", "call": "text", "args": [120, 90, "pixels"], "kwargs": {"transform": null}},
+ {"on": "axs[0]", "call": "text", "args": [150, 200, "turned"], "kwargs": {"transform": null, "rotation": 30, "transform_rotates_text": true, "bbox": {"$dict": {"fc": "w"}}}},
+ {"on": "axs[1]", "call": "text", "args": [30, 40, "outside"], "kwargs": {"transform": null, "color": "r", "clip_on": true}},
+ {"on": "axs[1]", "call": "text", "args": [500, 300, "moved later"], "as": "t"},
+ {"on": "t", "call": "set_transform", "args": [null]},
+ {"on": "fig", "call": "text", "args": [400, 20, "figure pixels"], "kwargs": {"transform": null, "ha": "center"}},
+ {"on": "axs[1]", "call": "plot", "args": [[450, 500, 550], [100, 250, 120]], "kwargs": {"transform": null, "color": "g"}}]}

@@ -200,6 +200,18 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
             if (error) *error = "{\"$format\": ...} must be the text of a tick, its fields functions of x, or pos (" + why + ")";
             return false;
         }
+        if (v.members()[0].first == "$add") {
+            // {"$add": [a, b, ...]}: a + b + ..., each the name of a transform or such a sum
+            const Json& parts = v.members()[0].second;
+            bool valid = v.members().size() == 1 && parts.isArray() && parts.size() > 1;
+            for (const Json& part : valid ? parts.items() : std::vector<Json>{})
+                valid = valid && part.isObject() && part.members().size() == 1 && (part.members()[0].first == "$ref" || part.members()[0].first == "$add");
+            if (!valid) {
+                if (error) *error = "{\"$add\": ...} must be a list of two or more transforms ({\"$ref\": name}, or a sum of them), and nothing else";
+                return false;
+            }
+            return validValue(parts, known, error);
+        }
         if (v.members()[0].first == "$cycler") {
             // {"$cycler": {property: [values], ...}}: cycler(property=[values], ...), lists of one length
             const Json& c = v.members()[0].second;
@@ -259,6 +271,14 @@ std::string python(const Json& v) {
             return "np.array(" + python(*a.find("data")) + ", dtype=np." + a.find("dtype")->asString() + ")";
         }
         if (v.members()[0].first == "$ref") return v.members()[0].second.asString();
+        if (v.members()[0].first == "$add") {
+            std::string out;
+            for (const Json& part : v.members()[0].second.items()) {
+                const bool sum = part.members()[0].first == "$add";
+                out += (out.empty() ? "" : " + ") + (sum ? "(" + python(part) + ")" : python(part));
+            }
+            return out;
+        }
         if (v.members()[0].first == "$lambda") return "lambda x: " + v.members()[0].second.asString();
         if (v.members()[0].first == "$func") return v.members()[0].second.asString();
         if (v.members()[0].first == "$format") return "lambda x, pos: f" + svg::pythonStrRepr(v.members()[0].second.asString());
@@ -329,8 +349,8 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     // the modules the script imports: calls may be on "colors" (matplotlib.colors), "mtri" (matplotlib.tri),
     // "mpatches" (matplotlib.patches), "mpath" and "mpath.Path" (matplotlib.path), "mcoll"
     // (matplotlib.collections), "mticker" (matplotlib.ticker), and no result takes their names
-    static const std::set<std::string> modules = {"plt", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
-    std::set<std::string> known = {"colors", "mtri", "mpatches", "mpath", "mcoll", "mticker"};
+    static const std::set<std::string> modules = {"plt", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mtransforms", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
+    std::set<std::string> known = {"colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mtransforms"};
     std::string why;
     const std::function<bool(const Json&, std::vector<Call>*)> read = [&](const Json& list, std::vector<Call>* out) {
         const auto refuse = [&](const std::string& message) { return why = message, false; };
@@ -429,7 +449,7 @@ bool holds(const Json& v, const char* key) {
 bool usesCycler(const Json& v) { return holds(v, "$cycler"); }
 
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
-    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, tickerModule = false, mlabModule = false;
+    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, tickerModule = false, transformsModule = false, mlabModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
     std::function<bool(const Json&)> mlabUsed = [&](const Json& v) {
         if (v.isArray()) {
@@ -458,6 +478,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         patchesModule = patchesModule || call.on == "mpatches";
         collectionsModule = collectionsModule || call.on == "mcoll";
         tickerModule = tickerModule || call.on == "mticker";
+        transformsModule = transformsModule || call.on == "mtransforms" || call.on == "mtransforms.Affine2D";
         pathModule = pathModule || call.on == "mpath" || call.on == "mpath.Path";
         for (const auto& a : call.args) datetimes = datetimes || uses(a, true), numpy = numpy || uses(a, false);
         for (const auto& kw : call.kwargs) datetimes = datetimes || uses(kw.second, true), numpy = numpy || uses(kw.second, false);
@@ -478,6 +499,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
                       std::string(patchesModule ? "import matplotlib.patches as mpatches\n" : "") +
                       std::string(pathModule ? "import matplotlib.path as mpath\n" : "") +
                       std::string(tickerModule ? "import matplotlib.ticker as mticker\n" : "") +
+                      std::string(transformsModule ? "import matplotlib.transforms as mtransforms\n" : "") +
                       std::string(triModule ? "import matplotlib.tri as mtri\n" : "") + (tables ? tables->pathImport() : "") +
                       std::string(numpy ? "import numpy as np\n" : "") + "\n"
                       // HarfBuzz takes the language of a text that sets none from LC_CTYPE, the first

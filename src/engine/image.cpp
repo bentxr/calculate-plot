@@ -324,7 +324,9 @@ double ImageBase::scalarAlpha() const { return alphaArray || !alpha ? 1.0 : *alp
 
 bool ImageBase::canComposite() const {
     // can_composite: not 'none', an affine and separable transform (rectilinear Axes)
-    return interpolation != "none" && transform->isAffine();
+    if (interpolation == "none" || !transform->isAffine()) return false;
+    const auto m = transform->matrix();
+    return m.shx == 0 && m.shy == 0;
 }
 
 AxesImage::AxesImage(const rc::Params& rc, Axes& axes) : ImageBase(rc), axes_(axes) {}

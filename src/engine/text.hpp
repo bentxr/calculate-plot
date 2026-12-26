@@ -33,7 +33,8 @@ public:
 
     void setRotation(double degrees);           // a number: kept modulo 360
     void setRotation(const std::string& name);  // "horizontal" or "vertical"
-    double rotation() const { return rotation_; }
+    double rotation() const;  // get_rotation: through the transform when that turns the text
+    bool transformRotatesText = false;
     void setColor(const std::string& color);
 
     // One line of the layout: its text, width, ascent and descent, and where its origin goes

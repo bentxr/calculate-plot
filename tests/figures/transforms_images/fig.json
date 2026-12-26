@@ -1,0 +1,13 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [2, 2], "kwargs": {"figsize": {"$tuple": [8, 7]}}, "as": ["fig", "axs"]},
+ {"on": "mtransforms", "call": "Affine2D", "as": "t"},
+ {"on": "t", "call": "rotate_deg", "args": [30]},
+ {"on": "axs[0, 0]", "call": "imshow", "args": [[[0, 1, 2], [3, 4, 5], [6, 7, 8]]], "kwargs": {"transform": {"$add": [{"$ref": "t"}, {"$ref": "axs[0, 0].transData"}]}}},
+ {"on": "axs[0, 0]", "call": "set_xlim", "args": [-4, 4]},
+ {"on": "axs[0, 0]", "call": "set_ylim", "args": [-2, 5]},
+ {"on": "axs[0, 1]", "call": "imshow", "args": [[[0, 1, 2], [3, 4, 5], [6, 7, 8]]], "kwargs": {"extent": [0.1, 0.6, 0.2, 0.9], "transform": {"$ref": "axs[0, 1].transAxes"}, "interpolation": "bilinear"}},
+ {"on": "mtransforms", "call": "Affine2D", "as": "k"},
+ {"on": "k", "call": "skew_deg", "args": [30, 15]},
+ {"on": "axs[1, 0]", "call": "imshow", "args": [[[0, 1, 2], [3, 4, 5], [6, 7, 8]]], "kwargs": {"origin": "lower", "interpolation": "nearest", "transform": {"$add": [{"$ref": "k"}, {"$ref": "axs[1, 0].transData"}]}}},
+ {"on": "axs[1, 0]", "call": "set_xlim", "args": [-2, 6]},
+ {"on": "axs[1, 0]", "call": "set_ylim", "args": [-2, 6]},
+ {"on": "axs[1, 1]", "call": "pcolormesh", "args": [[[0, 1, 2], [3, 4, 5], [6, 7, 8]]], "kwargs": {"transform": {"$add": [{"$ref": "t"}, {"$ref": "axs[1, 1].transData"}]}}}]}

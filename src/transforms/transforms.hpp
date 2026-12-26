@@ -264,6 +264,7 @@ public:
     Affine2D& translate(double tx, double ty);
     Affine2D& rotate(double theta);
     Affine2D& rotateDeg(double degrees);
+    Affine2D& skew(double xShear, double yShear);  // radians
     Affine2D& clear() { m_ = Matrix(); return *this; }  // the identity again
     void setMatrix(const Matrix& m) { m_ = m; }          // get_matrix() written in place
     std::optional<std::string> str() const override;
@@ -418,6 +419,9 @@ std::array<bool, 2> containsBranchSeparately(const TransformPtr& t, const Transf
 // a - b (Transform.__sub__): what is left of `a` before a sub-tree equal to `b`, or the inverse of
 // what `b` has before a sub-tree equal to `a`, or a + b.inverted().
 TransformPtr subtract(const TransformPtr& a, const TransformPtr& b);
+
+// Transform.transform_angles of one angle (degrees) at a point: the direction it has once transformed
+double transformAngle(const Transform& t, double degrees, double x, double y);
 
 // a + b in matplotlib (composite_transform_factory): a, then b; identities drop out.
 TransformPtr compose(const TransformPtr& a, const TransformPtr& b);

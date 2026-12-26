@@ -1966,7 +1966,7 @@ void Axes::updateLimits(Line2D& line) {
 
 Line2D& Axes::addLine(std::unique_ptr<Line2D> line, bool keepTransform) {
     line->axes = this;
-    if (!keepTransform) line->transform = transData;  // _set_artist_props
+    if (!keepTransform && !line->transformSet) line->transform = transData;  // _set_artist_props
     clipToPatch(*line);  // set_clip_path(self.patch)
     updateLimits(*line);
     line->inAutoscale = true;
@@ -1980,7 +1980,7 @@ Text& Axes::addText(std::unique_ptr<Text> t) {
     // not unless asked for; _set_artist_props: the figure and transData
     clipToPatch(*t);
     t->figure = &figure;
-    t->transform = transData;
+    if (!t->transformSet) t->transform = transData;
     children.push_back(std::move(t));
     return static_cast<Text&>(*children.back());
 }
@@ -2177,7 +2177,8 @@ Collection& Axes::addLinesCollection(std::unique_ptr<Collection> c) {
                         d.points[k + 2] = std::max(d.points[k + 2], v);
                     }
         }
-        updateDatalim({{d.points[0], d.points[1]}, {d.points[2], d.points[3]}});
+        const auto update = polar ? std::array<bool, 2>{true, true} : transforms::containsBranchSeparately(ref.transform, transData);
+        updateDatalim({{d.points[0], d.points[1]}, {d.points[2], d.points[3]}}, update[0], update[1]);
         requestAutoscaleView(true, true);
     }
     return ref;
@@ -2501,11 +2502,18 @@ std::array<double, 4> Axes::locatorPosition() const {
     return box->points();
 }
 
-Axes* Axes::insetAxes(const std::array<double, 4>& bounds, double z) {
+void Axes::toDataCoordinates(const transforms::TransformPtr& t, std::vector<std::array<double, 2>>* points) const {
+    const auto parts = transforms::containsBranchSeparately(t, transData);
+    if (!parts[0] && !parts[1]) return;
+    const auto toData = transforms::subtract(t, transData);
+    for (auto& p : *points) p = toData->transform(p[0], p[1]);
+}
+
+Axes* Axes::insetAxes(const std::array<double, 4>& bounds, double z, const transforms::TransformPtr& within) {
     // the bounds through the locator once (with no renderer) are its original position
-    Locator loc{bounds, transAxes};
+    Locator loc{bounds, within ? within : transAxes};
     const auto box = std::make_shared<transforms::TransformedBbox>(
-        transforms::Bbox::fromBounds(bounds[0], bounds[1], bounds[2], bounds[3]), transforms::subtract(transAxes, figure.transSubfigure));
+        transforms::Bbox::fromBounds(bounds[0], bounds[1], bounds[2], bounds[3]), transforms::subtract(loc.transform, figure.transSubfigure));
     const auto p = box->points();
     childAxes.push_back(std::make_unique<Axes>(rc_, figure, transforms::Bbox::fromBounds(p[0], p[1], p[2] - p[0], p[3] - p[1]), std::nullopt));
     Axes* inset = childAxes.back().get();
@@ -2516,7 +2524,7 @@ Axes* Axes::insetAxes(const std::array<double, 4>& bounds, double z) {
 }
 
 Axes* Axes::secondaryAxis(bool x, const std::string& location, double pos, std::shared_ptr<const support::PyLambda> forward,
-                          std::shared_ptr<const support::PyLambda> inverse) {
+                          std::shared_ptr<const support::PyLambda> inverse, const transforms::TransformPtr& within) {
     // SecondaryAxis.__init__: an Axes at [0, 1, 1, 0.0001] (x) or [0, 1, 0.0001, 1] (y) of the figure
     childAxes.push_back(std::make_unique<Axes>(rc_, figure, x ? transforms::Bbox::fromBounds(0, 1., 1, 0.0001)
                                                               : transforms::Bbox::fromBounds(0, 1., 0.0001, 1),
@@ -2529,7 +2537,8 @@ Axes* Axes::secondaryAxis(bool x, const std::string& location, double pos, std::
     s->secondary = info;
     // set_location: from x = 0 to 1 at y = pos (height 1e-10) in the parent's transAxes, or the other way
     (void)location;
-    s->locator = Locator{x ? std::array<double, 4>{0, pos, 1., 1e-10} : std::array<double, 4>{pos, 0, 1e-10, 1}, transAxes};
+    s->locator = Locator{x ? std::array<double, 4>{0, pos, 1., 1e-10} : std::array<double, 4>{pos, 0, 1e-10, 1},
+                         !within ? transAxes : x ? transforms::blend(transAxes, within) : transforms::blend(within, transAxes)};
     // set_functions(functions): then _set_scale
     s->secondary->forward = std::move(forward);
     s->secondary->inverse = std::move(inverse);

@@ -482,13 +482,16 @@ public:
     std::array<double, 4> locatorPosition() const;  // locator(self, renderer).get_points()
     // inset_axes(bounds, zorder=5): a child Axes (drawn with this one's artists) at bounds in this Axes'
     // coordinates
-    Axes* insetAxes(const std::array<double, 4>& bounds, double z);
+    // (or what `within` gives)
+    Axes* insetAxes(const std::array<double, 4>& bounds, double z, const transforms::TransformPtr& within = nullptr);
+    // the points through what is left of `t` before transData, when any part of it is in data coordinates
+    void toDataCoordinates(const transforms::TransformPtr& t, std::vector<std::array<double, 2>>* points) const;
     std::vector<std::unique_ptr<Axes>> childAxes;
     // secondary_xaxis / secondary_yaxis(location, functions): a child SecondaryAxis whose limits are the
     // parent's through the forward function, at `location` ('top' / 'bottom' or 'right' / 'left', or a
     // fraction of the parent's height or width); the functions are (forward, inverse)
     Axes* secondaryAxis(bool x, const std::string& location, double pos, std::shared_ptr<const support::PyLambda> forward,
-                        std::shared_ptr<const support::PyLambda> inverse);
+                        std::shared_ptr<const support::PyLambda> inverse, const transforms::TransformPtr& within = nullptr);
     struct Secondary {
         Axes* parent = nullptr;
         bool x = true;  // _orientation

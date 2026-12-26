@@ -22,6 +22,7 @@ struct ContourArgs {
     bool filled = false;
     std::optional<std::vector<std::vector<double>>> x, y;
     int xDims = 0, yDims = 0;  // 1: x (or y) given in one dimension, as one row
+    transforms::TransformPtr toData;  // from the grid's coordinates to the data's, for a grid in others (null: in the data's)
     ImageArray z;
     std::optional<std::vector<double>> levels;  // levels as a sequence
     std::optional<long long> nlevels;           // levels as an integer: how many a locator picks (None: 7)
@@ -76,8 +77,9 @@ public:
     std::vector<Label> labels;
     int clabels = 0;                 // how many clabel calls there were
     bool labelColorsGiven = false;   // one of them had colors=
-    // ContourSet.changed: the labels take the colours of the colormap and the limits as they are now
-    bool recolourLabels(std::string* error);
+    // ContourSet.changed: the regions or lines and the labels take the colours of the colormap and the limits as they
+    // are now
+    bool changed(std::string* error);
 
 private:
     explicit ContourSet(const rc::Params& rc);

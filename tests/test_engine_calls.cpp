@@ -168,8 +168,9 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].text: bbox must be a dict ({\"$dict\": {...}}) or None"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"bbox": {"$dict": {"boxstyle": "cloud"}}}})",
                 "axs[0].text: Unknown style: 'cloud,pad=0.30'"},
-        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"transform": null}})",
-                "axs[0].text: unsupported keyword transform"},
+        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"transform": "data"}})",
+                "axs[0].text: transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
+                "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"fontproperties": null}})",
                 "axs[0].text: unsupported keyword fontproperties"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"color": 3}})",
@@ -214,8 +215,8 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].text: usetex is not supported yet"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"wrap": true}})",
                 "axs[0].text: wrap is not supported yet"},
-        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"transform_rotates_text": true}})",
-                "axs[0].text: transform_rotates_text is not supported yet"},
+        Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"transform_rotates_text": "yes"}})",
+                "axs[0].text: transform_rotates_text must be True or False"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"parse_math": "yes"}})",
                 "axs[0].text: parse_math must be True or False"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, 2, "t"], "kwargs": {"antialiased": 1}})",
@@ -418,8 +419,9 @@ INSTANTIATE_TEST_SUITE_P(
                 "fig.text: got multiple values for argument 's'"},
         Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t"], "kwargs": {"x": 3}})",
                 "fig.text: got multiple values for argument 'x'"},
-        Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t"], "kwargs": {"transform": null}})",
-                "fig.text: unsupported keyword transform"},
+        Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t"], "kwargs": {"transform": "data"}})",
+                "fig.text: transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
+                "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})"},
         Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t"], "kwargs": {"ha": "middle"}})",
                 "fig.text: ha is not an alignment: middle"},
         Refusal{R"({"on": "fig", "call": "text", "args": [1, 2, "t"], "kwargs": {"size": 8, "fontsize": 9}})",
@@ -554,7 +556,9 @@ INSTANTIATE_TEST_SUITE_P(
                 "fig.legend: 'Outside upper right' is not a valid value for loc."},
         Refusal{R"({"on": "fig", "call": "legend", "kwargs": {"loc": 11}})", "fig.legend: loc must be string, coordinate tuple, or an integer 0-10"},
         Refusal{R"({"on": "fig", "call": "legend", "args": [["a"], ["b"]]})", "fig.legend: handles must be artists of the figure file ({\"$ref\": name})"},
-        Refusal{R"({"on": "fig", "call": "legend", "kwargs": {"bbox_transform": 1}})", "fig.legend: unsupported keyword bbox_transform"}));
+        Refusal{R"({"on": "fig", "call": "legend", "kwargs": {"bbox_transform": 1}})", 
+                "fig.legend: bbox_transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
+                "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})"}));
 
 // What matplotlib breaks on in a legend entry for vlines or hlines: lines with no colour (the entry
 // takes the first one), and white lines with labelcolor='linecolor' (their four equal numbers are
@@ -683,7 +687,8 @@ TEST(LegendCalls, NoneForAKeywordNotTakenYetIsItsDefault) {
         EXPECT_EQ(none.trace, plain.trace) << name;
         const std::string given = name;
         const std::string why = given == "handles" ? "handles must be a list of artists" : given == "labels" ? "labels must be a list of strings"
-                                : given == "bbox_to_anchor" ? "Invalid bbox: 1" : "unsupported keyword " + given;
+                                : given == "bbox_to_anchor" ? "Invalid bbox: 1" : given == "bbox_transform" ? "bbox_transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
+                                                                            "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})" : "unsupported keyword " + given;
         EXPECT_EQ(draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend", "kwargs": {")" + name + R"(": 1}})").error,
                   "axs[0].legend: " + why);
     }
@@ -732,7 +737,7 @@ TEST(CollectionCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"colour": "r"})"), "mcoll.LineCollection: unsupported keyword colour");
     EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"linestyles": ["-", [1]]})"), "mcoll.LineCollection: bad linestyle");
     EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"joinstyle": "sharp"})"), "mcoll.LineCollection: 'sharp' is not a valid value for joinstyle");
-    EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"transform": "data"})").find("mcoll.LineCollection: transform must be transData"), 0u);
+    EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"transform": "data"})").find("mcoll.LineCollection: transform must be a transform"), 0u);
     EXPECT_EQ(made("LineCollection", "[" + lines + "]", R"({"colorizer": 1})"), "mcoll.LineCollection: colorizer is not supported yet");
     EXPECT_EQ(made("PolyCollection", "[" + lines + "]", R"({"colors": "r"})"), "mcoll.PolyCollection: unsupported keyword colors");
     EXPECT_EQ(made("PolyQuadMesh", "[" + lines + "]"), "mcoll.PolyQuadMesh is not supported yet");
@@ -833,7 +838,8 @@ TEST(AxisPartCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(on("axs[0].spines[:]", "remove", "[]"), "unsupported call: axs[0].spines[:].remove");
     EXPECT_EQ(on("axs[0].xaxis", "set_label_coords", "[1]"), "axs[0].xaxis.set_label_coords: x and y must be finite numbers");
     EXPECT_EQ(on("axs[0].xaxis", "set_label_coords", "[1, 2, 3]"),
-              "axs[0].xaxis.set_label_coords: transform must be transData, transAxes, transFigure or transSubfigure of a named object");
+              "axs[0].xaxis.set_label_coords: transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
+              "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})");
     EXPECT_EQ(on("axs[0].xaxis", "get_ticklabels", "[]", R"({"which": "all"})"),
               "axs[0].xaxis.get_ticklabels: 'all' is not a valid value for which; supported values are 'major', 'minor', 'both'");
     EXPECT_EQ(on("axs[0].xaxis", "get_major_ticks", "[-1]"), "axs[0].xaxis.get_major_ticks: numticks must be a whole number");
@@ -845,6 +851,43 @@ TEST(AxisPartCalls, SayWhatTheyCannotTake) {
     };
     for (const char* good : {":", "'top'", "['top']", "['top', 'left']"}) EXPECT_TRUE(readable(good)) << good;
     for (const char* bad : {"", "0", "top", "[:]", "'top", "['top' 'left']", "['top',]", "'top', 'left'", "'to p'", "''top''"}) EXPECT_FALSE(readable(bad)) << bad;
+}
+
+// Transforms made by a figure file
+TEST(TransformCalls, SayWhatTheyCannotTake) {
+    const auto made = [](const std::string& name, const std::string& args, const std::string& kwargs = "{}") {
+        return draw(kSubplots + R"({"on": "mtransforms", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;
+    };
+    const std::string data = R"({"$ref": "axs[0].transData"})", eye = R"({"$array": {"data": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "dtype": "float64"}})";
+    EXPECT_EQ(made("Affine2D", "[" + eye + "]"), "");
+    EXPECT_EQ(made("Affine2D", "[[[1, 0, 0], [0, 1, 0], [0, 0, 1]]]"), "mtransforms.Affine2D: the matrix must be an array of 3 by 3 numbers ({\"$array\": ...})");
+    EXPECT_EQ(made("Affine2D", R"([{"$array": {"data": [[1, 0, 0], [0, 1, 0], [0, 1, 1]], "dtype": "float64"}}])"),
+              "mtransforms.Affine2D: the last row of the matrix must be 0, 0, 1");
+    EXPECT_EQ(made("offset_copy", "[" + data + "]", R"({"x": 1, "units": "points"})"), "mtransforms.offset_copy: For units of inches or points a fig kwarg is needed");
+    EXPECT_EQ(made("offset_copy", "[" + data + "]", R"({"x": 1, "units": "cm"})"),
+              "mtransforms.offset_copy: 'cm' is not a valid value for units; supported values are 'dots', 'points', 'inches'");
+    EXPECT_EQ(made("offset_copy", "[" + data + ", " + data + ", 1, 1]"), "mtransforms.offset_copy: fig must be a figure the figure file named");
+    EXPECT_EQ(made("ScaledTranslation", "[1, 1]"), "mtransforms.ScaledTranslation: missing a required argument: 'scale_trans'");
+    EXPECT_EQ(made("blended_transform_factory", "[" + data + ", 1]").find("mtransforms.blended_transform_factory: y_transform must be a transform"), 0u);
+    EXPECT_EQ(made("Bbox", "[]"), "unsupported call: mtransforms.Bbox");
+    const auto on = [](const std::string& calls) { return draw(kSubplots + R"({"on": "mtransforms", "call": "Affine2D", "as": "t"}, )" + calls).error; };
+    EXPECT_EQ(on(R"({"on": "t", "call": "rotate_deg", "args": ["a"]})"), "t.rotate_deg: degrees must be a finite number");
+    EXPECT_EQ(on(R"({"on": "t", "call": "translate", "args": [1]})"), "t.translate: missing a required argument: 'ty'");
+    EXPECT_EQ(on(R"({"on": "t", "call": "wobble"})"), "unsupported call: t.wobble");
+    EXPECT_EQ(on(R"({"on": "t", "call": "scale", "args": [0]}, {"on": "t", "call": "inverted", "as": "i"})"), "t.inverted: Singular matrix");
+    EXPECT_EQ(on(R"({"on": "axs[0]", "call": "get_xaxis_transform", "args": ["tick3"], "as": "x"})"),
+              "axs[0].get_xaxis_transform: 'tick3' is not a valid value for which; supported values are 'grid', 'tick1', 'tick2'");
+    EXPECT_EQ(on(R"({"on": "axs[0]", "call": "axhline", "args": [1], "kwargs": {"transform": {"$ref": "t"}}})"),
+              "axs[0].axhline: 'transform' is not allowed as a keyword argument; axhline generates its own transform.");
+    // what a sum may hold
+    const auto readable = [](const std::string& parts) {
+        std::string why;
+        return calculate_plot::model::parseFigure(kSubplotsFile + R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "kwargs": {"transform": {"$add": )" + parts + "}}}]}", &why).has_value();
+    };
+    EXPECT_TRUE(readable("[" + data + ", " + data + "]"));
+    EXPECT_TRUE(readable("[{\"$add\": [" + data + ", " + data + "]}, " + data + "]"));
+    for (const std::string& bad : {std::string("[]"), "[" + data + "]", "[" + data + ", 1]", data, std::string("[{\"$ref\": \"nothing\"}, {\"$ref\": \"nothing\"}]")})
+        EXPECT_FALSE(readable(bad)) << bad;
 }
 
 TEST(LayoutCalls, WhatCannotBeMeasuredStopsTheLayout) {
@@ -1898,7 +1941,7 @@ TEST(PatchCalls, SayWhatTheyCannotTake) {
     const std::string circle = R"({"on": "mpatches", "call": "Circle", "args": [[0, 0], 1], "as": "p"}, )";
     EXPECT_EQ(error(circle + R"({"on": "fig", "call": "add_artist", "args": [{"$ref": "p"}]}, {"on": "axs[0]", "call": "add_artist", "args": [{"$ref": "p"}]})"),
               "axs[0].add_artist: p is in an Axes already (not supported yet)");
-    EXPECT_EQ(error(circle + R"({"on": "p", "call": "set_transform", "args": [{"$ref": "axs[0].transLimits"}]})").find("p.set_transform: transform must be transData"), 0u);
+    EXPECT_EQ(error(circle + R"({"on": "p", "call": "set_transform", "args": [{"$ref": "axs[0].transLimits"}]})").find("p.set_transform: transform must be a transform"), 0u);
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "kwargs": {"label": "a"}}, {"on": "axs[0]", "call": "legend", "as": "l"}, {"on": "axs[0]", "call": "add_artist", "args": [{"$ref": "l"}]})"),
               "a legend that add_artist added is drawn twice unless legend() is called again: not supported yet");
 }
@@ -2537,7 +2580,8 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].secondary_xaxis: functions argument of secondary Axes must be a two-tuple of callable functions with the "
                 "first function being the transform and the second being the inverse"},
         Refusal{R"({"on": "axs[0]", "call": "secondary_xaxis", "args": ["top"], "kwargs": {"transform": "ax.transData"}})",
-                "axs[0].secondary_xaxis: a transform other than None is not supported yet"},
+                "axs[0].secondary_xaxis: transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
+                "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})"},
         Refusal{R"({"on": "axs[0]", "call": "secondary_xaxis", "args": ["top"], "kwargs": {"facecolor": "r"}})",
                 "axs[0].secondary_xaxis: facecolor is not supported yet"},
         Refusal{R"({"on": "axs[0]", "call": "secondary_xaxis", "args": ["top"], "as": "s"}, {"on": "s", "call": "plot", "args": [[1, 2]]})",

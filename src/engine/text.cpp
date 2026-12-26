@@ -75,6 +75,8 @@ Text::Text(const rc::Params& rc, double x0, double y0, std::string s)
     setColor(rc.text("text.color"));
 }
 
+double Text::rotation() const { return transformRotatesText ? transforms::transformAngle(*transform, rotation_, x, y) : rotation_; }
+
 void Text::setRotation(double degrees) { rotation_ = support::divmod(degrees, 360.0).second; }
 
 void Text::setRotation(const std::string& name) { rotation_ = name == "vertical" ? 90.0 : 0.0; }
@@ -91,6 +93,7 @@ void Text::updateFrom(const Text& o) {
     horizontalAlignment = o.horizontalAlignment;
     font = o.font;
     rotation_ = o.rotation_;
+    transformRotatesText = o.transformRotatesText;
     linespacing = o.linespacing;
     antialiased = o.antialiased;
 }

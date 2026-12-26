@@ -243,7 +243,7 @@ private:
                    Component* out) {
         std::vector<XY> xys = path.xys;
         std::vector<unsigned char> codes = path.codes;
-        const transforms::TransformPtr inverse = ax_.transData->inverted();
+        const transforms::TransformPtr inverse = cs_.transform->inverted();
         const XY pos = inverse->transform(screen[0], screen[1]);
         if (!allClose(pos, xys[idx])) {
             xys.insert(xys.begin() + long(idx), pos);
@@ -266,7 +266,7 @@ private:
         // cumulative path lengths on the screen as the coordinate along the contour
         std::vector<double> sx, sy, cx, cy, cpl{0.0};
         for (const XY& p : cc) {
-            const XY s = ax_.transData->transform(p[0], p[1]);
+            const XY s = cs_.transform->transform(p[0], p[1]);
             sx.push_back(s[0]), sy.push_back(s[1]), cx.push_back(p[0]), cy.push_back(p[1]);
         }
         for (std::size_t i = 1; i < sx.size(); ++i) cpl.push_back(cpl.back() + std::hypot(sx[i] - sx[i - 1], sy[i] - sy[i - 1]));
@@ -346,7 +346,7 @@ private:
             Path& path = cs_.paths[indices_[nth]];
             for (const Component& sub : connectedComponents(path)) {
                 std::vector<XY> screen;
-                for (const XY& p : sub.xys) screen.push_back(ax_.transData->transform(p[0], p[1]));
+                for (const XY& p : sub.xys) screen.push_back(cs_.transform->transform(p[0], p[1]));
                 if (!printLabel(screen, lw)) {
                     additions.push_back(sub);
                     continue;

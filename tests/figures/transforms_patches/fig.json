@@ -1,0 +1,12 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [9, 4]}}, "as": ["fig", "axs"]},
+ {"on": "mtransforms", "call": "Affine2D", "as": "t"},
+ {"on": "t", "call": "rotate_deg_around", "args": [2, 2, 45]},
+ {"on": "mpatches", "call": "Rectangle", "args": [{"$tuple": [1, 1]}, 2, 2], "kwargs": {"alpha": 0.5}, "as": "r"},
+ {"on": "r", "call": "set_transform", "args": [{"$add": [{"$ref": "t"}, {"$ref": "axs[0].transData"}]}]},
+ {"on": "axs[0]", "call": "add_patch", "args": [{"$ref": "r"}]},
+ {"on": "axs[0]", "call": "get_xaxis_transform", "as": "tx"},
+ {"on": "mpatches", "call": "Rectangle", "args": [{"$tuple": [3, 0]}, 1, 1], "kwargs": {"transform": {"$ref": "tx"}, "color": "y"}, "as": "q"},
+ {"on": "axs[0]", "call": "add_patch", "args": [{"$ref": "q"}]},
+ {"on": "axs[0]", "call": "autoscale_view"},
+ {"on": "axs[1]", "call": "bar", "args": [[1, 2, 3], [3, 2, 1]], "kwargs": {"transform": {"$add": [{"$ref": "t"}, {"$ref": "axs[1].transData"}]}}},
+ {"on": "axs[1]", "call": "fill", "args": [[0, 1, 1], [0, 0, 1]], "kwargs": {"transform": {"$ref": "axs[1].transAxes"}, "alpha": 0.3}}]}

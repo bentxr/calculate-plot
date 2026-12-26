@@ -1,0 +1,13 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [2, 2], "kwargs": {"figsize": {"$tuple": [8, 7]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0, 0]", "call": "contourf", "args": [[[0, 1, 2], [1, 3, 4], [2, 4, 6]]], "kwargs": {"hatches": ["/", "o"]}, "as": "cs0"},
+ {"on": "cs0", "call": "set_edgecolor", "args": ["face"]},
+ {"on": "cs0", "call": "set_cmap", "args": ["magma"]},
+ {"on": "axs[0, 1]", "call": "contourf", "args": [[[0, 1, 2], [1, 3, 4], [2, 4, 6]]], "kwargs": {"hatches": ["/", "o"]}, "as": "cs1"},
+ {"on": "cs1", "call": "set_edgecolor", "args": ["face"]},
+ {"on": "cs1", "call": "set_alpha", "args": [0.5]},
+ {"on": "axs[1, 0]", "call": "contourf", "args": [[[0, 1, 2], [1, 3, 4], [2, 4, 6]]], "kwargs": {"hatches": ["/", "o"]}, "as": "cs2"},
+ {"on": "cs2", "call": "set_edgecolor", "args": ["face"]},
+ {"on": "cs2", "call": "set_clim", "args": [-2, 9]},
+ {"on": "axs[1, 1]", "call": "contourf", "args": [[[0, 1, 2], [1, 3, 4], [2, 4, 6]]], "kwargs": {"hatches": ["/", "o"]}, "as": "cs3"},
+ {"on": "cs3", "call": "set_edgecolor", "args": ["face"]},
+ {"on": "cs3", "call": "set_facecolor", "args": ["r"]}]}

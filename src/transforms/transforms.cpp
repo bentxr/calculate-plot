@@ -171,6 +171,21 @@ Affine2D& Affine2D::rotate(double theta) {
     return *this;
 }
 
+Affine2D& Affine2D::skew(double xShear, double yShear) {
+    const double rx = std::tan(xShear), ry = std::tan(yShear);
+    const Matrix o = m_;
+    m_.sx += rx * o.shy, m_.shx += rx * o.sy, m_.tx += rx * o.ty;
+    m_.shy += ry * o.sx, m_.sy += ry * o.shx, m_.ty += ry * o.tx;
+    return *this;
+}
+
+double transformAngle(const Transform& t, double degrees, double x, double y) {
+    // the point and one a short distance away (pushoff) through the transform
+    const double pi = 3.14159265358979323846, angle = degrees * (pi / 180.0);
+    const auto a = t.transform(x, y), b = t.transform(x + 1e-5 * std::cos(angle), y + 1e-5 * std::sin(angle));
+    return std::atan2(b[1] - a[1], b[0] - a[0]) * (180.0 / pi);
+}
+
 Affine2D& Affine2D::rotateDeg(double degrees) { return rotate(degrees * (3.14159265358979323846 / 180.0)); }
 
 Matrix BboxTransformTo::matrix() const {

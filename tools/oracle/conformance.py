@@ -59,9 +59,11 @@ def plain(v, names):
     from matplotlib.artist import Artist
     from matplotlib.container import Container
     from matplotlib.path import Path
-    from matplotlib.transforms import Transform
+    from matplotlib.transforms import CompositeAffine2D, CompositeGenericTransform, Transform
     if id(v) in names and isinstance(v, (Artist, Container, list, Path, Transform)):
         return {"$ref": names[id(v)]}
+    if isinstance(v, (CompositeGenericTransform, CompositeAffine2D)):
+        return {"$add": [plain(v._a, names), plain(v._b, names)]}
     if isinstance(v, Container):
         raise NotRecorded("a container no recorded call made")
     if isinstance(v, dict) and all(isinstance(k, str) for k in v):
@@ -134,6 +136,7 @@ class Recorder:
         self.used = set()     # names a call was made on
         self.counter = collections.Counter()
         self.problem = None
+        self.matrices = {}    # id(Affine2D) -> its matrix when its call was written
         self.rc = None        # the rcParams as the last call found them
         self.first_rc = None  # and the first one
 
@@ -173,8 +176,39 @@ class Recorder:
             args = [plain(v.vertices, self.names)] + ([] if v.codes is None else [plain(v.codes, self.names)])
             self.calls.append({"on": "mpath", "call": "Path", "args": args, "kwargs": {}, "_as": self.name(v, "path")})
 
+    def make_transforms(self, values):
+        """The calls that make the transforms among the arguments of a call that have no name yet."""
+        from matplotlib import transforms as mt
+        for v in values:
+            if isinstance(v, (list, tuple)):
+                self.make_transforms(v)
+            if not isinstance(v, mt.Transform):
+                continue
+            matrix = v.get_matrix().tolist() if type(v) is mt.Affine2D else None
+            if id(v) in self.names and (matrix is None or self.matrices.get(id(v), matrix) == matrix):
+                continue
+            if isinstance(v, (mt.CompositeGenericTransform, mt.CompositeAffine2D)):
+                self.make_transforms([v._a, v._b])  # (written as their sum)
+                continue
+            if matrix is not None:
+                self.names.pop(id(v), None)  # (changed since: made anew as it is now)
+                self.matrices[id(v)] = matrix
+                method, args = "Affine2D", [{"$array": {"dtype": "float64", "data": matrix}}]
+            elif type(v) is mt.IdentityTransform:
+                method, args = "IdentityTransform", []
+            elif isinstance(v, (mt.BlendedGenericTransform, mt.BlendedAffine2D)):
+                self.make_transforms([v._x, v._y])
+                method, args = "blended_transform_factory", [plain(v._x, self.names), plain(v._y, self.names)]
+            elif type(v) is mt.ScaledTranslation:
+                self.make_transforms([v._scale_trans])
+                method, args = "ScaledTranslation", [*map(float, v._t), plain(v._scale_trans, self.names)]
+            else:
+                raise NotRecorded(f"a transform of type {type(v).__qualname__}")
+            self.use_references(args)
+            self.calls.append({"on": "mtransforms", "call": method, "args": args, "kwargs": {}, "_as": self.name(v, "transform")})
+
     def name_transforms(self, owner, n):
-        for attribute in ("transData", "transAxes", "transFigure", "transSubfigure"):
+        for attribute in ("transData", "transAxes", "transFigure", "transSubfigure", "dpi_scale_trans"):
             t = getattr(owner, attribute, None)
             if t is not None:
                 self.names.setdefault(id(t), f"{n}.{attribute}")
@@ -203,6 +237,7 @@ class Recorder:
             kwargs = {k: kept(v) if k in ("coordinates", "t", "f1", "f2") else v for k, v in kwargs.items()}
         try:
             self.name_paths([*args, *kwargs.values()])
+            self.make_transforms([*args, *kwargs.values()])
             call["args"] = [plain(a, self.names) for a in args]
             call["kwargs"] = {k: plain(v, self.names) for k, v in kwargs.items()}
         except NotRecorded as e:

@@ -279,6 +279,8 @@ public:
         if (call.on == "mpatches") return patchesCall(call, "mpatches", error);
         if (call.on == "mcoll") return collectionsCall(call, error);
         if (call.on == "mticker") return tickerCall(call, error);
+        if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
+        if (transforms_.count(call.on)) return transformObjectCall(call, error);
         if (locators_.count(call.on) || formatters_.count(call.on)) return tickerObjectCall(call, error);
         if (call.on == "mpath" || call.on == "mpath.Path") return pathCall(call, error);
         if (contourSets_.count(call.on) && call.method == "clabel") {
@@ -978,7 +980,7 @@ public:
             double at[2] = {0, 0};
             if (!x || !y || !readFinite(*x, &at[0]) || !readFinite(*y, &at[1])) return *error = where + ": x and y must be finite numbers", false;
             const auto transform = t ? transformNamed(*t) : nullptr;
-            if (t && !transform) return *error = where + ": transform must be transData, transAxes, transFigure or transSubfigure of a named object", false;
+            if (t && !transform) return noTransform(where, "transform", error);
             return axis.setLabelCoords(at[0], at[1], transform), true;
         }
         if (m == "set_label_text") {  // set_label_text(label, fontdict=None, **kwargs)
@@ -2734,7 +2736,7 @@ private:
             if (!noArguments(call, error)) return false;
             fig().clear();
             current_ = nullptr;
-            currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
+            currentImages_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
             return true;
         }
         if (call.method == "delaxes") {
@@ -3197,6 +3199,21 @@ private:
                 model::Call c = call;
                 c.method = it->second;
                 return axisCall(axis, c, error);
+            }
+            if (what == "axis_transform") {  // get_xaxis_transform(which='grid')
+                static const std::vector<const char*> parameters = {"which"};
+                const std::string where = call.on + "." + call.method;
+                if (!onlyNamed(call, parameters, where, error)) return false;
+                if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+                const Json* v = namedArgument(call, parameters, "which");
+                const std::string which = !v ? "grid" : v->isString() ? v->asString() : "";
+                if (which != "grid" && which != "tick1" && which != "tick2")
+                    return *error = where + ": " + repr(*v) + " is not a valid value for which; supported values are 'grid', 'tick1', 'tick2'", false;
+                if (which != "grid" && ax.polar) return *error = where + ": the transforms of the ticks of polar axes are not supported yet", false;
+                const bool x = call.method[4] == 'x';
+                keepTransform(call.as, which == "grid" ? (x ? ax.xaxisTransform : ax.yaxisTransform)
+                                                       : ax.spine(which == "tick1" ? (x ? "bottom" : "left") : (x ? "top" : "right")).spineTransform());
+                return true;
             }
             if (what == "axis" && noArguments(call, error)) {
                 Named n;
@@ -4021,7 +4038,7 @@ private:
             for (const auto& [name, value] : call.kwargs) {
                 if (name == "bounds" || name == "inset_ax") continue;
                 if (name == "transform") {
-                    if (!value.isNull()) return *error = where + ": a transform other than None is not supported yet", false;
+                    if (!value.isNull() && !takeTransform(r, value, where, error)) return false;
                 } else if (name == "zorder") {
                     double n = 0;
                     if (!value.isNull() && !readFinite(value, &n)) return *error = where + ": zorder must be a number or None", false;
@@ -4049,26 +4066,28 @@ private:
                 if (!readNumber((*seq)[i], &bounds[i])) return *error = where + ": bounds must be [x0, y0, width, height]", false;
             if (call.args.size() > 1) return *error = where + ": takes 1 positional argument", false;
             double z = 5;
+            transforms::TransformPtr within;
             for (const auto& [name, value] : call.kwargs) {
                 if (name == "bounds") continue;
                 if (name == "zorder") {
                     if (!readFinite(value, &z)) return *error = where + ": zorder must be a finite number", false;
                 } else if (name == "transform") {
-                    if (!value.isNull()) return *error = where + ": a transform other than None is not supported yet", false;
+                    if (!value.isNull() && !(within = transformNamed(value))) return noTransform(where, "transform", error);
                 } else {
                     return *error = where + ": " + name + " is not supported yet", false;
                 }
             }
-            return nameResult(call, ax.insetAxes(bounds, z), error);
+            return nameResult(call, ax.insetAxes(bounds, z, within), error);
         }
         if (call.method == "secondary_xaxis" || call.method == "secondary_yaxis") {
             // secondary_xaxis(location, functions=None, *, transform=None, **kwargs)
+            transforms::TransformPtr within;
             const bool x = call.method == "secondary_xaxis";
             if (call.args.size() > 2) return *error = where + ": takes 2 positional arguments", false;
             for (const auto& [name, value] : call.kwargs) {
                 if (name == "location" || name == "functions") continue;
                 if (name == "transform") {
-                    if (!value.isNull()) return *error = where + ": a transform other than None is not supported yet", false;
+                    if (!value.isNull() && !(within = transformNamed(value))) return noTransform(where, "transform", error);
                 } else {
                     return *error = where + ": " + name + " is not supported yet", false;
                 }
@@ -4098,7 +4117,7 @@ private:
                            false;
                 if (!functionPair(*fns, &forward, &inverse, where, error)) return false;
             }
-            return nameResult(call, ax.secondaryAxis(x, loc->isString() ? loc->asString() : std::string(), pos, forward, inverse), error);
+            return nameResult(call, ax.secondaryAxis(x, loc->isString() ? loc->asString() : std::string(), pos, forward, inverse, within), error);
         }
         if (call.method == "twinx" || call.method == "twiny") {
             for (const auto& [name, value] : call.kwargs)
@@ -4679,6 +4698,7 @@ private:
             return (name == "edgecolors" || name == "linewidths") && value.isNull();
         };
         if (!givenOnce(call, collectionAliases(), where, error, ownNone)) return false;
+        transforms::TransformPtr ownTransform;
         for (const auto& [name, value] : call.kwargs) {
             if (name == "x" || name == "y" || name == "s" || name == "c" || ownNone(name, value)) continue;
             if (name == "cmap") {
@@ -4730,6 +4750,9 @@ private:
             } else if (name == "label") {
                 if (!value.isString()) return *error = where + ": label must be a string", false;
                 label = value.asString();
+            } else if (name == "transform") {
+                ownTransform = value.isNull() ? transforms::TransformPtr(std::make_shared<transforms::IdentityTransform>()) : transformNamed(value);
+                if (!ownTransform) return noTransform(where, "transform", error);
             } else {
                 return *error = where + ": unsupported keyword " + name, false;
             }
@@ -4817,7 +4840,7 @@ private:
         const double nan = std::numeric_limits<double>::quiet_NaN();
         for (std::size_t i = 0; i < n; ++i) collection->offsets.push_back(bad[i] ? std::array<double, 2>{nan, nan} : std::array<double, 2>{xs[i], ys[i]});
         collection->maskedOffsets = true;  // np.ma.column_stack([x, y])
-        collection->offsetTransform = ax.transData;
+        collection->offsetTransform = ownTransform ? ownTransform : ax.transData;
         if (alpha) collection->setAlpha(alpha);
         if (mapped) {  // set_cmap, set_norm(Normalize()), set_array(c), _scale_norm
             collection->cmap = colors::Colormap::named(cmapName);
@@ -4860,6 +4883,7 @@ private:
         const Json* y1a = call.args.size() > 1 ? &call.args[1] : keyword(call, names[1]);
         const Json* y2a = call.args.size() > 2 ? &call.args[2] : keyword(call, names[2]);
         if (call.args.size() > 3) return *error = where + ": too many positional arguments", false;
+        transforms::TransformPtr ownTransform;
         std::vector<double> t, f1, f2;
         if (!xa || !numbers(*xa, &t)) return *error = where + ": " + names[0] + " must be a list of numbers", false;
         // y1 and y2: lists, or numbers broadcast over x
@@ -4946,6 +4970,9 @@ private:
             } else if (name == "label") {
                 if (!value.isString()) return *error = where + ": label must be a string", false;
                 label = value.asString();
+            } else if (name == "transform") {
+                ownTransform = value.isNull() ? transforms::TransformPtr(std::make_shared<transforms::IdentityTransform>()) : transformNamed(value);
+                if (!ownTransform) return noTransform(where, "transform", error);
             } else {
                 return *error = where + ": unsupported keyword " + name, false;
             }
@@ -4964,6 +4991,7 @@ private:
         if (alpha) collection->setAlpha(alpha);
         if (zorder) collection->zorder = *zorder;
         collection->label = label;
+        if (ownTransform) collection->transform = ownTransform, collection->transformSet = true;
         ax.addCollection(std::move(collection));
         return true;
     }
@@ -5127,6 +5155,8 @@ private:
         const double caps = capsize ? *capsize : rc_.number("errorbar.capsize");
         if (!capthick && !rc_.value("errorbar.capthick").isNull()) capthick = rc_.number("errorbar.capthick");
 
+        transforms::TransformPtr barTransform;  // the bars and the caps take the line's
+        if (const Json* v = prop("transform"); v && !(barTransform = transformNamed(*v))) return noTransform(where, "transform", error);
         const auto styleBars = [&](Collection& bars) {
             bars.setEdgecolor(ColorArg::of(eColor));  // set_color: the edge
             if (elinewidth) bars.setLinewidths({*elinewidth});
@@ -5134,6 +5164,7 @@ private:
             if (alpha) bars.setAlpha(alpha);
             bars.zorder = zorder;
             bars.label = "_nolegend_";
+            if (barTransform) bars.transform = barTransform, bars.transformSet = true;
         };
         const auto capLine = [&](const std::vector<double>& cx, const std::vector<double>& cy, const char* m) {
             auto line = std::make_unique<Line2D>(rc_, cx, cy);
@@ -5149,6 +5180,7 @@ private:
             line->markeredgecolor = eColor;
             line->zorder = zorder;
             line->label = "_nolegend_";
+            if (barTransform) line->transform = barTransform, line->transformSet = true;
             return line;
         };
         std::vector<std::unique_ptr<Line2D>> capLines;
@@ -5292,7 +5324,12 @@ private:
                 const std::string& m = v.asString();
                 if (m != "anchor" && m != "default" && m != "xtick" && m != "ytick") return bad(name, "is not a rotation mode: " + m);
                 t.rotationMode = m;
-            } else if (property == "usetex" || property == "wrap" || property == "transform_rotates_text") {
+            } else if (property == "transform_rotates_text") {
+                if (!v.isBool() && !v.isNull()) return bad(name, "must be True or False");
+                t.transformRotatesText = v.isBool() && v.asBool();
+            } else if (property == "transform") {
+                return takeTransform(t, v, where, error);
+            } else if (property == "usetex" || property == "wrap") {
                 if (!v.isNull() && !(v.isBool() && !v.asBool())) return bad(name, "is not supported yet");
             } else if (property == "parse_math" || property == "antialiased") {
                 const char* key = property == "parse_math" ? "text.parse_math" : "text.antialiased";
@@ -5525,6 +5562,7 @@ private:
         std::vector<std::pair<std::string, const Json*>> kwargs;
         for (const auto& [key, value] : props.members()) {
             if (key == "boxstyle" || key == "pad") continue;
+            if (key == "transform") return *error = where + ": bbox got multiple values for keyword argument 'transform'", false;
             double n = 0;
             if (key == "mutation_scale" || key == "mutation_aspect") {
                 if (key == "mutation_aspect" && value.isNull()) continue;
@@ -5638,7 +5676,7 @@ private:
                 if (key == "mutation_aspect" && j.isNull()) continue;  // (get_mutation_aspect: 1)
                 if (!readFinite(j, &n)) return *error = where + ": arrowprops' " + key + " must be a finite number", false;
                 (key == "shrinkA" ? arrow->shrinkA : key == "shrinkB" ? arrow->shrinkB : key == "mutation_scale" ? arrow->mutationScale : arrow->mutationAspect) = n;
-            } else if (key == "path" || key == "posA" || key == "posB") {
+            } else if (key == "path" || key == "posA" || key == "posB" || key == "transform") {
                 return *error = where + ": arrowprops' " + key + " is not supported", false;
             } else {
                 patchKwargs.emplace_back(key, value);
@@ -5727,7 +5765,7 @@ private:
         if (!otherKeywords(call, {"x", "y", "s"}, &given, error)) return false;
         auto t = std::make_unique<Text>(rc_, x, y, values[2]->asString());
         if (!textProperties(*t, given, TextKeywords::Construct, where, error)) return false;
-        t->transform = fig().transSubfigure;
+        if (!t->transformSet) t->transform = fig().transSubfigure;
         t->figure = &fig().root();
         fig().texts.push_back(std::move(t));
         return true;
@@ -5845,6 +5883,9 @@ private:
                     return *error = where + ": loc must be string, coordinate tuple, or an integer 0-10", false;
             } else if (name == "bbox_to_anchor") {
                 if (!legendAnchor(value, &o.anchor)) return *error = where + ": Invalid bbox: " + repr(value), false;
+            } else if (name == "bbox_transform") {
+                o.anchorTransform = transformNamed(value);
+                if (!o.anchorTransform) return noTransform(where, "bbox_transform", error);
             } else if (name == "handles" || name == "labels") {
                 // (read with the entries)
             } else if (name == "title") {
@@ -6024,6 +6065,8 @@ private:
              ownFirst(call, {"linewidth", "linestyle", "color", "markersize", "markeredgewidth", "markeredgecolor", "markerfacecolor",
                              "antialiased"})) {
             if (name == names[0] || name == names[1] || name == names[2]) continue;
+            if (name == "transform")
+                return *error = where + ": 'transform' is not allowed as a keyword argument; " + call.method + " generates its own transform.", false;
             if (name == "c" && value->isNull()) return *error = where + ": bad color", false;
             if (!lineProperty(*line, fullName(name, lineAliases()), *value, where, error)) return false;
         }
@@ -6035,6 +6078,7 @@ private:
     // A Patch property set as Artist.set does it: through its setter, None included (the setters take
     // None as their default). `closed` is a Polygon's.
     bool patchProperty(Patch& p, const std::string& name, const Json& v, const std::string& where, std::string* error) {
+        if (name == "transform") return takeTransform(p, v, where, error);
         double n = 0;
         const auto text = [&](std::string* out) {
             if (!v.isString()) return false;
@@ -7951,19 +7995,19 @@ private:
              ownFirst(call, {"linewidth", "linestyle", "color", "markersize", "markeredgewidth", "markeredgecolor", "markerfacecolor",
                              "antialiased"})) {
             if (name == "xy1" || name == "xy2" || name == "slope") continue;
-            if (name == "transform") return *error = where + ": transform is not supported yet", false;
             if (name == "c" && value->isNull()) return *error = where + ": bad color", false;
             if (!lineProperty(*line, fullName(name, lineAliases()), *value, where, error)) return false;
         }
         // like add_line, without the line's own limits
         line->axes = &ax;
-        line->transform = ax.transData;
+        const bool ownTransform = line->transformSet;
+        if (!ownTransform) line->transform = ax.transData;
         ax.clipToPatch(*line);
         if (line->label.empty()) line->label = "_child" + std::to_string(ax.children.size());
         ax.children.push_back(std::move(line));
         std::vector<std::array<double, 2>> points{xy1};
         if (xy2) points.push_back(*xy2);
-        ax.updateDatalim(points);
+        if (!ownTransform) ax.updateDatalim(points);  // (points in other coordinates count for nothing)
         ax.requestAutoscaleView(true, true);
         return true;
     }
@@ -9338,8 +9382,8 @@ private:
     // The 'changed' signal of the mappables that `which` picks (by the artist and its norm): the labels of contour sets,
     // the marginals of a hexbin and the colorbars follow. A colorbar may set the norm's limits, which is a change again.
     bool changed(const std::function<bool(const Artist*, const colors::Norm*)>& which, std::string* error) {
-        for (ContourSet* cs : labelled_)
-            if (which(cs, cs->norm.get()) && !cs->recolourLabels(error)) return false;
+        for (ContourSet* cs : contourSetsMade_)
+            if (which(cs, cs->norm.get()) && !cs->changed(error)) return false;
         for (const Marginals& m : marginals_) {
             if (!which(m.hexagons, m.hexagons->norm.get())) continue;
             // (on_changed sets the colormap of the horizontal bars and the limits of the vertical ones only)
@@ -9563,6 +9607,8 @@ private:
             if (s != "data" && s != "rgba" && s != "auto")
                 return *error = where + ": that is not a valid value for s; supported values are 'data', 'rgba', 'auto'", false;
             im.interpolationStage = s;
+        } else if (name == "transform") {
+            return takeTransform(im, value, where, error);
         } else if (name == "origin") {
             const std::string s = value.isNull() ? rc_.text("image.origin") : value.isString() ? value.asString() : "";
             if (s != "upper" && s != "lower")
@@ -9641,12 +9687,15 @@ private:
             }
         }
         // aspect: rcParams["image.aspect"] unless given
+        // (or left as it is for an image in other coordinates than the data's)
+        const bool elsewhere = im->transformSet && !im->transform->containsBranch(*ax.transData);
+        const bool keepAspect = elsewhere && (!aspect || aspect->isNull());
         if (!aspect || aspect->isNull()) aspect = &rc_.value("image.aspect");
         model::Call setAspect;
         setAspect.on = call.on;
         setAspect.method = "set_aspect";
         setAspect.args = {*aspect};
-        if (!axesCall(ax, setAspect, error)) return *error = where + ": " + *error, false;
+        if (!keepAspect && !axesCall(ax, setAspect, error)) return *error = where + ": " + *error, false;
         if (!im->setData(data, error)) return *error = where + ": " + *error, false;
         if (!imageAlpha(*im, keyword(call, "alpha"), where, error)) return false;
         // clipped to the Axes patch (a rectangle: its box)
@@ -9879,6 +9928,8 @@ private:
                 if (value.isNull()) continue;
                 if (!readNumber(value, &v)) return *error = where + ": " + name + " must be a number", false;
                 (name == "vmin" ? *vmin : *vmax) = v;
+            } else if (name == "transform") {
+                if (!takeTransform(c, value, where, error)) return false;
             } else if (name == "alpha") {
                 if (value.isNull()) continue;
                 if (!readAlpha(value, &v)) return *error = where + ": alpha must be a number from 0 to 1 (arrays are not supported yet)", false;
@@ -10057,7 +10108,8 @@ private:
     }
 
     // Axes._update_pcolor_lims: sticky edges and data limits from the (finite) corners, an autoscale asked for
-    void pcolorLimits(Axes& ax, Collection& c, const std::vector<std::array<double, 2>>& coords) {
+    void pcolorLimits(Axes& ax, Collection& c, std::vector<std::array<double, 2>> coords) {
+        ax.toDataCoordinates(c.transform, &coords);
         std::vector<std::array<double, 2>> finite;
         for (const auto& p : coords)
             if (std::isfinite(p[0]) && std::isfinite(p[1])) finite.push_back(p);
@@ -10078,6 +10130,7 @@ private:
     // its limits tight around the grid
     bool contour(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
+        transforms::TransformPtr ownTransform;
         const std::size_t nargs = call.args.size();
         const bool triangular = call.method == "tricontour" || call.method == "tricontourf";
         if (!triangular && (nargs < 1 || nargs > 4))
@@ -10204,7 +10257,11 @@ private:
                 if (none) continue;
                 if (!value.isString()) return *error = where + ": algorithm must be a string", false;
                 a.algorithm = value.asString();
-            } else if (name == "locator" || name == "transform" || name == "colorizer") {
+            } else if (name == "transform") {
+                if (none) continue;
+                ownTransform = transformNamed(value);
+                if (!ownTransform) return noTransform(where, "transform", error);
+            } else if (name == "locator" || name == "colorizer") {
                 if (!none) return *error = where + ": " + name + " is not supported yet", false;
             } else if (name == "hatches") {
                 // patterns or None, cycled over the regions (a string's characters, as Python indexes it); lines
@@ -10236,13 +10293,21 @@ private:
                 return *error = where + ": " + name + " is not supported yet", false;
             }
         }
+        if (ownTransform && !transforms::equal(*ownTransform, *ax.transData)) {
+            const auto parts = transforms::containsBranchSeparately(ownTransform, ax.transData);
+            if (parts[0] || parts[1]) a.toData = transforms::subtract(ownTransform, ax.transData);
+        }
         auto cs = ContourSet::make(rc_, a, error);
         if (!cs) return *error = where + ": " + *error, false;
         // self.set(**kwargs) over the defaults
         if (zorder) cs->zorder = *zorder;
         if (label) cs->label = *label;
+        if (ownTransform) {
+            cs->transform = ownTransform, cs->transformSet = true;
+        }
         const std::array<double, 2> mins = cs->mins, maxs = cs->maxs;
         if (call.as.size() == 1) contourSets_[call.as[0]] = {cs.get(), &ax};
+        contourSetsMade_.push_back(cs.get());
         ax.addCollection(std::move(cs), false);
         ax.updateDatalim({mins, maxs});
         ax.autoscaleViewNow(true);  // autoscale_view(tight=True), at once
@@ -10318,7 +10383,6 @@ private:
         AggTraceRenderer renderer(size[0], size[1], figure_->dpi, figure_->rc(), options_.locale, options_.fontDirectory);
         if (!engine::clabel(cs, ax, renderer, o, error)) return *error = where + ": " + *error, false;
         if (!renderer.error().empty()) return *error = where + ": " + renderer.error(), false;
-        if (std::find(labelled_.begin(), labelled_.end(), &cs) == labelled_.end()) labelled_.push_back(&cs);
         return true;
     }
 
@@ -10692,6 +10756,7 @@ private:
     // fill_empty=False, barb_increments=None, rounding=True, flip_barb=False, **kwargs): a Barbs collection
     bool barbs(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + ".barbs";
+        transforms::TransformPtr ownTransform;
         const std::size_t nargs = call.args.size();
         if (nargs < 2 || nargs > 5)
             return *error = where + ": barbs() takes from 2 to 5 positional arguments but " + std::to_string(nargs) + " were given", false;
@@ -10768,7 +10833,8 @@ private:
                 if (!color(value, &spec)) return *error = where + ": color must be a colour (colour lists are not supported yet)", false;
                 both = spec;
             } else if (name == "transform") {
-                return *error = where + ": transform is not supported yet", false;
+                ownTransform = value.isNull() ? transforms::TransformPtr(std::make_shared<transforms::IdentityTransform>()) : transformNamed(value);
+                if (!ownTransform) return noTransform(where, "transform", error);
             } else {
                 linewidthGiven = linewidthGiven || name == "linewidth" || name == "lw";
                 rest.kwargs.push_back({name, value});
@@ -10790,6 +10856,7 @@ private:
         if (hasC) cvalues = C;
         auto b = Barbs::make(rc_, ax, X, Y, U, V, cvalues, o, error);
         if (!b) return *error = where + ": " + *error, false;
+        if (ownTransform) b->offsetTransform = ownTransform;
         // the flags' colour (facecolors) and the barbs' (edgecolors): the same unless both are given
         if (!barbcolor || !flagcolor) {
             b->setEdgecolor(ColorArg{ColorArg::Face, {}});
@@ -10891,7 +10958,8 @@ private:
         o.maxStepScale = stepScale, o.maxErrorScale = errorScale;
         double zorder = 2;  // Line2D.zorder
         if (!number("zorder", &zorder)) return false;
-        if (get("transform")) return *error = where + ": transform is not supported yet", false;
+        transforms::TransformPtr drawn = ax.transData;
+        if (const Json* t = get("transform"); t && !(drawn = transformNamed(*t))) return noTransform(where, "transform", error);
         // the colour (the lines' next one), or an array of values mapped through the colormap
         const Json* colorJson = get("color");
         const bool multicolor = colorJson && isArray(*colorJson);
@@ -11032,13 +11100,13 @@ private:
                 arrow->setEdgecolor(arrowColor);
                 arrow->setLinewidth(varyingWidth ? lineWidths[idx] : linewidth);
                 arrow->zorder = zorder;
-                arrow->transform = ax.transData;
+                arrow->transform = drawn;
                 arrow->transformSet = true;
                 arrows.push_back(std::move(arrow));
             }
         }
         auto lc = std::make_unique<LineCollection>(rc_, streamlines);
-        lc->transform = ax.transData;
+        lc->transform = drawn;
         lc->transformSet = true;
         if (!multicolor) lc->setEdgecolor(ColorArg::of(color));
         lc->setLinewidths(varyingWidth ? segmentWidths : std::vector<double>{linewidth});
@@ -11063,6 +11131,7 @@ private:
     // Axes.quiver([X, Y], U, V, [C], /, **kwargs): a Quiver of arrows at X, Y
     bool quiver(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + ".quiver";
+        transforms::TransformPtr ownTransform;
         const std::size_t nargs = call.args.size();
         if (nargs < 2 || nargs > 5)
             return *error = where + ": quiver() takes from 2 to 5 positional arguments but " + std::to_string(nargs) + " were given", false;
@@ -11127,7 +11196,8 @@ private:
                 (name == "cmap" ? cmapJson : normJson) = &value;
                 polykw.push_back({name, value});
             } else if (name == "transform") {
-                return *error = where + ": transform is not supported yet", false;
+                ownTransform = value.isNull() ? transforms::TransformPtr(std::make_shared<transforms::IdentityTransform>()) : transformNamed(value);
+                if (!ownTransform) return noTransform(where, "transform", error);
             } else {
                 rest.kwargs.push_back({name, value});
                 polykw.push_back({name, value});
@@ -11137,6 +11207,7 @@ private:
         if (hasC) cvalues = C;
         auto q = Quiver::make(rc_, ax, X, Y, U, V, cvalues, o, error);
         if (!q) return *error = where + ": " + *error, false;
+        if (ownTransform) q->offsetTransform = ownTransform;
         if (colorList_) q->setFacecolor(ColorArg{ColorArg::Colors, *colorList_});
         else q->setFacecolor(ColorArg::of(*color));
         bool normObject = false;
@@ -11480,6 +11551,7 @@ private:
         }
         if (mesh->array) mesh->norm->autoscaleNone(colors::processValue(*mesh->array));
         // _update_pcolor_lims: added without autolim; sticky edges and data limits from the corners
+        if (mesh->transformSet) ax.toDataCoordinates(mesh->transform, &coords);
         double minx = coords[0][0], maxx = minx, miny = coords[0][1], maxy = miny;
         for (const auto& c : coords) {
             minx = std::min(minx, c[0]), maxx = std::max(maxx, c[0]);
@@ -12822,6 +12894,8 @@ private:
                 if (!value.isString() || (value.asString() != "butt" && value.asString() != "projecting" && value.asString() != "round"))
                     return *error = where + ": that is not a valid value for CapStyle; supported values are 'butt', 'projecting', 'round'", false;
                 lc->capstyle = value.asString();
+            } else if (name == "transform") {
+                if (!takeTransform(*lc, value, where, error)) return false;
             } else {
                 return *error = where + ": unsupported keyword " + name, false;
             }
@@ -12832,7 +12906,9 @@ private:
 
     bool lineProperty(Line2D& line, const std::string& name, const Json& v, const std::string& where, std::string* error) {
         double n = 0;
-        if (name == "color") {
+        if (name == "transform") {
+            return takeTransform(line, v, where, error);
+        } else if (name == "color") {
             if (v.isNull()) return true;
             if (!color(v, &line.color)) return *error = where + ": bad color", false;
         } else if (name == "linestyle") {
@@ -12918,7 +12994,9 @@ private:
             if (!v.isString()) return *error = where + ": fillstyle must be a string", false;
             if (!line.markerStyle.set(line.markerStyle.marker(), v.asString(), rc_, error, &fonts())) return false;
         } else {
-            return *error = where + ": unsupported keyword " + name, false;
+            bool taken = false;  // (the properties every artist has, through their setters)
+            if (!commonProperty(line, name, v, where, &taken, error)) return false;
+            if (!taken) return *error = where + ": unsupported keyword " + name, false;
         }
         return true;
     }
@@ -13153,7 +13231,7 @@ private:
     // Nothing the figure file named is left (a new figure replaces the one there was)
     void forgetArtists() {
         named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), quivers_.clear();
-        currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
+        currentImages_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
         for (const auto& [name, patch] : patches_)  // (in no figure yet)
             if (patch) named_[name] = Named::of(patch.get(), nullptr);
     }
@@ -13270,6 +13348,8 @@ private:
             for (std::size_t i = 0; seq && i < seq->size(); ++i)
                 if (i > 2 || (!(*seq)[i].isNull() && !readNumber((*seq)[i], &s[i]))) return *error = where + ": scale, length and randomness must be numbers", false;
             a.sketch = s;
+        } else if (name == "transform" && (dynamic_cast<Line2D*>(&a) || dynamic_cast<Text*>(&a) || dynamic_cast<ImageBase*>(&a))) {
+            return takeTransform(a, v, where, error);
         } else if (name == "clip_box" || name == "clip_path" || name == "agg_filter" || name == "path_effects") {
             const Json* seq = sequence(v);
             if (!v.isNull() && !(name == "path_effects" && seq && seq->size() == 0)) return *error = where + ": " + name + " other than None is not supported yet", false;
@@ -13421,10 +13501,22 @@ private:
         return name && resolve(*name, &n, &why) ? dynamic_cast<Patch*>(n.artist) : nullptr;
     }
 
-    // A transform by its name: ax.transData, ax.transAxes, fig.transFigure, fig.transSubfigure
+    // A transform: one the figure file made or was given, one by its name (ax.transData, ax.transAxes, fig.transFigure,
+    // fig.transSubfigure, fig.dpi_scale_trans), or a sum of them ({"$add": [a, b]})
     transforms::TransformPtr transformNamed(const Json& v) {
+        if (v.isObject() && v.members().size() == 1 && v.members()[0].first == "$add") {
+            transforms::TransformPtr sum;
+            for (const Json& part : v.members()[0].second.items()) {
+                const auto t = transformNamed(part);
+                if (!t) return nullptr;
+                sum = sum ? transforms::compose(sum, t) : t;
+            }
+            return sum;
+        }
         const std::string* name = referenceOf(v);
-        const auto dot = name ? name->rfind('.') : std::string::npos;
+        if (!name) return nullptr;
+        if (const auto it = transforms_.find(*name); it != transforms_.end()) return it->second;
+        const auto dot = name->rfind('.');
         Named n;
         std::string why;
         if (dot == std::string::npos || !resolve(name->substr(0, dot), &n, &why)) return nullptr;
@@ -13432,7 +13524,167 @@ private:
         if (n.kind == Named::Kind::Axes) return attribute == "transData" ? n.axes->transData : attribute == "transAxes" ? n.axes->transAxes : nullptr;
         if (n.kind != Named::Kind::Figure) return nullptr;
         if (attribute == "transFigure") return n.figure->root().transFigure;
+        if (attribute == "dpi_scale_trans") return n.figure->dpiScaleTrans;
         return attribute == "transSubfigure" ? n.figure->transSubfigure : nullptr;
+    }
+
+    static bool noTransform(const std::string& where, const std::string& name, std::string* error) {
+        return *error = where + ": " + name + " must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
+                                "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})", false;
+    }
+
+    // Artist.set_transform; None is the identity
+    bool takeTransform(Artist& a, const Json& v, const std::string& where, std::string* error) {
+        const auto t = v.isNull() ? transforms::TransformPtr(std::make_shared<transforms::IdentityTransform>()) : transformNamed(v);
+        if (!t) return noTransform(where, "transform", error);
+        a.transform = t, a.transformSet = true;
+        return true;
+    }
+
+    void keepTransform(const std::vector<std::string>& as, const transforms::TransformPtr& t) {
+        for (const std::string& name : as) named_.erase(name), axes_.erase(name), transforms_[name] = t;
+    }
+
+    // np.array([[a, c, e], [b, d, f], [0, 0, 1]])
+    bool affineMatrix(const Json& v, transforms::Matrix* out, const std::string& where, std::string* error) {
+        ImageArray m;
+        std::string why;
+        if (!arrayData(v) || !arrayOf(v, &m, &why) || m.rows != 3 || m.cols != 3 || m.channels != 0)
+            return *error = where + ": the matrix must be an array of 3 by 3 numbers ({\"$array\": ...})", false;
+        const auto& d = m.data;
+        if (d[6] != 0 || d[7] != 0 || d[8] != 1) return *error = where + ": the last row of the matrix must be 0, 0, 1", false;
+        *out = transforms::Matrix{d[0], d[1], d[2], d[3], d[4], d[5]};
+        return true;
+    }
+
+    // mtransforms.<call>: the transforms a figure file can make
+    bool transformsCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const std::string& m = call.method;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        const auto keep = [&](const transforms::TransformPtr& t) { return keepTransform(call.as, t), true; };
+        const auto parameters = [&](const std::vector<const char*>& names, std::size_t required, std::vector<const Json*>* out) {
+            if (!onlyNamed(call, names, where, error)) return false;
+            for (std::size_t i = 0; i < names.size(); ++i) {
+                out->push_back(namedArgument(call, names, names[i]));
+                if (i < required && !out->back()) return *error = where + ": missing a required argument: '" + names[i] + "'", false;
+            }
+            return true;
+        };
+        std::vector<const Json*> v;
+        if (call.on == "mtransforms.Affine2D") {
+            if (m != "from_values") return *error = "unsupported call: " + where, false;
+            if (!parameters({"a", "b", "c", "d", "e", "f"}, 6, &v)) return false;
+            double n[6];
+            for (std::size_t i = 0; i < 6; ++i)
+                if (!readFinite(*v[i], &n[i])) return *error = where + ": the values must be finite numbers", false;
+            return keep(std::make_shared<transforms::Affine2D>(transforms::Matrix{n[0], n[2], n[4], n[1], n[3], n[5]}));
+        }
+        if (m == "Affine2D") {
+            if (!parameters({"matrix"}, 0, &v)) return false;
+            transforms::Matrix matrix;
+            if (v[0] && !affineMatrix(*v[0], &matrix, where, error)) return false;
+            return keep(std::make_shared<transforms::Affine2D>(matrix));
+        }
+        if (m == "IdentityTransform") return noArguments(call, error) && keep(std::make_shared<transforms::IdentityTransform>());
+        if (m == "blended_transform_factory" || m == "composite_transform_factory") {
+            const bool blended = m[0] == 'b';
+            if (!parameters(blended ? std::vector<const char*>{"x_transform", "y_transform"} : std::vector<const char*>{"a", "b"}, 2, &v)) return false;
+            const auto a = transformNamed(*v[0]), b = transformNamed(*v[1]);
+            if (!a || !b) return noTransform(where, blended ? (a ? "y_transform" : "x_transform") : (a ? "b" : "a"), error);
+            return keep(blended ? transforms::blend(a, b) : transforms::compose(a, b));
+        }
+        double x = 0, y = 0;
+        if (m == "ScaledTranslation") {
+            if (!parameters({"xt", "yt", "scale_trans"}, 3, &v)) return false;
+            if (!readFinite(*v[0], &x) || !readFinite(*v[1], &y)) return *error = where + ": xt and yt must be finite numbers", false;
+            const auto scale = transformNamed(*v[2]);
+            return scale ? keep(std::make_shared<transforms::ScaledTranslation>(x, y, scale)) : noTransform(where, "scale_trans", error);
+        }
+        if (m == "offset_copy") {
+            if (!parameters({"trans", "fig", "x", "y", "units"}, 1, &v)) return false;
+            const auto t = transformNamed(*v[0]);
+            if (!t) return noTransform(where, "trans", error);
+            if ((v[2] && !readFinite(*v[2], &x)) || (v[3] && !readFinite(*v[3], &y))) return *error = where + ": x and y must be finite numbers", false;
+            const std::string units = !v[4] ? "inches" : v[4]->isString() ? v[4]->asString() : "";
+            if (units != "dots" && units != "points" && units != "inches")
+                return *error = where + ": " + repr(*v[4]) + " is not a valid value for units; supported values are 'dots', 'points', 'inches'", false;
+            if (units == "dots") {
+                auto moved = std::make_shared<transforms::Affine2D>();
+                moved->translate(x, y);
+                return keep(transforms::compose(t, moved));
+            }
+            if (!v[1]) return *error = where + ": For units of inches or points a fig kwarg is needed", false;
+            const std::string* name = referenceOf(*v[1]);
+            Named n;
+            std::string why;
+            if (!name || !resolve(*name, &n, &why) || n.kind != Named::Kind::Figure) return *error = where + ": fig must be a figure the figure file named", false;
+            if (units == "points") x /= 72.0, y /= 72.0;
+            return keep(transforms::compose(t, std::make_shared<transforms::ScaledTranslation>(x, y, n.figure->dpiScaleTrans)));
+        }
+        return *error = "unsupported call: " + where, false;
+    }
+
+    // A call on a transform the figure file holds: the methods that change an Affine2D in place, and inverted
+    bool transformObjectCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const std::string& m = call.method;
+        const transforms::TransformPtr t = transforms_.at(call.on);
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (m == "inverted" || m == "frozen") {
+            if (!noArguments(call, error)) return false;
+            if (!t->isAffine() && m == "frozen") return *error = where + ": freezing a transform that is not affine is not supported yet", false;
+            if (t->isAffine()) {
+                const auto k = t->matrix();
+                if (m == "inverted" && k.sx * k.sy - k.shx * k.shy == 0) return *error = where + ": Singular matrix", false;
+            }
+            keepTransform(call.as, m == "inverted" ? t->inverted() : t->isIdentity() ? t : std::make_shared<transforms::Affine2D>(t->matrix()));
+            return true;
+        }
+        // (every Affine2D is made as one that can change; only the handles say const)
+        const auto affine = std::const_pointer_cast<transforms::Affine2D>(std::dynamic_pointer_cast<const transforms::Affine2D>(t));
+        static const std::map<std::string, std::pair<std::vector<const char*>, std::size_t>> methods = {
+            {"rotate", {{"theta"}, 1}}, {"rotate_deg", {{"degrees"}, 1}}, {"rotate_around", {{"x", "y", "theta"}, 3}},
+            {"rotate_deg_around", {{"x", "y", "degrees"}, 3}}, {"translate", {{"tx", "ty"}, 2}}, {"scale", {{"sx", "sy"}, 1}},
+            {"skew", {{"xShear", "yShear"}, 2}}, {"skew_deg", {{"xShear", "yShear"}, 2}}, {"clear", {{}, 0}}};
+        if (affine && (m == "set" || m == "set_matrix")) {
+            const std::vector<const char*> parameters = {m == "set" ? "other" : "mtx"};
+            if (!call.as.empty()) return *error = where + " returns None", false;
+            if (!onlyNamed(call, parameters, where, error)) return false;
+            const Json* v = namedArgument(call, parameters, parameters[0]);
+            transforms::Matrix matrix;
+            if (!v) return *error = where + ": missing a required argument: '" + parameters[0] + "'", false;
+            if (m == "set") {
+                const auto other = transformNamed(*v);
+                if (!other || !other->isAffine2DBase()) return *error = where + ": other must be an affine transform the figure file made", false;
+                matrix = other->matrix();
+            } else if (!affineMatrix(*v, &matrix, where, error)) {
+                return false;
+            }
+            return affine->setMatrix(matrix), true;
+        }
+        const auto it = methods.find(m);
+        if (!affine || it == methods.end()) return *error = "unsupported call: " + where, false;
+        const auto& [names, required] = it->second;
+        if (!onlyNamed(call, names, where, error)) return false;
+        double n[3] = {0, 0, 0};
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const Json* v = namedArgument(call, names, names[i]);
+            if (!v && i < required) return *error = where + ": missing a required argument: '" + names[i] + "'", false;
+            if (!v) n[i] = n[0];  // (scale's sy)
+            else if (!readFinite(*v, &n[i])) return *error = where + ": " + names[i] + " must be a finite number", false;
+        }
+        const double radian = 3.14159265358979323846 / 180.0;
+        if (m == "rotate") affine->rotate(n[0]);
+        else if (m == "rotate_deg") affine->rotateDeg(n[0]);
+        else if (m == "rotate_around") affine->translate(-n[0], -n[1]).rotate(n[2]).translate(n[0], n[1]);
+        else if (m == "rotate_deg_around") affine->translate(-n[0], -n[1]).rotateDeg(n[2]).translate(n[0], n[1]);
+        else if (m == "translate") affine->translate(n[0], n[1]);
+        else if (m == "scale") affine->scale(n[0], n[1]);
+        else if (m == "skew") affine->skew(n[0], n[1]);
+        else if (m == "skew_deg") affine->skew(n[0] * radian, n[1] * radian);
+        else affine->clear();
+        return keepTransform(call.as, t), true;  // (self)
     }
 
     // The parameters of a style given as keywords: numbers or None
@@ -13483,10 +13735,7 @@ private:
                    (*error = where + ": bounds must be four finite numbers", false);
         };
         if (name == "transform") {
-            const auto t = transformNamed(v);
-            if (!t) return *error = where + ": transform must be transData or transAxes of an Axes, or transFigure or transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"})", false;
-            p.transform = t, p.transformSet = true;
-            return true;
+            return takeTransform(p, v, where, error);
         }
         if (auto* e = dynamic_cast<Ellipse*>(&p)) {
             if (name == "center") return pair(&e->cx, &e->cy);
@@ -14180,10 +14429,10 @@ private:
             if (s != "miter" && s != "round" && s != "bevel") return *error = where + ": " + repr(v) + " is not a valid value for joinstyle", false;
             c.joinstyle = s;
         } else if (name == "transform" || name == "offset_transform") {
-            const auto t = transformNamed(v);
-            if (!t) return *error = where + ": " + name + " must be transData or transAxes of an Axes, or transFigure or transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"})", false;
-            if (name == "transform") c.transform = t, c.transformSet = true;
-            else c.offsetTransform = t;
+            if (name == "transform") return takeTransform(c, v, where, error);
+            const auto t = v.isNull() ? transforms::TransformPtr(std::make_shared<transforms::IdentityTransform>()) : transformNamed(v);
+            if (!t) return noTransform(where, name, error);
+            c.offsetTransform = t;
         } else if (name == "pickradius") {
             if (!readNumber(v, &n)) return *error = where + ": pickradius must be a number", false;  // (events only)
         } else if (name == "offsets") {
@@ -14947,6 +15196,7 @@ private:
     std::map<std::string, std::unique_ptr<Artist>> patches_;
     std::vector<std::unique_ptr<Artist>> unnamed_;  // those whose name another took before they were added
     std::vector<std::unique_ptr<Figure>> retired_;  // figures that were replaced: a kept shadow or arrow may follow their patches
+    std::map<std::string, transforms::TransformPtr> transforms_;  // the transforms the figure file made or was given
     std::map<std::string, Path> paths_;             // the paths mpath.Path calls made
     std::map<std::string, BoxStyle> boxStyles_;
     std::map<std::string, ArrowStyle> arrowStyles_;
@@ -14965,7 +15215,7 @@ private:
         Collection *hexagons, *horizontal, *vertical;
     };
     std::vector<Marginals> marginals_;
-    std::vector<ContourSet*> labelled_;
+    std::vector<ContourSet*> contourSetsMade_;
     std::map<std::string, std::vector<Axes*>> axesArrays_;  // the arrays of Axes plt.subplots returned
     std::set<std::string> addedPatches_;
     // The pies named by "as": their wedges, the values and the fractions of the whole

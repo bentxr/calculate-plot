@@ -226,6 +226,10 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
             }
         generator = contour::Generator::make(xv, yv, zv, Ny, Nx, cornerMask, a.nchunk, error);
         if (!generator) return nullptr;
+        for (std::size_t i = 0; a.toData && i < xv.size(); ++i) {
+            const auto p = a.toData->transform(xv[i], yv[i]);
+            xv[i] = p[0], yv[i] = p[1];
+        }
         c.mins = {*std::min_element(xv.begin(), xv.end()), *std::min_element(yv.begin(), yv.end())};
         c.maxs = {*std::max_element(xv.begin(), xv.end()), *std::max_element(yv.begin(), yv.end())};
     }
@@ -330,6 +334,8 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
         c.setEdgecolor(ColorArg{ColorArg::None, {}});
         c.stickyX = {c.mins[0], c.maxs[0]};
         c.stickyY = {c.mins[1], c.maxs[1]};
+        std::string later;  // (what is wrong with the norm is said when it is drawn)
+        c.updateScalarMappable(&later);
         return cs;
     }
     // lines: no face, the widths and styles of the levels (negative ones in their own style when monochrome)
@@ -364,7 +370,8 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
     return cs;
 }
 
-bool ContourSet::recolourLabels(std::string* error) {
+bool ContourSet::changed(std::string* error) {
+    if (!updateScalarMappable(error)) return false;
     if (labelColorsGiven) {
         for (std::size_t i = 0; clabels == 1 && i < std::min(labels.size(), array->data.size()); ++i) labels[i].text->alpha = alpha;
         if (clabels == 1) return true;  // (their own colormap)
@@ -388,12 +395,22 @@ void ContourSet::draw(Renderer& renderer) {
     bool hatched = false;
     for (const auto& h : hatches) hatched = hatched || h.has_value();
     if (!filled || !hatched) return Collection::draw(renderer);
-    // with _cm_set(paths=[paths[idx]], hatch=hatches[idx % len], array=[array[idx]], ...): the widths, styles and
-    // edge colours (none) of a filled set are the same for every region
+    // One region at a time, as _cm_set does it: each one's values are set, and what the getters gave is set again after
+    // it. The dashes got are scaled by the widths already, so setting them scales them once more for every region.
+    const auto colours = [](const std::vector<colors::Rgba>& rgba) {
+        ColorArg c;
+        c.kind = rgba.empty() ? ColorArg::None : ColorArg::Colors;
+        for (const auto& x : rgba) c.colors.push_back(std::vector<double>(x.begin(), x.end()));
+        return c;
+    };
     const std::vector<Path> all = paths;
     const std::optional<colors::MaskedArray> values = array;
     const std::optional<std::string> ownHatch = hatch;
+    const std::vector<colors::Rgba> edges = edgecolors();
     for (std::size_t idx = 0; idx < all.size(); ++idx) {
+        const std::vector<double> widths = linewidths();
+        const std::vector<Dashes> styles = linestyles();
+        const std::vector<colors::Rgba> before = edgecolors();
         paths = {all[idx]};
         hatch = hatches[idx % hatches.size()];
         colors::MaskedArray one;
@@ -401,11 +418,17 @@ void ContourSet::draw(Renderer& renderer) {
         one.data = {values->data[idx]};
         one.mask = {values->masked(idx)};
         array = one;
+        setLinewidths({widths[idx % widths.size()]});
+        setDashPatterns({styles[idx % styles.size()]});
+        setEdgecolor(edges.empty() ? colours({}) : colours({edges[idx % edges.size()]}));
         Collection::draw(renderer);
+        paths = all;
+        hatch = ownHatch;
+        array = values;
+        setLinewidths(widths);
+        setDashPatterns(styles);
+        setEdgecolor(colours(before));
     }
-    paths = all;
-    array = values;
-    hatch = ownHatch;
 }
 
 }  // namespace calculate_plot::engine

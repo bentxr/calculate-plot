@@ -530,6 +530,12 @@ it comes from in its first lines. The changes, as a whole:
   translated to C++. An axis keeps its scale's own tickers as members and makes an object of them only when it is asked
   for one. A locator that would make more than a million ticks is refused. A FuncFormatter takes the functions a figure
   file can write: a format string whose fields are functions of x, or pos.
+- **Transforms as arguments** (src/engine/engine.cpp transformsCall, transformObjectCall, transformNamed; transforms.cpp
+  Affine2D::skew, transformAngle): transforms.py's factories, offset_copy and the methods of Affine2D, translated to C++ as
+  calls of a figure file; a sum of transforms is written {"$add": [a, b]}. What an artist in other coordinates adds to the
+  data limits follows _base.py, contour.py and _axes.py (Axes::toDataCoordinates).
+- **Hatched contour sets** (src/engine/contour_set.cpp ContourSet::draw, ContourSet::changed): contour.py's draw with
+  artist.py's _cm_set, translated to C++: each region is set, drawn and set back through the collection's own setters.
 - **Spines, ticks and axes as objects** (src/engine/axes.cpp Spine, Axis::setLabelCoords, Axis::ticks; engine.cpp
   spineProperty, axisPartsCall): spines.py's set_position, set_bounds and SpinesProxy and axis.py's getters of ticks,
   tick lines and labels, translated to C++ as calls of a figure file. The ticks an axis no longer uses are kept while the

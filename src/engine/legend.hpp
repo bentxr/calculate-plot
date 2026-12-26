@@ -102,6 +102,7 @@ struct LegendOptions {
     std::optional<double> markerscale;            // None: rcParams["legend.markerscale"]
     std::optional<bool> shadow;                    // None: rcParams["legend.shadow"]
     std::optional<std::array<double, 4>> anchor;   // bbox_to_anchor: x, y, width, height in the parent's box
+    transforms::TransformPtr anchorTransform;      // bbox_transform: what the anchor's box goes through instead
 };
 
 class Legend : public Artist {
@@ -120,7 +121,10 @@ public:
     // set_loc: a location, its code or a corner; what is wrong with it, or nothing
     std::string setLoc(const std::optional<std::string>& name, std::optional<int> code, const std::optional<std::array<double, 2>>& xy);
     void setTitle(const std::string& title);
-    void setAnchor(const std::optional<std::array<double, 4>>& anchor) { anchor_ = anchor; }  // set_bbox_to_anchor
+    void setAnchor(const std::optional<std::array<double, 4>>& anchor, transforms::TransformPtr through = nullptr) {  // set_bbox_to_anchor
+        anchor_ = anchor;
+        anchorTransform_ = std::move(through);
+    }
     void setAlignment(const std::string& align);
     Patch& frame() { return *patch_; }
     Text& title() { return titleBox_->text; }
@@ -135,6 +139,7 @@ private:
     // get_bbox_to_anchor: the parent's box as it is when asked (a tight save gives the figure another)
     transforms::Bbox anchor() const;
     std::optional<std::array<double, 4>> anchor_;
+    transforms::TransformPtr anchorTransform_;
     std::vector<Text*> texts_;
     std::vector<Artist*> handles_;
 
