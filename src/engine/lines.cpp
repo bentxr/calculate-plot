@@ -787,6 +787,7 @@ Path Line2D::markEveryPath(Markevery& every, const Path& tpath, const transforms
             if (every.mask[std::size_t(k)]) take(k);
         break;
     case Markevery::Kind::Along: {
+        if (!axes) return every.error = "markevery is specified relative to the Axes size, but the line does not have an Axes as parent", tpath;
         // the distance along the path in display coordinates, cumulated, of its finite points
         std::vector<std::array<double, 2>> fverts, disp;
         for (long long k = 0; k < n; ++k) {

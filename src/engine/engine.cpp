@@ -310,6 +310,7 @@ public:
         if (call.on == "mtri") return triCall(call, error);
         if (call.on == "mpatches") return patchesCall(call, "mpatches", error);
         if (call.on == "mcoll") return collectionsCall(call, error);
+        if (call.on == "mlines") return linesCall(call, error);
         if (call.on == "mticker") return tickerCall(call, error);
         if (call.on == "mdates") return datesCall(call, error);
         if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
@@ -1949,6 +1950,7 @@ private:
             {"stairs", {"values", "edges"}, 2},
             {"add_patch", {"p"}, 1},
             {"add_collection", {"collection", "autolim"}, 2},
+            {"add_line", {"line"}, 1},
             {"imshow", {"X", "cmap", "norm"}, 3},
         };
         const std::string where = (call.on.empty() ? "plt" : call.on) + "." + call.method;
@@ -5192,6 +5194,7 @@ private:
         if (call.method == "stairs") return stairs(ax, call, error);
         if (call.method == "add_patch") return addPatch(ax, call, error);
         if (call.method == "add_collection") return addCollection(ax, call, error);
+        if (call.method == "add_line") return addLine(ax, call, error);
         if (call.method == "add_artist") return addArtist(ax, call, error);
         if (call.method == "hist") return hist(ax, call, error);
         if (call.method == "imshow") return imshow(ax, call, error) && noteMappable(ax, call);
@@ -15469,7 +15472,7 @@ private:
                                                     "eventplot", "triplot", "bar_label", "pie_label"};
         static const std::set<std::string> singles = {
             "axhline", "axvline", "axline", "axhspan", "axvspan", "scatter", "fill_between", "fill_betweenx", "hlines", "vlines",
-            "text", "annotate", "broken_barh", "ecdf", "stairs", "spy", "arrow", "add_patch", "add_collection", "add_artist", "imshow", "matshow", "pcolormesh",
+            "text", "annotate", "broken_barh", "ecdf", "stairs", "spy", "arrow", "add_patch", "add_collection", "add_line", "add_artist", "imshow", "matshow", "pcolormesh",
             "pcolor", "pcolorfast", "tripcolor", "barbs", "table"};
         static const std::set<std::string> containers = {"bar", "barh", "errorbar", "stem"};
         const std::string& m = call.method;
@@ -17215,6 +17218,7 @@ private:
     static void placed(Artist& a, Axes* ax, Figure& f) {
         if (auto* p = dynamic_cast<Patch*>(&a)) placed(*p, ax, f);
         if (auto* c = dynamic_cast<Collection*>(&a)) c->axes = ax, c->figure = &f;
+        if (auto* line = dynamic_cast<Line2D*>(&a)) line->axes = ax;
         if (auto* box = dynamic_cast<OffsetBox*>(&a)) {
             box->place(ax, f);
             for (Artist* inside : box->contents()) placed(*inside, ax, f);
@@ -17229,7 +17233,7 @@ private:
     // error) when it is none
     template <class T>
     std::unique_ptr<T> takeArtist(const Json* v, const std::string& where, Axes* ax, std::string* error) {
-        const std::string kind = std::is_same_v<T, Patch> ? "patch" : std::is_same_v<T, Collection> ? "collection" : "artist";
+        const std::string kind = std::is_same_v<T, Line2D> ? "line" : std::is_same_v<T, Patch> ? "patch" : std::is_same_v<T, Collection> ? "collection" : "artist";
         const std::string* reference = v ? referenceOf(*v) : nullptr;
         const std::string name = reference ? *reference : "";
         if (addedPatches_.count(name)) return *error = where + ": " + name + " is in an Axes already (not supported yet)", nullptr;
@@ -17242,6 +17246,44 @@ private:
         patches_.erase(it);
         addedPatches_.insert(name);
         return std::unique_ptr<T>(wanted);
+    }
+
+    // Axes.add_line(line)
+    bool addLine(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".add_line";
+        if (!onlyNamed(call, {"line"}, where, error)) return false;
+        std::unique_ptr<Line2D> line = takeArtist<Line2D>(argument(call, 0, "line"), where, &ax, error);
+        if (!line) return false;
+        ax.addLine(std::move(line));
+        return true;
+    }
+
+    // mlines.Line2D(xdata, ydata, *, linewidth=None, ..., **kwargs): a line in no Axes yet (a legend's handle, or for add_line)
+    bool linesCall(const model::Call& call, std::string* error) {
+        const std::string where = "mlines." + call.method;
+        if (call.method != "Line2D") return *error = where + " is not supported yet", false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        // (the parameters of the constructor: None leaves the rcParam's, but for these the default is not one)
+        static const Constructor signature = {{"xdata", "ydata"}, 2, {"linewidth", "linestyle", "color", "gapcolor", "marker", "markersize", "markeredgewidth", "markeredgecolor",
+            "markerfacecolor", "markerfacecoloralt", "fillstyle", "antialiased", "dash_capstyle", "solid_capstyle", "dash_joinstyle", "solid_joinstyle", "drawstyle", "markevery", "pickradius"}};
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        std::vector<double> x, y;
+        for (const char* name : {"xdata", "ydata"}) {
+            const Json& v = *given[name];
+            if (v.isNumber() || v.isNull()) return *error = where + ": " + name + " must be a sequence", false;
+            if (!numbers(v, name[0] == 'x' ? &x : &y)) return *error = where + ": " + name + " must be a list of numbers", false;
+        }
+        auto line = std::make_unique<Line2D>(rc_, x, y);
+        for (const char* name : signature.named) {
+            const auto it = given.find(name);
+            if (it == given.end() || it->second->isNull() || std::string(name) == "pickradius") continue;
+            if (!lineProperty(*line, name, *it->second, where, error)) return false;
+        }
+        for (const auto& [name, value] : rest)
+            if (!lineProperty(*line, fullName(name, lineAliases()), *value, where, error)) return false;
+        return keepArtist(call, std::move(line));
     }
 
     // Axes.add_collection(collection, autolim=True)

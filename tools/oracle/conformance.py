@@ -656,7 +656,7 @@ def recorded(func, receiver_first, name=None):
 
 MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker",
            "matplotlib.patheffects": "patheffects", "matplotlib.offsetbox": "offsetbox", "matplotlib.colorbar": "mpl.colorbar",
-           "matplotlib.colorizer": "mpl.cm"}
+           "matplotlib.colorizer": "mpl.cm", "matplotlib.lines": "mlines"}
 
 
 MODULE_NAMES = {*MODULES.values(), "colors", "mtri", "mpath", "mtransforms", "mdates", "sankey"}
@@ -782,6 +782,7 @@ def install_recorder():
         if "__init__" in vars(cls) or cls in (ticker.NullFormatter, ticker.NullLocator):
             cls.__init__ = recorded_constructor(cls)
     Colorbar.__init__ = recorded_constructor(Colorbar)
+    lines.Line2D.__init__ = recorded_constructor(lines.Line2D)
     colorizer._ScalarMappable.__init__ = recorded_constructor(colorizer._ScalarMappable)
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     FigureCanvasAgg.draw = recorded_drawing(FigureCanvasAgg.draw)

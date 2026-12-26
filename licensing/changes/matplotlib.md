@@ -553,7 +553,8 @@ it comes from in its first lines. The changes, as a whole:
   QuadContourSet of another set (its generator's grid, levels and extent); FigureBase.colorbar in subfigures (make_axes and
   _constrained_layout.reposition_colorbar there).
   cm.ScalarMappable; the locator of contour levels; twins of Axes without a cell; transforms as the coordinates of ConnectionPatch;
-  Figure.draw_without_rendering; Colorbar made by its class; the marks of ThetaTick and RadialTick; Table.get_window_extent.
+  Figure.draw_without_rendering; Colorbar made by its class; the marks of ThetaTick and RadialTick; Table.get_window_extent;
+  Line2D made by its constructor.
 - **data=** (engine.cpp withData): __init__.py's _preprocess_data, _replacer and _label_from_arg with the arguments that each method of
   axes/_axes.py gives it, as one table, and axes/_base.py's own rule for plot; the columns are those of a dict.
 - **The colorbar as an object** (src/engine/colorbar.*; engine.cpp colorbarCall): colorbar.py's set_ticks, set_ticklabels, set_label,

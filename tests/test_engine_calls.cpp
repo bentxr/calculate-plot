@@ -3919,3 +3919,20 @@ TEST(ArtistCalls, ColorbarsMadeByTheirClass) {
     EXPECT_EQ(error(R"("args": [{"$ref": "axs[0]"}], "kwargs": {"norm": 3})"), "mpl.colorbar.Colorbar: norm must be a norm the figure file made, or a scale name");
     EXPECT_EQ(error(R"("args": [{"$ref": "axs[0]"}, {"$ref": "axs[1]"}])").substr(0, 58), "mpl.colorbar.Colorbar: the mappable must be an image or a ");
 }
+
+// mlines.Line2D and Axes.add_line: what they cannot take says why.
+TEST(ArtistCalls, LinesMadeByTheirConstructor) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const auto made = [&](const std::string& rest) { return error(R"({"on": "mlines", "call": "Line2D", "as": "l", )" + rest + "}"); };
+    EXPECT_EQ(made(R"("args": [[0], [1]])"), "");
+    EXPECT_EQ(made(R"("args": [0, 1])"), "mlines.Line2D: xdata must be a sequence");
+    EXPECT_EQ(made(R"("args": [[0]])"), "mlines.Line2D: missing required argument 'ydata'");
+    EXPECT_EQ(made(R"("args": [[0], [1]], "kwargs": {"colour": "r"})"), "mlines.Line2D: unsupported keyword colour");
+    EXPECT_EQ(error(R"({"on": "mlines", "call": "VertexSelector"})"), "mlines.VertexSelector is not supported yet");
+    const std::string line = R"({"on": "mlines", "call": "Line2D", "args": [[0, 1], [1, 2]], "as": "l"}, {"on": "axs[0]", "call": "add_line", "args": [{"$ref": "l"}]})";
+    EXPECT_EQ(error(line), "");
+    EXPECT_EQ(error(line + R"(, {"on": "axs[1]", "call": "add_line", "args": [{"$ref": "l"}]})"), "axs[1].add_line: l is in an Axes already (not supported yet)");
+    const std::string alone = R"({"on": "mlines", "call": "Line2D", "args": [[0, 1], [0, 1]], "kwargs": {"marker": "o", "markevery": 0.1}, "as": "l"}, {"on": "fig", "call": "add_artist", "args": [{"$ref": "l"}]})";
+    EXPECT_NE(error(alone).find("markevery is specified relative to the Axes size, but the line does not have an Axes as parent"), std::string::npos);
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "add_line", "args": [3]})"), "axs[0].add_line: the line must be one the figure file made (a {\"$ref\": name})");
+}
