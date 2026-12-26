@@ -26,6 +26,9 @@ std::pair<double, std::optional<std::vector<double>>> dashPattern(double offset,
 std::pair<double, std::optional<std::vector<double>>> scaleDashes(
     const std::pair<double, std::optional<std::vector<double>>>& pattern, double linewidth, const rc::Params& rc);
 
+class PathEffect;
+using PathEffects = std::vector<std::shared_ptr<const PathEffect>>;
+
 class Artist {
 public:
     explicit Artist(const rc::Params& rc) : rc_(rc) {}
@@ -41,6 +44,7 @@ public:
     std::optional<std::string> gid, url;
     std::optional<bool> snap;
     std::optional<std::array<double, 3>> sketch;
+    PathEffects pathEffects;  // set_path_effects
     double zorder = 0;
     std::string label;
     // set_rasterized: drawn as an image by renderers that mix vector and raster output (SVG)

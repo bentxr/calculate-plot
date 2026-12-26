@@ -72,6 +72,7 @@ struct TickSwitches {
     std::optional<colors::Spec> gridColor;
     std::optional<std::string> gridLinestyle;
     std::optional<double> gridLinewidth, gridAlpha;
+    std::optional<PathEffects> gridPathEffects;
     // What set_tick_params has set (Tick.__init__'s keywords; unset: the rcParams)
     std::optional<double> size, width, pad, zorder, labelsize, labelrotation;
     std::optional<std::string> tickdir, labelrotationMode;
@@ -89,6 +90,7 @@ struct TickParams {
     std::optional<colors::Spec> gridColor;
     std::optional<std::string> gridLinestyle;
     std::optional<double> gridLinewidth, gridAlpha;
+    std::optional<PathEffects> gridPathEffects;
     void mergeInto(TickSwitches* kw) const;  // _major_tick_kw.update(kwtrans)
 };
 

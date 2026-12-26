@@ -4,6 +4,8 @@
 
 #include "engine/text.hpp"
 
+#include "engine/path_effects.hpp"
+
 #include "engine/figure.hpp"
 #include "rc/rc_params.hpp"
 #include "support/pynum.hpp"
@@ -82,6 +84,7 @@ void Text::setRotation(double degrees) { rotation_ = support::divmod(degrees, 36
 void Text::setRotation(const std::string& name) { rotation_ = name == "vertical" ? 90.0 : 0.0; }
 
 void Text::updateFrom(const Text& o) {
+    pathEffects = o.pathEffects;
     visible = o.visible;
     alpha = o.alpha;
     clipBox = o.clipBox;
@@ -288,6 +291,8 @@ void Text::draw(Renderer& renderer) {
     setGcClip(gc);
     const double angle = rotation();
     const FontSpec spec{text::findFontsByProps(font, rc_), font.size, font};
+    std::optional<PathEffectRenderer> effects;
+    Renderer& drawn = throughEffects(pathEffects, renderer, effects);
     for (const Line& line : l.lines) {
         const bool single = l.lines.size() == 1;  // mtext
         double lx = line.x + posx;
@@ -304,7 +309,7 @@ void Text::draw(Renderer& renderer) {
             options.features = features;
             options.language = language;
         }
-        renderer.drawText(gc, lx, ly, clean, spec, angle, ismath, options);
+        drawn.drawText(gc, lx, ly, clean, spec, angle, ismath, options);
     }
     renderer.closeGroup("text");
 }

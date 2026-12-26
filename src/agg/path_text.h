@@ -1,4 +1,4 @@
-// Derived from Matplotlib 3.11.2: src/_path.h (cleanup_path and convert_to_string).
+// Derived from Matplotlib 3.11.2: src/_path.h (cleanup_path, convert_path_to_polygons and convert_to_string).
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #pragma once
@@ -61,6 +61,88 @@ inline void cleanup_path(PathIterator &path,
             curve, sketch_params.scale, sketch_params.length, sketch_params.randomness};
         __cleanup_path(sketch, vertices, codes);
     }
+}
+
+struct XY
+{
+    double x;
+    double y;
+
+    XY() : x(0), y(0) {}
+
+    XY(double x_, double y_) : x(x_), y(y_)
+    {
+    }
+
+    bool operator==(const XY& o)
+    {
+        return (x == o.x && y == o.y);
+    }
+
+    bool operator!=(const XY& o)
+    {
+        return (x != o.x || y != o.y);
+    }
+};
+
+typedef std::vector<XY> Polygon;
+
+inline void
+_finalize_polygon(std::vector<Polygon> &result, bool closed_only)
+{
+    if (result.size() == 0) {
+        return;
+    }
+
+    Polygon &polygon = result.back();
+
+    /* Clean up the last polygon in the result.  */
+    if (polygon.size() == 0) {
+        result.pop_back();
+    } else if (closed_only) {
+        if (polygon.size() < 3) {
+            result.pop_back();
+        } else if (polygon.front() != polygon.back()) {
+            polygon.push_back(polygon.front());
+        }
+    }
+}
+
+template <class PathIterator>
+inline void convert_path_to_polygons(PathIterator &path,
+                              agg::trans_affine &trans,
+                              double width,
+                              double height,
+                              bool closed_only,
+                              std::vector<Polygon> &result)
+{
+    bool do_clip = width != 0.0 && height != 0.0;
+    bool simplify = path.should_simplify();
+
+    auto tpath = agg::conv_transform{path, trans};
+    auto nan_removed = PathNanRemover{tpath, true, path.has_codes()};
+    auto clipped = PathClipper(nan_removed, do_clip, width, height);
+    auto simplified = PathSimplifier{clipped, simplify, path.simplify_threshold()};
+    auto curve = agg::conv_curve{simplified};
+
+    Polygon *polygon = &result.emplace_back();
+    double x, y;
+    unsigned code;
+
+    while ((code = curve.vertex(&x, &y)) != agg::path_cmd_stop) {
+        if ((code & agg::path_cmd_end_poly) == agg::path_cmd_end_poly) {
+            _finalize_polygon(result, true);
+            polygon = &result.emplace_back();
+        } else {
+            if (code == agg::path_cmd_move_to) {
+                _finalize_polygon(result, closed_only);
+                polygon = &result.emplace_back();
+            }
+            polygon->emplace_back(x, y);
+        }
+    }
+
+    _finalize_polygon(result, closed_only);
 }
 
 inline void quad2cubic(double x0, double y0,

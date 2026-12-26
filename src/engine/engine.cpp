@@ -23,6 +23,7 @@
 #include "engine/inset.hpp"
 #include "engine/legend.hpp"
 #include "engine/patches.hpp"
+#include "engine/path_effects.hpp"
 #include "engine/tight_layout.hpp"
 #include "engine/violin.hpp"
 #include "png/png.hpp"
@@ -280,6 +281,7 @@ public:
         if (call.on == "mcoll") return collectionsCall(call, error);
         if (call.on == "mticker") return tickerCall(call, error);
         if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
+        if (call.on == "patheffects") return effectsCall(call, error);
         if (transforms_.count(call.on)) return transformObjectCall(call, error);
         if (locators_.count(call.on) || formatters_.count(call.on)) return tickerObjectCall(call, error);
         if (call.on == "mpath" || call.on == "mpath.Path") return pathCall(call, error);
@@ -3226,6 +3228,22 @@ private:
 
     bool axesCallPlain(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
+        // path_effects in the calls that hand it on to every collection they make
+        static const std::set<std::string> handOn = {"hlines", "vlines", "fill_between", "fill_betweenx", "eventplot", "broken_barh",
+                                                     "hexbin", "quiver", "barbs", "pcolor", "pcolormesh", "tripcolor"};
+        if (const Json* given = keyword(call, "path_effects"); given && handOn.count(call.method)) {
+            PathEffects effects;
+            if (!effectsOf(*given, &effects, where, error)) return false;
+            model::Call rest = call;
+            rest.kwargs.clear();
+            for (const auto& kw : call.kwargs)
+                if (kw.first != "path_effects") rest.kwargs.push_back(kw);
+            const std::size_t before = ax.children.size();
+            if (!axesCallPlain(ax, rest, error)) return false;
+            for (std::size_t i = before; i < ax.children.size(); ++i)
+                if (auto* c = dynamic_cast<Collection*>(ax.children[i].get())) c->pathEffects = effects;
+            return true;
+        }
         if (!datesTaken(call, error)) return false;
         if (ax.secondary) {
             // SecondaryAxis: its labels, tick parameters, ticks, colour and alignment
@@ -4699,6 +4717,7 @@ private:
         };
         if (!givenOnce(call, collectionAliases(), where, error, ownNone)) return false;
         transforms::TransformPtr ownTransform;
+        PathEffects effects;
         for (const auto& [name, value] : call.kwargs) {
             if (name == "x" || name == "y" || name == "s" || name == "c" || ownNone(name, value)) continue;
             if (name == "cmap") {
@@ -4753,6 +4772,8 @@ private:
             } else if (name == "transform") {
                 ownTransform = value.isNull() ? transforms::TransformPtr(std::make_shared<transforms::IdentityTransform>()) : transformNamed(value);
                 if (!ownTransform) return noTransform(where, "transform", error);
+            } else if (name == "path_effects") {
+                if (!effectsOf(value, &effects, where, error)) return false;
             } else {
                 return *error = where + ": unsupported keyword " + name, false;
             }
@@ -4841,6 +4862,7 @@ private:
         for (std::size_t i = 0; i < n; ++i) collection->offsets.push_back(bad[i] ? std::array<double, 2>{nan, nan} : std::array<double, 2>{xs[i], ys[i]});
         collection->maskedOffsets = true;  // np.ma.column_stack([x, y])
         collection->offsetTransform = ownTransform ? ownTransform : ax.transData;
+        collection->pathEffects = effects;
         if (alpha) collection->setAlpha(alpha);
         if (mapped) {  // set_cmap, set_norm(Normalize()), set_array(c), _scale_norm
             collection->cmap = colors::Colormap::named(cmapName);
@@ -5497,6 +5519,8 @@ private:
                 if (!t.bboxPatch)
                     return textBbox(t, Json::object({{"$dict", Json::object({{"facecolor", v}, {"edgecolor", v}})}}), where, error);
                 return patchProperty(*t.bboxPatch, "facecolor", v, where, error);
+            } else if (property == "path_effects") {
+                return effectsOf(v, &t.pathEffects, where, error);
             } else {
                 *error = where + ": unsupported keyword " + name;
                 return false;
@@ -6020,6 +6044,10 @@ private:
             } else if (name == "alpha") {
                 if (!readAlpha(value, &n)) return *error = where + ": alpha must be a number from 0 to 1", false;
                 style.gridAlpha = n, styled = true;
+            } else if (name == "path_effects") {
+                PathEffects effects;
+                if (!effectsOf(value, &effects, where, error)) return false;
+                style.gridPathEffects = effects, styled = true;
             } else {
                 return *error = where + ": unsupported keyword " + name, false;
             }
@@ -6164,6 +6192,8 @@ private:
             if (v.isNull()) p.label.clear();  // (None: no label)
             else if (!text(&str)) return *error = where + ": label must be a string", false;
             else p.label = str;
+        } else if (name == "path_effects") {
+            return effectsOf(v, &p.pathEffects, where, error);
         } else {
             return *error = where + ": unsupported keyword " + name, false;
         }
@@ -13104,6 +13134,14 @@ private:
                                                  : nullptr;
             return part && (*out = Named::of(part, n.axes), true);
         }
+        if (n.kind == Kind::Artist && name == "arrow_patch") {
+            auto* note = dynamic_cast<Annotation*>(n.artist);
+            return note && note->arrow() && (*out = Named::of(note->arrow(), n.axes), true);
+        }
+        if (n.kind == Kind::Artist && name == "legendPatch") {
+            auto* legend = dynamic_cast<Legend*>(n.artist);
+            return legend && (*out = Named::of(&legend->frame(), n.axes), true);
+        }
         if (n.kind == Kind::Figure) {
             if (name == "patch") return *out = Named::of(n.figure->patch.get(), nullptr), true;
             if (name == "texts") return *out = listOf<Text>(n.figure->texts, nullptr), true;
@@ -13350,9 +13388,10 @@ private:
             a.sketch = s;
         } else if (name == "transform" && (dynamic_cast<Line2D*>(&a) || dynamic_cast<Text*>(&a) || dynamic_cast<ImageBase*>(&a))) {
             return takeTransform(a, v, where, error);
-        } else if (name == "clip_box" || name == "clip_path" || name == "agg_filter" || name == "path_effects") {
-            const Json* seq = sequence(v);
-            if (!v.isNull() && !(name == "path_effects" && seq && seq->size() == 0)) return *error = where + ": " + name + " other than None is not supported yet", false;
+        } else if (name == "path_effects") {
+            return effectsOf(v, &a.pathEffects, where, error);
+        } else if (name == "clip_box" || name == "clip_path" || name == "agg_filter") {
+            if (!v.isNull()) return *error = where + ": " + name + " other than None is not supported yet", false;
             if (name == "clip_box") a.clipBox.reset();
             if (name == "clip_path") a.clipPath.reset();
         } else if (name == "animated") {
@@ -14202,6 +14241,168 @@ private:
         return keepArtist(call, std::move(patch));
     }
 
+    // set_path_effects: a list of the effects the figure file made; None or an empty one: none
+    bool effectsOf(const Json& v, PathEffects* out, const std::string& where, std::string* error) {
+        const Json* list = sequence(v);
+        PathEffects made;
+        for (std::size_t i = 0; list && i < list->size(); ++i) {
+            const std::string* name = referenceOf((*list)[i]);
+            const auto it = name ? effects_.find(*name) : effects_.end();
+            if (it == effects_.end()) list = nullptr;
+            else made.push_back(it->second);
+        }
+        if (!list && !v.isNull()) return *error = where + ": path_effects must be a list of effects the figure file made (patheffects)", false;
+        *out = made;
+        return true;
+    }
+
+    // What _update_gc does with a keyword of an effect: the set_ method of the graphics context of that name
+    bool gcUpdate(const std::string& name, const Json& v, PathEffect& effect, const std::string& where, std::string* error) {
+        double n = 0;
+        const auto bad = [&](const std::string& what) { return *error = where + ": " + name + " must be " + what, false; };
+        const auto add = [&](std::function<void(GC&)> f) { return effect.updates.push_back(std::move(f)), true; };
+        const std::string text = v.isString() ? v.asString() : "";
+        if (name == "linewidth" || name == "hatch_linewidth") {
+            if (!readFinite(v, &n) || n < 0) return bad("a number of at least 0");
+            return name == "linewidth" ? add([n](GC& gc) { gc.linewidth = n; }) : add([n](GC& gc) { gc.hatchLinewidth = n; });
+        }
+        if (name == "foreground") {
+            colors::Spec spec;
+            if (v.isNull() || !color(v, &spec)) return bad("a colour");
+            return add([this, spec](GC& gc) {
+                const auto c = *colors::toRgba(spec, gc.forcedAlpha ? std::optional<double>(gc.alpha) : std::nullopt, rc_, nullptr);
+                gc.rgb.assign(c.begin(), c.end());
+            });
+        }
+        if (name == "alpha") {
+            if (!v.isNull() && !readAlpha(v, &n)) return bad("a number from 0 to 1");
+            const auto alpha = v.isNull() ? std::nullopt : std::optional<double>(n);
+            return add([alpha](GC& gc) { gc.setAlpha(alpha); });
+        }
+        if (name == "antialiased") return add([on = truthy(v)](GC& gc) { gc.antialiased = on; });
+        if (name == "capstyle") {
+            if (text != "butt" && text != "projecting" && text != "round") return bad("'butt', 'projecting' or 'round'");
+            return add([text](GC& gc) { gc.capstyle = text; });
+        }
+        if (name == "joinstyle") {
+            if (text != "miter" && text != "round" && text != "bevel") return bad("'miter', 'round' or 'bevel'");
+            return add([text](GC& gc) { gc.joinstyle = text; });
+        }
+        if (name == "snap") {
+            const auto snap = v.isNull() ? std::nullopt : std::optional<bool>(truthy(v));
+            return add([snap](GC& gc) { gc.snap = snap; });
+        }
+        if (name == "hatch" || name == "url" || name == "gid") {
+            if (!v.isNull() && !v.isString()) return bad("a string or None");
+            const auto value = v.isNull() ? std::nullopt : std::optional<std::string>(text);
+            if (name == "hatch") return add([value](GC& gc) { gc.hatch = value && value->empty() ? std::nullopt : value, gc.hatchNumpy = false; });
+            return name == "url" ? add([value](GC& gc) { gc.url = value; }) : add([value](GC& gc) { gc.gid = value; });
+        }
+        if (name == "sketch_params") {
+            if (!v.isNull() && !readFinite(v, &n)) return bad("a number (the scale) or None");
+            const auto sketch = v.isNull() ? std::nullopt : std::optional<std::array<double, 3>>({n, 128, 16});
+            return add([sketch](GC& gc) { gc.sketch = sketch; });
+        }
+        for (const char* other : {"clip_path", "clip_rectangle", "hatch_color"})
+            if (name == other) return *error = where + ": " + name + " is not supported yet", false;
+        return *error = where + ": Unknown property " + name, false;
+    }
+
+    // patheffects.<Class>(...)
+    bool effectsCall(const model::Call& call, std::string* error) {
+        const std::string where = "patheffects." + call.method;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        const bool with = call.method.rfind("with", 0) == 0;
+        const std::string m = with ? call.method.substr(4) : call.method;
+        static const std::map<std::string, Constructor> classes = {
+            {"Normal", {{"offset"}, 0, {}}},
+            {"Stroke", {{"offset"}, 0, {}}},
+            {"SimplePatchShadow", {{"offset", "shadow_rgbFace", "alpha", "rho"}, 0, {}}},
+            {"SimpleLineShadow", {{"offset", "shadow_color", "alpha", "rho"}, 0, {}}},
+            {"PathPatchEffect", {{"offset"}, 0, {}}},
+            {"TickedStroke", {{"offset", "spacing", "angle", "length"}, 0, {}}}};
+        const auto found = classes.find(m);
+        if (found == classes.end() || (with && m != "Stroke" && m != "SimplePatchShadow" && m != "TickedStroke"))
+            return *error = "unsupported call: " + where, false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, found->second, where, &given, &rest, error)) return false;
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() ? nullptr : it->second;
+        };
+        const auto number = [&](const char* name, double* out) {
+            const Json* v = get(name);
+            return !v || readFinite(*v, out) || (*error = where + ": " + name + " must be a finite number", false);
+        };
+        const auto shade = [&](const char* name, std::optional<colors::Rgba>* out, colors::Spec* spec) {
+            const Json* v = get(name);
+            if (!v) return true;
+            if (v->isNull()) return out->reset(), true;
+            if (!color(*v, spec)) return *error = where + ": " + name + " is not a colour", false;
+            *out = colors::toRgba(*spec, std::nullopt, rc_, nullptr);
+            return true;
+        };
+        const Json* a = get("alpha");
+        double alpha = 0.3;
+        if (a && !a->isNull() && !readAlpha(*a, &alpha)) return *error = where + ": alpha must be a number from 0 to 1", false;
+        std::shared_ptr<PathEffect> effect;
+        std::array<double, 2> offset{0, 0};
+        colors::Spec spec;
+        if (m == "Normal") {
+            effect = std::make_shared<PathEffect>();
+        } else if (m == "Stroke") {
+            effect = std::make_shared<Stroke>();
+        } else if (m == "SimplePatchShadow") {
+            auto made = std::make_shared<SimplePatchShadow>();
+            offset = {2, -2};
+            if (!shade("shadow_rgbFace", &made->face, &spec) || !number("rho", &made->rho)) return false;
+            made->faceAlphaInt = made->face && colors::alphaIsInt(spec, std::nullopt, false, rc_);
+            made->alpha = alpha;
+            effect = made;
+        } else if (m == "SimpleLineShadow") {
+            auto made = std::make_shared<SimpleLineShadow>();
+            offset = {2, -2};
+            if (!shade("shadow_color", &made->color, &spec) || !number("rho", &made->rho)) return false;
+            if (a && a->isNull()) made->alpha.reset();
+            else made->alpha = alpha;
+            effect = made;
+        } else if (m == "PathPatchEffect") {
+            auto patch = std::make_unique<PathPatch>(rc_, Path::make({}, {}, rc_));
+            patch->setEdgeDefault(true);
+            if (!patchConstructor(*patch, rest, where, error)) return false;
+            rest.clear();
+            effect = std::make_shared<PathPatchEffect>(std::move(patch));
+        } else {
+            auto made = std::make_shared<TickedStroke>();
+            if (!number("spacing", &made->spacing) || !number("angle", &made->angle) || !number("length", &made->length)) return false;
+            if (made->spacing <= 0) return *error = where + ": spacing must be greater than 0", false;
+            effect = made;
+        }
+        if (const Json* v = get("offset"); v && !readPair(*v, &offset)) return *error = where + ": offset must be a pair of finite numbers", false;
+        effect->offset = offset;
+        effect->withNormal = with;
+        if (m == "Normal" && !rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        // "dashes" first: a dict of the arguments of set_dashes
+        for (const auto& [name, v] : rest) {
+            if (name != "dashes" || !truthy(*v)) continue;
+            const Json* dict = v->find("$dict");
+            const Json* start = dict ? dict->find("dash_offset") : nullptr;
+            const Json* list = dict ? dict->find("dash_list") : nullptr;
+            double from = 0;
+            std::vector<double> lengths;
+            if (!start || !list || dict->members().size() != 2 || !readFinite(*start, &from) || (!list->isNull() && !numbers(*list, &lengths)))
+                return *error = where + ": dashes must be a dict of dash_offset and dash_list ({\"$dict\": {\"dash_offset\": 0, \"dash_list\": [3, 1]}})", false;
+            const auto pattern = list->isNull() ? std::nullopt : std::optional<std::vector<double>>(lengths);
+            if (const char* problem = dashListProblem(pattern)) return *error = where + ": " + problem, false;
+            effect->updates.push_back([from, pattern](GC& gc) { gc.setDashes(from, pattern); });
+        }
+        for (const auto& [name, v] : rest)
+            if (name != "dashes" && !gcUpdate(name, *v, *effect, where, error)) return false;
+        for (const std::string& name : call.as) named_.erase(name), axes_.erase(name), transforms_.erase(name), effects_[name] = effect;
+        return true;
+    }
+
     // A keyword a patch's __init__ leaves to the setters (Artist._internal_update)
     bool constructed(Patch& p, const std::string& given, const Json& v, const std::string& where, std::string* error) {
         const std::string name = fullName(given, patchAliases());
@@ -15022,6 +15223,11 @@ private:
             return true;
         }
         if (n.kind != Kind::Artist && n.kind != Kind::Container) return *error = "unsupported call: " + where, false;
+        if (auto* t = dynamic_cast<Text*>(n.artist); t && m == "get_bbox_patch" && !call.as.empty()) {
+            if (!noArguments(call, error)) return false;
+            if (!t->bboxPatch) return *error = where + ": the text has no box", false;
+            return nameValue(call.as, Named::of(t->bboxPatch.get(), n.axes), where, error);
+        }
         auto* legend = dynamic_cast<Legend*>(n.artist);
         if (legend && m.rfind("get_", 0) == 0) {
             if (!noArguments(call, error)) return false;
@@ -15196,6 +15402,7 @@ private:
     std::map<std::string, std::unique_ptr<Artist>> patches_;
     std::vector<std::unique_ptr<Artist>> unnamed_;  // those whose name another took before they were added
     std::vector<std::unique_ptr<Figure>> retired_;  // figures that were replaced: a kept shadow or arrow may follow their patches
+    std::map<std::string, std::shared_ptr<const PathEffect>> effects_;  // the path effects the figure file made
     std::map<std::string, transforms::TransformPtr> transforms_;  // the transforms the figure file made or was given
     std::map<std::string, Path> paths_;             // the paths mpath.Path calls made
     std::map<std::string, BoxStyle> boxStyles_;

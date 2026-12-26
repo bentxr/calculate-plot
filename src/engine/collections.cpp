@@ -5,6 +5,8 @@
 
 #include "engine/collections.hpp"
 
+#include "engine/path_effects.hpp"
+
 #include "engine/axes.hpp"
 #include "support/histogram.hpp"
 
@@ -253,6 +255,8 @@ void Collection::draw(Renderer& renderer) {
     if (sketch) gc.sketch = sketch;
     if (joinstyle) gc.joinstyle = *joinstyle;  // (only when set: the GC's own default otherwise)
     if (capstyle) gc.capstyle = *capstyle;
+    std::optional<PathEffectRenderer> effects;
+    Renderer& drawn = throughEffects(pathEffects, renderer, effects);
     const std::vector<colors::Rgba> faces = facecolors(), edges = edgecolors();
     bool single = false;
     transforms::Matrix combined = master;
@@ -309,7 +313,8 @@ void Collection::draw(Renderer& renderer) {
         gc.url = urls[0];
         std::vector<double> xy;
         for (const auto& o : offs) xy.push_back(o[0]), xy.push_back(o[1]);
-        renderer.drawMarkers(gc, drawPaths[0], combined, Path::make(std::move(xy), {}, rc_), offsetTrf,
+        gc.faceNumpy = true;  // (tuple(facecolors[0]))
+        drawn.drawMarkers(gc, drawPaths[0], combined, Path::make(std::move(xy), {}, rc_), offsetTrf,
                              std::vector<double>(faces[0].begin(), faces[0].end()));
     } else {
         PathCollectionArgs a;
@@ -324,9 +329,9 @@ void Collection::draw(Renderer& renderer) {
         a.dashes = linestyles_;
         a.antialiaseds = antialiaseds_;
         a.urls = urls;
-        renderer.drawPathCollection(gc, a);  // the probe for the hatchcolors argument (no paths)
+        drawn.drawPathCollection(gc, a);  // the probe for the hatchcolors argument (no paths)
         a.paths = drawPaths;
-        renderer.drawPathCollection(gc, a);
+        drawn.drawPathCollection(gc, a);
     }
     renderer.closeGroup(groupName);
 }
@@ -355,6 +360,7 @@ std::vector<colors::Rgba> Collection::hatchcolors() const {
 void Collection::updateFrom(const Collection& o) {
     transform = o.transform;
     transformSet = o.transformSet;
+    pathEffects = o.pathEffects;
     visible = o.visible;
     alpha = o.alpha;
     clipBox = o.clipBox;

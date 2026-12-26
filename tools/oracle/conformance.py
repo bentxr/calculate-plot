@@ -59,8 +59,9 @@ def plain(v, names):
     from matplotlib.artist import Artist
     from matplotlib.container import Container
     from matplotlib.path import Path
+    from matplotlib.patheffects import AbstractPathEffect
     from matplotlib.transforms import CompositeAffine2D, CompositeGenericTransform, Transform
-    if id(v) in names and isinstance(v, (Artist, Container, list, Path, Transform)):
+    if id(v) in names and isinstance(v, (AbstractPathEffect, Artist, Container, list, Path, Transform)):
         return {"$ref": names[id(v)]}
     if isinstance(v, (CompositeGenericTransform, CompositeAffine2D)):
         return {"$add": [plain(v._a, names), plain(v._b, names)]}
@@ -265,6 +266,8 @@ class Recorder:
         from matplotlib.axes import Axes
         from matplotlib.container import Container
         from matplotlib.figure import FigureBase
+        from matplotlib.legend import Legend
+        from matplotlib.text import Annotation
         for owner in self.keep:
             on = self.names.get(id(owner))
             if on is None:
@@ -277,6 +280,10 @@ class Recorder:
                     paths.update({f"{kind}[{i}]": a for i, a in enumerate(getattr(owner, kind))})
             elif isinstance(owner, FigureBase):
                 paths = {"patch": owner.patch, **{f"texts[{i}]": a for i, a in enumerate(owner.texts)}}
+            elif isinstance(owner, Annotation):
+                paths = {"arrow_patch": owner.arrow_patch}
+            elif isinstance(owner, Legend):
+                paths = {"legendPatch": owner.legendPatch}
             elif isinstance(owner, Container):
                 paths = {"errorbar": getattr(owner, "errorbar", None)}
             else:
@@ -315,6 +322,7 @@ class Recorder:
         from matplotlib.axes import Axes
         from matplotlib.figure import FigureBase
         from matplotlib.container import Container
+        from matplotlib.patheffects import AbstractPathEffect
         from matplotlib.ticker import TickHelper
         if isinstance(result, Container):
             n = self.name(result, "container")
@@ -329,6 +337,8 @@ class Recorder:
                     self.counter["value"] += 1
                     parts[i] = f"value{self.counter['value']}"
             return parts
+        if isinstance(result, AbstractPathEffect):
+            return self.name(result, "effect")
         if isinstance(result, FigureBase):
             n = self.name(result, "fig")
             self.name_transforms(result, n)
@@ -410,11 +420,12 @@ def recorded(func, receiver_first):
     return wrapper
 
 
-MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker"}
+MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker",
+           "matplotlib.patheffects": "patheffects"}
 
 
 def recorded_constructor(cls):
-    """cls.__init__ of a class of matplotlib.patches, matplotlib.collections or matplotlib.ticker, recorded as a call on its module."""
+    """cls.__init__ of a class of matplotlib.patches, .collections, .ticker or .patheffects, recorded as a call on its module."""
     func = cls.__init__
 
     @functools.wraps(func)
@@ -449,7 +460,8 @@ def recorded_assignment(name, prop):
 def install_recorder():
     import inspect
     import matplotlib.pyplot as plt
-    from matplotlib import artist, axis, collections as mcoll, figure, image, legend, lines, patches, spines, text, ticker
+    from matplotlib import artist, axis, collections as mcoll, figure, image, legend, lines, patches, patheffects, \
+        spines, text, ticker
     from matplotlib.axes import Axes
     for name, f in list(vars(plt).items()):
         if not name.startswith("_") and inspect.isfunction(f) and f.__module__ == "matplotlib.pyplot" \
@@ -474,6 +486,9 @@ def install_recorder():
             setattr(cls, name, recorded(f, True))
     for cls in [*vars(patches).values(), *vars(mcoll).values()]:
         if inspect.isclass(cls) and issubclass(cls, (patches.Patch, mcoll.Collection)) and "__init__" in vars(cls):
+            cls.__init__ = recorded_constructor(cls)
+    for cls in list(vars(patheffects).values()):
+        if inspect.isclass(cls) and issubclass(cls, patheffects.AbstractPathEffect):
             cls.__init__ = recorded_constructor(cls)
     for cls in list(vars(ticker).values()):
         if not (inspect.isclass(cls) and issubclass(cls, ticker.TickHelper)):

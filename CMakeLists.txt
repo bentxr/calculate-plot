@@ -81,6 +81,7 @@ add_library(calculate-plot STATIC
     src/engine/legend.cpp
     src/engine/lines.cpp
     src/engine/path.cpp
+    src/engine/path_effects.cpp
     src/engine/text.cpp
     src/engine/tickers.cpp
     src/engine/text_path.cpp

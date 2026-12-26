@@ -6,6 +6,8 @@
 #include "support/pynum.hpp"
 #include "engine/lines.hpp"
 
+#include "engine/path_effects.hpp"
+
 #include "engine/text.hpp"
 #include "engine/text_path.hpp"
 
@@ -644,6 +646,7 @@ void Line2D::updateFrom(const Line2D& o) {
     clipPath = o.clipPath;
     label = o.label;
     sketch = o.sketch;
+    pathEffects = o.pathEffects;
     linestyle_ = o.linestyle_;
     linewidth_ = o.linewidth_;
     color = o.color;
@@ -784,9 +787,11 @@ Path Line2D::markEveryPath(Markevery& every, const Path& tpath, const transforms
     return Path::make(std::move(v), {}, rc_);
 }
 
-void Line2D::draw(Renderer& renderer) {
+void Line2D::draw(Renderer& given) {
     if (!visible) return;
     if (invalid_) recache();
+    std::optional<PathEffectRenderer> effects;
+    Renderer& renderer = throughEffects(pathEffects, given, effects);
     renderer.openGroup("line2d", gid);
     // A subslice: the points from one before the first in the view (get_xbound) to one after the last
     const std::size_t points = xy_.size() / 2;

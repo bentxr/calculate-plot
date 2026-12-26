@@ -294,6 +294,7 @@ Tick::Tick(const rc::Params& rc, Axes& axes, bool isX, bool major, const TickSwi
     tick2line.visible = sw.tick2On;
     gridline.color = gridColor;
     gridline.alpha = gridAlpha;
+    if (sw.gridPathEffects) gridline.pathEffects = *sw.gridPathEffects;
     // Axis.set_clip_path(axes.patch) reaches the grid lines (copied to every tick): a clip box (a polar Axes' wedge
     // clips by its path)
     axes.clipToPatch(gridline);
@@ -431,6 +432,7 @@ void Tick::applyParams(const TickParams& p) {
     std::string error;
     if (gridColor) gridline.color = *gridColor;
     if (gridAlpha) gridline.alpha = *gridAlpha;
+    if (p.gridPathEffects) gridline.pathEffects = *p.gridPathEffects;
     if (p.gridLinestyle) gridline.setLinestyle(*p.gridLinestyle, &error);
     if (p.gridLinewidth) gridline.setLinewidth(*p.gridLinewidth);
 }
@@ -456,6 +458,7 @@ void TickParams::mergeInto(TickSwitches* kw) const {
     if (gridLinestyle) kw->gridLinestyle = gridLinestyle;
     if (gridLinewidth) kw->gridLinewidth = gridLinewidth;
     if (gridAlpha) kw->gridAlpha = gridAlpha;
+    if (gridPathEffects) kw->gridPathEffects = gridPathEffects;
 }
 
 double Tick::pad() const {
@@ -842,6 +845,7 @@ void Axis::grid(std::optional<bool> on, const std::string& which, const TickSwit
         if (style.gridLinestyle) kw.gridLinestyle = style.gridLinestyle;
         if (style.gridLinewidth) kw.gridLinewidth = style.gridLinewidth;
         if (style.gridAlpha) kw.gridAlpha = style.gridAlpha;
+        if (style.gridPathEffects) kw.gridPathEffects = style.gridPathEffects;
         // the ticks there are: _apply_params(gridOn=..., grid_*=...); the call has split a colour with an alpha already
         // (only one given as `color`, not as `c`)
         std::string error;
@@ -850,6 +854,7 @@ void Axis::grid(std::optional<bool> on, const std::string& which, const TickSwit
             line.visible = kw.gridOn;
             if (style.gridColor) line.color = *style.gridColor;
             if (style.gridAlpha) line.alpha = *style.gridAlpha;
+            if (style.gridPathEffects) line.pathEffects = *style.gridPathEffects;
             if (style.gridLinestyle) line.setLinestyle(*style.gridLinestyle, &error);
             if (style.gridLinewidth) line.setLinewidth(*style.gridLinewidth);
         }

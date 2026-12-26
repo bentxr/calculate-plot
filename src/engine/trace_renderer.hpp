@@ -25,6 +25,7 @@ public:
     double width() const override { return width_; }
     double height() const override { return height_; }
     const rc::Params& rc() const override { return rc_; }
+    const std::string& locale() const override { return locale_; }
     text::FontCache& fontCache() override { return fonts_; }
     void unsupported(const std::string& what) override {
         if (error_.empty()) error_ = what;

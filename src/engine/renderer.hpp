@@ -69,6 +69,7 @@ public:
     virtual double width() const = 0;   // the canvas, in pixels
     virtual double height() const = 0;
     virtual const rc::Params& rc() const = 0;
+    virtual const std::string& locale() const = 0;  // the language a text is shaped for when it names none
 
     virtual void openGroup(const std::string& s, const std::optional<std::string>& gid) { (void)s, (void)gid; }
     virtual void closeGroup(const std::string& s) { (void)s; }

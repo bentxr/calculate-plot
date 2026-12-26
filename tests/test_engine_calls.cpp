@@ -853,6 +853,33 @@ TEST(AxisPartCalls, SayWhatTheyCannotTake) {
     for (const char* bad : {"", "0", "top", "[:]", "'top", "['top' 'left']", "['top',]", "'top', 'left'", "'to p'", "''top''"}) EXPECT_FALSE(readable(bad)) << bad;
 }
 
+// Path effects made by a figure file
+TEST(PathEffectCalls, SayWhatTheyCannotTake) {
+    const auto made = [](const std::string& name, const std::string& args, const std::string& kwargs = "{}") {
+        return draw(kSubplots + R"({"on": "patheffects", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;
+    };
+    EXPECT_EQ(made("Stroke", "[[1, 2]]", R"({"linewidth": 3, "foreground": "r", "dashes": {"$dict": {"dash_offset": 0, "dash_list": [3, 1]}}})"), "");
+    EXPECT_EQ(made("Stroke", "[1]"), "patheffects.Stroke: offset must be a pair of finite numbers");
+    EXPECT_EQ(made("Stroke", "[]", R"({"lw": 3})"), "patheffects.Stroke: Unknown property lw");
+    EXPECT_EQ(made("Stroke", "[]", R"({"foreground": "nocolour"})"), "patheffects.Stroke: foreground must be a colour");
+    EXPECT_EQ(made("Stroke", "[]", R"({"capstyle": "flat"})"), "patheffects.Stroke: capstyle must be 'butt', 'projecting' or 'round'");
+    EXPECT_EQ(made("Stroke", "[]", R"({"dashes": [3, 1]})").find("patheffects.Stroke: dashes must be a dict of dash_offset and dash_list"), 0u);
+    EXPECT_EQ(made("Normal", "[]", R"({"linewidth": 3})"), "patheffects.Normal: got an unexpected keyword argument 'linewidth'");
+    EXPECT_EQ(made("SimpleLineShadow", "[]", R"({"alpha": 2})"), "patheffects.SimpleLineShadow: alpha must be a number from 0 to 1");
+    EXPECT_EQ(made("TickedStroke", "[]", R"({"spacing": 0})"), "patheffects.TickedStroke: spacing must be greater than 0");
+    EXPECT_EQ(made("withNormal", "[]"), "unsupported call: patheffects.withNormal");
+    const auto on = [](const std::string& calls) {
+        return draw(kSubplots + R"({"on": "patheffects", "call": "SimplePatchShadow", "as": "s"}, {"on": "patheffects", "call": "TickedStroke", "as": "t"}, )" + calls).error;
+    };
+    EXPECT_EQ(on(R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "kwargs": {"path_effects": ["s"]}})"),
+              "axs[0].plot: path_effects must be a list of effects the figure file made (patheffects)");
+    // as matplotlib: a shadow of the path's own colour asks a collection's row for its truth value
+    EXPECT_EQ(on(R"({"on": "axs[0]", "call": "broken_barh", "args": [[[0, 1]], [0, 1]], "kwargs": {"path_effects": [{"$ref": "s"}]}})"),
+              "The truth value of an array with more than one element is ambiguous. Use a.any() or a.all()");
+    EXPECT_EQ(on(R"({"on": "axs[0]", "call": "plot", "args": [[1, 1], [1, 1]], "kwargs": {"path_effects": [{"$ref": "t"}]}})"),
+              "Number of samples, -1, must be non-negative.");
+}
+
 // Transforms made by a figure file
 TEST(TransformCalls, SayWhatTheyCannotTake) {
     const auto made = [](const std::string& name, const std::string& args, const std::string& kwargs = "{}") {
