@@ -112,6 +112,7 @@ add_library(calculate-plot STATIC
     src/tables/evaluate.cpp
     src/tables/expression.cpp
     src/tables/project.cpp
+    src/tables/rows.cpp
     src/tables/script.cpp
     src/tables/statistics.cpp
     src/tables/subsets.cpp

@@ -49,6 +49,10 @@ public:
     std::string_view text(std::size_t row) const;
     std::int64_t time(std::size_t row) const { return integers_[row]; }
 
+    // The column with one value changed to that of a text, read as convertColumn reads it (a text is what is written, and an
+    // empty one is missing). Nothing when it is not of the column's type, or there is no such row.
+    friend std::optional<Column> withValue(const Column& column, std::size_t row, std::string_view text);
+
     // The rows where `mask` is true, or nothing when it has not one value for each row.
     std::optional<Column> slice(const std::vector<bool>& mask) const;
 
@@ -68,6 +72,12 @@ private:
     std::vector<std::size_t> ends_;  // and where each one ends
     std::vector<std::uint64_t> valid_;  // a bit for each row, 0 where missing; empty while no row is missing
 };
+
+std::optional<Column> withValue(const Column& column, std::size_t row, std::string_view text);
+
+// The rows in the order of the column's values, the first the smallest, or the largest. Equal ones stay in the order they have;
+// NaN comes after the numbers and what is missing at the end, in both.
+std::vector<std::size_t> rowOrder(const Column& column, bool descending);
 
 // Why an expression is refused, and the part of its text, in bytes, that is to blame (empty, at the end, when more was
 // expected there).

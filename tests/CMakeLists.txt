@@ -36,6 +36,7 @@ add_executable(calculate-plot-tests
     test_symlog.cpp
     test_inspect_text.cpp
     test_table_columns.cpp
+    test_table_rows.cpp
     test_tables.cpp
     test_expression_syntax.cpp
     test_expression_values.cpp
