@@ -400,9 +400,10 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
                 call.as = names;
             }
             const Json* block = c.find("calls");
-            if (call.isBlock() != (block && block->isArray()))
+            call.with = block && block->isArray();
+            if (call.isBlock() != call.with)
                 return refuse(call.isBlock() ? call.method + " needs \"calls\", the list of calls made in it"
-                                             : "\"calls\" goes with rc_context and plt.style.context only");
+                                             : "\"calls\" goes with rc_context, plt.style.context and xkcd only");
             if (block && !call.as.empty()) return refuse(call.method + " returns nothing to name");
             if (block && !read(*block, &call.calls)) return false;
             out->push_back(std::move(call));

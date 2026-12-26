@@ -538,7 +538,8 @@ it comes from in its first lines. The changes, as a whole:
   artist.py's _cm_set, translated to C++: each region is set, drawn and set back through the collection's own setters.
 - **Path effects** (src/engine/path_effects.hpp and .cpp; text_path.cpp textPath; path_text.h convert_path_to_polygons;
   engine.cpp effectsCall, effectsOf, gcUpdate): patheffects.py, and what a renderer without its own does with markers,
-  collections and texts (backend_bases.py), translated to C++. The effects are made by calls of a figure file, and the
+  collections and texts (backend_bases.py), translated to C++. pyplot.py's xkcd is a call, or a block, of a
+  figure file. The effects are made by calls of a figure file, and the
   keywords of the graphics context are checked there, not when drawing. A TickedStroke of more than a million ticks is refused.
 - **Spines, ticks and axes as objects** (src/engine/axes.cpp Spine, Axis::setLabelCoords, Axis::ticks; engine.cpp
   spineProperty, axisPartsCall): spines.py's set_position, set_bounds and SpinesProxy and axis.py's getters of ticks,

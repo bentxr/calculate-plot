@@ -70,6 +70,13 @@ void Artist::setGcClip(GC& gc) const {
 }
 
 // Patch.__init__ with its defaults, in its order: edge colour, face colour, line style, line width.
+Artist::Artist(const rc::Params& rc) : pathEffects(rc.pathEffects), rc_(rc) {
+    if (const auto& s = rc.value("path.sketch"); !s.isNull()) {
+        const std::vector<double> v = rc.numbers("path.sketch");
+        sketch = std::array<double, 3>{v[0], v[1], v[2]};
+    }
+}
+
 Patch::Patch(const rc::Params& rc) : Artist(rc), antialiased(rc.boolean("patch.antialiased")) {
     zorder = 1;
     hatchLinewidth_ = rc.number("hatch.linewidth");
@@ -201,7 +208,7 @@ void Patch::drawPaths(Renderer& renderer, const std::vector<DrawPathArgs>& args)
     gc.url = url;
     gc.snap = snap;
     gc.setAlpha(alpha);
-    if (sketch) gc.sketch = sketch;
+    if (sketch) gc.setSketch((*sketch)[0], (*sketch)[1], (*sketch)[2]);
     gc.setForeground(std::vector<double>(edgecolor_.begin(), edgecolor_.end()));
     if (hatch_ && !hatch_->empty()) {
         gc.hatch = hatch_;

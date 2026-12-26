@@ -57,6 +57,10 @@ struct GC {
     std::optional<std::string> gid;
     std::optional<bool> snap;
     std::optional<std::array<double, 3>> sketch;
+    // set_sketch_params(scale, length, randomness): no length is 128, no randomness 16
+    void setSketch(double scale, double length, double randomness) {
+        sketch = std::array<double, 3>{scale, length != 0 ? length : 128.0, randomness != 0 ? randomness : 16.0};
+    }
 
     void setForeground(const std::vector<double>& rgba);  // set_foreground(fg, isRGBA=True)
     void setAlpha(std::optional<double> a);

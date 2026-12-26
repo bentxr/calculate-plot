@@ -116,17 +116,19 @@ def columns(v):
     return list(v.T) if isinstance(v, np.ndarray) and v.ndim == 2 else v
 
 
-def rc_value(key, v):
+def rc_value(key, v, names=None):
     from cycler import Cycler
     if isinstance(v, Cycler):
         parts = ", ".join(f"{k}={list(vs)!r}" for k, vs in v.by_key().items())
         return f"cycler({parts})"
+    if key == "path.effects":  # (by their names, if they have them)
+        return [{"$ref": (names or {}).get(id(e), "?")} for e in v]
     return plain(v, {})
 
 
-def rc_now():
+def rc_now(names=None):
     import matplotlib
-    return {k: rc_value(k, matplotlib.rcParams[k]) for k in matplotlib.rcParams if k != "backend"}
+    return {k: rc_value(k, matplotlib.rcParams[k], names) for k in matplotlib.rcParams if k != "backend"}
 
 
 class Recorder:
@@ -156,11 +158,13 @@ class Recorder:
 
     def note_rc(self):
         """What changed in the rcParams since the last call, as a call of its own."""
-        rc = rc_now()
+        rc = rc_now(self.names)
         if self.rc is None:
             self.first_rc = rc
         elif rc != self.rc:
             changed = {k: rc[k] for k in rc if rc[k] != self.rc[k]}
+            if {"$ref": "?"} in changed.get("path.effects", []):
+                self.fail("path effects in the rcParams that no recorded call made")
             self.calls.append({"on": "plt.rcParams", "call": "update", "args": [{"$dict": changed}], "kwargs": {}})
         self.rc = rc
 
@@ -307,6 +311,8 @@ class Recorder:
     def after(self, call, result):
         if call is None:
             return
+        if call["call"] == "xkcd":  # (what it changes is not a change of its own)
+            self.rc = rc_now(self.names)
         if call["call"].startswith(("get_", "is_")):
             call["_getter"] = True
             if id(result) in self.names:  # (the object keeps the name it has)

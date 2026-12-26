@@ -880,6 +880,19 @@ TEST(PathEffectCalls, SayWhatTheyCannotTake) {
               "Number of samples, -1, must be non-negative.");
 }
 
+// plt.xkcd and the rcParams of the path effects
+TEST(PathEffectCalls, OfTheRcParams) {
+    const auto on = [](const std::string& calls) { return draw(R"({"on": "patheffects", "call": "Normal", "as": "n"}, )" + calls + R"(, {"call": "subplots", "as": ["fig", "ax"]})").error; };
+    EXPECT_EQ(on(R"({"call": "xkcd"})"), "");
+    EXPECT_EQ(on(R"({"call": "xkcd", "args": [1, 2, 3, 4]})"), "plt.xkcd: takes scale, length and randomness");
+    EXPECT_EQ(on(R"({"call": "xkcd", "args": ["a"]})"), "plt.xkcd: scale must be a finite number");
+    EXPECT_EQ(on(R"({"call": "xkcd", "kwargs": {"size": 1}})"), "plt.xkcd: got an unexpected keyword argument 'size'");
+    EXPECT_EQ(on(R"({"on": "plt.rcParams", "call": "update", "args": [{"$dict": {"path.effects": [{"$ref": "n"}]}}]})"), "");
+    EXPECT_EQ(on(R"({"call": "rc", "args": ["path"], "kwargs": {"effects": [{"$ref": "n"}]}})"), "");
+    EXPECT_EQ(on(R"({"on": "plt.rcParams", "call": "update", "args": [{"$dict": {"path.effects": [1]}}]})"),
+              "plt.rcParams.update: path_effects must be a list of effects the figure file made (patheffects)");
+}
+
 // Transforms made by a figure file
 TEST(TransformCalls, SayWhatTheyCannotTake) {
     const auto made = [](const std::string& name, const std::string& args, const std::string& kwargs = "{}") {

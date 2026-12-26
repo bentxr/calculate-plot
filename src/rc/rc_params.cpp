@@ -93,6 +93,7 @@ const Params& Params::standard() {
 Params Params::defaults() { return standard(); }
 
 void Params::reset(const std::string& key) {
+    if (key == "path.effects") pathEffects.clear();
     const auto it = standard().values_.find(key);
     if (it != standard().values_.end()) values_[key] = it->second;
 }
@@ -180,7 +181,7 @@ const std::vector<std::string>& Params::inertKeys() {
 const std::vector<std::string>& Params::unsupportedKeys() {
     static const std::vector<std::string> keys = {
         "axes.formatter.use_locale", "backend", "date.converter", "date.epoch", "figure.hooks", "font.enable_last_resort",
-        "path.effects", "path.sketch", "path.snap", "text.hinting_factor", "text.kerning_factor", "text.usetex",
+        "path.effects", "path.snap", "text.hinting_factor", "text.kerning_factor", "text.usetex",
         "timezone"};
     return keys;
 }
@@ -213,11 +214,13 @@ bool Params::set(const std::string& key, const Json& v, std::string* error) {
     if (key == "grid.alpha" || key == "grid.major.alpha" || key == "grid.minor.alpha")
         if (checked.value.isNumber() && !(0 <= checked.value.asNumber() && checked.value.asNumber() <= 1))
             return fail("the value given for " + key + " is not valid: an alpha is from 0 to 1");
+    if (key == "path.effects" && checked.value.isArray() && checked.value.size() == 0) pathEffects.clear();
     if (!listed(inertKeys())) {
         const Json& standard = Params::standard().values_.at(key);
         if (listed(unsupportedKeys())) {
             if (!same(checked.value, standard)) return fail("rcParams[\"" + key + "\"] is not supported yet");
-        } else if (!finite(checked.value) || !fitsInt(checked.value) || !readable(key, kindOf(standard), kindOf(checked.value)) ||
+        } else if (!finite(checked.value) || !fitsInt(checked.value) ||
+                   (key != "path.sketch" && !readable(key, kindOf(standard), kindOf(checked.value))) ||
                    (key == "axes.formatter.offset_threshold" && checked.value.asNumber() > 23) ||
                    ((key == "xtick.minor.ndivs" || key == "ytick.minor.ndivs") && checked.value.isString() &&
                     checked.value.asString() != "auto") ||

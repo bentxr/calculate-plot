@@ -823,7 +823,7 @@ void Line2D::draw(Renderer& given) {
         gc.joinstyle = isDashed() ? dashJoinstyle : solidJoinstyle;
         gc.capstyle = isDashed() ? dashCapstyle : solidCapstyle;
         gc.snap = snap;
-        if (sketch) gc.sketch = sketch;
+        if (sketch) gc.setSketch((*sketch)[0], (*sketch)[1], (*sketch)[2]);
         const auto rgba = *colors::toRgba(color, alpha, rc_, nullptr);
         gc.setForeground(std::vector<double>(rgba.begin(), rgba.end()));
         if (const char* problem = linewidth_ > 0 ? gc.setDashes(dashes_.first, dashes_.second) : gc.setDashes(0, std::nullopt))
@@ -843,7 +843,7 @@ void Line2D::draw(Renderer& given) {
         // is 'none' for unfilled marker styles)
         if (isAuto(markeredgecolor, false) && !colors::isNone(markerFaceColor(false))) ec[3] = fc[3];
         gc.setForeground(std::vector<double>(ec.begin(), ec.end()));
-        if (sketch) gc.sketch = std::array<double, 3>{(*sketch)[0] / 2, (*sketch)[1] / 2, 2 * (*sketch)[2]};
+        if (sketch) gc.setSketch((*sketch)[0] / 2, (*sketch)[1] / 2, 2 * (*sketch)[2]);
         if (markerPoints.size()) {
             const auto threshold = markerStyle.snapThreshold();
             if (threshold) gc.snap = renderer.pointsToPixels(markersize) >= *threshold;

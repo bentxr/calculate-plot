@@ -350,7 +350,6 @@ TEST(RcParams, KeysThatAreNotHonouredYetTakeOnlyTheirDefault) {
         {"figure.hooks", "[\"os:getcwd\"]"},
         {"font.enable_last_resort", "false"},
         {"path.effects", "[1]"},
-        {"path.sketch", "[1, 100, 2]"},
         {"path.snap", "false"},
         {"text.hinting_factor", "8"},
         {"text.kerning_factor", "6"},
@@ -372,6 +371,8 @@ TEST(RcParams, KeysThatAreNotHonouredYetTakeOnlyTheirDefault) {
     Params p = Params::defaults();
     std::string error;
     EXPECT_TRUE(p.set("path.sketch", json("\"None\""), &error)) << error;
+    EXPECT_TRUE(p.set("path.sketch", json("[1, 100, 2]"), &error)) << error;
+    EXPECT_FALSE(p.set("path.sketch", json("[1, 100]"), &error));
     EXPECT_FALSE(p.set("path.snap", json("\"maybe\""), &error));
     EXPECT_EQ(error, "the value given for path.snap is not valid: cannot convert the value to bool");
     // a value of another kind than the default is not the default

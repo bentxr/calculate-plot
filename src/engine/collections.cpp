@@ -35,6 +35,7 @@ ColorArg ColorArg::of(colors::Spec c) {
 }
 
 Collection::Collection(const rc::Params& rc, CollectionDefaults defaults) : Artist(rc), defaults_(std::move(defaults)) {
+    pathEffects.clear();  // (Collection's own None, not the rcParams')
     zorder = defaults_.zorder;
     hatchLinewidth = rc.number("hatch.linewidth");
     setFacecolor(ColorArg{});
@@ -252,7 +253,7 @@ void Collection::draw(Renderer& renderer) {
         gc.hatchNumpy = hatchNumpy;
         gc.hatchLinewidth = hatchLinewidth;
     }
-    if (sketch) gc.sketch = sketch;
+    if (sketch) gc.setSketch((*sketch)[0], (*sketch)[1], (*sketch)[2]);
     if (joinstyle) gc.joinstyle = *joinstyle;  // (only when set: the GC's own default otherwise)
     if (capstyle) gc.capstyle = *capstyle;
     std::optional<PathEffectRenderer> effects;

@@ -31,7 +31,7 @@ using PathEffects = std::vector<std::shared_ptr<const PathEffect>>;
 
 class Artist {
 public:
-    explicit Artist(const rc::Params& rc) : rc_(rc) {}
+    explicit Artist(const rc::Params& rc);  // its sketch and path effects are the rcParams'
     virtual ~Artist() = default;
     virtual void draw(Renderer& renderer) = 0;
     const rc::Params& rc() const { return rc_; }

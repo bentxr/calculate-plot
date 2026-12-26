@@ -157,7 +157,7 @@ public:
 
     bool run(const model::Call& call, std::string* error) {
         if (call.isBlock() || call.on == "plt.rcParams" || call.on == "plt.style" ||
-            (call.on.empty() && (call.method == "rc" || call.method == "rcdefaults")))
+            (call.on.empty() && (call.method == "rc" || call.method == "rcdefaults" || call.method == "xkcd")))
             return rcCall(call, error);
         if (figure_ && figure_->saveCall) return *error = "a call after savefig is not supported yet: savefig must be the last one", false;
         if (!positionalArguments(call, error)) return false;
@@ -9252,7 +9252,55 @@ private:
         const bool isDict = dict.isObject() && dict.members().size() == 1 && dict.members()[0].first == "$dict";
         if (!isDict) return *error = where + ": rc must be a dict of rcParams", false;
         for (const auto& [key, value] : dict.members()[0].second.members())
+            if (!setRc(key, value, where, error)) return false;
+        return true;
+    }
+
+    // rcParams[key] = value; path.effects takes the effects the figure file made
+    bool setRc(const std::string& key, const Json& value, const std::string& where, std::string* error) {
+        const Json* list = key == "path.effects" ? sequence(value) : nullptr;
+        if (list && list->size() > 0) return effectsOf(value, &rc_.pathEffects, where, error);
+        return rc_.set(key, value, error) || (*error = where + ": " + *error, false);
+    }
+
+    // plt.xkcd(scale=1, length=100, randomness=2)
+    bool xkcd(const model::Call& call, const std::string& where, std::string* error) {
+        double given[3] = {1, 100, 2};
+        const char* const names[3] = {"scale", "length", "randomness"};
+        if (call.args.size() > 3) return *error = where + ": takes scale, length and randomness", false;
+        for (std::size_t i = 0; i < 3; ++i)
+            if (const Json* v = argument(call, i, names[i]); v && !readFinite(*v, &given[i]))
+                return *error = where + ": " + names[i] + " must be a finite number", false;
+        for (const auto& kw : call.kwargs)
+            if (std::none_of(std::begin(names), std::end(names), [&](const char* n) { return kw.first == n; }))
+                return *error = where + ": got an unexpected keyword argument '" + kw.first + "'", false;
+        const auto list = [](std::initializer_list<const char*> items) {
+            std::vector<Json> out;
+            for (const char* s : items) out.push_back(Json::string(s));
+            return Json::array(out);
+        };
+        const auto number = [](double v) { return Json::real(v); };
+        const std::pair<const char*, Json> all[] = {
+            {"font.family", list({"xkcd", "xkcd Script", "Comic Neue", "Comic Sans MS"})},
+            {"font.size", number(14.0)},
+            {"path.sketch", Json::array(std::vector<Json>{number(given[0]), number(given[1]), number(given[2])})},
+            {"axes.linewidth", number(1.5)},
+            {"lines.linewidth", number(2.0)},
+            {"figure.facecolor", Json::string("white")},
+            {"grid.linewidth", number(0.0)},
+            {"axes.grid", Json::boolean(false)},
+            {"axes.unicode_minus", Json::boolean(false)},
+            {"axes.edgecolor", Json::string("black")},
+            {"xtick.major.size", number(8)},
+            {"xtick.major.width", number(3)},
+            {"ytick.major.size", number(8)},
+            {"ytick.major.width", number(3)}};
+        for (const auto& [key, value] : all)
             if (!rc_.set(key, value, error)) return *error = where + ": " + *error, false;
+        auto stroke = std::make_shared<Stroke>();  // withStroke(linewidth=4, foreground="w")
+        stroke->withNormal = true;
+        stroke->updates = {[](GC& gc) { gc.linewidth = 4; }, [](GC& gc) { gc.rgb = {1, 1, 1, gc.forcedAlpha ? gc.alpha : 1}; }};
+        rc_.pathEffects = {stroke};
         return true;
     }
 
@@ -9279,12 +9327,14 @@ private:
                     const std::string name = alias == aliases.end() ? k : alias->second, key = g.asString() + "." + name;
                     if (!rc_.has(key))
                         return *error = where + ": Unrecognized key \"" + key + "\" for group \"" + g.asString() + "\" and name \"" + name + "\"", false;
-                    if (!rc_.set(key, value, error)) return *error = where + ": " + *error, false;
+                    if (!setRc(key, value, where, error)) return false;
                 }
             }
         } else if (call.on.empty() && call.method == "rcdefaults") {
             if (!noArguments(call, error)) return false;
             ok = rc::useStyle(rc_, Json::string("default"), error);
+        } else if (call.on.empty() && call.method == "xkcd") {
+            if (!xkcd(call, where, error)) return false;
         } else if (call.on.empty()) {  // rc_context
             const Json* rc = argument(call, 0, "rc");
             if (call.args.size() + call.kwargs.size() > (rc ? 1u : 0u)) return *error = where + ": takes one argument, rc (files are not read)", false;

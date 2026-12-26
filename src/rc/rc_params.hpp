@@ -3,9 +3,14 @@
 #include "support/json.hpp"
 
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
+
+namespace calculate_plot::engine {
+class PathEffect;
+}
 
 namespace calculate_plot::rc {
 
@@ -41,6 +46,8 @@ public:
     // the form matplotlib stores it (rc_validate.hpp). What matplotlib takes and calculate-plot does
     // not do yet is refused as "not supported yet", never taken and ignored.
     bool set(const std::string& key, const support::Json& value, std::string* error);
+    // rcParams["path.effects"]: the effects themselves, which only a figure file's calls make (set takes the empty list)
+    std::vector<std::shared_ptr<const engine::PathEffect>> pathEffects;
     // rcParams[key] = rcParamsDefault[key].
     void reset(const std::string& key);
 
