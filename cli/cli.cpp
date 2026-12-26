@@ -73,6 +73,7 @@ void tell(const std::string& path, const std::vector<ImportNote>& notes, std::os
         case ImportNote::Kind::ShortRows: err << "rows with fewer fields than columns"; break;
         case ImportNote::Kind::LongRows: err << "rows with more fields than names"; break;
         case ImportNote::Kind::UnclosedQuote: err << "a quote that is not closed"; break;
+        case ImportNote::Kind::Unread: err << column << " has values that are not of its type, left out"; break;
         }
         err << ": " << n.count << (n.lines.size() > 1 ? " (lines " : " (line ");
         for (std::size_t i = 0; i < n.lines.size(); ++i) err << (i ? ", " : "") << n.lines[i];

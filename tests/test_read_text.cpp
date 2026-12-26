@@ -179,3 +179,81 @@ TEST(ReadText, TwoHundredThousandRows) {
     EXPECT_LT(took.count(), 20.0);
 #endif
 }
+
+TEST(ReadText, SkippedLinesKeepTheirNumbers) {
+    const std::string text = "Observatory\n\nx,y\n1,2\n3,bad\n5,6\n";
+    std::vector<ImportNote> notes;
+    const Table t = readText(text, inspectText(text, 2).format, &notes);
+    EXPECT_EQ(t.columnNames(), (std::vector<std::string>{"x", "y"}));
+    ASSERT_EQ(notes.size(), 1u);
+    EXPECT_EQ(notes[0].lines, (Lines{5}));  // of the file
+    EXPECT_EQ(notes[0].example, "bad");
+}
+
+// The caller chooses a column's type: what cannot be read as it is missing, and is reported
+TEST(ReadText, AColumnsTypeIsTheCallersToChoose) {
+    const std::string text = "id,mag,who,day,n\n007,1.5,a,2026-01-02,1\n008,9.31.2,b,x,2.5\n009,,c,2026-01-03,99999999999999999999\n";
+    ReadOptions options;
+    options.columns = {{ColumnType::Text, false}, {ColumnType::Real, false}, {std::nullopt, true}, {ColumnType::Time, false}, {ColumnType::Integer, false}};
+    std::vector<ImportNote> notes;
+    const auto t = readText(text, inspectText(text).format, options, &notes);
+    ASSERT_TRUE(t);
+    EXPECT_EQ(t->columnNames(), (std::vector<std::string>{"id", "mag", "day", "n"}));  // who is left out
+    EXPECT_EQ(columnOf(*t, "id").text(0), "007");
+    EXPECT_EQ(columnOf(*t, "mag").real(0), 1.5);
+    EXPECT_TRUE(columnOf(*t, "mag").missing(1));
+    EXPECT_TRUE(columnOf(*t, "mag").missing(2));
+    EXPECT_TRUE(columnOf(*t, "day").missing(1));
+    EXPECT_EQ(columnOf(*t, "n").integer(0), 1);
+    EXPECT_EQ(columnOf(*t, "n").missingCount(), 2u);
+    ASSERT_EQ(notes.size(), 3u);
+    EXPECT_EQ(notes[0].kind, Kind::Unread);
+    EXPECT_EQ(notes[0].column, "mag");
+    EXPECT_EQ(notes[0].type, ColumnType::Real);
+    EXPECT_EQ(notes[0].count, 1u);  // (an empty field is missing, not unread)
+    EXPECT_EQ(notes[0].lines, (Lines{3}));
+    EXPECT_EQ(notes[0].example, "9.31.2");
+    EXPECT_EQ(notes[1].column, "day");
+    EXPECT_EQ(notes[2].column, "n");
+    EXPECT_EQ(notes[2].count, 2u);
+    EXPECT_EQ(notes[2].lines, (Lines{3, 4}));
+}
+
+TEST(ReadText, ALongExampleIsCut) {
+    std::string longText;
+    for (int i = 0; i < 300; ++i) longText += "\xC3\xB1";
+    std::vector<ImportNote> notes;
+    read("x\n1\n2\n" + longText + "\n", &notes);
+    ASSERT_EQ(notes.size(), 1u);
+    EXPECT_EQ(notes[0].example, longText.substr(0, 200));
+    notes.clear();
+    read("x\n1\n2\na" + longText + "\n", &notes);
+    ASSERT_EQ(notes.size(), 1u);
+    EXPECT_EQ(notes[0].example, "a" + longText.substr(0, 198));  // whole characters
+}
+
+TEST(ReadText, TellsHowFarItIsAndStops) {
+    std::string text = "x,y\n";
+    for (int i = 0; i < 50000; ++i) text += std::to_string(i) + ",1.5\n";
+    const TextFormat format = inspectText(text).format;
+    std::vector<double> told;
+    ReadOptions options;
+    options.progress = [&](double done) { return told.push_back(done), true; };
+    std::vector<ImportNote> notes;
+    const auto t = readText(text, format, options, &notes);
+    ASSERT_TRUE(t);
+    EXPECT_EQ(t->rows(), 50000u);
+    ASSERT_GT(told.size(), 10u);
+    for (std::size_t i = 0; i < told.size(); ++i) {
+        EXPECT_GE(told[i], i ? told[i - 1] : 0);
+        EXPECT_LE(told[i], 1);
+    }
+    EXPECT_LT(told.front(), .2);
+    EXPECT_GT(told.back(), .9);
+    for (const std::size_t stopAt : {std::size_t(1), told.size()}) {  // while it finds out the types, and at the end
+        std::size_t calls = 0;
+        options.progress = [&](double) { return ++calls < stopAt; };
+        EXPECT_FALSE(readText(text, format, options, &notes));
+        EXPECT_EQ(calls, stopAt);
+    }
+}

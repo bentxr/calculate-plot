@@ -175,3 +175,48 @@ TEST(InspectText, LongFiles) {
     EXPECT_EQ(inspectText(whole).rows.size(), 2u);
     EXPECT_EQ(inspectText(whole + "b").rows.size(), 1u);
 }
+
+// Lines at the start that are neither data nor comments, as instruments write: the caller says how many
+TEST(InspectText, LinesToSkip) {
+    const std::string text = "Observatory; night 3\r\nweather, good\r\n# t x\r\n1 2.5\r\n2 3.5\r\n";
+    const auto p = inspectText(text, 2);
+    EXPECT_EQ(p.format.skipLines, 2u);
+    EXPECT_EQ(p.format.delimiter, ' ');
+    EXPECT_EQ(p.format.comment, "#");
+    EXPECT_EQ(p.names, (Names{"t", "x"}));
+    EXPECT_EQ(p.types, (Types{I, R}));
+    EXPECT_EQ(inspectText(text, 0).format.skipLines, 0u);
+    EXPECT_TRUE(inspectText(text, 5).rows.empty());
+    EXPECT_TRUE(inspectText(text, 500).names.empty());
+    EXPECT_EQ(inspectText("one\rtwo\ra,b\r1,2\r", 2).names, (Names{"a", "b"}));  // every kind of line end
+    EXPECT_EQ(inspectText("\n\na,b\n1,2\n", 2).names, (Names{"a", "b"}));
+}
+
+// The rows as a format chosen by the caller reads them
+TEST(PreviewText, FollowsTheFormat) {
+    const std::string text = "a;b\n1,5;x\n2,5;NA\n";
+    TextFormat f = inspectText(text).format;
+    const auto same = previewText(text, f);
+    EXPECT_EQ(same.names, inspectText(text).names);
+    EXPECT_EQ(same.types, inspectText(text).types);
+    EXPECT_EQ(same.rows, inspectText(text).rows);
+    f.decimalMark = '.';
+    EXPECT_EQ(previewText(text, f).types, (Types{S, S}));
+    f.header = false;
+    const auto p = previewText(text, f);
+    EXPECT_EQ(p.names, (Names{"column 1", "column 2"}));
+    ASSERT_EQ(p.rows.size(), 3u);
+    EXPECT_EQ(p.rows[0], (Names{"a", "b"}));
+    EXPECT_FALSE(p.format.header);
+    f.delimiter = ',';
+    EXPECT_EQ(previewText(text, f).rows[1], (Names{"1", "5;x"}));
+    f.skipLines = 2;
+    EXPECT_EQ(previewText(text, f).rows, (std::vector<Names>{{"2", "5;NA"}}));
+    TextFormat commented;
+    commented.comment = "#", commented.headerInComment = true;
+    EXPECT_EQ(previewText("# u,v\n1,2\n", commented).names, (Names{"u", "v"}));
+    EXPECT_TRUE(previewText("", TextFormat()).rows.empty());
+    std::string longer = "n\n";
+    for (int i = 0; i < 300; ++i) longer += std::to_string(i) + "\n";
+    EXPECT_EQ(previewText(longer, inspectText(longer).format).rows.size(), 200u);
+}

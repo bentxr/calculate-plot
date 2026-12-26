@@ -10,6 +10,9 @@
 
 namespace calculate_plot::tables {
 
+// The start of a value, to show: at most 200 bytes, whole characters
+std::string exampleOf(std::string_view text);
+
 // By the byte order mark, else UTF-8 if the bytes are, else Windows-1252
 TextFormat::Encoding encodingOf(std::string_view bytes);
 // The bytes as UTF-8 without a byte order mark: a piece of `bytes`, or *storage filled. A lone surrogate and an odd last byte of
@@ -31,7 +34,8 @@ private:
     struct Misfits {
         std::size_t count = 0;
         std::vector<std::size_t> lines;  // the first ten
-        void add(std::size_t line);
+        std::string example;             // the first one
+        void add(std::string_view text, std::size_t line);
     };
     char decimalMark_;
     std::size_t count_ = 0;

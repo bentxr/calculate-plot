@@ -20,6 +20,8 @@ using Row = std::vector<std::string>;
 constexpr std::size_t kPreviewRows = 200;
 constexpr std::size_t kPreviewBytes = 1 << 20;
 constexpr std::size_t kNoteLines = 10;
+constexpr std::size_t kExampleBytes = 200;
+constexpr std::size_t kProgressRows = 4096;
 
 // The bytes of the UTF-8 character at the start of `s`, 0 when it is not well formed (overlong, a surrogate, cut short)
 std::size_t utf8Length(std::string_view s) {
@@ -64,6 +66,12 @@ constexpr std::array<std::uint16_t, 32> kWindows1252 = {
     0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D, 0x017D, 0x8F,
     0x90, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014, 0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x9D, 0x017E, 0x0178};
 
+CsvReader readerOf(std::string_view text, const TextFormat& format) {
+    CsvReader reader(text, format.delimiter, format.quote, format.comment);
+    reader.skipLines(format.skipLines);
+    return reader;
+}
+
 // The first rows of a text that have fields, each with the comment above it
 struct Sample {
     std::vector<Row> rows;
@@ -71,7 +79,7 @@ struct Sample {
 };
 Sample sampleRows(std::string_view text, const TextFormat& format, bool cutShort) {
     Sample out;
-    CsvReader reader(text, format.delimiter, format.quote, format.comment);
+    CsvReader reader = readerOf(text, format);
     std::vector<std::string_view> fields;
     while (out.rows.size() < kPreviewRows + 1 && reader.nextRow(&fields)) {
         if (fields.empty()) continue;
@@ -194,8 +202,14 @@ std::string_view decoded(std::string_view bytes, Encoding encoding, std::string*
     return *storage;
 }
 
-void ColumnScan::Misfits::add(std::size_t line) {
-    ++count;
+std::string exampleOf(std::string_view text) {
+    std::size_t end = std::min(text.size(), kExampleBytes);
+    while (end > 0 && end < text.size() && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) --end;
+    return std::string(text.substr(0, end));
+}
+
+void ColumnScan::Misfits::add(std::string_view text, std::size_t line) {
+    if (count++ == 0) example = exampleOf(text);
     if (lines.size() < kNoteLines) lines.push_back(line);
 }
 
@@ -204,18 +218,18 @@ void ColumnScan::add(std::string_view text, std::size_t line) {
     text = trimmed(text);
     std::int64_t integer;
     bool boolean, zone;
-    if (readInteger(text, &integer)) return notBooleans_.add(line), notTimes_.add(line);
-    notIntegers_.add(line);
+    if (readInteger(text, &integer)) return notBooleans_.add(text, line), notTimes_.add(text, line);
+    notIntegers_.add(text, line);
     if (isReal(text, decimalMark_)) {
-        if (text.find_first_not_of("+-0123456789") == std::string_view::npos) tooLong_.add(line);
-        return notBooleans_.add(line), notTimes_.add(line);
+        if (text.find_first_not_of("+-0123456789") == std::string_view::npos) tooLong_.add(text, line);
+        return notBooleans_.add(text, line), notTimes_.add(text, line);
     }
-    notReals_.add(line);
-    if (readBoolean(text, &boolean)) return notTimes_.add(line);
-    notBooleans_.add(line);
-    if (!readTime(text, &integer, &zone)) return notTimes_.add(line);
+    notReals_.add(text, line);
+    if (readBoolean(text, &boolean)) return notTimes_.add(text, line);
+    notBooleans_.add(text, line);
+    if (!readTime(text, &integer, &zone)) return notTimes_.add(text, line);
     if (!zone_) zone_ = zone;
-    if (*zone_ != zone) notTimes_.add(line);
+    if (*zone_ != zone) notTimes_.add(text, line);
 }
 
 ColumnType ColumnScan::type() const {
@@ -234,6 +248,7 @@ std::optional<ImportNote> ColumnScan::note() const {
         out.type = found;
         out.count = tooLong_.count;
         out.lines = tooLong_.lines;
+        out.example = tooLong_.example;
         return out;
     }
     if (found != ColumnType::Text || count_ == 0) return std::nullopt;
@@ -247,6 +262,7 @@ std::optional<ImportNote> ColumnScan::note() const {
     out.kind = ImportNote::Kind::MixedColumn;
     out.count = fewest->count;
     out.lines = fewest->lines;
+    out.example = fewest->example;
     return out;
 }
 
@@ -298,7 +314,7 @@ std::vector<std::string_view> namesInComment(std::string_view comment, const Tex
 
 namespace calculate_plot {
 
-TextPreview inspectText(std::string_view bytes) {
+TextPreview inspectText(std::string_view bytes, std::size_t skipLines) {
     using namespace tables;
     const support::CLocale numbersWithAPoint;
     TextPreview out;
@@ -308,7 +324,10 @@ TextPreview inspectText(std::string_view bytes) {
     std::string storage;
     const std::string_view text = decoded(bytes.substr(0, kPreviewBytes), format.encoding, &storage);
 
-    const std::size_t start = text.find_first_not_of(" \t\r\n");
+    format.skipLines = skipLines;
+    CsvReader lines(text, ',', '\0');
+    lines.skipLines(skipLines);
+    const std::size_t start = text.find_first_not_of(" \t\r\n", lines.position());
     if (start == std::string_view::npos) return out;
     if (text[start] == '#' || text[start] == '%') format.comment = text[start];
     format.delimiter = delimiterOf(text, format, cutShort);
@@ -348,21 +367,52 @@ TextPreview inspectText(std::string_view bytes) {
     return out;
 }
 
+TextPreview previewText(std::string_view bytes, const TextFormat& format) {
+    using namespace tables;
+    const support::CLocale numbersWithAPoint;
+    TextPreview out;
+    out.format = format;
+    std::string storage;
+    const std::string_view text = decoded(bytes.substr(0, kPreviewBytes), format.encoding, &storage);
+    Sample sample = sampleRows(text, format, bytes.size() > kPreviewBytes);
+    std::vector<Row>& rows = sample.rows;
+    std::size_t columns = widest(rows);
+    if (format.header && format.headerInComment) {
+        const std::vector<std::string_view> given = namesInComment(sample.firstComment, format);
+        columns = std::max(columns, given.size());
+        out.names = columnNames(given, columns);
+    } else if (format.header && !rows.empty()) {
+        out.names = columnNames({rows[0].begin(), rows[0].end()}, columns);
+        rows.erase(rows.begin());
+    } else {
+        out.names = columnNames({}, columns);
+    }
+    if (rows.size() > kPreviewRows) rows.resize(kPreviewRows);
+    std::vector<bool> empty;
+    out.types = typesOf(rows, 0, columns, format, &empty);
+    out.rows = std::move(rows);
+    return out;
+}
+
 namespace {
 
-void appendValue(Column* column, std::string_view text, const TextFormat& format) {
+// False when it is not of the column's type, and then it is missing.
+bool appendValue(Column* column, std::string_view text, const TextFormat& format) {
     std::int64_t integer = 0;
     double real = 0;
     bool boolean = false;
     const bool isText = column->type() == ColumnType::Text;
-    if (isText ? tables::trimmed(text).empty() : tables::isMissing(text, format)) return column->appendMissing();
+    if (isText ? tables::trimmed(text).empty() : tables::isMissing(text, format)) return column->appendMissing(), true;
+    bool read = true;
     switch (column->type()) {
-    case ColumnType::Integer: tables::readInteger(text, &integer), column->appendInteger(integer); break;
-    case ColumnType::Real: tables::readReal(text, format.decimalMark, &real), column->appendReal(real); break;
-    case ColumnType::Boolean: tables::readBoolean(text, &boolean), column->appendBoolean(boolean); break;
-    case ColumnType::Time: tables::readTime(text, &integer, &boolean), column->appendTime(integer); break;
+    case ColumnType::Integer: read = tables::readInteger(text, &integer) && column->appendInteger(integer); break;
+    case ColumnType::Real: read = tables::readReal(text, format.decimalMark, &real) && column->appendReal(real); break;
+    case ColumnType::Boolean: read = tables::readBoolean(text, &boolean) && column->appendBoolean(boolean); break;
+    case ColumnType::Time: read = tables::readTime(text, &integer, &boolean) && column->appendTime(integer); break;
     case ColumnType::Text: column->appendText(text); break;
     }
+    if (!read) column->appendMissing();
+    return read;
 }
 
 void addLine(ImportNote* note, std::size_t line) {
@@ -373,7 +423,7 @@ void addLine(ImportNote* note, std::size_t line) {
 }  // namespace
 
 // The text is gone through twice, first for the types and then for the values, so that the fields need not be kept.
-Table readText(std::string_view bytes, const TextFormat& format, std::vector<ImportNote>* notes) {
+std::optional<Table> readText(std::string_view bytes, const TextFormat& format, const ReadOptions& options, std::vector<ImportNote>* notes) {
     using namespace tables;
     using Kind = ImportNote::Kind;
     const support::CLocale numbersWithAPoint;
@@ -381,11 +431,20 @@ Table readText(std::string_view bytes, const TextFormat& format, std::vector<Imp
     const std::string_view text = decoded(bytes, format.encoding, &storage);
     const bool namesInRow = format.header && !format.headerInComment;
 
+    // After every few thousand rows, how far one of the two passes is; false: stop
+    const auto goesOn = [&](const CsvReader& reader, std::size_t* row, double pass) {
+        if (!options.progress || ++*row % kProgressRows != 0) return true;
+        return options.progress((pass + double(reader.position()) / double(text.size())) / 2);
+    };
+    const auto choice = [&](std::size_t c) { return c < options.columns.size() ? options.columns[c] : ReadOptions::ColumnChoice(); };
+
     std::vector<ColumnScan> scans;
     std::vector<std::string> given;  // the names in the file
     std::vector<std::string_view> fields;
-    CsvReader first(text, format.delimiter, format.quote, format.comment);
+    CsvReader first = readerOf(text, format);
+    std::size_t row = 0;
     for (bool atStart = true; first.nextRow(&fields);) {
+        if (!goesOn(first, &row, 0)) return std::nullopt;
         if (fields.empty()) continue;
         if (atStart && format.header) {
             const auto names = namesInRow ? fields : namesInComment(first.commentBefore(), format);
@@ -396,13 +455,13 @@ Table readText(std::string_view bytes, const TextFormat& format, std::vector<Imp
         while (scans.size() < std::max(fields.size(), given.size())) scans.emplace_back(format.decimalMark);
         if (isNames) continue;
         for (std::size_t c = 0; c < fields.size(); ++c)
-            if (!isMissing(fields[c], format)) scans[c].add(fields[c], first.line());
+            if (!choice(c).type && !choice(c).skip && !isMissing(fields[c], format)) scans[c].add(fields[c], first.line());
     }
 
     const std::vector<std::string> names = columnNames({given.begin(), given.end()}, scans.size());
     std::vector<Column> columns;
     for (std::size_t c = 0; c < scans.size(); ++c) {
-        columns.emplace_back(scans[c].type());
+        columns.emplace_back(choice(c).type.value_or(scans[c].type()));
         if (auto note = scans[c].note()) {
             note->column = names[c];
             notes->push_back(std::move(*note));
@@ -412,8 +471,11 @@ Table readText(std::string_view bytes, const TextFormat& format, std::vector<Imp
     const std::size_t expected = given.empty() ? scans.size() : given.size();
     ImportNote shortRows, longRows;
     shortRows.kind = Kind::ShortRows, longRows.kind = Kind::LongRows;
-    CsvReader second(text, format.delimiter, format.quote, format.comment);
+    std::vector<ImportNote> unread(columns.size());
+    CsvReader second = readerOf(text, format);
+    row = 0;
     for (bool skip = namesInRow; second.nextRow(&fields);) {
+        if (!goesOn(second, &row, 1)) return std::nullopt;
         if (fields.empty()) continue;
         if (skip) {
             skip = false;
@@ -422,11 +484,19 @@ Table readText(std::string_view bytes, const TextFormat& format, std::vector<Imp
         if (fields.size() < expected) addLine(&shortRows, second.line());
         if (fields.size() > expected) addLine(&longRows, second.line());
         for (std::size_t c = 0; c < columns.size(); ++c) {
-            if (c < fields.size())
-                appendValue(&columns[c], fields[c], format);
-            else
+            if (choice(c).skip) continue;
+            if (c >= fields.size()) {
                 columns[c].appendMissing();
+            } else if (!appendValue(&columns[c], fields[c], format)) {
+                if (unread[c].count == 0) unread[c].example = exampleOf(trimmed(fields[c]));
+                addLine(&unread[c], second.line());
+            }
         }
+    }
+    for (std::size_t c = 0; c < columns.size(); ++c) {
+        if (unread[c].count == 0) continue;
+        unread[c].kind = Kind::Unread, unread[c].column = names[c], unread[c].type = columns[c].type();
+        notes->push_back(std::move(unread[c]));
     }
     if (shortRows.count > 0) notes->push_back(std::move(shortRows));
     if (longRows.count > 0) notes->push_back(std::move(longRows));
@@ -439,8 +509,11 @@ Table readText(std::string_view bytes, const TextFormat& format, std::vector<Imp
 
     Table out;
     std::string error;  // (the names are unique and the lengths equal: no column is refused)
-    for (std::size_t c = 0; c < columns.size(); ++c) out.addColumn(names[c], std::move(columns[c]), &error);
+    for (std::size_t c = 0; c < columns.size(); ++c)
+        if (!choice(c).skip) out.addColumn(names[c], std::move(columns[c]), &error);
     return out;
 }
+
+Table readText(std::string_view bytes, const TextFormat& format, std::vector<ImportNote>* notes) { return *readText(bytes, format, ReadOptions(), notes); }
 
 }  // namespace calculate_plot

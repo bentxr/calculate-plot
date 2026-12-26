@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -130,6 +131,7 @@ struct TextFormat {
     char decimalMark = '.';    // '.' or ','
     bool header = true;        // the names come first: in the first row,
     bool headerInComment = false;  // or in the comment line just above the data
+    std::size_t skipLines = 0;     // at the start of the file, whatever they hold
     // Texts that stand for a missing value in a column of numbers, times or booleans. (In a column of text only an
     // empty field is missing: "NA" and "-" may be what it says.)
     std::vector<std::string> missing = {"NA", "N/A", "n/a", "null", "NULL", "None", "-", "?"};
@@ -143,7 +145,10 @@ struct TextPreview {
     std::vector<ColumnType> types;   // by the rows shown (reading decides them by every row)
     std::vector<std::vector<std::string>> rows;  // the first 200, without the names; a short row has fewer fields
 };
-TextPreview inspectText(std::string_view bytes);
+// `skipLines`: lines at the start to leave out, as TextFormat's (they cannot be told from data).
+TextPreview inspectText(std::string_view bytes, std::size_t skipLines = 0);
+// The same, with a format chosen by the caller: the names, types and rows it gives.
+TextPreview previewText(std::string_view bytes, const TextFormat& format);
 
 // Something about a file that whoever reads it should know. `lines` are the first places, at most ten, by the line of
 // the file (from 1) where the row begins; `count` is how many there are.
@@ -154,16 +159,31 @@ struct ImportNote {
         ShortRows,        // rows with fewer fields than columns: the rest are missing
         LongRows,         // rows with more fields than names: "column N" holds them
         UnclosedQuote,    // the row's last field took the rest of the file
+        Unread,           // `count` values of `column` are not of `type`, which the caller chose for it: they are missing
     } kind = Kind::MixedColumn;
     std::string column;
     ColumnType type = ColumnType::Text;
     std::size_t count = 0;
     std::vector<std::size_t> lines;
+    std::string example;  // MixedColumn, RoundedIntegers and Unread: the first of the values (its first 200 bytes)
 };
 
 // The table a text file holds. A column's type is decided by all its values: Integer, Real, Boolean or Time when every one that
 // is not missing can be read as one, else Text (as it stands in the file, spaces included). Rows without fields are skipped.
 Table readText(std::string_view bytes, const TextFormat& format, std::vector<ImportNote>* notes);
+
+// What the caller of readText may choose besides the format.
+struct ReadOptions {
+    struct ColumnChoice {
+        std::optional<ColumnType> type;  // nothing: by the values
+        bool skip = false;               // leave the column out
+    };
+    std::vector<ColumnChoice> columns;  // in the file's order; those after the last are read by their values
+    // Called every few thousand rows with the part done, from 0 to 1; false stops the reading.
+    std::function<bool(double done)> progress;
+};
+// The same, with these choices; nothing when `progress` stopped it.
+std::optional<Table> readText(std::string_view bytes, const TextFormat& format, const ReadOptions& options, std::vector<ImportNote>* notes);
 
 // The table as a CSV file: the names, then a row on each line, with commas; a field that holds a comma, a quote or a line break
 // is quoted (RFC 4180). Reals are written with the fewest digits that give them back, times as ISO 8601, conditions as True

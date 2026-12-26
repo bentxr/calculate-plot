@@ -15,6 +15,13 @@ void CsvReader::skipLineEnd() {
     ++line_;
 }
 
+void CsvReader::skipLines(std::size_t count) {
+    for (; count > 0 && at_ < text_.size(); --count) {
+        at_ = std::min(text_.find_first_of("\r\n", at_), text_.size());
+        if (at_ < text_.size()) skipLineEnd();
+    }
+}
+
 void CsvReader::skipSpaces() {
     while (at_ < text_.size() && atDelimiter()) ++at_;
 }

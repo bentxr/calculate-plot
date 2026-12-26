@@ -18,11 +18,16 @@ public:
     // Lines that begin with `comment` are skipped, when it is not empty.
     CsvReader(std::string_view text, char delimiter, char quote, std::string_view comment = {});
 
+    // Leaves out the next `count` lines, whatever they hold.
+    void skipLines(std::size_t count);
+
     // The next row, or false after the last. The fields stay valid until the next call.
     bool nextRow(std::vector<std::string_view>* fields);
 
     // The line of the text, from 1, where the last row read begins.
     std::size_t line() const { return rowLine_; }
+    // The bytes of the text gone through.
+    std::size_t position() const { return at_; }
     // The comment line just above the last row read, or nothing.
     std::string_view commentBefore() const { return comment_; }
     // The line where the row of a quote that is never closed begins (its field holds the rest of the text), or 0.
