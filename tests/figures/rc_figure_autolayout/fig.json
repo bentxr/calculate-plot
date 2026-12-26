@@ -1,0 +1,44 @@
+{
+ "version": 1,
+ "rc": {
+  "figure.autolayout": true
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "set_title",
+   "args": [
+    "Title"
+   ],
+   "kwargs": {},
+   "on": "a[0, 0]"
+  },
+  {
+   "call": "set_xlabel",
+   "args": [
+    "x"
+   ],
+   "kwargs": {},
+   "on": "a[1, 0]"
+  },
+  {
+   "call": "set_ylabel",
+   "args": [
+    "y"
+   ],
+   "kwargs": {},
+   "on": "a[0, 1]"
+  }
+ ]
+}

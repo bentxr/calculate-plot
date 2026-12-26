@@ -1,0 +1,41 @@
+{
+ "version": 1,
+ "rc": {
+  "polaraxes.grid": false
+ },
+ "calls": [
+  {
+   "call": "figure",
+   "args": [],
+   "kwargs": {},
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "call": "subplot",
+   "args": [],
+   "kwargs": {
+    "projection": "polar"
+   },
+   "as": "a"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {},
+   "on": "a"
+  }
+ ]
+}

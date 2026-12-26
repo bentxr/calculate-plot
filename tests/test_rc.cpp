@@ -350,8 +350,6 @@ TEST(RcParams, KeysThatAreNotHonouredYetTakeOnlyTheirDefault) {
         {"figure.hooks", "[\"os:getcwd\"]"},
         {"font.enable_last_resort", "false"},
         {"path.effects", "[1]"},
-        {"path.snap", "false"},
-        {"text.hinting_factor", "8"},
         {"text.kerning_factor", "6"},
         {"text.usetex", "true"},
         {"timezone", "\"Europe/Madrid\""},
@@ -378,7 +376,7 @@ TEST(RcParams, KeysThatAreNotHonouredYetTakeOnlyTheirDefault) {
     // a value of another kind than the default is not the default
     EXPECT_FALSE(p.set("text.kerning_factor", json("0"), &error));
     EXPECT_EQ(error, "rcParams[\"text.kerning_factor\"] is not supported yet");
-    EXPECT_FALSE(p.set("path.snap", json("\"no\""), &error));
+    EXPECT_TRUE(p.set("path.snap", json("\"no\""), &error));
     EXPECT_TRUE(p.set("path.snap", json("\"yes\""), &error)) << error;
     EXPECT_FALSE(p.set("text.kerning_factor", json("0"), &error));
     EXPECT_FALSE(p.set("backend", json("\"agg\""), &error));
@@ -395,7 +393,7 @@ TEST(RcParams, KeysThatAreNotHonouredYetTakeOnlyTheirDefault) {
 TEST(RcParams, KeysOfWhatIsNotDrawnTakeWhatMatplotlibTakes) {
     Params p = Params::defaults();
     std::string error;
-    EXPECT_EQ(Params::inertKeys().size(), 62u);
+    EXPECT_EQ(Params::inertKeys().size(), 63u);
     // (boxplot's keys are read now; they still take any value their validators take)
     EXPECT_TRUE(p.set("boxplot.whiskers", json("[5, 95]"), &error)) << error;
     EXPECT_TRUE(p.set("boxplot.whiskers", json("2.5"), &error)) << error;

@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "rc": {
+  "text.antialiased": false,
+  "text.hinting": "none",
+  "text.parse_math": false,
+  "font.stretch": "condensed",
+  "font.variant": "small-caps"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "set_title",
+   "args": [
+    "Cost $5 and $6"
+   ],
+   "kwargs": {},
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.2,
+    0.5,
+    "Text"
+   ],
+   "kwargs": {},
+   "on": "a"
+  }
+ ]
+}

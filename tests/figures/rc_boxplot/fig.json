@@ -1,0 +1,100 @@
+{
+ "version": 1,
+ "rc": {
+  "boxplot.boxprops.linestyle": "--",
+  "boxplot.capprops.linewidth": 3.0,
+  "boxplot.flierprops.linestyle": ":",
+  "boxplot.flierprops.linewidth": 2.5,
+  "boxplot.flierprops.markeredgewidth": 2.0,
+  "boxplot.flierprops.markersize": 11,
+  "boxplot.meanline": true,
+  "boxplot.showmeans": true,
+  "boxplot.meanprops.linewidth": 2.5,
+  "boxplot.meanprops.linestyle": "-.",
+  "boxplot.medianprops.linestyle": ":",
+  "boxplot.medianprops.linewidth": 3.0,
+  "boxplot.whiskerprops.linewidth": 2.0
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "boxplot",
+   "args": [
+    [
+     [
+      1,
+      2,
+      3,
+      3.5,
+      4,
+      12
+     ],
+     [
+      2,
+      3,
+      5,
+      6,
+      6.5,
+      -4
+     ],
+     [
+      1,
+      4,
+      4.2,
+      5,
+      7,
+      9
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a[0]"
+  },
+  {
+   "call": "boxplot",
+   "args": [
+    [
+     [
+      1,
+      2,
+      3,
+      3.5,
+      4,
+      12
+     ],
+     [
+      2,
+      3,
+      5,
+      6,
+      6.5,
+      -4
+     ],
+     [
+      1,
+      4,
+      4.2,
+      5,
+      7,
+      9
+     ]
+    ]
+   ],
+   "kwargs": {
+    "vert": false
+   },
+   "on": "a[1]"
+  }
+ ]
+}

@@ -172,7 +172,7 @@ const std::vector<std::string>& Params::inertKeys() {
         "keymap.home", "keymap.pan", "keymap.quit", "keymap.quit_all", "keymap.save", "keymap.xscale",
         "keymap.yscale", "keymap.zoom", "macosx.window_mode", "pgf.preamble", "pgf.rcfonts", "pgf.texsystem",
         "ps.distiller.res", "ps.papersize", "ps.useafm", "ps.usedistiller",
-        "savefig.directory", "savefig.format", "savefig.orientation", "text.latex.engine", "text.latex.preamble",
+        "savefig.directory", "savefig.format", "savefig.orientation", "text.hinting_factor", "text.latex.engine", "text.latex.preamble",
         "tk.window_focus", "toolbar", "webagg.address", "webagg.open_in_browser", "webagg.port",
         "webagg.port_retries"};
     return keys;
@@ -181,7 +181,7 @@ const std::vector<std::string>& Params::inertKeys() {
 const std::vector<std::string>& Params::unsupportedKeys() {
     static const std::vector<std::string> keys = {
         "axes.formatter.use_locale", "backend", "date.converter", "date.epoch", "figure.hooks", "font.enable_last_resort",
-        "path.effects", "path.snap", "text.hinting_factor", "text.kerning_factor", "text.usetex",
+        "path.effects", "text.kerning_factor", "text.usetex",
         "timezone"};
     return keys;
 }

@@ -837,7 +837,7 @@ void Line2D::draw(Renderer& given) {
         gc.linewidth = linewidth_;
         gc.joinstyle = isDashed() ? dashJoinstyle : solidJoinstyle;
         gc.capstyle = isDashed() ? dashCapstyle : solidCapstyle;
-        gc.snap = snap;
+        gc.snap = drawnSnap(renderer);
         if (sketch) gc.setSketch((*sketch)[0], (*sketch)[1], (*sketch)[2]);
         const auto rgba = *colors::toRgba(color, alpha, rc_, nullptr);
         gc.setForeground(std::vector<double>(rgba.begin(), rgba.end()));

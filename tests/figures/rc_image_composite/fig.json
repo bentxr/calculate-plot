@@ -1,0 +1,117 @@
+{
+ "version": 1,
+ "rc": {
+  "image.composite_image": false,
+  "svg.id": "an_id"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      2,
+      4,
+      1,
+      0
+     ],
+     [
+      5,
+      3,
+      2,
+      6
+     ]
+    ]
+   ],
+   "kwargs": {
+    "extent": {
+     "$tuple": [
+      0,
+      2,
+      0,
+      2
+     ]
+    }
+   },
+   "on": "a"
+  },
+  {
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      2,
+      4,
+      1,
+      0
+     ],
+     [
+      5,
+      3,
+      2,
+      6
+     ]
+    ]
+   ],
+   "kwargs": {
+    "extent": {
+     "$tuple": [
+      2,
+      4,
+      0,
+      2
+     ]
+    }
+   },
+   "on": "a"
+  },
+  {
+   "call": "set_xlim",
+   "args": [
+    0,
+    4
+   ],
+   "kwargs": {},
+   "on": "a"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a"
+  }
+ ]
+}

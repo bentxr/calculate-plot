@@ -340,7 +340,7 @@ void Text::draw(Renderer& renderer) {
     gc.setAlpha(alpha);
     gc.url = url;
     gc.antialiased = antialiased;
-    gc.snap = snap;
+    gc.snap = drawnSnap(renderer);
     setGcClip(gc);
     const double angle = rotation();
     const FontSpec spec{text::findFontsByProps(font, rc_), font.size, font};

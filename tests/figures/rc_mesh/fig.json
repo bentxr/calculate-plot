@@ -1,0 +1,47 @@
+{
+ "version": 1,
+ "rc": {
+  "pcolor.shading": "gouraud"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "pcolormesh",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      2,
+      4,
+      1,
+      0
+     ],
+     [
+      5,
+      3,
+      2,
+      6
+     ]
+    ]
+   ],
+   "kwargs": {},
+   "on": "a"
+  }
+ ]
+}

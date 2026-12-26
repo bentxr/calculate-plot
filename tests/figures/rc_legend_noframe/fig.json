@@ -1,0 +1,39 @@
+{
+ "version": 1,
+ "rc": {
+  "legend.frameon": false
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   },
+   "on": "a"
+  },
+  {
+   "call": "legend",
+   "args": [],
+   "kwargs": {},
+   "on": "a"
+  }
+ ]
+}

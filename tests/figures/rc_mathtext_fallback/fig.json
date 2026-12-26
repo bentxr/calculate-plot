@@ -1,0 +1,33 @@
+{
+ "version": 1,
+ "rc": {
+  "mathtext.fontset": "custom",
+  "mathtext.fallback": "stix"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "text",
+   "args": [
+    0.1,
+    0.5,
+    "$x \\frown y$"
+   ],
+   "kwargs": {
+    "size": 20
+   },
+   "on": "a"
+  }
+ ]
+}

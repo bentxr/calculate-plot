@@ -195,6 +195,10 @@ void Patch::draw(Renderer& renderer) {
     drawPaths(renderer, {{transformPathNonAffine(path(), *t), t->matrix(), face}});
 }
 
+std::optional<bool> Artist::drawnSnap(const Renderer& renderer) const {
+    return renderer.rc().boolean("path.snap") ? snap : std::optional<bool>(false);
+}
+
 void Patch::drawPaths(Renderer& renderer, const std::vector<DrawPathArgs>& args) {
     renderer.openGroup("patch", gid);
     GC gc = renderer.newGc();
@@ -206,7 +210,7 @@ void Patch::drawPaths(Renderer& renderer, const std::vector<DrawPathArgs>& args)
     gc.antialiased = antialiased;
     setGcClip(gc);
     gc.url = url;
-    gc.snap = snap;
+    gc.snap = drawnSnap(renderer);
     gc.setAlpha(alpha);
     if (sketch) gc.setSketch((*sketch)[0], (*sketch)[1], (*sketch)[2]);
     gc.setForeground(std::vector<double>(edgecolor_.begin(), edgecolor_.end()));

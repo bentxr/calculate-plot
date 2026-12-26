@@ -1,0 +1,48 @@
+{
+ "version": 1,
+ "rc": {
+  "mathtext.fontset": "custom",
+  "mathtext.bfit": "DejaVu Serif:italic:bold",
+  "mathtext.cal": "DejaVu Sans Mono",
+  "mathtext.tt": "DejaVu Serif",
+  "mathtext.default": "rm"
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "text",
+   "args": [
+    0.1,
+    0.7,
+    "$x+y\\ \\mathbfit{bold}\\ \\mathcal{CAL}$"
+   ],
+   "kwargs": {
+    "size": 20
+   },
+   "on": "a"
+  },
+  {
+   "call": "text",
+   "args": [
+    0.1,
+    0.3,
+    "$\\mathtt{type}\\ \\alpha\\ \\mathit{it}$"
+   ],
+   "kwargs": {
+    "size": 20
+   },
+   "on": "a"
+  }
+ ]
+}

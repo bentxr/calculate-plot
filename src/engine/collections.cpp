@@ -247,7 +247,7 @@ void Collection::draw(Renderer& renderer) {
         }
     GC gc = renderer.newGc();
     setGcClip(gc);
-    gc.snap = snap;
+    gc.snap = drawnSnap(renderer);
     if (hatch && !hatch->empty()) {
         gc.hatch = hatch;
         gc.hatchNumpy = hatchNumpy;
@@ -813,7 +813,7 @@ void QuadMesh::draw(Renderer& renderer) {
         master = transforms::Matrix{};
     }
     GC gc = renderer.newGc();
-    gc.snap = snap;
+    gc.snap = drawnSnap(renderer);
     setGcClip(gc);
     gc.linewidth = linewidths().empty() ? 0.0 : linewidths()[0];
     const auto& faces = facecolorsResolved();

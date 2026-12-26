@@ -1,0 +1,35 @@
+{
+ "version": 1,
+ "rc": {
+  "lines.solid_capstyle": "butt",
+  "lines.solid_joinstyle": "miter",
+  "lines.linewidth": 12.0
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     3,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a"
+  }
+ ]
+}

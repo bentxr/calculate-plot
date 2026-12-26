@@ -1,0 +1,75 @@
+{
+ "version": 1,
+ "rc": {
+  "lines.antialiased": false,
+  "lines.dash_capstyle": "round",
+  "lines.dash_joinstyle": "bevel",
+  "lines.linestyle": "--",
+  "lines.marker": "s",
+  "lines.markeredgecolor": "k",
+  "lines.markersize": 10,
+  "lines.linewidth": 4.0,
+  "patch.antialiased": false,
+  "patch.linewidth": 3.0,
+  "patch.force_edgecolor": true
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     3,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {},
+   "on": "a"
+  },
+  {
+   "call": "bar",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     0.5
+    ]
+   ],
+   "kwargs": {},
+   "on": "a"
+  },
+  {
+   "call": "fill",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     0,
+     1,
+     0
+    ]
+   ],
+   "kwargs": {},
+   "on": "a"
+  }
+ ]
+}

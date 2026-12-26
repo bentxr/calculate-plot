@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "rc": {
+  "legend.borderaxespad": 2.0,
+  "legend.borderpad": 1.5,
+  "legend.columnspacing": 4.0,
+  "legend.handlelength": 4.0,
+  "legend.handletextpad": 2.0,
+  "legend.labelspacing": 1.5,
+  "legend.linewidth": 3.0
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "one"
+   },
+   "on": "a[0]"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "two"
+   },
+   "on": "a[0]"
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     2,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "three"
+   },
+   "on": "a[0]"
+  },
+  {
+   "call": "legend",
+   "args": [],
+   "kwargs": {
+    "ncols": 2
+   },
+   "on": "a[0]"
+  }
+ ]
+}

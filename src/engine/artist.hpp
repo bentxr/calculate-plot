@@ -43,6 +43,7 @@ public:
     std::optional<ClipPath> clipPath;
     std::optional<std::string> gid, url;
     std::optional<bool> snap;
+    std::optional<bool> drawnSnap(const Renderer& renderer) const;  // get_snap: off where rcParams["path.snap"] is
     std::optional<std::array<double, 3>> sketch;
     PathEffects pathEffects;  // set_path_effects
     double zorder = 0;

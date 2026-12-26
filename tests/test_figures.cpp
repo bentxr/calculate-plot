@@ -205,6 +205,54 @@ TEST_P(PdfFigures, PdfBytesEqualMatplotlibs) {
     EXPECT_TRUE(result.pdf == readFile(figures() / GetParam() / "ref.pdf"));
 }
 
+// Every rcParam matplotlib has is given to a figure case, or does nothing in a figure, or is refused by its name.
+TEST(EveryRcParam, IsInAFigureOrInertOrRefused) {
+    using calculate_plot::rc::Params;
+    std::string given;
+    for (const std::string& name : cases()) given += readFile(figures() / name / "fig.json");
+    std::set<std::string> covered(Params::inertKeys().begin(), Params::inertKeys().end());
+    covered.insert(Params::unsupportedKeys().begin(), Params::unsupportedKeys().end());
+    // Honoured where no case can show it (the recorder sets svg.hashsalt itself), or with one value and refused by name with others:
+    covered.insert({"svg.hashsalt", "svg.fonttype", "svg.image_inline", "pdf.fonttype", "ps.fonttype", "pdf.use14corefonts", "boxplot.bootstrap"});
+    const auto defaults = calculate_plot::support::parseJson(readFile(fs::path(CALCULATE_PLOT_SOURCE_DIR) / "data/rcdefaults.json"), nullptr);
+    ASSERT_TRUE(defaults.has_value());
+    std::string missing;
+    std::size_t count = 0;
+    for (const auto& [key, value] : defaults->find("rcParams")->members()) {
+        ++count;
+        if (!covered.count(key) && given.find('"' + key + '"') == std::string::npos) missing += key + " ";
+    }
+    EXPECT_GT(count, 330u);
+    EXPECT_EQ(missing, "");
+}
+
+TEST(EveryRcParam, ValuesNotDrawnYetAreNamed) {
+    const auto errors = [](const std::string& rc, const std::string& call = R"({"on": "ax", "call": "imshow", "args": [[[1, 2], [3, 4]]]})") {
+        std::string error;
+        const auto figure = calculate_plot::model::parseFigure(
+            R"({"version": 1, "rc": {)" + rc + R"(}, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, )" + call + "]}", &error);
+        if (!figure) return error;
+        const std::string fonts = std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf";
+        const auto svg = calculate_plot::engine::drawSvg(*figure, drawOptions());
+        if (!svg.error.empty()) return svg.error;
+        const auto written = calculate_plot::render::replaySvgTrace(svg.trace, fonts);
+        if (!written.error.empty()) return written.error;
+        const auto pdf = calculate_plot::engine::drawPdf(*figure, drawOptions());
+        return pdf.error.empty() ? calculate_plot::render::replayPdfTrace(pdf.trace, fonts).error : pdf.error;
+    };
+    EXPECT_EQ(errors(""), "");
+    EXPECT_NE(errors(R"("svg.fonttype": "none")").find("svg.fonttype"), std::string::npos);
+    EXPECT_NE(errors(R"("svg.image_inline": false)").find("svg.image_inline"), std::string::npos);
+    EXPECT_NE(errors(R"("ps.fonttype": 42)").find("ps.fonttype"), std::string::npos);
+    EXPECT_NE(errors(R"("pdf.use14corefonts": true)").find("pdf.use14corefonts"), std::string::npos);
+    EXPECT_NE(errors(R"("boxplot.bootstrap": 100)", R"({"on": "ax", "call": "boxplot", "args": [[1, 2, 3]]})").find("bootstrap"), std::string::npos);
+    for (const std::string& key : calculate_plot::rc::Params::unsupportedKeys()) {
+        const std::string value = key == "text.kerning_factor" ? "6" : key == "date.converter" ? "\"concise\"" : key == "date.epoch" ? "\"2000-01-01\"" : key == "backend" ? "\"svg\""
+                                  : key == "timezone" ? "\"America/Bogota\"" : key == "figure.hooks" ? "[\"a:b\"]" : key == "font.enable_last_resort" ? "false" : key == "path.effects" ? "[1]" : "true";
+        EXPECT_NE(errors('"' + key + "\": " + value).find(key), std::string::npos) << key;
+    }
+}
+
 // What the PDF writer does not draw yet is refused by name, never drawn differently.
 TEST(PdfFigureRefusals, WhatIsNotWrittenYetIsNamed) {
     std::string error;
@@ -297,5 +345,5 @@ TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
         EXPECT_FALSE(isInert && isUnsupported) << key;
         honoured += isRead && !isUnsupported;
     }
-    EXPECT_EQ(honoured, 265);  // with the 62 that change nothing and the 12 not supported yet: 339
+    EXPECT_EQ(honoured, 266);  // with the 63 that change nothing and the 10 not supported yet: 339
 }

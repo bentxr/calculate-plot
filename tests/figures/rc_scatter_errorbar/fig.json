@@ -1,0 +1,62 @@
+{
+ "version": 1,
+ "rc": {
+  "scatter.edgecolors": "r",
+  "scatter.marker": "^",
+  "errorbar.capthick": 4.0,
+  "errorbar.elinewidth": 3.0,
+  "errorbar.capsize": 6.0
+ },
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    1
+   ],
+   "kwargs": {},
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     2,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "s": 120
+   },
+   "on": "a"
+  },
+  {
+   "call": "errorbar",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     4,
+     3
+    ]
+   ],
+   "kwargs": {
+    "yerr": 0.5
+   },
+   "on": "a"
+  }
+ ]
+}
