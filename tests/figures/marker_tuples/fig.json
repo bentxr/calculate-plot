@@ -1,0 +1,218 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "marker": {
+     "$tuple": [
+      5,
+      1
+     ]
+    },
+    "markersize": 20
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     2,
+     3,
+     4
+    ]
+   ],
+   "kwargs": {
+    "marker": {
+     "$tuple": [
+      6,
+      0,
+      20
+     ]
+    },
+    "markersize": 18,
+    "ls": "--"
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     3,
+     4,
+     5
+    ]
+   ],
+   "kwargs": {
+    "marker": {
+     "$tuple": [
+      7,
+      2,
+      45
+     ]
+    },
+    "markersize": 22
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     4,
+     5,
+     6
+    ]
+   ],
+   "kwargs": {
+    "marker": [
+     3,
+     0
+    ],
+    "ms": 15,
+    "mfc": "w",
+    "label": "a triangle"
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     5,
+     6,
+     7
+    ]
+   ],
+   "kwargs": {
+    "marker": {
+     "$tuple": [
+      20,
+      1,
+      10.5
+     ]
+    },
+    "ms": 16
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "legend"
+  },
+  {
+   "on": "axs[1]",
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "s": [
+     100,
+     300,
+     500
+    ],
+    "marker": {
+     "$tuple": [
+      5,
+      1,
+      15
+     ]
+    },
+    "c": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     2,
+     3,
+     4
+    ]
+   ],
+   "kwargs": {
+    "s": 200,
+    "marker": {
+     "$tuple": [
+      4,
+      0
+     ]
+    },
+    "ec": "k"
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     4,
+     5
+    ]
+   ],
+   "kwargs": {
+    "s": 300,
+    "marker": {
+     "$tuple": [
+      8,
+      2
+     ]
+    }
+   }
+  }
+ ]
+}

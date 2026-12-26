@@ -1,0 +1,173 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "mtext",
+   "call": "Text",
+   "args": [
+    0.5,
+    0.5,
+    "in the middle"
+   ],
+   "kwargs": {
+    "color": "r",
+    "ha": "center",
+    "va": "center",
+    "fontsize": 14,
+    "rotation": 30
+   },
+   "as": "a"
+  },
+  {
+   "on": "axs[0]",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ]
+  },
+  {
+   "on": "a",
+   "call": "set_alpha",
+   "args": [
+    0.6
+   ]
+  },
+  {
+   "on": "mtext",
+   "call": "Text",
+   "args": [
+    0.1,
+    0.9,
+    "two\nlines"
+   ],
+   "kwargs": {
+    "transform": {
+     "$ref": "axs[1].transAxes"
+    },
+    "multialignment": "right",
+    "linespacing": 1.5,
+    "bbox": {
+     "$dict": {
+      "boxstyle": "round",
+      "facecolor": "y"
+     }
+    }
+   },
+   "as": "b"
+  },
+  {
+   "on": "axs[1]",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ]
+  },
+  {
+   "on": "mtext",
+   "call": "Text",
+   "as": "c"
+  },
+  {
+   "on": "c",
+   "call": "set_text",
+   "args": [
+    "later $x^2$"
+   ]
+  },
+  {
+   "on": "c",
+   "call": "set_position",
+   "args": [
+    {
+     "$tuple": [
+      0.9,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "c"
+    }
+   ]
+  },
+  {
+   "on": "mtext",
+   "call": "Text",
+   "kwargs": {
+    "x": 0.8,
+    "y": 0.7,
+    "text": "free",
+    "clip_on": false,
+    "color": null,
+    "rotation": null,
+    "fontproperties": {
+     "$dict": {
+      "weight": "bold"
+     }
+    }
+   },
+   "as": "e"
+  },
+  {
+   "on": "axs[1]",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "e"
+    }
+   ]
+  },
+  {
+   "on": "mtext",
+   "call": "Text",
+   "args": [
+    0.5,
+    0.97,
+    "of the figure"
+   ],
+   "kwargs": {
+    "ha": "center",
+    "va": "top",
+    "family": "monospace"
+   },
+   "as": "d"
+  },
+  {
+   "on": "fig",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "d"
+    }
+   ]
+  }
+ ]
+}

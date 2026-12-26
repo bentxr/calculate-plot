@@ -6,6 +6,7 @@
 #include "support/pynum.hpp"
 #include "engine/lines.hpp"
 
+#include "engine/patches.hpp"
 #include "engine/path_effects.hpp"
 
 #include "engine/text.hpp"
@@ -198,6 +199,37 @@ struct HalfBuilder {
 
 // How a marker given as points goes on from markerFromJson to MarkerStyle::set: this and its coordinates
 constexpr const char* kPointsMarker = "points:";
+// The same for a marker given as a path (its points with their codes) and for (sides, style, angle)
+constexpr const char* kPathMarker = "path:";
+constexpr const char* kTupleMarker = "tuple:";
+
+namespace {
+
+// The numbers after one of these
+std::vector<double> markerNumbers(const std::string& marker, const char* kind) {
+    std::vector<double> v;
+    const char* at = marker.c_str() + std::string(kind).size();
+    while (*at) {
+        char* end = nullptr;
+        v.push_back(std::strtod(at, &end));
+        at = end;
+    }
+    return v;
+}
+
+}  // namespace
+
+std::string markerFromPath(const Path& path) {
+    if (!path.codes) {
+        std::string text = kPointsMarker;
+        for (double n : *path.vertices) text += " " + support::pythonRepr(n);
+        return text;
+    }
+    std::string text = kPathMarker;
+    for (std::size_t i = 0; i < path.codes->size(); ++i)
+        text += " " + support::pythonRepr((*path.vertices)[2 * i]) + " " + support::pythonRepr((*path.vertices)[2 * i + 1]) + " " + std::to_string((*path.codes)[i]);
+    return text;
+}
 
 bool markerFromJson(const support::Json& value, std::string* marker, std::string* error) {
     static const char* const codes[12] = {"tickleft",  "tickright",  "tickup",        "tickdown",
@@ -206,7 +238,8 @@ bool markerFromJson(const support::Json& value, std::string* marker, std::string
     if (value.isString()) {
         for (const char* c : codes)
             if (value.asString() == c) return *error = "Unrecognized marker style " + svg::pythonStrRepr(c), false;
-        if (value.asString().rfind(kPointsMarker, 0) == 0) return *error = "Unrecognized marker style " + svg::pythonStrRepr(value.asString()), false;
+        for (const char* kind : {kPointsMarker, kPathMarker, kTupleMarker})
+            if (value.asString().rfind(kind, 0) == 0) return *error = "Unrecognized marker style " + svg::pythonStrRepr(value.asString()), false;
         *marker = value.asString();
         return true;
     }
@@ -220,6 +253,17 @@ bool markerFromJson(const support::Json& value, std::string* marker, std::string
             return s.isObject() && s.members().size() == 1 && s.members()[0].first == "$tuple" ? &s.members()[0].second : nullptr;
         };
         const support::Json* points = items(value);
+        // (sides, style) or (sides, style, angle), the style 0 (a polygon), 1 (a star) or 2 (an asterisk)
+        if (points && (points->size() == 2 || points->size() == 3) && (*points)[1].isNumber()) {
+            const double sides = (*points)[0].isNumber() ? (*points)[0].asNumber() : 0, style = (*points)[1].asNumber();
+            const bool turned = points->size() == 3;
+            if ((style == 0 || style == 1 || style == 2) && sides >= 1 && sides <= 1e6 && (*points)[0].isInteger() &&
+                (!turned || ((*points)[2].isNumber() && std::isfinite((*points)[2].asNumber())))) {
+                *marker = kTupleMarker + std::to_string(int(sides)) + " " + std::to_string(int(style)) + " " +
+                          support::pythonRepr(turned ? (*points)[2].asNumber() : 0.0);
+                return true;
+            }
+        }
         std::string text = kPointsMarker;
         bool ok = points && points->size() > 0;
         for (std::size_t i = 0; ok && i < points->size(); ++i) {
@@ -230,7 +274,7 @@ bool markerFromJson(const support::Json& value, std::string* marker, std::string
                 if (ok) text += " " + support::pythonRepr((*p)[k].asNumber());
             }
         }
-        if (!ok) return *error = "marker must be a string, a number from 0 to 11 or a list of points", false;
+        if (!ok) return *error = "marker must be a string, a number from 0 to 11, (sides, style, angle) or a list of points", false;
         return *marker = text, true;
     }
     if (v == std::floor(v) && v >= 0 && v <= 11) {
@@ -463,17 +507,29 @@ bool MarkerStyle::set(const std::string& marker, const std::optional<std::string
             altT.rotateDeg(180);
         }
     } else if (marker.rfind(kPointsMarker, 0) == 0) {  // _set_vertices, _set_custom_marker
-        std::vector<double> v;
-        const char* at = marker.c_str() + std::string(kPointsMarker).size();
-        while (*at) {
-            char* end = nullptr;
-            v.push_back(std::strtod(at, &end));
-            at = end;
-        }
+        std::vector<double> v = markerNumbers(marker, kPointsMarker);
         double rescale = 0;
         for (double n : v) rescale = std::max(rescale, std::fabs(n));
         t.scale(0.5 / rescale);
         path_ = Path::make(std::move(v), {}, rc);
+    } else if (marker.rfind(kPathMarker, 0) == 0) {  // _set_path_marker, _set_custom_marker
+        const std::vector<double> all = markerNumbers(marker, kPathMarker);
+        std::vector<double> v;
+        std::vector<unsigned char> codes;
+        double rescale = 0;
+        for (std::size_t i = 0; i + 2 < all.size(); i += 3) {
+            v.push_back(all[i]), v.push_back(all[i + 1]), codes.push_back(static_cast<unsigned char>(all[i + 2]));
+            rescale = std::max({rescale, std::fabs(all[i]), std::fabs(all[i + 1])});
+        }
+        t.scale(0.5 / rescale);
+        path_ = Path::make(std::move(v), std::move(codes), rc);
+    } else if (marker.rfind(kTupleMarker, 0) == 0) {  // _set_tuple_marker
+        const std::vector<double> all = markerNumbers(marker, kTupleMarker);
+        const int sides = int(all[0]), style = int(all[1]);
+        path_ = style == 0 ? shapes::regularPolygon(sides, rc) : shapes::regularStar(sides, style == 1 ? 0.5 : 0.0, rc);
+        joinstyle_ = style == 0 ? "miter" : "bevel";
+        if (style == 2) filled_ = false;
+        t.scale(0.5).rotateDeg(all[2]);
     } else if (isMathText(marker)) {  // _set_mathtext_path: the TextPath, centred and scaled to 1 at its larger side
         if (!fonts) return *error = "the mathtext marker '" + marker + "' is not supported here yet", false;
         if (rc.boolean("text.usetex")) return *error = "usetex markers are not supported yet", false;

@@ -311,6 +311,7 @@ public:
         if (call.on == "mpatches") return patchesCall(call, "mpatches", error);
         if (call.on == "mcoll") return collectionsCall(call, error);
         if (call.on == "mlines") return linesCall(call, error);
+        if (call.on == "mtext") return textCall(call, error);
         if (call.on == "mticker") return tickerCall(call, error);
         if (call.on == "mdates") return datesCall(call, error);
         if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
@@ -5632,7 +5633,7 @@ private:
                 if (!colorList(value, &l)) return *error = where + ": bad color", false;
                 kwcolor = l;
             } else if (name == "marker") {
-                if (!markerFromJson(value, &marker, error)) return *error = where + ": " + *error, false;
+                if (!markerOf(value, &marker, error)) return *error = where + ": " + *error, false;
             } else if (name == "alpha") {
                 double a = 0;
                 if (!value.isNull()) {
@@ -15082,7 +15083,7 @@ private:
             line.setLinewidth(n);
         } else if (name == "marker") {
             std::string m;
-            if (!markerFromJson(v, &m, error)) return *error = where + ": " + *error, false;
+            if (!markerOf(v, &m, error)) return *error = where + ": " + *error, false;
             if (!line.setMarker(m, error, &fonts())) return false;
         } else if (name == "markersize") {
             if (!readNumber(v, &n)) return *error = where + ": markersize must be a number", false;
@@ -16152,6 +16153,12 @@ private:
         return it == paths_.end() ? nullptr : &it->second;
     }
 
+    // A marker of a line or of a scatter: also a path the figure file made
+    bool markerOf(const Json& v, std::string* marker, std::string* error) const {
+        if (const Path* path = pathNamed(v)) return *marker = markerFromPath(*path), true;
+        return markerFromJson(v, marker, error);
+    }
+
     // mpath.Path(vertices, codes=None, closed=False) and the classmethods of Path that make a shape
     bool pathCall(const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
@@ -17219,6 +17226,7 @@ private:
         if (auto* p = dynamic_cast<Patch*>(&a)) placed(*p, ax, f);
         if (auto* c = dynamic_cast<Collection*>(&a)) c->axes = ax, c->figure = &f;
         if (auto* line = dynamic_cast<Line2D*>(&a)) line->axes = ax;
+        if (auto* text = dynamic_cast<Text*>(&a)) text->figure = &f;
         if (auto* box = dynamic_cast<OffsetBox*>(&a)) {
             box->place(ax, f);
             for (Artist* inside : box->contents()) placed(*inside, ax, f);
@@ -17284,6 +17292,25 @@ private:
         for (const auto& [name, value] : rest)
             if (!lineProperty(*line, fullName(name, lineAliases()), *value, where, error)) return false;
         return keepArtist(call, std::move(line));
+    }
+
+    // mtext.Text(x=0, y=0, text='', *, color=None, ..., **kwargs): a text in no Axes yet
+    bool textCall(const model::Call& call, std::string* error) {
+        const std::string where = "mtext." + call.method;
+        if (call.method != "Text") return *error = where + " is not supported yet", false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        static const Constructor signature = {{"x", "y", "text"}, 0, {}};
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        double x = 0, y = 0;
+        if ((given.count("x") && !readNumber(*given["x"], &x)) || (given.count("y") && !readNumber(*given["y"], &y)))
+            return *error = where + ": x and y must be numbers", false;
+        std::string words;
+        if (given.count("text") && !textOf(given["text"], &words)) return *error = where + ": the text must be a string", false;
+        auto text = std::make_unique<Text>(rc_, x, y, words);
+        if (!textProperties(*text, rest, TextKeywords::Construct, where, error)) return false;
+        return keepArtist(call, std::move(text));
     }
 
     // Axes.add_collection(collection, autolim=True)

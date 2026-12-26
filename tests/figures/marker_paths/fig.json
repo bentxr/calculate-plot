@@ -1,0 +1,234 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "on": "mpath",
+   "call": "Path",
+   "args": [
+    [
+     {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     {
+      "$tuple": [
+       1,
+       0
+      ]
+     },
+     {
+      "$tuple": [
+       1,
+       2
+      ]
+     },
+     {
+      "$tuple": [
+       0,
+       0
+      ]
+     }
+    ],
+    [
+     1,
+     2,
+     2,
+     79
+    ]
+   ],
+   "as": "p"
+  },
+  {
+   "on": "mpath.Path",
+   "call": "unit_circle",
+   "as": "q"
+  },
+  {
+   "on": "mpath",
+   "call": "Path",
+   "args": [
+    [
+     {
+      "$tuple": [
+       -1,
+       -1
+      ]
+     },
+     {
+      "$tuple": [
+       0,
+       2
+      ]
+     },
+     {
+      "$tuple": [
+       1,
+       -1
+      ]
+     }
+    ],
+    [
+     1,
+     3,
+     3
+    ]
+   ],
+   "as": "r"
+  },
+  {
+   "on": "mpath",
+   "call": "Path",
+   "args": [
+    [
+     {
+      "$tuple": [
+       0,
+       0
+      ]
+     },
+     {
+      "$tuple": [
+       3,
+       1
+      ]
+     },
+     {
+      "$tuple": [
+       -1,
+       2
+      ]
+     }
+    ]
+   ],
+   "as": "u"
+  },
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "marker": {
+     "$ref": "p"
+    },
+    "markersize": 20,
+    "label": "a path"
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     2,
+     3,
+     4
+    ]
+   ],
+   "kwargs": {
+    "marker": {
+     "$ref": "q"
+    },
+    "markersize": 14,
+    "mec": "k"
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     3,
+     4,
+     5
+    ]
+   ],
+   "kwargs": {
+    "marker": {
+     "$ref": "r"
+    },
+    "markersize": 20,
+    "fillstyle": "none"
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "legend"
+  },
+  {
+   "on": "axs[1]",
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "s": [
+     100,
+     300,
+     500
+    ],
+    "marker": {
+     "$ref": "q"
+    },
+    "alpha": 0.5
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     2,
+     3,
+     4
+    ]
+   ],
+   "kwargs": {
+    "s": 300,
+    "marker": {
+     "$ref": "u"
+    }
+   }
+  }
+ ]
+}

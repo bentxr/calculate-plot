@@ -3836,7 +3836,7 @@ TEST(ArtistCalls, TablesPointMarkersAndContourDashes) {
     EXPECT_EQ(error(table + R"({"on": "t", "call": "scale", "args": [1]})"), "t.scale: give it xscale and yscale, two numbers");
     const std::string marker = R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "kwargs": {"marker": )";
     EXPECT_EQ(error(marker + "[[0, 0], [1, 1]]}}"), "");
-    EXPECT_EQ(error(marker + "[[0, 0], [1]]}}"), "axs[0].plot: marker must be a string, a number from 0 to 11 or a list of points");
+    EXPECT_EQ(error(marker + "[[0, 0], [1]]}}"), "axs[0].plot: marker must be a string, a number from 0 to 11, (sides, style, angle) or a list of points");
     EXPECT_EQ(error(marker + "\"points: 0 0 1 1\"}}"), "axs[0].plot: Unrecognized marker style 'points: 0 0 1 1'");
     const std::string contour = R"({"on": "axs[0]", "call": "contour", "args": [[[1, 2], [3, 4]]], "kwargs": {)";
     EXPECT_EQ(error(contour + R"("linestyles": [[0, [1, 2]]]}})"), "");
@@ -3935,4 +3935,24 @@ TEST(ArtistCalls, LinesMadeByTheirConstructor) {
     const std::string alone = R"({"on": "mlines", "call": "Line2D", "args": [[0, 1], [0, 1]], "kwargs": {"marker": "o", "markevery": 0.1}, "as": "l"}, {"on": "fig", "call": "add_artist", "args": [{"$ref": "l"}]})";
     EXPECT_NE(error(alone).find("markevery is specified relative to the Axes size, but the line does not have an Axes as parent"), std::string::npos);
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "add_line", "args": [3]})"), "axs[0].add_line: the line must be one the figure file made (a {\"$ref\": name})");
+}
+
+// mtext.Text, and markers from tuples and paths: what they cannot take says why.
+TEST(ArtistCalls, TextsMadeByTheirConstructorAndMarkerTuples) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const auto made = [&](const std::string& rest) { return error(R"({"on": "mtext", "call": "Text", "as": "t")" + rest + "}"); };
+    EXPECT_EQ(made(""), "");
+    EXPECT_EQ(made(R"(, "args": ["a"])"), "mtext.Text: x and y must be numbers");
+    EXPECT_EQ(made(R"(, "args": [0, 0, "a", "b"])"), "mtext.Text: takes 3 positional arguments but 4 were given");
+    EXPECT_EQ(made(R"(, "kwargs": {"colour": "r"})"), "mtext.Text: unsupported keyword colour");
+    EXPECT_EQ(error(R"({"on": "mtext", "call": "Annotation"})"), "mtext.Annotation is not supported yet");
+    const auto marker = [&](const std::string& m) { return error(R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "kwargs": {"marker": )" + m + "}}"); };
+    EXPECT_EQ(marker("[5, 1]"), "");
+    const std::string kinds = "axs[0].plot: marker must be a string, a number from 0 to 11, (sides, style, angle) or a list of points";
+    EXPECT_EQ(marker("[5, 3]"), kinds);
+    EXPECT_EQ(marker("[0, 1]"), kinds);
+    EXPECT_EQ(marker("[5.5, 1]"), kinds);
+    EXPECT_EQ(marker(R"([5, 1, "a"])"), kinds);
+    EXPECT_NE(marker(R"("tuple:5 1 0")").find("Unrecognized marker style"), std::string::npos);
+    EXPECT_EQ(marker(R"({"$ref": "axs[1]"})"), kinds);
 }

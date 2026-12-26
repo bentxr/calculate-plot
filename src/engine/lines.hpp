@@ -25,6 +25,8 @@ class Axes;
 // equal float). The names MarkerStyle gives those numbers are no marker to matplotlib. false, with
 // matplotlib's message, for what it does not recognise.
 bool markerFromJson(const support::Json& value, std::string* marker, std::string* error);
+// The same for a Path as a marker (_set_path_marker): its vertices and codes
+std::string markerFromPath(const Path& path);
 
 // Path.unit_circle() and Path.unit_regular_star(5) (inner circle 0.5), as hatches take them.
 const Path& unitCirclePath();
