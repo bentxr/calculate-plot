@@ -1,5 +1,7 @@
 #include "tables/expression.hpp"
 
+#include "support/pyformat.hpp"
+
 #include "support/pyparse.hpp"
 #include "tables/values.hpp"
 
@@ -57,11 +59,7 @@ bool isWordCharacter(char c) {
 }  // namespace
 
 bool isReserved(std::string_view word) {
-    static const char* const kWords[] = {
-        "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally",
-        "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield",
-        "col", "index", "np"};
-    return std::find(std::begin(kWords), std::end(kWords), word) != std::end(kWords);
+    return support::isPythonKeyword(word) || word == "col" || word == "index" || word == "np";
 }
 
 bool isPlainName(std::string_view name) {

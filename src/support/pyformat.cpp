@@ -1,6 +1,7 @@
 #include "support/pyformat.hpp"
 
 #include <algorithm>
+#include <iterator>
 #include <charconv>
 #if defined(__GLIBC__)
 #include <locale.h>
@@ -411,6 +412,13 @@ Formatted braceFormat(const std::string& fmt, double v, bool isInt) {
 
 Formatted keywordFormat(const std::string& fmt, const std::vector<FormatArgument>& kwargs, bool fixMinus) {
     return braceCore(fmt, {}, kwargs, true, fixMinus);
+}
+
+bool isPythonKeyword(std::string_view word) {
+    static const char* const kWords[] = {
+        "False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally",
+        "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"};
+    return std::find(std::begin(kWords), std::end(kWords), word) != std::end(kWords);
 }
 
 }  // namespace calculate_plot::support

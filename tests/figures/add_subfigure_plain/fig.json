@@ -1,0 +1,158 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "add_gridspec",
+   "args": [
+    3,
+    3
+   ],
+   "kwargs": {
+    "width_ratios": [
+     1,
+     2,
+     1
+    ]
+   },
+   "as": "gs"
+  },
+  {
+   "on": "fig",
+   "call": "add_subfigure",
+   "args": [
+    {
+     "$ref": "gs[0, 0]"
+    }
+   ],
+   "kwargs": {
+    "facecolor": "pink"
+   },
+   "as": "a"
+  },
+  {
+   "on": "fig",
+   "call": "add_subfigure",
+   "args": [
+    {
+     "$ref": "gs[0:2, 1]"
+    }
+   ],
+   "kwargs": {
+    "edgecolor": "r",
+    "linewidth": 4
+   },
+   "as": "b"
+  },
+  {
+   "on": "fig",
+   "call": "add_subfigure",
+   "kwargs": {
+    "subplotspec": {
+     "$ref": "gs[2, 1:3]"
+    },
+    "frameon": false,
+    "facecolor": "y"
+   },
+   "as": "c"
+  },
+  {
+   "on": "a",
+   "call": "add_subplot",
+   "as": "p"
+  },
+  {
+   "on": "p",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     3,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "b",
+   "call": "subplots",
+   "args": [
+    2,
+    1
+   ],
+   "as": "q"
+  },
+  {
+   "on": "q[1]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "b",
+   "call": "suptitle",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "on": "c",
+   "call": "add_subplot"
+  },
+  {
+   "on": "b",
+   "call": "add_gridspec",
+   "args": [
+    1,
+    2
+   ],
+   "as": "inner"
+  },
+  {
+   "on": "fig",
+   "call": "add_subfigure",
+   "args": [
+    {
+     "$ref": "gs[1:, 0]"
+    }
+   ],
+   "as": "d"
+  },
+  {
+   "on": "d",
+   "call": "add_gridspec",
+   "args": [
+    2,
+    2
+   ],
+   "as": "e"
+  },
+  {
+   "on": "d",
+   "call": "add_subfigure",
+   "args": [
+    {
+     "$ref": "e[:, 1]"
+    }
+   ],
+   "kwargs": {
+    "facecolor": "c"
+   }
+  }
+ ]
+}

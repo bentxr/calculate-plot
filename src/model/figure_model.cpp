@@ -25,6 +25,7 @@ bool isIdentifier(const std::string& s) {
     if (s.empty() || !(std::isalpha(static_cast<unsigned char>(s[0])) || s[0] == '_')) return false;
     for (char c : s)
         if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_')) return false;
+    if (support::isPythonKeyword(s)) return false;  // (the exported script could not hold it)
     return s.rfind("__", 0) != 0;  // no dunder names: nothing but plain plotting calls
 }
 
@@ -184,6 +185,15 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
             if (error) *error = "{\"$timedelta\": ...} must be [days, seconds, microseconds], whole numbers";
             return false;
         }
+        if (v.members()[0].first == "$slice") {
+            // {"$slice": [start, stop, step]}: slice(start, stop, step), each a whole number or null
+            const Json& parts = v.members()[0].second;
+            bool valid = v.members().size() == 1 && parts.isArray() && parts.size() > 0 && parts.size() < 4;
+            for (const Json& part : valid ? parts.items() : std::vector<Json>{})
+                valid = valid && (part.isNull() || (part.isNumber() && part.isInteger() && part.asNumber() > -1e15 && part.asNumber() < 1e15));
+            if (!valid && error) *error = "{\"$slice\": ...} must be one to three whole numbers or nulls, and nothing else";
+            return valid;
+        }
         if (v.members()[0].first == "$func") {
             // {"$func": name}: a function by its name, among those figure files may pass (a reduction for hexbin)
             const Json& name = v.members()[0].second;
@@ -246,7 +256,7 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
         }
         if (v.members().size() != 1 || v.members()[0].first != "$tuple" || !v.members()[0].second.isArray()) {
             if (error)
-                *error = "an object value must be {\"$tuple\": [...]}, {\"$dict\": {...}}, {\"$float\": ...}, {\"$new\": ...}, {\"$ref\": ...}, {\"$datetime\": ...}, {\"$timedelta\": ...}, {\"$lambda\": ...}, {\"$format\": ...}, {\"$cycler\": ...} or {\"$func\": ...}, not " +
+                *error = "an object value must be {\"$tuple\": [...]}, {\"$dict\": {...}}, {\"$float\": ...}, {\"$new\": ...}, {\"$ref\": ...}, {\"$datetime\": ...}, {\"$timedelta\": ...}, {\"$lambda\": ...}, {\"$format\": ...}, {\"$cycler\": ...}, {\"$slice\": ...} or {\"$func\": ...}, not " +
                          (v.members().empty() ? std::string("{}") : v.members()[0].first);
             return false;
         }
@@ -290,6 +300,11 @@ std::string python(const Json& v) {
         }
         if (v.members()[0].first == "$lambda") return "lambda x: " + v.members()[0].second.asString();
         if (v.members()[0].first == "$func") return v.members()[0].second.asString();
+        if (v.members()[0].first == "$slice") {
+            std::string out;
+            for (const Json& part : v.members()[0].second.items()) out += (out.empty() ? "" : ", ") + python(part);
+            return "slice(" + out + ")";
+        }
         if (v.members()[0].first == "$format") return "lambda x, pos: f" + svg::pythonStrRepr(v.members()[0].second.asString());
         if (v.members()[0].first == "$datetime") {  // repr(datetime.datetime): the seconds only when not 0
             axes::dates::DateTime dt;

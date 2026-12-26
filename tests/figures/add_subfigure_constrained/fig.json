@@ -1,0 +1,123 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    },
+    "layout": "constrained"
+   },
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "add_gridspec",
+   "args": [
+    2,
+    3
+   ],
+   "as": "gs"
+  },
+  {
+   "on": "fig",
+   "call": "add_subfigure",
+   "args": [
+    {
+     "$ref": "gs[0]"
+    }
+   ],
+   "kwargs": {
+    "facecolor": "pink"
+   },
+   "as": "a"
+  },
+  {
+   "on": "fig",
+   "call": "add_subfigure",
+   "args": [
+    {
+     "$ref": "gs[1, 0:2]"
+    }
+   ],
+   "as": "b"
+  },
+  {
+   "on": "fig",
+   "call": "add_subfigure",
+   "args": [
+    {
+     "$ref": "gs[:, 2]"
+    }
+   ],
+   "kwargs": {
+    "facecolor": "0.9"
+   },
+   "as": "c"
+  },
+  {
+   "on": "a",
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "as": "p"
+  },
+  {
+   "on": "p[0, 0]",
+   "call": "set_ylabel",
+   "args": [
+    "label"
+   ]
+  },
+  {
+   "on": "b",
+   "call": "add_subplot",
+   "as": "q"
+  },
+  {
+   "on": "q",
+   "call": "set_title",
+   "args": [
+    "a title"
+   ]
+  },
+  {
+   "on": "c",
+   "call": "supxlabel",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "on": "c",
+   "call": "subplots",
+   "args": [
+    3,
+    1
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    {
+     "$ref": "gs[0, 1]"
+    }
+   ],
+   "as": "z"
+  },
+  {
+   "on": "z",
+   "call": "set_ylabel",
+   "args": [
+    "own"
+   ]
+  }
+ ]
+}

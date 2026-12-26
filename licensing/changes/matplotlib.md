@@ -549,7 +549,7 @@ it comes from in its first lines. The changes, as a whole:
   share=True in Axes.set_aspect and set_adjustable. An animated artist is drawn as in a save, and left out where it is the figure's own.
 - **Contour labels near given points** (src/engine/contour_labels.*): ContourLabeler.add_label_near, ContourSet._find_nearest_contour and
   _find_closest_point_on_path, and use_clabeltext; contour's line styles as dash sequences; MarkerStyle's marker of vertices (lines.cpp);
-  the calls of a named Table (table.*).
+  the calls of a named Table (table.*). FigureBase.add_subfigure; _plot_args' lines of the columns of x and y; Axes.scatter of rows of numbers.
 - **data=** (engine.cpp withData): __init__.py's _preprocess_data, _replacer and _label_from_arg with the arguments that each method of
   axes/_axes.py gives it, as one table, and axes/_base.py's own rule for plot; the columns are those of a dict.
 - **The colorbar as an object** (src/engine/colorbar.*; engine.cpp colorbarCall): colorbar.py's set_ticks, set_ticklabels, set_label,

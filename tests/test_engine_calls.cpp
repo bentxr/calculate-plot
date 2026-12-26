@@ -940,6 +940,8 @@ TEST(UnitCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(array("datetime64", R"(["2024-03-01"])"), "plot: the unit of datetime64 must be one of [D], [h], [m], [s], [ms], [us], [ns]");
     EXPECT_EQ(array("timedelta64[s]", "[1.5]"), "plot: an array of timedelta64[s] holds whole numbers (less than 1e9), or \"NaT\"");
     EXPECT_EQ(readable(R"({"$timedelta": [1, 2]})"), "plot: {\"$timedelta\": ...} must be [days, seconds, microseconds], whole numbers");
+    EXPECT_EQ(readable(R"({"$slice": [null, 5, -2]})"), "");
+    EXPECT_EQ(readable(R"({"$slice": [0.5]})"), "plot: {\"$slice\": ...} must be one to three whole numbers or nulls, and nothing else");
     // categories that an Axes sharing the axis would have to move
     const std::string twin = texts + R"({"on": "axs[0]", "call": "twinx", "as": "t"}, {"on": "t", "call": "plot", "args": )";
     EXPECT_EQ(draw(kSubplots + twin + R"([["a", "b", "c"], [1, 2, 3]]})").error, "");
@@ -3847,4 +3849,30 @@ TEST(ArtistCalls, TablesPointMarkersAndContourDashes) {
     EXPECT_EQ(error(contour + R"("linestyles": [[0, [1, 2]]]}})"), "");
     EXPECT_EQ(error(contour + R"("linestyles": [0, [1, 2]]}})"), "axs[0].contour: a line style must be a name or (offset, on-off sequence)");
     EXPECT_EQ(error(contour + R"("linestyles": 3}})"), "axs[0].contour: Unrecognized type for linestyles kwarg");
+}
+
+// add_subfigure, the columns plot draws, slices for markevery and rows given to scatter: what is not one says why.
+TEST(ArtistCalls, SubfiguresOfCellsAndColumns) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const std::string grid = R"({"call": "figure", "as": "f"}, {"on": "f", "call": "add_gridspec", "args": [2, 2], "as": "gs"},)";
+    EXPECT_EQ(error(grid + R"({"on": "f", "call": "add_subfigure", "args": [{"$ref": "gs[0, :]"}]})"), "");
+    EXPECT_EQ(error(grid + R"({"on": "f", "call": "add_subfigure", "args": [221]})"), "f.add_subfigure: give it cells of a named grid ({\"$ref\": \"gs[0, 1]\"})");
+    EXPECT_EQ(error(grid + R"({"on": "f", "call": "add_subfigure", "args": [{"$ref": "gs[2, 0]"}]})"), "f.add_subfigure: index 2 is out of bounds for axis 0 with size 2");
+    EXPECT_EQ(error(grid + R"({"on": "f", "call": "add_subfigure", "args": [{"$ref": "gs[0]"}], "kwargs": {"dpi": 3}})"),
+              "f.add_subfigure: the subfigure property dpi is not supported yet");
+    const std::string plot = R"({"on": "axs[0]", "call": "plot", "args": )";
+    EXPECT_EQ(error(plot + "[[1, 2], [[1, 2], [3]]]}"), "axs[0].plot: x and y must be lists of numbers");
+    EXPECT_EQ(error(plot + "[[[1, 2], [3, 4]], [[1, 2, 3], [4, 5, 6]]]}"), "axs[0].plot: x has 2 columns but y has 3 columns");
+    EXPECT_EQ(error(plot + R"([[[1, 2], [3, 4]]], "kwargs": {"label": ["a"]}})"),
+              "axs[0].plot: label must be scalar or have the same length as the input data, but found 1 for 2 datasets.");
+    EXPECT_EQ(error(plot + R"([[1, 2]], "kwargs": {"markevery": {"$slice": [0, 2, 0]}, "marker": "o"}})"), "slice step cannot be zero");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "scatter", "args": [[[1, 2], [3, 4]], [1, 2, 3]]})"), "axs[0].scatter: x and y must be the same size");
+}
+
+// A name goes into the exported script: a word of Python cannot be one.
+TEST(FigureFile, NamesAreNotPythonKeywords) {
+    std::string why;
+    EXPECT_FALSE(calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"call": "gca", "as": "in"}]})", &why));
+    EXPECT_EQ(why, "\"as\" needs plain names, not in");
+    EXPECT_TRUE(calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"call": "gca", "as": "inner"}]})", &why)) << why;
 }

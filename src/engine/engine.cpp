@@ -2522,27 +2522,7 @@ private:
             if (const Json* v = argument(call, i, positional[i])) grid.emplace_back(positional[i], v);
         if (!gridKeywords(gs, grid, false, "", where, error)) return false;
         SubfigureOptions o;
-        for (const auto& [name, value] : call.kwargs) {
-            if (std::find(std::begin(positional), std::end(positional), name) != std::end(positional)) continue;
-            if (name == "facecolor" || name == "edgecolor") {
-                if (value.isNull()) continue;
-                colors::Spec spec;
-                if (!color(value, &spec)) return *error = where + ": bad " + name + " " + repr(value), false;
-                (name == "facecolor" ? o.facecolor : o.edgecolor) = spec;
-            } else if (name == "linewidth") {
-                double n = 0;
-                if (!readFinite(value, &n)) return *error = where + ": linewidth must be a finite number", false;
-                o.linewidth = n;
-            } else if (name == "frameon") {
-                if (value.isNull()) continue;
-                if (!value.isBool()) return *error = where + ": frameon must be True or False", false;
-                o.frameon = value.asBool();
-            } else {
-                return *error = where + ": the subfigure property " + name + " is not supported yet", false;
-            }
-        }
-        if (fig().root().layoutEngine && fig().root().layoutEngine->kind == LayoutEngine::Kind::Tight)
-            return *error = where + ": subfigures with the tight layout are not supported yet", false;
+        if (!subfigureOptions(call, {std::begin(positional), std::end(positional)}, &o, where, error)) return false;
         const std::vector<Figure*> made = fig().subfigures(gs, o);
         if (call.as.empty()) return true;
         const bool one = squeeze && nrows * ncols == 1, flat = squeeze && (nrows == 1 || ncols == 1);
@@ -2566,9 +2546,53 @@ private:
         return true;
     }
 
+    // The keywords of a SubFigure (**kwargs of subfigures and add_subfigure) but those in `own`; a tight layout has none
+    bool subfigureOptions(const model::Call& call, const std::vector<std::string>& own, SubfigureOptions* out, const std::string& where, std::string* error) {
+        SubfigureOptions& o = *out;
+        for (const auto& [name, value] : call.kwargs) {
+            if (std::find(own.begin(), own.end(), name) != own.end()) continue;
+            if (name == "facecolor" || name == "edgecolor") {
+                if (value.isNull()) continue;
+                colors::Spec spec;
+                if (!color(value, &spec)) return *error = where + ": bad " + name + " " + repr(value), false;
+                (name == "facecolor" ? o.facecolor : o.edgecolor) = spec;
+            } else if (name == "linewidth") {
+                double n = 0;
+                if (!readFinite(value, &n)) return *error = where + ": linewidth must be a finite number", false;
+                o.linewidth = n;
+            } else if (name == "frameon") {
+                if (value.isNull()) continue;
+                if (!value.isBool()) return *error = where + ": frameon must be True or False", false;
+                o.frameon = value.asBool();
+            } else {
+                return *error = where + ": the subfigure property " + name + " is not supported yet", false;
+            }
+        }
+        if (fig().root().layoutEngine && fig().root().layoutEngine->kind == LayoutEngine::Kind::Tight)
+            return *error = where + ": subfigures with the tight layout are not supported yet", false;
+        return true;
+    }
+
+    // add_subfigure(subplotspec, **kwargs): a SubFigure in cells of a grid ({"$ref": "gs[0, 1:]"})
+    bool addSubfigure(const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".add_subfigure";
+        model::Call place;
+        place.args = call.args;
+        if (const Json* v = keyword(call, "subplotspec"); v && place.args.empty()) place.args = {*v};
+        std::optional<SubplotSpec> spec;
+        if (!subplotSpecArgument(place, &spec, where, error)) return *error = where + ": give it cells of a named grid ({\"$ref\": \"gs[0, 1]\"})", false;
+        if (!spec) return false;
+        SubfigureOptions o;
+        if (!subfigureOptions(call, {"subplotspec"}, &o, where, error)) return false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        Figure* made = fig().addSubfigure(*spec, o);
+        if (!call.as.empty()) subfigures_[call.as[0]] = made;
+        return true;
+    }
+
     // The calls on a subfigure (a SubFigure has a Figure's artist methods): those ported for it, on that figure
     bool subfigureCall(Figure& subfigure, const model::Call& call, std::string* error) {
-        static const std::set<std::string> ported = {"add_subplot", "subplots", "add_axes", "add_gridspec", "subfigures", "suptitle",
+        static const std::set<std::string> ported = {"add_subplot", "subplots", "add_axes", "add_gridspec", "subfigures", "add_subfigure", "suptitle",
                                                      "text", "legend", "set_facecolor", "set_edgecolor", "supxlabel", "supylabel",
                                                      "align_labels", "align_xlabels", "align_ylabels", "align_titles", "set_linewidth", "set_frameon"};
         if (!ported.count(call.method)) return *error = "unsupported call on a subfigure: " + call.on + "." + call.method, false;
@@ -3036,6 +3060,13 @@ private:
             } else {
                 every.error = "markevery=" + every.repr + " is a tuple with len 2, but its second element is not an int or a float";
             }
+        } else if (v.isObject() && v.members()[0].first == "$slice") {  // slice(stop) or slice(start, stop[, step])
+            const Json& parts = v.members()[0].second;
+            const auto part = [&](std::size_t k) { return parts[k].isNull() ? std::nullopt : std::optional<long long>(integer(parts[k])); };
+            every.kind = Line2D::Markevery::Kind::Slice;
+            every.start = parts.size() > 1 ? part(0) : std::nullopt;
+            every.stop = part(parts.size() > 1 ? 1 : 0);
+            if (parts.size() > 2) every.step = part(2).value_or(1);
         } else if (v.isArray() || v.isString()) {  // a fancy index: integers, or booleans as long as the points
             const std::string bad = "markevery=" + every.repr + " is iterable but not a valid numpy fancy index";
             bool allBool = v.isArray(), allIntegral = v.isArray();
@@ -3051,7 +3082,7 @@ private:
                 every.error = bad;
             }
         } else {
-            return *error = where + ": markevery must be a number, a tuple or a list", false;
+            return *error = where + ": markevery must be a number, a tuple, a list or a slice", false;
         }
         *out = every;
         return true;
@@ -3467,6 +3498,7 @@ private:
         if (call.method == "add_axes") return addAxes(call, call.args.empty() ? nullptr : &call.args[0], error);
         if (call.method == "subplots") return figureSubplots(call, error);
         if (call.method == "subfigures") return subfigures(call, error);
+        if (call.method == "add_subfigure") return addSubfigure(call, error);
         if (call.method == "set_facecolor" || call.method == "set_edgecolor") {  // the patch's colour
             const Json* c = argument(call, 0, "color");
             colors::Spec spec;
@@ -5308,6 +5340,36 @@ private:
         return type && type->isString() && type->asString() == "bool" && data ? sequence(*data) : nullptr;
     }
 
+    // np.atleast_1d of numbers, by columns: a number is one row, a list one column, and rows of one length as many as
+    // they have; `rows` how many rows there are (a table of no columns: none)
+    bool numberColumns(const Json& v, std::vector<std::vector<double>>* columns, std::size_t* rows) {
+        columns->clear();
+        double one = 0;
+        std::vector<double> list;
+        if (readNumber(v, &one)) return columns->push_back({one}), *rows = 1, true;
+        if (numbers(v, &list)) return *rows = list.size(), columns->push_back(std::move(list)), true;
+        const Json* seq = numberRows(v);
+        if (!seq || seq->size() == 0) return false;
+        for (const Json& item : seq->items()) {
+            if (!numbers(item, &list)) return false;
+            if (columns->empty()) columns->resize(list.size());
+            if (list.empty() || list.size() != columns->size()) return false;
+            for (std::size_t j = 0; j < list.size(); ++j) (*columns)[j].push_back(list[j]);
+        }
+        return *rows = seq->size(), true;
+    }
+
+    // np.ravel of numbers: a number, a list, or rows of one length one after the other
+    bool raveled(const Json& v, std::vector<double>* out) {
+        std::vector<std::vector<double>> columns;
+        std::size_t rows = 0;
+        if (!numberColumns(v, &columns, &rows)) return false;
+        out->clear();
+        for (std::size_t i = 0; i < rows; ++i)
+            for (const auto& column : columns) out->push_back(column[i]);
+        return true;
+    }
+
     // A one-dimensional list of numbers (ints and floats alike).
     bool numbers(const Json& v, std::vector<double>* out) {
         const Json* s = numberRows(v);
@@ -5415,36 +5477,49 @@ private:
             } else if (group.size() == 3) {
                 return *error = where + ": third arg must be a format string", false;
             }
-            std::vector<double> x, y;
+            // a line for each column of x and y, one column going with all of the other's
+            std::vector<std::vector<double>> x, y;
+            std::size_t nx = 0, ny = 0;
             if (group.size() == 2) {
-                if (!numbers(*group[0], &x) || !numbers(*group[1], &y))
+                if (!numberColumns(*group[0], &x, &nx) || !numberColumns(*group[1], &y, &ny))
                     return *error = where + ": x and y must be lists of numbers", false;
             } else {
-                if (!numbers(*group[0], &y)) return *error = where + ": y must be a list of numbers", false;
-                for (std::size_t k = 0; k < y.size(); ++k) x.push_back(double(k));  // index_of
+                if (!numberColumns(*group[0], &y, &ny)) return *error = where + ": y must be a list of numbers", false;
+                x.emplace_back();
+                for (std::size_t k = 0; k < ny; ++k) x[0].push_back(double(k));  // index_of
+                nx = ny;
             }
-            if (x.size() != y.size())
-                return *error = where + ": x and y must have same first dimension", false;
-
-            auto line = std::make_unique<Line2D>(rc_, x, y);
-            // kw from the format, the keyword arguments over it, and for what neither says (None says
-            // nothing) the next entry of the property cycle
-            std::vector<std::string> given;
-            if (linestyle) given.push_back("linestyle");
-            if (marker) given.push_back("marker");
-            if (fmtColor) given.push_back("color");
+            if (nx != ny) return *error = where + ": x and y must have same first dimension", false;
+            if (x.size() > 1 && y.size() > 1 && x.size() != y.size())
+                return *error = where + ": x has " + std::to_string(x.size()) + " columns but y has " + std::to_string(y.size()) + " columns", false;
+            const std::size_t datasets = std::max(x.size(), y.size());
+            const Json* labels = nullptr;  // a label for each
             for (const auto& [name, value] : props)
-                if (!value->isNull()) given.push_back(name);
-            if (linestyle && !line->setLinestyle(*linestyle, error)) return false;
-            if (marker && !line->setMarker(*marker, error, &fonts())) return false;
-            if (fmtColor) line->color = *fmtColor;
-            for (const auto& [name, value] : ax.lineDefaults(given))
-                if (!lineProperty(*line, name, value, where, error)) return false;
-            for (const auto& [name, value] : props) {
-                if (value->isNull() && isLineParameter(name)) continue;  // Line2D(..., name=None): its default
-                if (!lineProperty(*line, name, *value, where, error)) return false;
+                if (name == "label") labels = sequence(*value);
+            if (labels && labels->size() != datasets)
+                return *error = where + ": label must be scalar or have the same length as the input data, but found " + std::to_string(labels->size()) +
+                                " for " + std::to_string(datasets) + " datasets.", false;
+            for (std::size_t j = 0; j < datasets; ++j) {
+                auto line = std::make_unique<Line2D>(rc_, x[j % x.size()], y[j % y.size()]);
+                // kw from the format, the keyword arguments over it, and for what neither says (None says
+                // nothing) the next entry of the property cycle
+                std::vector<std::string> given;
+                if (linestyle) given.push_back("linestyle");
+                if (marker) given.push_back("marker");
+                if (fmtColor) given.push_back("color");
+                for (const auto& [name, value] : props)
+                    if (!value->isNull()) given.push_back(name);
+                if (linestyle && !line->setLinestyle(*linestyle, error)) return false;
+                if (marker && !line->setMarker(*marker, error, &fonts())) return false;
+                if (fmtColor) line->color = *fmtColor;
+                for (const auto& [name, value] : ax.lineDefaults(given))
+                    if (!lineProperty(*line, name, value, where, error)) return false;
+                for (const auto& [name, value] : props) {
+                    if (value->isNull() && isLineParameter(name)) continue;  // Line2D(..., name=None): its default
+                    if (!lineProperty(*line, name, labels && name == "label" ? (*labels)[j] : *value, where, error)) return false;
+                }
+                ax.addLine(std::move(line));
             }
-            ax.addLine(std::move(line));
         }
         ax.requestAutoscaleView(true, true);
         return true;
@@ -5477,7 +5552,7 @@ private:
         const Json* c = call.args.size() > 3 ? &call.args[3] : keyword(call, "c");
         if (call.args.size() > 4) return *error = where + ": marker and the rest are keyword arguments", false;
         std::vector<double> xs, ys;
-        if (!x || !y || !numbers(*x, &xs) || !numbers(*y, &ys)) return *error = where + ": x and y must be lists of numbers", false;
+        if (!x || !y || !raveled(*x, &xs) || !raveled(*y, &ys)) return *error = where + ": x and y must be lists of numbers", false;
         if (xs.size() != ys.size()) return *error = where + ": x and y must be the same size", false;
         // s: lines.markersize ** 2 by default; one size or one per point
         std::vector<double> sizes;
@@ -5486,7 +5561,7 @@ private:
         else {
             double one = 0;
             if (readNumber(*s, &one)) sizes = {one};
-            else if (!numbers(*s, &sizes)) return *error = where + ": s must be a number or a list of numbers", false;
+            else if (!raveled(*s, &sizes)) return *error = where + ": s must be a number or a list of numbers", false;
         }
         if (sizes.size() != 1 && sizes.size() != xs.size())
             return *error = where + ": s cannot be broadcast to match x and y", false;
@@ -5590,7 +5665,9 @@ private:
         if (c && !c->isNull()) {
             // c looks suitable for value-mapping when it is numbers, one per point (c.size == x.size)
             std::vector<double> values;
-            if (!c->isString() && numbers(*c, &values) && values.size() == xs.size()) mappedValues = values;
+            const Json* rows = numberRows(*c);  // (one row of three or four is a colour)
+            const bool colour = rows && rows->size() == 1 && numberRows((*rows)[0]) && (numberRows((*rows)[0])->size() == 3 || numberRows((*rows)[0])->size() == 4);
+            if (!c->isString() && !colour && raveled(*c, &values) && values.size() == xs.size()) mappedValues = values;
             else if (!colorList(*c, &faces)) return *error = where + ": 'c' must be a color or a sequence of colors", false;
         } else if (facecolors) {
             faces = *facecolors;
@@ -5730,8 +5807,9 @@ private:
                 if (value.isNull()) continue;
                 if (!seq || seq->size() != t.size()) return *error = where + ": where must be booleans, one per x", false;
                 for (std::size_t i = 0; i < t.size(); ++i) {
-                    if (!(*seq)[i].isBool()) return *error = where + ": where must be booleans", false;
-                    mask[i] = (*seq)[i].asBool();
+                    double n = 0;  // (np.asarray(where, dtype=bool): NaN is true)
+                    if (!(*seq)[i].isBool() && !readNumber((*seq)[i], &n)) return *error = where + ": where must be booleans", false;
+                    mask[i] = (*seq)[i].isBool() ? (*seq)[i].asBool() : n != 0;
                 }
             } else if (name == "hatch") {
                 if (!value.isNull() && !value.isString()) return *error = where + ": hatch must be a string", false;

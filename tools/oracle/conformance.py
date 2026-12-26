@@ -93,6 +93,8 @@ def plain(v, names):
     if isinstance(v, np.ma.MaskedArray):
         if v.dtype.kind not in "biuf":
             raise NotRecorded(f"a masked array of {v.dtype}")
+        if v.dtype.kind == "b":  # (np.asarray(where, dtype=bool) reads the data; what is masked is masked in the values too)
+            return plain(np.asarray(v), names)
         return plain(v.astype(float).filled(np.nan), names)
     if isinstance(v, KeptArray):
         return {"$array": {"dtype": v.array.dtype.name, "data": plain(v.array, names)}}
@@ -114,6 +116,8 @@ def plain(v, names):
         return [plain(x, names) for x in v.tolist()] if v.ndim else plain(v.item(), names)
     if isinstance(v, tuple):
         return {"$tuple": [plain(x, names) for x in v]}
+    if isinstance(v, slice):
+        return {"$slice": [plain(x, names) for x in (v.start, v.stop, v.step)]}
     if isinstance(v, (list, range)):
         return [plain(x, names) for x in v]
     if id(v) in names:
@@ -380,6 +384,11 @@ class Recorder:
         self.calls.append(call)
         return call
 
+    def raised(self, call):
+        """A call that raised (the test expects it) is not one of the figure's."""
+        if call is not None and self.calls and self.calls[-1] is call:
+            self.calls.pop()
+
     def use(self, reference):
         self.used.add(reference.split("[")[0].split(".")[0])
 
@@ -552,8 +561,9 @@ class Recorder:
             n = self.name(result, "ax")
             self.name_transforms(result, n)
             return n
-        if isinstance(result, np.ndarray) and result.dtype == object and all(isinstance(a, Axes) for a in result.flat):
-            n = self.name(result, "axs")
+        if isinstance(result, np.ndarray) and result.dtype == object and result.size \
+                and (all(isinstance(a, Axes) for a in result.flat) or all(isinstance(a, FigureBase) for a in result.flat)):
+            n = self.name(result, "axs" if isinstance(result.flat[0], Axes) else "figs")
             for index in np.ndindex(result.shape):
                 self.names.setdefault(id(result[index]), f"{n}[{', '.join(map(str, index))}]")
                 self.keep.append(result[index])
@@ -618,7 +628,11 @@ def recorded(func, receiver_first):
         try:
             receiver, rest = (args[0], args[1:]) if receiver_first else (None, args)
             call = rec.before(func.__name__, receiver, rest, kwargs)
-            result = func(*args, **kwargs)
+            try:
+                result = func(*args, **kwargs)
+            except Exception:
+                rec.raised(call)
+                raise
             rec.after(call, result, receiver)
             return result
         finally:
@@ -690,17 +704,18 @@ def recorded_layout(func):
 def install_recorder():
     import inspect
     import matplotlib.pyplot as plt
-    from matplotlib import artist, axis, collections as mcoll, colorizer, figure, image, legend, lines, offsetbox, patches, patheffects, \
+    from matplotlib import artist, axis, collections as mcoll, colorizer, contour, figure, image, legend, lines, offsetbox, patches, patheffects, \
         spines, text, ticker
     from matplotlib.axes import Axes
     from matplotlib.colorbar import Colorbar
     for name, f in list(vars(plt).items()):
         if not name.startswith("_") and inspect.isfunction(f) and f.__module__ == "matplotlib.pyplot" \
-                and name not in ("show", "savefig", "close", "switch_backend", "isinteractive", "ion", "ioff"):
+                and name not in ("show", "savefig", "close", "switch_backend", "isinteractive", "ion", "ioff",
+                                 "getp", "rc_context"):  # (rc_context: what it changes is noted)
             setattr(plt, name, recorded(f, False))
     classes = set()
-    # (set_clim, set_cmap, autoscale... of images and collections are a mixin's, which is no Artist)
-    pending = [Colorbar, artist.Artist, axis.Axis, figure.FigureBase, Axes, colorizer._ColorizerInterface]
+    # (set_clim, set_cmap, autoscale... of images and collections, and clabel of contour sets, are a mixin's, which is no Artist)
+    pending = [Colorbar, artist.Artist, axis.Axis, figure.FigureBase, Axes, colorizer._ColorizerInterface, contour.ContourLabeler]
     while pending:
         cls = pending.pop()
         if cls in classes:
@@ -792,6 +807,9 @@ class Plugin:
                     try:
                         if any(a.get_figure() is None for a in [*fig.artists, *fig.patches, *fig.lines, *fig.images, *fig.texts]):
                             raise NotRecorded("an artist put in a list of the figure by hand")  # (no call says so)
+                        from matplotlib.backends.backend_agg import RendererAgg
+                        if "draw_text" not in vars(RendererAgg):
+                            raise NotRecorded("a renderer the test has changed")
                         without_text = remove_text_calls(rec, fig) if img.remove_text else []
                         model = rec.figure_file(img.savefig_kwargs, fig if plugin.figures > 1 else None, without_text)
                         model["calls"].extend(without_text)

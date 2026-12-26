@@ -98,6 +98,11 @@ void Figure::redoTransformRelFig() {
     bboxRelative->setPoints({x0, y0, x0 + dx, y0 + dy});
 }
 
+Figure* Figure::addSubfigure(const SubplotSpec& spec, const SubfigureOptions& options) {
+    subfigs.push_back(std::make_unique<Figure>(*this, spec, options));
+    return subfigs.back().get();
+}
+
 std::vector<Figure*> Figure::subfigures(const GridSpec& grid, const SubfigureOptions& options) {
     gridspecs.push_back(std::make_unique<GridSpec>(grid));
     GridSpec& gs = *gridspecs.back();
@@ -106,8 +111,7 @@ std::vector<Figure*> Figure::subfigures(const GridSpec& grid, const SubfigureOpt
     std::vector<Figure*> out;
     for (int i = 0; i < gs.nrows; ++i)
         for (int j = 0; j < gs.ncols; ++j) {  // add_subfigure(gs[i, j], **kwargs)
-            subfigs.push_back(std::make_unique<Figure>(*this, gs.cell(i, j), options));
-            out.push_back(subfigs.back().get());
+            out.push_back(addSubfigure(gs.cell(i, j), options));
         }
     if (!root().layoutEngine && (gs.wspace || gs.hspace)) {
         // GridSpec's wspace and hspace are ignored when a subfigure is made: its box from the grid's positions

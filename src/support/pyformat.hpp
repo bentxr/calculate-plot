@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace calculate_plot::support {
@@ -47,5 +48,8 @@ struct FormatArgument {
 // string.Formatter().format(fmt, **kwargs) (no positional arguments); `fixMinus`: each formatted field's '-' made a
 // U+2212 minus (matplotlib's _UnicodeMinusFormat)
 Formatted keywordFormat(const std::string& fmt, const std::vector<FormatArgument>& kwargs, bool fixMinus);
+
+// keyword.iskeyword: a word that cannot be a name
+bool isPythonKeyword(std::string_view word);
 
 }  // namespace calculate_plot::support

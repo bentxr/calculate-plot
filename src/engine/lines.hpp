@@ -102,7 +102,8 @@ public:
     struct Markevery {
         enum class Kind { Slice, Along, Indices, Mask };
         Kind kind = Kind::Indices;
-        long long start = 0, step = 1;     // Slice: the points [start::step]
+        std::optional<long long> start = 0, stop;  // Slice: the points [start:stop:step]
+        long long step = 1;
         double startAlong = 0, stepAlong = 0;  // Along: spaced along the line, in Axes diagonals
         std::vector<long long> indices;    // Indices: the points at these (from the end when negative)
         std::vector<bool> mask;            // Mask: the points where it is true

@@ -757,20 +757,20 @@ Path Line2D::markEveryPath(Markevery& every, const Path& tpath, const transforms
     std::vector<double> v;
     const auto take = [&](long long k) { v.push_back(all[std::size_t(2 * k)]), v.push_back(all[std::size_t(2 * k + 1)]); };
     switch (every.kind) {
-    case Markevery::Kind::Slice: {  // verts[slice(start, None, step)]
+    case Markevery::Kind::Slice: {  // verts[slice(start, stop, step)]
         if (every.step == 0) {
             every.error = "slice step cannot be zero";
             return tpath;
         }
-        long long i = every.start;
-        if (every.step > 0) {
-            if (i < 0) i = std::max(i + n, 0LL);
-            for (; i < n; i += every.step) take(i);
-        } else {
-            if (i < 0) i += n;
-            if (i >= n) i = n - 1;
-            for (; i >= 0; i += every.step) take(i);
-        }
+        // slice.indices(n)
+        const bool forward = every.step > 0;
+        const auto bound = [&](const std::optional<long long>& given, long long otherwise) {
+            if (!given) return otherwise;
+            const long long k = *given < 0 ? *given + n : *given;
+            return std::min(std::max(k, forward ? 0LL : -1LL), forward ? n : n - 1);
+        };
+        const long long first = bound(every.start, forward ? 0 : n - 1), last = bound(every.stop, forward ? n : -1);
+        for (long long i = first; forward ? i < last : i > last; i += every.step) take(i);
         break;
     }
     case Markevery::Kind::Indices:

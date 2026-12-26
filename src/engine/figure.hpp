@@ -74,6 +74,7 @@ public:
     // subfigures in row-major order (their grid: `grid`'s shape, spacing and ratios, at left=0, right=1, bottom=0,
     // top=1)
     std::vector<Figure*> subfigures(const GridSpec& grid, const SubfigureOptions& options);
+    Figure* addSubfigure(const SubplotSpec& spec, const SubfigureOptions& options);  // add_subfigure
     // SubFigure._redo_transform_rel_fig(bbox=None): its box from the ratios of the grid of its cells
     void redoTransformRelFig();
     void setSizeInches(double width, double height);  // set_size_inches(forward=False): bbox_inches.p1 = (w, h)
