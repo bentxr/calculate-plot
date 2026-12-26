@@ -618,7 +618,8 @@ class Recorder:
         return {"version": 1, "rc": rc, "calls": calls}
 
 
-def recorded(func, receiver_first):
+def recorded(func, receiver_first, name=None):
+    name = name or func.__name__  # (Figure.get_axes is a function named axes)
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
         rec = ACTIVE
@@ -627,7 +628,7 @@ def recorded(func, receiver_first):
         _depth.n = 1
         try:
             receiver, rest = (args[0], args[1:]) if receiver_first else (None, args)
-            call = rec.before(func.__name__, receiver, rest, kwargs)
+            call = rec.before(name, receiver, rest, kwargs)
             try:
                 result = func(*args, **kwargs)
             except Exception:
@@ -730,7 +731,7 @@ def install_recorder():
                 continue
             if name in ("savefig", "draw", "draw_artist", "get_window_extent", "get_tightbbox", "stale_callback"):
                 continue
-            setattr(cls, name, recorded(f, True))
+            setattr(cls, name, recorded(f, True, name if name == "get_axes" else None))
     for cls in [*vars(patches).values(), *vars(mcoll).values()]:
         if inspect.isclass(cls) and issubclass(cls, (patches.Patch, mcoll.Collection)) and "__init__" in vars(cls):
             cls.__init__ = recorded_constructor(cls)

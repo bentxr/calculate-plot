@@ -319,6 +319,7 @@ public:
         if (transforms_.count(call.on)) return transformObjectCall(call, error);
         if (locators_.count(call.on) || formatters_.count(call.on)) return tickerObjectCall(call, error);
         if (call.on == "mpath" || call.on == "mpath.Path") return pathCall(call, error);
+        if (contourSets_.count(call.on) && call.method == "add_label_near") return labelNear(call, error);
         if (contourSets_.count(call.on) && call.method == "clabel") {
             const std::string where = call.on + "." + call.method;
             if (call.args.size() > 1) return *error = where + ": clabel() takes from 1 to 2 positional arguments but " + std::to_string(call.args.size() + 1) + " were given", false;
@@ -2592,7 +2593,7 @@ private:
 
     // The calls on a subfigure (a SubFigure has a Figure's artist methods): those ported for it, on that figure
     bool subfigureCall(Figure& subfigure, const model::Call& call, std::string* error) {
-        static const std::set<std::string> ported = {"add_subplot", "subplots", "add_axes", "add_gridspec", "subfigures", "add_subfigure", "suptitle",
+        static const std::set<std::string> ported = {"add_subplot", "subplots", "add_axes", "add_gridspec", "subfigures", "add_subfigure", "colorbar", "suptitle",
                                                      "text", "legend", "set_facecolor", "set_edgecolor", "supxlabel", "supylabel",
                                                      "align_labels", "align_xlabels", "align_ylabels", "align_titles", "set_linewidth", "set_frameon"};
         if (!ported.count(call.method)) return *error = "unsupported call on a subfigure: " + call.on + "." + call.method, false;
@@ -11337,10 +11338,6 @@ private:
                 return *error = where + ": got an unexpected keyword argument '" + name + "'", false;
             }
         }
-        // (the colorbar of Axes in a subfigure goes into that subfigure: not ported)
-        for (const Axes* a : parents)
-            if (a->figure.parent) return *error = where + ": colorbars of Axes in subfigures are not supported yet", false;
-        if (cax && cax->figure.parent) return *error = where + ": colorbars of Axes in subfigures are not supported yet", false;
         std::unique_ptr<LiveColorbar> made;
         if (!makeColorbar(fig, *m, cax, parents, useGridspec, o, &made, error)) return *error = where + ": " + *error, false;
         if (!call.as.empty()) {
@@ -12060,7 +12057,14 @@ private:
         ContourArgs a;
         a.filled = call.method == "contourf" || call.method == "tricontourf";
         const Json* levels = keyword(call, "levels");
-        if (triangular) {
+        const std::string* given = triangular ? nullptr : referenceOf(call.args[0]);
+        const ContourSet* other = nullptr;  // contour(another set): its grid and levels
+        if (given && contourSets_.count(*given)) {
+            other = contourSets_.at(*given).first;
+            if (nargs > 1) return *error = where + ": a contour set and nothing else, but levels= and the other keywords", false;
+            if (!other->grid) return *error = where + ": contours of a set of a triangulation are not supported yet", false;
+            if (levels && (levels->isNumber() || levels->isBool())) return *error = where + ": levels must be a sequence of numbers with a contour set", false;
+        } else if (triangular) {
             // TriContourSet._contour_args: the triangulation, then z, then the levels
             std::size_t next = 0;
             if (!triangulationOf(call, where, &a.triangulation, &next, error)) return false;
@@ -12215,7 +12219,16 @@ private:
                 return *error = where + ": " + name + " is not supported yet", false;
             }
         }
-        if (ownTransform && !transforms::equal(*ownTransform, *ax.transData)) {
+        a.keepGrid = !call.as.empty() && !triangular;
+        if (other) {
+            const ContourArgs& grid = *other->grid;
+            a.x = grid.x, a.y = grid.y, a.xDims = grid.xDims, a.yDims = grid.yDims, a.z = grid.z;
+            a.cornerMask = grid.cornerMask, a.nchunk = grid.nchunk, a.algorithm = grid.algorithm;
+            a.gridExtent = {other->mins, other->maxs};
+            if (!a.levels) a.levels = other->levels;
+            if (a.logNorm && other->zmin <= 0) return *error = where + ": a log scale over values of the set that are not positive is not supported yet", false;
+        }
+        if (!other && ownTransform && !transforms::equal(*ownTransform, *ax.transData)) {
             const auto parts = transforms::containsBranchSeparately(ownTransform, ax.transData);
             if (parts[0] || parts[1]) a.toData = transforms::subtract(ownTransform, ax.transData);
         }
@@ -12309,12 +12322,41 @@ private:
                 return *error = where + ": ContourLabeler.clabel() got an unexpected keyword argument '" + name + "'", false;
             }
         }
+        if (!label(cs, ax, o, engine::clabel, where, error)) return false;
+        labelled_[&cs] = o;
+        return call.as.empty() || nameValue(call.as, labelTexts(cs, &ax), where, error);
+    }
+
+    bool label(ContourSet& cs, Axes& ax, const ClabelOptions& o, bool (*add)(ContourSet&, Axes&, Renderer&, const ClabelOptions&, std::string*),
+               const std::string& where, std::string* error) {
         // fig._get_renderer(): the Agg canvas' renderer at the figure's dpi, which measures the labels
         const auto size = figure_->canvasSize();
         AggTraceRenderer renderer(size[0], size[1], figure_->dpi, figure_->rc(), options_.locale, options_.fontDirectory);
-        if (!engine::clabel(cs, ax, renderer, o, error)) return *error = where + ": " + *error, false;
-        if (!renderer.error().empty()) return *error = where + ": " + renderer.error(), false;
-        return call.as.empty() || nameValue(call.as, labelTexts(cs, &ax), where, error);
+        if (!add(cs, ax, renderer, o, error)) return *error = where + ": " + *error, false;
+        return renderer.error().empty() || (*error = where + ": " + renderer.error(), false);
+    }
+
+    // ContourSet.add_label_near(x, y, inline=True, inline_spacing=5, transform=None): a label more, as those of the last clabel
+    bool labelNear(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (!onlyNamed(call, {"x", "y", "inline", "inline_spacing", "transform"}, where, error)) return false;
+        if (!call.as.empty()) return *error = where + ": it returns nothing to name", false;
+        const auto& [cs, ax] = contourSets_.at(call.on);
+        const auto last = labelled_.find(cs);
+        if (last == labelled_.end()) return *error = where + ": label the contour set first (clabel)", false;
+        ClabelOptions o = last->second;
+        std::array<double, 2> at{};
+        const Json *x = argument(call, 0, "x"), *y = argument(call, 1, "y"), *turned = argument(call, 4, "transform");
+        if (!x || !y || !readFinite(*x, &at[0]) || !readFinite(*y, &at[1])) return *error = where + ": x and y must be numbers", false;
+        o.manual = {at};
+        const Json *inlined = argument(call, 2, "inline"), *spacing = argument(call, 3, "inline_spacing");
+        o.inlineLabels = !inlined || truthy(*inlined);
+        o.inlineSpacing = 5;
+        if (spacing && !readFinite(*spacing, &o.inlineSpacing)) return *error = where + ": inline_spacing must be a number", false;
+        if (turned && !turned->isNull() && !(turned->isBool() && !turned->asBool()))
+            return *error = where + ": transform must be None or False (others are not supported yet)", false;
+        o.manualOnScreen = turned && turned->isBool();
+        return label(*cs, *ax, o, engine::addLabelNear, where, error);
     }
 
     // Axes.hexbin(x, y, C=None, gridsize=100, bins=None, xscale='linear', yscale='linear', extent=None, cmap=None,
@@ -15279,7 +15321,7 @@ private:
 
     // Nothing the figure file named is left (a new figure replaces the one there was)
     void forgetArtists() {
-        named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), quivers_.clear(), sankeys_.clear();
+        named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), labelled_.clear(), quivers_.clear(), sankeys_.clear();
         currentImages_.clear(), colorbarNames_.clear(), colorbars_.clear(), marginals_.clear(), contourSetsMade_.clear();
         for (const auto& [name, patch] : patches_)  // (in no figure yet)
             if (patch) named_[name] = Named::of(patch.get(), nullptr);
@@ -18049,6 +18091,7 @@ private:
     std::map<std::string, std::shared_ptr<tri::Triangulation>> triangulations_;  // the mtri.Triangulation calls'
     std::map<std::string, ImageArray> arrays_;               // the arrays plt.imread gave, by name
     std::map<std::string, Mappable> mappables_;             // the images and collections named by "as"
+    std::map<const ContourSet*, ClabelOptions> labelled_;  // what the last clabel of each was asked
     std::map<std::string, std::pair<ContourSet*, Axes*>> contourSets_;  // the contour sets named by "as", and their Axes
     // the quivers named by "as", and the PolyCollection keywords they were made with (polykw, for their keys)
     std::map<std::string, std::pair<Quiver*, std::vector<std::pair<std::string, Json>>>> quivers_;

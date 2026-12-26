@@ -623,7 +623,9 @@ private:
             // the parent's actual position (after apply_aspect) across the colorbar
             Axes& parent = *info.parents.front();
             parent.applyAspect();
-            const auto actual = parent.position->points();
+            const Figure& sub = cbax.figure;
+            const auto actual = sub.parent ? transformed(parent.position->points(), *transforms::subtract(sub.transSubfigure, sub.transFigure))
+                                           : parent.position->points();
             if (info.location == "left" || info.location == "right") pb = {pb[0], actual[1], pb[2], actual[3]};
             else pb = {actual[0], pb[1], actual[2], pb[3]};
         }
@@ -674,6 +676,7 @@ private:
                 pbcb = translated(pbcb, 0, dy);
             }
         }
+        if (const Figure& sub = cbax.figure; sub.parent) pbcb = transformed(pbcb, *transforms::subtract(sub.transFigure, sub.transSubfigure));
         cbax.setPosition(transforms::Bbox(pbcb));
         cbax.anchor = info.anchor;
         cbax.boxAspect = info.location == "bottom" || info.location == "top" ? 1 / info.aspect : info.aspect;

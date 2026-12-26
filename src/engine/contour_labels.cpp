@@ -142,7 +142,7 @@ private:
     // contours nearest on the screen
     bool addLabelNear(const XY& data, std::string* error) {
         if (cs_.filled) return *error = "Method does not support filled contours", false;
-        const XY p = ax_.transData->transform(data[0], data[1]);
+        const XY p = o_.manualOnScreen ? data : ax_.transData->transform(data[0], data[1]);
         double least = std::numeric_limits<double>::infinity();
         std::size_t nearest = 0, vertex = 0;
         XY at{};
@@ -389,7 +389,7 @@ private:
         t->color = labelColors_[nth];
         if (o_.fontsize) t->font.size = *o_.fontsize;
         labelXYs_.push_back({x, y});
-        if (!o_.colors) cs_.labels.push_back({t.get(), cs_.array->data[indices_[nth]]});
+        cs_.labels.push_back({t.get(), o_.colors ? double(nth) : cs_.array->data[indices_[nth]]});
         ax_.addText(std::move(t));
         return true;
     }
@@ -440,6 +440,12 @@ bool clabel(ContourSet& cs, Axes& ax, Renderer& renderer, const ClabelOptions& o
     ax.unstaleViewLim();  // (the set's tight autoscaling, which matplotlib does when the set is made)
     ++cs.clabels;
     if (options.colors) cs.labelColorsGiven = true;
+    Labeler labeler(cs, ax, renderer, options);
+    return labeler.run(error);
+}
+
+bool addLabelNear(ContourSet& cs, Axes& ax, Renderer& renderer, const ClabelOptions& options, std::string* error) {
+    ax.unstaleViewLim();
     Labeler labeler(cs, ax, renderer, options);
     return labeler.run(error);
 }

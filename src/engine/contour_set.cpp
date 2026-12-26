@@ -234,6 +234,14 @@ std::unique_ptr<ContourSet> ContourSet::make(const rc::Params& rc, const Contour
         }
         c.mins = {*std::min_element(xv.begin(), xv.end()), *std::min_element(yv.begin(), yv.end())};
         c.maxs = {*std::max_element(xv.begin(), xv.end()), *std::max_element(yv.begin(), yv.end())};
+        if (a.gridExtent) c.mins = (*a.gridExtent)[0], c.maxs = (*a.gridExtent)[1];
+        if (a.keepGrid) {
+            auto kept = std::make_shared<ContourArgs>();
+            kept->x = X, kept->y = Y, kept->xDims = kept->yDims = 2;
+            kept->z = z, kept->z.mask = mask;
+            kept->cornerMask = cornerMask, kept->nchunk = a.nchunk, kept->algorithm = a.algorithm ? *a.algorithm : rc.text("contour.algorithm");
+            c.grid = std::move(kept);
+        }
     }
     // _process_levels: the extended levels and the layers
     c.extendedLevels = c.levels;

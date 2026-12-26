@@ -3532,17 +3532,12 @@ INSTANTIATE_TEST_SUITE_P(
                 "sf[1].subplots: too many positional arguments"},
         Refusal{R"({"call": "subplots", "args": [1, 2, 3]})", "plt.subplots: too many positional arguments"},
         Refusal{R"({"on": "sf[0]", "call": "subplots_adjust", "kwargs": {"left": 0.2}})", "unsupported call on a subfigure: sf[0].subplots_adjust"},
-        Refusal{R"({"on": "sf[0]", "call": "colorbar"})", "unsupported call on a subfigure: sf[0].colorbar"},
+        Refusal{R"({"on": "sf[0]", "call": "colorbar"})", "sf[0].colorbar: missing 1 required positional argument: 'mappable'"},
         Refusal{R"({"on": "sf[2]", "call": "suptitle", "args": ["x"]})", "unsupported call: sf[2].suptitle"},
         Refusal{R"({"on": "sf[0]", "call": "add_subplot"}, {"on": "fig", "call": "set_layout_engine", "args": ["tight"]})",
                 "the tight layout of subfigures is not supported yet"},
         Refusal{R"({"on": "fig", "call": "set_layout_engine", "args": ["tight"]}, {"on": "fig", "call": "subfigures", "args": [2]})",
                 "fig.subfigures: subfigures with the tight layout are not supported yet"},
-        Refusal{R"({"on": "sf[0]", "call": "add_subplot"}, {"call": "imshow", "args": [[[1, 2], [3, 4]]]}, {"call": "colorbar"})",
-                "plt.colorbar: colorbars of Axes in subfigures are not supported yet"},
-        Refusal{R"({"on": "sf[1]", "call": "add_subplot", "as": "a"}, {"on": "a", "call": "imshow", "args": [[[1, 2], [3, 4]]], "as": "im"},
-                   {"on": "fig", "call": "colorbar", "args": [{"$ref": "im"}], "kwargs": {"ax": {"$ref": "a"}}})",
-                "fig.colorbar: colorbars of Axes in subfigures are not supported yet"},
         Refusal{R"({"on": "sf[0]", "call": "add_subplot"}, {"on": "fig", "call": "tight_layout"})",
                 "fig.tight_layout: the tight layout of subfigures is not supported yet"}));
 
@@ -3875,4 +3870,23 @@ TEST(FigureFile, NamesAreNotPythonKeywords) {
     EXPECT_FALSE(calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"call": "gca", "as": "in"}]})", &why));
     EXPECT_EQ(why, "\"as\" needs plain names, not in");
     EXPECT_TRUE(calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"call": "gca", "as": "inner"}]})", &why)) << why;
+}
+
+// contour of another set, and add_label_near: what they cannot take says why.
+TEST(ArtistCalls, ContoursOfASetAndLabelsNearAPoint) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const std::string set = R"({"on": "axs[0]", "call": "contourf", "args": [[[0, 1], [2, 3]]], "as": "cs"},)";
+    const std::string of = set + R"({"on": "axs[0]", "call": "contour", "args": [{"$ref": "cs"})";
+    EXPECT_EQ(error(of + "]}"), "");
+    EXPECT_EQ(error(of + ", [1]]}"), "axs[0].contour: a contour set and nothing else, but levels= and the other keywords");
+    EXPECT_EQ(error(of + R"(], "kwargs": {"levels": 4}})"), "axs[0].contour: levels must be a sequence of numbers with a contour set");
+    EXPECT_EQ(error(of + R"(], "kwargs": {"norm": {"$new": "LogNorm"}}})").substr(0, 14), "axs[0].contour");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "tricontour", "args": [[0, 1, 0], [0, 0, 1], [1, 2, 3]], "as": "t"}, {"on": "axs[0]", "call": "contour", "args": [{"$ref": "t"}]})"),
+              "axs[0].contour: contours of a set of a triangulation are not supported yet");
+    const std::string lines = R"({"on": "axs[0]", "call": "contour", "args": [[[0, 1], [2, 3]]], "as": "cs"},)";
+    EXPECT_EQ(error(lines + R"({"on": "cs", "call": "add_label_near", "args": [0, 0]})"), "cs.add_label_near: label the contour set first (clabel)");
+    const std::string labelled = lines + R"({"on": "cs", "call": "clabel", "kwargs": {"manual": [[0.5, 0.5]]}}, {"on": "cs", "call": "add_label_near", "args": )";
+    EXPECT_EQ(error(labelled + "[0.2, 0.3]}"), "");
+    EXPECT_EQ(error(labelled + "[0.2]}"), "cs.add_label_near: x and y must be numbers");
+    EXPECT_EQ(error(labelled + "[0.2, 0.3, true, 5, true]}"), "cs.add_label_near: transform must be None or False (others are not supported yet)");
 }

@@ -29,6 +29,7 @@ struct ClabelOptions {
     bool rightsideUp = true;
     bool turnsWithTransform = false;            // use_clabeltext: the rotation in data coordinates
     std::optional<std::vector<std::array<double, 2>>> manual;  // the data points to label near; None: placed automatically
+    bool manualOnScreen = false;                // the points of `manual` are in display coordinates (transform=False)
     std::optional<double> zorder;               // None: 2 + the set's zorder
 };
 
@@ -37,5 +38,8 @@ struct ClabelOptions {
 // the figure's (fig._get_renderer()), which measures the labels. False and matplotlib's message when it raises, or
 // a "not supported yet" message.
 bool clabel(ContourSet& cs, Axes& ax, Renderer& renderer, const ClabelOptions& options, std::string* error);
+
+// ContourSet.add_label_near: one label more, `options` those of the last clabel with its point as `manual`
+bool addLabelNear(ContourSet& cs, Axes& ax, Renderer& renderer, const ClabelOptions& options, std::string* error);
 
 }  // namespace calculate_plot::engine

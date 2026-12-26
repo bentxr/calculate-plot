@@ -709,12 +709,14 @@ private:
 
 }  // namespace
 
-bool makeColorbar(Figure& fig, const Mappable& mappable, Axes* cax, const std::vector<Axes*>& parentsIn, bool useGridspecIn,
+bool makeColorbar(Figure& called, const Mappable& mappable, Axes* cax, const std::vector<Axes*>& parentsIn, bool useGridspecIn,
                   const ColorbarOptions& optionsIn, std::unique_ptr<LiveColorbar>* made, std::string* error) {
+    Figure& fig = parentsIn.empty() ? called : parentsIn.front()->figure;  // (the colorbar's Axes goes where the first parent is)
     bool useGridspec = useGridspecIn;
     ColorbarOptions o = optionsIn;
     if (!mappable.cmap || !mappable.norm) return *error = "the mappable has no colormap", false;
-    const bool constrained = fig.layoutEngine && fig.layoutEngine->kind == LayoutEngine::Kind::Constrained;
+    const auto& engine = fig.root().layoutEngine;
+    const bool constrained = engine && engine->kind == LayoutEngine::Kind::Constrained;
     if (constrained) useGridspec = false;  // (the constrained layout places the colorbar itself)
     std::vector<Axes*> parents = parentsIn;
     std::optional<double> infoAspect;

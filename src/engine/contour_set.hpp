@@ -47,6 +47,9 @@ struct ContourArgs {
     std::shared_ptr<tri::Triangulation> triangulation;
     std::vector<double> triZ;
     colors::DType triZDtype = colors::DType::Float64;
+    // contour(another set): the arguments above hold that set's grid, and these the extent it had
+    std::optional<std::array<std::array<double, 2>, 2>> gridExtent;
+    bool keepGrid = false;  // the set may be given to another call: it keeps its grid
 };
 
 class Text;
@@ -75,6 +78,7 @@ public:
         double value;
     };
     std::vector<Label> labels;
+    std::shared_ptr<const ContourArgs> grid;  // x, y and z as the generator took them, when they are kept
     int clabels = 0;                 // how many clabel calls there were
     bool labelColorsGiven = false;   // one of them had colors=
     // ContourSet.changed: the regions or lines and the labels take the colours of the colormap and the limits as they
