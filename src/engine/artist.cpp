@@ -238,6 +238,7 @@ void Patch::drawPaths(Renderer& renderer, const std::vector<DrawPathArgs>& args)
         gc.hatchNumpy = hatchNumpy_;
         gc.hatchColor = hatchcolor();
         gc.hatchLinewidth = hatchLinewidth_;
+        gc.hatchLinewidthInt = hatchLinewidthInt_;
     }
     gc.faceAlphaInt = faceAlphaInt_;
     gc.faceNumpy = faceNumpy_;

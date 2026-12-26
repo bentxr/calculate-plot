@@ -1,0 +1,111 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "errorbar",
+   "args": [
+    [
+     1.9277027862587655
+    ],
+    [
+     4.464411960837287
+    ]
+   ],
+   "kwargs": {
+    "yerr": 0.4
+   }
+  },
+  {
+   "on": "mpatches",
+   "call": "FancyArrowPatch",
+   "args": [
+    {
+     "$tuple": [
+      1.47,
+      2.67
+     ]
+    },
+    {
+     "$tuple": [
+      0.15,
+      2.78
+     ]
+    }
+   ],
+   "as": "a"
+  },
+  {
+   "on": "axs[0]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "errorbar",
+   "args": [
+    [
+     1.9
+    ],
+    [
+     4.4
+    ]
+   ],
+   "kwargs": {
+    "yerr": 0.4,
+    "lolims": true
+   }
+  },
+  {
+   "on": "mpatches",
+   "call": "FancyArrowPatch",
+   "args": [
+    {
+     "$tuple": [
+      1.47,
+      2.67
+     ]
+    },
+    {
+     "$tuple": [
+      0.15,
+      2.78
+     ]
+    }
+   ],
+   "as": "b"
+  },
+  {
+   "on": "axs[1]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ]
+  }
+ ]
+}

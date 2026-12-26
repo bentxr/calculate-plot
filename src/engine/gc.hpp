@@ -49,6 +49,7 @@ struct GC {
     bool hatchNumpy = false;  // patches keep their hatch as np.str_, collections as str (SVG ids differ)
     std::optional<std::vector<double>> hatchColor;
     double hatchLinewidth;
+    bool hatchLinewidthInt = false;  // given as a Python int (an SVG prints it so)
     // Whether the alpha of the face drawn with this context is a Python int (the hatch colour's never
     // is: set_hatch_color makes floats of it)
     bool faceAlphaInt = false;

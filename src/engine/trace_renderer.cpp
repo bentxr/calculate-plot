@@ -545,6 +545,7 @@ void SvgTraceRenderer::writeSvgGc(const GC& gc) {
     events_.key("clip_index");
     if (gc.clippath) events_.value(clipIndex(*gc.clippath));
     else events_.null();
+    if (gc.hatchLinewidthInt) events_.key("hatch_linewidth_int").value(true);
     events_.endObject();
 }
 

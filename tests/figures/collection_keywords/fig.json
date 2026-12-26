@@ -1,0 +1,217 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "fill_between",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     3,
+     2,
+     4
+    ]
+   ],
+   "kwargs": {
+    "linestyle": "--",
+    "edgecolor": "k",
+    "linewidth": 3,
+    "capstyle": "round",
+    "joinstyle": "round"
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "fill_betweenx",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     3,
+     2,
+     4
+    ]
+   ],
+   "kwargs": {
+    "hatch": "x",
+    "hatchcolor": "r",
+    "hatch_linewidth": 3,
+    "ls": ":",
+    "ec": "b",
+    "clip_on": false
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "scatter",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     3,
+     2,
+     4
+    ]
+   ],
+   "kwargs": {
+    "s": 600,
+    "hatch": "//",
+    "hatchcolor": "g",
+    "hatch_linewidth": 2,
+    "linestyle": "--",
+    "edgecolor": "k",
+    "linewidth": 2,
+    "joinstyle": "bevel"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "scatter",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     2,
+     2,
+     2,
+     2
+    ]
+   ],
+   "kwargs": {
+    "visible": false
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "scatter",
+   "args": [
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "kwargs": {
+    "s": 900,
+    "clip_on": false,
+    "capstyle": "round"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "set_xlim",
+   "kwargs": {
+    "xmin": 0,
+    "xmax": 3
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "hlines",
+   "args": [
+    [
+     1,
+     2
+    ],
+    0,
+    [
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "linestyles": "--",
+    "clip_on": false,
+    "edgecolor": "r",
+    "linewidth": 5
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "vlines",
+   "args": [
+    [
+     1,
+     2
+    ],
+    0,
+    3
+   ],
+   "kwargs": {
+    "visible": false
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "vlines",
+   "args": [
+    [
+     0.5
+    ],
+    0,
+    3
+   ],
+   "kwargs": {
+    "joinstyle": "round",
+    "facecolor": "b",
+    "hatch": "x"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "set_xlim",
+   "kwargs": {
+    "xmin": 1
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "set_ylim",
+   "kwargs": {
+    "ymax": 2.5
+   }
+  }
+ ]
+}

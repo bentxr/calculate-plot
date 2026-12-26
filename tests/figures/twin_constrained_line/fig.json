@@ -1,0 +1,75 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "layout": "constrained",
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "twinx",
+   "as": "t"
+  },
+  {
+   "on": "t",
+   "call": "plot",
+   "args": [
+    [
+     3.523
+    ],
+    [
+     17.187
+    ]
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "twiny",
+   "as": "u"
+  },
+  {
+   "on": "u",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "u",
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     1
+    ]
+   ]
+  }
+ ]
+}

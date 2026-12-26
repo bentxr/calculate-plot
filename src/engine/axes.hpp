@@ -420,6 +420,8 @@ public:
     void updateDatalim(const std::vector<std::array<double, 2>>& xys, bool updatex = true, bool updatey = true);
     void setScale(bool x, const std::string& name, const AxisScaleOptions& options = AxisScaleOptions());  // set_xscale / set_yscale
     void unstaleViewLim();                            // what reading Axes.viewLim does first
+    // _unit_change_handler, of every Axes sharing the axis that has got its first units: relim and an autoscale to come
+    void unitsChanged(bool onX);
     void clearStale(bool x) { (x ? staleX_ : staleY_) = false; }
     // Axes.sharex / sharey: this Axes joins `other`'s group, uses its tickers and takes its limits.
     void share(bool x, Axes& other);

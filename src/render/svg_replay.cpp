@@ -97,6 +97,7 @@ svg::Gc graphicsContext(Reader& in, const Json& g, const Json& clipTransformText
         gc.hatchColorIntAlpha = hc.isArray() && hc.size() == 4 && hc[3].isNumber() && hc[3].isInteger();
     }
     gc.hatchLinewidth = in.number(in.field(g, "hatch_linewidth"));
+    if (const Json* integer = g.find("hatch_linewidth_int")) gc.hatchLinewidthInt = in.boolean(*integer);
     if (auto s = optionalNumbers(in, in.field(g, "sketch"))) {
         if (s->size() != 3) in.fail("sketch parameters need 3 numbers");
         else gc.sketch = std::array<double, 3>{(*s)[0], (*s)[1], (*s)[2]};

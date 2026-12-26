@@ -101,6 +101,7 @@ public:
     std::optional<std::string> hatch;
     bool hatchNumpy = false;  // the pattern is a np.str_, as stackplot's are: an SVG hatch id prints it so
     double hatchLinewidth;  // rcParams["hatch.linewidth"] when made
+    bool hatchLinewidthInt = false;
     std::vector<std::optional<std::string>> urls{std::nullopt};  // set_urls (the artist's own url is not drawn)
     std::optional<std::string> capstyle;  // set_capstyle: 'butt', 'projecting' or 'round'; unset: the GC's
     std::optional<std::string> joinstyle;  // set_joinstyle: 'miter', 'round' or 'bevel'; unset: the GC's

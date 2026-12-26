@@ -357,14 +357,16 @@ std::string RendererSVG::hatch(const Gc& gc, const std::optional<Face>& face) {
     // Patches keep the hatch pattern as a NumPy string (np.str_('/')), collections as a str.
     const std::string hatchText =
         gc.hatchNumpy ? "np.str_(" + pythonStrRepr(*gc.hatch) + ")" : pythonStrRepr(*gc.hatch);
+    std::string linewidth = pythonRepr(gc.hatchLinewidth);
+    if (gc.hatchLinewidthInt && linewidth.size() > 2 && linewidth.compare(linewidth.size() - 2, 2, ".0") == 0) linewidth.resize(linewidth.size() - 2);
     const std::string key = pyTuple({hatchText, pyColour(faceColour, face && face->numpy, face && face->intAlpha),
-                                     pyColour(edge, false, gc.hatchColor && gc.hatchColorIntAlpha), pythonRepr(gc.hatchLinewidth)});
+                                     pyColour(edge, false, gc.hatchColor && gc.hatchColorIntAlpha), linewidth});
     // The dictionary finds an equal key (np.str_('/') == '/', np.float64(1.0) == 1), so the first pattern of
     // equal values is reused, its id made from its own repr.
     for (const auto& h : hatches_)
         if (h.hatch == *gc.hatch && h.face == faceColour && h.edge == edge && h.linewidth == gc.hatchLinewidth) return h.id;
     const std::string id = makeId("h", key);
-    hatches_.push_back(Hatch{*gc.hatch, gc.hatchPath, faceColour, edge, gc.hatchLinewidth, id});
+    hatches_.push_back(Hatch{*gc.hatch, gc.hatchPath, faceColour, edge, gc.hatchLinewidth, linewidth, id});
     return id;
 }
 
@@ -389,7 +391,7 @@ void RendererSVG::writeHatches() {
                                      {"height", std::to_string(size + 1)}, {"fill", fill}});
         std::vector<std::pair<std::string, std::string>> hatchStyle{{"fill", rgb2hex(h.edge)},
                                                                     {"stroke", rgb2hex(h.edge)},
-                                                                    {"stroke-width", pythonRepr(h.linewidth)},
+                                                                    {"stroke-width", h.linewidthText},
                                                                     {"stroke-linecap", "butt"},
                                                                     {"stroke-linejoin", "miter"}};
         if (h.edge.size() == 4 && h.edge[3] < 1) hatchStyle.emplace_back("stroke-opacity", pythonRepr(h.edge[3]));

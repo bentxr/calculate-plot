@@ -519,7 +519,7 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].legend: markerfirst must be True or False"},
         Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"ncol": 0}})", "axs[0].legend: ncol must be 1 or more"},
         Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"ncol": "2"}})", "axs[0].legend: ncol must be a number"},
-        Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"alignment": null}})", "axs[0].legend: unsupported keyword alignment"},
+        Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"alignment": null}})", "axs[0].legend: None is not a valid value for alignment; supported values are 'center', 'left', 'right'"},
         Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"bogus": null}})", "axs[0].legend: unsupported keyword bogus"},
         Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"borderpad": "1"}})", "axs[0].legend: borderpad must be a number"},
         Refusal{R"({"on": "axs[0]", "call": "legend", "kwargs": {"columnspacing": [1]}})",
@@ -690,7 +690,8 @@ TEST(LegendCalls, NoneForAKeywordNotTakenYetIsItsDefault) {
         const std::string why = given == "handles" ? "handles must be a list of artists" : given == "labels" ? "labels must be a list of strings"
                                 : given == "bbox_to_anchor" ? "Invalid bbox: 1" : given == "bbox_transform" ? "bbox_transform must be a transform the figure file made (mtransforms), transData or transAxes of an Axes, transFigure or "
                                                                             "transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"}), or a sum of them ({\"$add\": [a, b]})" : given == "prop" || given == "title_fontproperties" ? given + " must be a dict ({\"$dict\": {...}}) or None"
-                                : "unsupported keyword " + given;
+                                : given == "draggable" ? "a draggable legend is not supported" : "unsupported keyword " + given;
+        if (given == "reverse" || given == "linewidth") continue;  // (taken)
         EXPECT_EQ(draw(kSubplots + plot + R"({"on": "axs[0]", "call": "legend", "kwargs": {")" + name + R"(": 1}})").error,
                   "axs[0].legend: " + why);
     }
@@ -2763,7 +2764,9 @@ TEST(HistCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
               "axs[0].hist: The 'color' keyword argument must have one color per dataset, but 2 datasets and 3 colors were provided");
     EXPECT_EQ(error(two, R"({"hatch": []})"), "axs[0].hist: hatch must not be an empty sequence");
     EXPECT_EQ(error(one, R"({"linestyle": [0, [1, 1]]})"), "axs[0].hist: linestyle given as dashes is not supported yet");
-    EXPECT_EQ(error(one, R"({"capstyle": "round"})"), "axs[0].hist: unsupported keyword capstyle");
+    EXPECT_EQ(error(one, R"({"capstyle": "round"})"), "");
+    EXPECT_EQ(error(one, R"({"capstyle": "square"})"), "axs[0].hist: 'square' is not a valid value for capstyle");
+    EXPECT_EQ(error(one, R"({"xy": [0, 1]})"), "axs[0].hist: unsupported keyword xy");
     EXPECT_EQ(error(one, R"({"ec": "k", "edgecolor": "r"})").find("axs[0].hist:"), 0u);
 }
 
@@ -3955,4 +3958,11 @@ TEST(ArtistCalls, TextsMadeByTheirConstructorAndMarkerTuples) {
     EXPECT_EQ(marker(R"([5, 1, "a"])"), kinds);
     EXPECT_NE(marker(R"("tuple:5 1 0")").find("Unrecognized marker style"), std::string::npos);
     EXPECT_EQ(marker(R"({"$ref": "axs[1]"})"), kinds);
+}
+
+// ticker.IndexLocator goes by the data: without any, matplotlib's np.arange fails.
+TEST(Tickers, IndexLocatorNeedsData) {
+    const std::string locator = R"({"on": "mticker", "call": "IndexLocator", "args": [1, 0.5], "as": "l"}, {"on": "axs[0].yaxis", "call": "set_major_locator", "args": [{"$ref": "l"}]})";
+    EXPECT_NE(draw(kSubplots + locator).error.find("Maximum allowed size exceeded"), std::string::npos);
+    EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "plot", "args": [[1, 5]]}, )" + locator).error, "");
 }

@@ -50,6 +50,10 @@ std::vector<double> TickLocator::ticks(Axis& asking) {
             return out;
         } else if constexpr (std::is_same_v<L, axes::IndexLocator>) {
             const auto data = of.dataInterval();
+            if (!std::isfinite(data[0]) || !std::isfinite(data[1])) {  // (np.arange from infinity to minus infinity)
+                support::noteRaised("Maximum allowed size exceeded");
+                return {};
+            }
             return l.tickValues(data[0], data[1]);
         } else if constexpr (std::is_same_v<L, axes::AsinhLocator>) {
             return l(view[0], view[1]);

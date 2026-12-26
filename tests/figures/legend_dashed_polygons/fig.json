@@ -1,0 +1,99 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "mcoll",
+   "call": "PolyCollection",
+   "args": [
+    [
+     [
+      {
+       "$tuple": [
+        0.89,
+        -0.09
+       ]
+      },
+      {
+       "$tuple": [
+        -2.53,
+        1.12
+       ]
+      },
+      {
+       "$tuple": [
+        2.18,
+        0.58
+       ]
+      },
+      {
+       "$tuple": [
+        -1.27,
+        1.45
+       ]
+      }
+     ]
+    ]
+   ],
+   "kwargs": {
+    "label": "dashed",
+    "linestyle": "--",
+    "edgecolors": "r",
+    "linewidths": 2
+   },
+   "as": "k"
+  },
+  {
+   "on": "ax",
+   "call": "add_collection",
+   "args": [
+    {
+     "$ref": "k"
+    }
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "fill_between",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     1,
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "filled",
+    "linestyle": {
+     "$tuple": [
+      1,
+      [
+       4,
+       2
+      ]
+     ]
+    },
+    "edgecolor": "k"
+   }
+  },
+  {
+   "on": "ax",
+   "call": "autoscale_view"
+  },
+  {
+   "on": "ax",
+   "call": "legend"
+  }
+ ]
+}

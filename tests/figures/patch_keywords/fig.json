@@ -1,0 +1,192 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "bar",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     3,
+     2,
+     4
+    ]
+   ],
+   "kwargs": {
+    "hatch": "/",
+    "hatch_linewidth": 4,
+    "joinstyle": "round",
+    "lw": 4,
+    "ec": "k",
+    "clip_on": false
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "barh",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     1,
+     1,
+     1
+    ]
+   ],
+   "kwargs": {
+    "visible": false
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "hist",
+   "args": [
+    [
+     1,
+     2,
+     2,
+     3,
+     3,
+     3
+    ]
+   ],
+   "kwargs": {
+    "hatch": "x",
+    "hatch_linewidth": 2,
+    "ec": "w",
+    "capstyle": "round",
+    "joinstyle": "bevel"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "hist",
+   "args": [
+    [
+     1,
+     2,
+     2,
+     3,
+     3,
+     3
+    ]
+   ],
+   "kwargs": {
+    "histtype": "step",
+    "ls": "--",
+    "lw": 3,
+    "joinstyle": "round"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "fill",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     2,
+     0
+    ]
+   ],
+   "kwargs": {
+    "ls": "--",
+    "lw": 5,
+    "ec": "r",
+    "capstyle": "round",
+    "joinstyle": "round"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "fill",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "visible": false
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "axhspan",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "hatch": "o",
+    "hatch_linewidth": 3,
+    "ec": "k",
+    "clip_on": false
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "axvspan",
+   "args": [
+    0.2,
+    0.4
+   ],
+   "kwargs": {
+    "visible": false
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "axvspan",
+   "args": [
+    0.5,
+    0.7
+   ],
+   "kwargs": {
+    "joinstyle": "round",
+    "lw": 6,
+    "ec": "g"
+   }
+  }
+ ]
+}

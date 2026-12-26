@@ -1,0 +1,294 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      5
+     ]
+    },
+    "layout": "tight"
+   },
+   "as": "fig"
+  },
+  {
+   "on": "fig",
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "as": "axs"
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      1,
+      2
+     ],
+     [
+      3,
+      4
+     ]
+    ]
+   ],
+   "as": "i"
+  },
+  {
+   "on": "mpatches",
+   "call": "Circle",
+   "args": [
+    {
+     "$tuple": [
+      1.6,
+      0.5
+     ]
+    },
+    0.8
+   ],
+   "kwargs": {
+    "transform": {
+     "$ref": "axs[0, 0].transData"
+    }
+   },
+   "as": "c"
+  },
+  {
+   "on": "i",
+   "call": "set_clip_path",
+   "args": [
+    {
+     "$ref": "c"
+    }
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "set_xlim",
+   "args": [
+    0,
+    1
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     2,
+     4
+    ],
+    [
+     0,
+     3,
+     1
+    ]
+   ],
+   "as": "l"
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "set_xlim",
+   "args": [
+    1,
+    3
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      -0.3,
+      0.2
+     ]
+    },
+    1.6,
+    0.5
+   ],
+   "kwargs": {
+    "transform": {
+     "$ref": "axs[0, 1].transAxes"
+    }
+   },
+   "as": "r"
+  },
+  {
+   "on": "l[0]",
+   "call": "set_clip_path",
+   "args": [
+    {
+     "$ref": "r"
+    }
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "scatter",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "s": 300
+   },
+   "as": "s"
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "set_xlim",
+   "args": [
+    0.5,
+    1.5
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "RegularPolygon",
+   "args": [
+    {
+     "$tuple": [
+      0.9,
+      0.5
+     ]
+    },
+    5
+   ],
+   "kwargs": {
+    "radius": 0.4,
+    "transform": {
+     "$ref": "axs[1, 0].transAxes"
+    }
+   },
+   "as": "p"
+  },
+  {
+   "on": "s",
+   "call": "set_clip_path",
+   "args": [
+    {
+     "$ref": "p"
+    }
+   ]
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "text",
+   "args": [
+    0.8,
+    0.5,
+    "a long text over the edge"
+   ],
+   "kwargs": {
+    "transform": {
+     "$ref": "axs[1, 1].transAxes"
+    },
+    "clip_on": true
+   },
+   "as": "x"
+  },
+  {
+   "on": "mpatches",
+   "call": "Circle",
+   "args": [
+    {
+     "$tuple": [
+      1,
+      0.5
+     ]
+    },
+    0.3
+   ],
+   "kwargs": {
+    "transform": {
+     "$ref": "axs[1, 1].transAxes"
+    }
+   },
+   "as": "d"
+  },
+  {
+   "on": "x",
+   "call": "set_clip_path",
+   "args": [
+    {
+     "$ref": "d"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0.8,
+      0.1
+     ]
+    },
+    0.6,
+    0.2
+   ],
+   "kwargs": {
+    "transform": {
+     "$ref": "axs[1, 1].transAxes"
+    }
+   },
+   "as": "q"
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "q"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Wedge",
+   "args": [
+    {
+     "$tuple": [
+      1,
+      0
+     ]
+    },
+    0.4,
+    0,
+    120
+   ],
+   "kwargs": {
+    "transform": {
+     "$ref": "axs[1, 1].transAxes"
+    }
+   },
+   "as": "z"
+  },
+  {
+   "on": "q",
+   "call": "set_clip_path",
+   "args": [
+    {
+     "$ref": "z"
+    }
+   ]
+  }
+ ]
+}

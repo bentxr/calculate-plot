@@ -554,7 +554,8 @@ it comes from in its first lines. The changes, as a whole:
   _constrained_layout.reposition_colorbar there).
   cm.ScalarMappable; the locator of contour levels; twins of Axes without a cell; transforms as the coordinates of ConnectionPatch;
   Figure.draw_without_rendering; Colorbar made by its class; the marks of ThetaTick and RadialTick; Table.get_window_extent;
-  Line2D and Text made by their constructors; markers from tuples and paths.
+  Line2D and Text made by their constructors; markers from tuples and paths; the tight boxes of what is clipped by
+  something else than its Axes.
 - **data=** (engine.cpp withData): __init__.py's _preprocess_data, _replacer and _label_from_arg with the arguments that each method of
   axes/_axes.py gives it, as one table, and axes/_base.py's own rule for plot; the columns are those of a dict.
 - **The colorbar as an object** (src/engine/colorbar.*; engine.cpp colorbarCall): colorbar.py's set_ticks, set_ticklabels, set_label,

@@ -14,6 +14,7 @@
 #include "engine/legend.hpp"
 #include "engine/offsetbox.hpp"
 #include "engine/table.hpp"
+#include "engine/text_path.hpp"
 #include "rc/rc_params.hpp"
 #include "support/pyformat.hpp"
 #include "support/raised.hpp"
@@ -2261,6 +2262,13 @@ void Axes::requestAutoscaleView(bool x, bool y) {
     staleY_ = staleY_ || y;
 }
 
+void Axes::unitsChanged(bool onX) {
+    for (Axes* ax : shared_[onX ? 0 : 1]->members) {
+        ax->relim(false);
+        ax->requestAutoscaleView(onX, !onX);
+    }
+}
+
 void Axes::unstaleViewLim() {
     // a pending autoscale of any of the Axes sharing a direction counts, and is spent for all of them
     bool need[2] = {false, false};
@@ -2781,6 +2789,58 @@ void Axes::applyAspect() {
     axis.setLim(lower, upper, std::nullopt, true);
 }
 
+namespace {
+
+// (the box of the Axes and that of its patch, one transform apart: the last bits may differ)
+bool nearlyEqual(const std::array<double, 4>& a, const std::array<double, 4>& b) {
+    for (std::size_t i = 0; i < 4; ++i)
+        if (!(std::fabs(a[i] - b[i]) < 1e-6)) return false;
+    return true;
+}
+
+// Artist.get_tightbbox's cuts of a window extent by the clip box and by the extents of the clip path; none when nothing is left
+std::optional<transforms::Bbox> cutByClip(const Artist& a, const transforms::Bbox& extent) {
+    std::array<double, 4> b = extent.points();
+    const auto cut = [&](const std::array<double, 4>& k) {  // Bbox.intersection
+        b = {std::max(std::min(b[0], b[2]), std::min(k[0], k[2])), std::max(std::min(b[1], b[3]), std::min(k[1], k[3])),
+             std::min(std::max(b[0], b[2]), std::max(k[0], k[2])), std::min(std::max(b[1], b[3]), std::max(k[1], k[3]))};
+        return b[0] <= b[2] && b[1] <= b[3];
+    };
+    if (a.clipBox && !cut(a.clipBox->points())) return std::nullopt;
+    if (a.clipPath) {
+        const Patch* by = a.clipPath->patch;
+        const transforms::TransformPtr t = by ? by->fullTransform() : a.clipPath->affine;
+        Path path = by ? by->path() : a.clipPath->path;
+        if (!t->isAffine()) path = transformPathNonAffine(path, *t);
+        const auto m = t->matrix();
+        auto v = std::make_shared<std::vector<double>>(*path.vertices);
+        for (std::size_t i = 0; i + 1 < v->size(); i += 2) {
+            const auto p = transforms::apply(m, (*v)[i], (*v)[i + 1]);
+            (*v)[i] = p[0], (*v)[i + 1] = p[1];
+        }
+        path.vertices = v;
+        if (!cut(pathExtents(path))) return std::nullopt;
+    }
+    return transforms::Bbox(b);
+}
+
+// get_window_extent of a child of an Axes, by its class; none for one without a box
+std::optional<transforms::Bbox> childExtent(Artist& a, Renderer& renderer) {
+    if (auto* text = dynamic_cast<Text*>(&a)) return text->windowExtent(renderer);
+    if (auto* patch = dynamic_cast<Patch*>(&a)) return patch->windowExtent();
+    if (auto* line = dynamic_cast<Line2D*>(&a)) return line->windowExtent(renderer.dpi());
+    if (auto* table = dynamic_cast<Table*>(&a)) return table->windowExtent(renderer);
+    if (auto* col = dynamic_cast<Collection*>(&a)) return transforms::Bbox(col->dataLim(std::make_shared<transforms::IdentityTransform>()).points);
+    if (auto* image = dynamic_cast<AxesImage*>(&a)) {  // Bbox.transformed: three corners through the transform
+        const auto e = image->getExtent();
+        const auto ll = image->transform->transform(e[0], e[2]), ul = image->transform->transform(e[0], e[3]), lr = image->transform->transform(e[1], e[2]);
+        return transforms::Bbox({ll[0], ll[1], lr[0], ul[1]});
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
 std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayoutOnly) {
     if (!visible) return std::nullopt;
     applyAspect();
@@ -2827,6 +2887,13 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
         // the two can differ in the last bits, and then it adds the child's window extent cut by the
         // clip box. That lies inside the clip box, which is the patch's window extent, added below:
         // the union is the same either way.
+        // (without a patch drawn, as in a twin, the last bits of the clip box count)
+        const bool otherBox = c->clipBox && c->clipBox->points() != bbox->points() && !(patch->visible && nearlyEqual(c->clipBox->points(), bbox->points()));
+        const bool cutElsewhere = c->clipOn && (otherBox || (c->clipPath && c->clipPath->patch != patch.get()));
+        if (cutElsewhere) {
+            if (const auto b = childExtent(*c, renderer)) extra(cutByClip(*c, *b));
+            continue;
+        }
         if (c->clipOn && c->clipBox && !c->clipPath && patch->visible) continue;
         // clipped by the Axes' patch as a path (TransformedPatchPath, a polar Axes' children), with no clip box or the
         // Axes' box: fully clipped (_fully_clipped_to_axes)

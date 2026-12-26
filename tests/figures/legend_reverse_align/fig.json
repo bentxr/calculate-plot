@@ -1,0 +1,142 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "a rather long label"
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "scatter",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "dots"
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "errorbar",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "kwargs": {
+    "yerr": 0.2,
+    "label": "bars"
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "a rather long label"
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "scatter",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     2,
+     1
+    ]
+   ],
+   "kwargs": {
+    "label": "dots"
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "errorbar",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   "kwargs": {
+    "yerr": 0.2,
+    "label": "bars"
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "legend",
+   "kwargs": {
+    "reverse": true,
+    "title": "T",
+    "alignment": "left",
+    "linewidth": 3,
+    "draggable": false
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "legend",
+   "kwargs": {
+    "reverse": true,
+    "ncols": 2,
+    "title": "a title",
+    "alignment": "right",
+    "linewidth": null
+   }
+  }
+ ]
+}

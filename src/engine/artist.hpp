@@ -76,6 +76,7 @@ public:
     void setLinestyle(const std::string& style);
     // set_linestyle((offset, onoff)): a dash pattern (onoff None: solid); unlike 'None' it keeps the edge
     void setDashPattern(double offset, const std::optional<std::vector<double>>& onoff);
+    void setHatchLinewidth(double w, bool integer) { hatchLinewidth_ = w, hatchLinewidthInt_ = integer; }
     virtual Path path() const = 0;
     virtual transforms::TransformPtr patchTransform() const { return std::make_shared<transforms::IdentityTransform>(); }
     transforms::TransformPtr fullTransform() const { return transforms::compose(patchTransform(), transform); }  // get_transform
@@ -163,6 +164,7 @@ protected:
     bool hatchFollowsEdge_ = false;  // _hatch_color == 'edge'
     colors::Rgba hatchcolor_{};
     double hatchLinewidth_ = 0;     // rcParams["hatch.linewidth"] when made
+    bool hatchLinewidthInt_ = false;
     bool alphaInt_ = false;          // the alpha was given as a Python int
     bool faceAlphaInt_ = false, edgeAlphaInt_ = false;  // colors::alphaIsInt of each
     bool faceNumpy_ = false;  // the face colour is a tuple of NumPy floats

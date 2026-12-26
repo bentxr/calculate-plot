@@ -258,6 +258,7 @@ void Collection::draw(Renderer& renderer) {
         gc.hatch = hatch;
         gc.hatchNumpy = hatchNumpy;
         gc.hatchLinewidth = hatchLinewidth;
+        gc.hatchLinewidthInt = hatchLinewidthInt;
     }
     if (sketch) gc.setSketch((*sketch)[0], (*sketch)[1], (*sketch)[2]);
     if (joinstyle) gc.joinstyle = *joinstyle;  // (only when set: the GC's own default otherwise)
@@ -749,6 +750,10 @@ void PatchCollection::setPatches(const std::vector<const Patch*>& patches) {
     for (const Patch* patch : patches) {
         // patch.get_transform().transform_path(patch.get_path())
         const auto t = patch->fullTransform();
+        if (t->isIdentity()) {  // (the path as it is: a matrix would make a zero of a negative zero)
+            paths.push_back(patch->path());
+            continue;
+        }
         Path p = transformPathNonAffine(patch->path(), *t);
         std::vector<double> v = *p.vertices;
         const transforms::Matrix m = t->matrix();

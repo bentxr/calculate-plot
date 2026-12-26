@@ -440,6 +440,8 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             rect->setResolvedColors(first(poly->facecolors()), first(poly->edgecolors()));
             rect->setResolvedHatch(poly->hatch, first(poly->hatchcolors()), poly->hatchNumpy);
             rect->setLinewidth(poly->linewidths().empty() ? std::optional<double>() : poly->linewidths()[0]);
+            // (get_linestyles: scaled by the width already, and set_linestyle scales them again)
+            if (!poly->linestyles().empty()) rect->setDashPattern(poly->linestyles()[0].first, poly->linestyles()[0].second);
             rect->transform = trans;
             handleColors.push_back(colorsOf(*rect));
             handles_.push_back(rect.get());
@@ -662,9 +664,7 @@ std::array<double, 2> Legend::findBestPosition(double width, double height, Rend
             lines.push_back({v, p.codes ? *p.codes : std::vector<unsigned char>{}});
         } else if (auto* text = dynamic_cast<Text*>(child.get())) {
             bboxes.push_back(text->windowExtent(renderer).points());
-        } else {
-            renderer.unsupported("'best' legend placement around this kind of artist is not supported yet");
-        }
+        }  // (what is none of these, as an image, a table or an offset box, is not looked at)
     }
     const auto countContains = [](const std::array<double, 4>& box, const std::vector<double>& v) {
         // BboxBase.count_contains: strictly inside (NaN never is)

@@ -58,7 +58,7 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
     is("axes.plot.drawstyle", true);
     is("axes.hist.bins", true);
     is("axes.hist.weights", true);
-    is("axes.hist.joinstyle", false);
+    is("axes.hist.joinstyle", true);
     is("axes.plot.marker", true);
     is("axes.fill_between.hatch", true);
     is("axes.axhspan.hatch", true);
@@ -67,10 +67,12 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
     is("axes.legend.mode", true);
     is("axes.legend.handleheight", true);
     is("axes.plot.gapcolor", true);
-    is("axes.scatter.hatch", false);
+    is("axes.scatter.hatch", true);
+    is("axes.scatter.plotnonfinite", false);
+    is("axes.fill_between.linestyle", true);
     is("axes.fill.closed", true);
     is("axes.fill.hatch", true);
-    is("axes.fill.capstyle", false);
+    is("axes.fill.capstyle", true);
     is("axes.annotate.textcoords", true);
     is("axes.annotate.annotation_clip", true);
     is("axes.bar_label.fmt", true);
@@ -88,17 +90,17 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
 TEST(Schema, WhatCannotBeToldIsCounted) {
     // the counts move as calculate-plot grows: then look at the list and set them again
     int taken = 0, refused = 0, unknown = 0;
-    std::string unknowns, takens;
+    std::string unknowns, takens, refuseds;
     for (const auto& [key, value] : flags()) {
         if (value.isNull()) ++unknown, unknowns += key + "\n";
         else if (value.asBool()) ++taken, takens += key + "\n";
-        else ++refused;
+        else ++refused, refuseds += key + "\n";
     }
     std::printf("schema: %d taken, %d not supported yet, %d not told\n", taken, refused, unknown);
     EXPECT_EQ(taken + refused + unknown, 900);
-    EXPECT_EQ(taken, 718) << takens;
-    EXPECT_EQ(refused, 108);
-    EXPECT_EQ(unknown, 74) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
+    EXPECT_EQ(taken, 805) << takens;
+    EXPECT_EQ(refused, 18) << refuseds;
+    EXPECT_EQ(unknown, 77) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
 }
 
 // Each call says whether its data take dates ({"$datetime": ...}), as the engine answers a probe

@@ -1,0 +1,70 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "sharex": true,
+    "figsize": {
+     "$tuple": [
+      8,
+      4
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "errorbar",
+   "args": [
+    [
+     4,
+     5
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "yerr": 0.3
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "fill_between",
+   "args": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "plot",
+   "args": [
+    [
+     "a",
+     "b"
+    ],
+    [
+     1,
+     2
+    ]
+   ]
+  }
+ ]
+}

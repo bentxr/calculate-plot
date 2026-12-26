@@ -318,6 +318,8 @@ def svg_gc(g):
               # Patches keep their hatch as np.str_, collections as str: the id hash spells them apart.
               "hatch_numpy": isinstance(g.get_hatch(), np.str_),
               "rgb_length": len(g.get_rgb()), "clip_index": clip_index})
+    if type(g.get_hatch_linewidth()) is int:  # (the id hash and the pattern's style print it as it was given)
+        d["hatch_linewidth_int"] = True
     return d
 
 

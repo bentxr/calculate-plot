@@ -64,6 +64,7 @@ struct Gc {
     std::optional<std::vector<double>> hatchColor;
     bool hatchColorIntAlpha = false;
     double hatchLinewidth = 1.0;
+    bool hatchLinewidthInt = false;  // a Python int: printed without its .0
     std::optional<std::array<double, 3>> sketch;
     std::optional<std::string> url;
     std::optional<std::string> gid;
@@ -180,6 +181,7 @@ private:
         std::optional<std::vector<double>> face;
         std::vector<double> edge;
         double linewidth;
+        std::string linewidthText;
         std::string id;
     };
     std::vector<Hatch> hatches_;  // in insertion order, as Python dicts

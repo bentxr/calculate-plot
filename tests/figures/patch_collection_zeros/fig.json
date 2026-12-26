@@ -1,0 +1,117 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "RegularPolygon",
+   "args": [
+    {
+     "$tuple": [
+      -0.37,
+      1.09
+     ]
+    },
+    3
+   ],
+   "as": "a"
+  },
+  {
+   "on": "mpath",
+   "call": "Path",
+   "args": [
+    [
+     {
+      "$tuple": [
+       -1.43,
+       1.47
+      ]
+     },
+     {
+      "$tuple": [
+       -1.73,
+       -2.96
+      ]
+     },
+     {
+      "$tuple": [
+       2.43,
+       -0.8
+      ]
+     },
+     {
+      "$tuple": [
+       -0.0,
+       -1.91
+      ]
+     }
+    ],
+    [
+     1,
+     3,
+     3,
+     2
+    ]
+   ],
+   "as": "p"
+  },
+  {
+   "on": "mpatches",
+   "call": "PathPatch",
+   "args": [
+    {
+     "$ref": "p"
+    }
+   ],
+   "as": "b"
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      2.34,
+      2.46
+     ]
+    },
+    2.04,
+    1.09
+   ],
+   "as": "c"
+  },
+  {
+   "on": "mcoll",
+   "call": "PatchCollection",
+   "args": [
+    [
+     {
+      "$ref": "a"
+     },
+     {
+      "$ref": "b"
+     },
+     {
+      "$ref": "c"
+     }
+    ]
+   ],
+   "as": "k"
+  },
+  {
+   "on": "ax",
+   "call": "add_collection",
+   "args": [
+    {
+     "$ref": "k"
+    }
+   ]
+  }
+ ]
+}

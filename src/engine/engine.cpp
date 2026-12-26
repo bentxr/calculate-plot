@@ -936,7 +936,7 @@ public:
             for (const Json* part : d.parts)
                 eachLeaf(*part, [&](const Json& v) {
                     if (units::isDay(v)) axis.setDateUnits();
-                    if (units::isPlace(v)) axis.setCategoryTickers();
+                    if (units::isPlace(v) && axis.categoriesFresh) axis.setCategoryTickers(), ax.unitsChanged(d.onX);
                 });
         }
     }
@@ -5109,6 +5109,7 @@ private:
             const bool isX = call.method == "set_xlabel";
             std::vector<std::pair<std::string, const Json*>> given, fontdict;
             if (!otherKeywords(call, {isX ? "xlabel" : "ylabel", "labelpad", "loc"}, &given, error, &fontdict)) return false;
+            if (keyword(call, "label")) return *error = where + ": Axis.set_label_text() got multiple values for argument 'label'", false;
             std::string label;
             if (!(call.args.size() == 1 ? text(&call.args[0], &label) : text(keyword(call, isX ? "xlabel" : "ylabel"), &label))) {
                 *error = where + ": the label must be a string";
@@ -5146,7 +5147,8 @@ private:
             const bool isX = call.method == "set_xlim";
             const char* lo = isX ? "left" : "bottom";
             const char* hi = isX ? "right" : "top";
-            if (!keywords(call, {lo, hi, "emit", "auto"}, error)) return false;
+            const char* const other[2] = {isX ? "xmin" : "ymin", isX ? "xmax" : "ymax"};
+            if (!keywords(call, {lo, hi, "emit", "auto", other[0], other[1]}, error)) return false;
             bool emit = true;
             std::optional<bool> autoscale = false;
             if (const Json* e = keyword(call, "emit")) {
@@ -5161,6 +5163,12 @@ private:
             markUnits(ax, call);  // (_set_lim: _process_unit_info first)
             const Json* given[2] = {call.args.size() > 0 ? &call.args[0] : keyword(call, lo),
                                     call.args.size() > 1 ? &call.args[1] : keyword(call, hi)};
+            for (int k = 0; k < 2; ++k)
+                if (const Json* v = keyword(call, other[k]); v && !v->isNull()) {
+                    if (given[k] && !given[k]->isNull())
+                        return *error = where + ": Cannot pass both '" + (k == 0 ? lo : hi) + "' and '" + other[k] + "'", false;
+                    given[k] = v;
+                }
             if (call.args.size() == 1 && sequence(call.args[0]) && sequence(call.args[0])->size() == 2) {
                 given[0] = &(*sequence(call.args[0]))[0];
                 given[1] = &(*sequence(call.args[0]))[1];
@@ -5475,7 +5483,11 @@ private:
         if (!givenOnce(call, lineAliases(), where, error)) return false;
         markUnits(ax, call);  // (_plot_args: update_units of each group's x and y, before the lines are added)
         std::vector<std::pair<std::string, const Json*>> props;
-        for (const auto& [name, value] : call.kwargs) props.emplace_back(fullName(name, lineAliases()), &value);
+        bool scalex = true, scaley = true;
+        for (const auto& [name, value] : call.kwargs) {
+            if (name == "scalex" || name == "scaley") (name == "scalex" ? scalex : scaley) = truthy(value);
+            else props.emplace_back(fullName(name, lineAliases()), &value);
+        }
         std::vector<const Json*> args;
         for (const Json& a : call.args) args.push_back(&a);
         std::size_t i = 0;
@@ -5536,7 +5548,7 @@ private:
                 ax.addLine(std::move(line));
             }
         }
-        ax.requestAutoscaleView(true, true);
+        ax.requestAutoscaleView(scalex, scaley);
         return true;
     }
 
@@ -5553,6 +5565,18 @@ private:
         for (const Json& item : seq->items()) {
             if (!color(item, &one)) return false;
             out->push_back(one);
+        }
+        return true;
+    }
+
+    // Keywords a call leaves to the setters of the collection it makes (Artist._internal_update)
+    using Rest = std::vector<std::pair<std::string, const Json*>>;
+    bool collectionRest(Collection& c, const Rest& rest, const std::string& where, std::string* error) {
+        for (const auto& [name, value] : rest) {
+            const std::string property = fullName(name, collectionAliases());
+            bool taken = false;
+            if (!commonProperty(c, property, *value, where, &taken, error)) return false;
+            if (!taken && !collectionSetter(c, property, *value, where, error)) return false;
         }
         return true;
     }
@@ -5597,6 +5621,7 @@ private:
             return (name == "edgecolors" || name == "linewidths") && value.isNull();
         };
         if (!givenOnce(call, collectionAliases(), where, error, ownNone)) return false;
+        Rest later;
         transforms::TransformPtr ownTransform;
         PathEffects effects;
         for (const auto& [name, value] : call.kwargs) {
@@ -5658,8 +5683,10 @@ private:
                 if (!ownTransform) return noTransform(where, "transform", error);
             } else if (name == "path_effects") {
                 if (!effectsOf(value, &effects, where, error)) return false;
-            } else {
+            } else if (name == "plotnonfinite") {
                 return *error = where + ": unsupported keyword " + name, false;
+            } else {
+                later.emplace_back(name, &value);
             }
         }
         if (kwcolor && c && !c->isNull()) return *error = where + ": supply a 'c' argument or a 'color' kwarg but not both", false;
@@ -5772,6 +5799,7 @@ private:
             if (ax.xmargin < 0.05) ax.xmargin = 0.05, ax.requestAutoscaleView(true, false);
             if (ax.ymargin < 0.05) ax.ymargin = 0.05, ax.requestAutoscaleView(false, true);
         }
+        if (!collectionRest(*collection, later, where, error)) return false;
         ax.addCollection(std::move(collection));
         return true;
     }
@@ -5787,6 +5815,7 @@ private:
         const Json* y1a = call.args.size() > 1 ? &call.args[1] : keyword(call, names[1]);
         const Json* y2a = call.args.size() > 2 ? &call.args[2] : keyword(call, names[2]);
         if (call.args.size() > 3) return *error = where + ": too many positional arguments", false;
+        Rest later;
         transforms::TransformPtr ownTransform;
         std::vector<double> t, f1, f2;
         if (!xa || !numbers(*xa, &t)) return *error = where + ": " + names[0] + " must be a list of numbers", false;
@@ -5878,8 +5907,10 @@ private:
             } else if (name == "transform") {
                 ownTransform = value.isNull() ? transforms::TransformPtr(std::make_shared<transforms::IdentityTransform>()) : transformNamed(value);
                 if (!ownTransform) return noTransform(where, "transform", error);
-            } else {
+            } else if (name == "plotnonfinite") {
                 return *error = where + ": unsupported keyword " + name, false;
+            } else {
+                later.emplace_back(name, &value);
             }
         }
         if (!faceGiven && !classic) face = ColorArg::of(ax.nextPatchColor());
@@ -5897,6 +5928,7 @@ private:
         if (zorder) collection->zorder = *zorder;
         collection->label = label;
         if (ownTransform) collection->transform = ownTransform, collection->transformSet = true;
+        if (!collectionRest(*collection, later, where, error)) return false;
         ax.addCollection(std::move(collection));
         return true;
     }
@@ -6202,12 +6234,12 @@ private:
                 addCap(high, nolims, across);
             }
             // a caret at the open end of the points with a limit, and a cap at the point
-            const auto view = (axisIndex == 0 ? *ax.xaxis : *ax.yaxis).viewInterval();
-            const bool inverted = view[1] < view[0];
             for (int k = 0; k < 2; ++k) {
                 const std::vector<bool>& lims = k == 0 ? lolims : uplims;
                 if (std::find(lims.begin(), lims.end(), true) == lims.end()) continue;
-                const bool turned = inverted != (k == 1);
+                // (get_inverted: a pending autoscale happens here, and only for limits)
+                const auto view = (axisIndex == 0 ? *ax.xaxis : *ax.yaxis).viewInterval();
+                const bool turned = (view[1] < view[0]) != (k == 1);
                 addCap(k == 0 ? high : low, lims,
                        axisIndex == 0 ? (turned ? "caretleftbase" : "caretrightbase") : (turned ? "caretdownbase" : "caretupbase"));
                 if (caps > 0) addCap(dep, lims, across);
@@ -6495,6 +6527,8 @@ private:
                 return effectsOf(v, &t.pathEffects, where, error);
             } else if (property == "animated") {
                 t.animated = truthy(v);
+            } else if (property == "label") {  // (a text has no entry in a legend)
+                t.label = v.isNull() ? "" : v.isString() ? v.asString() : repr(v);
             } else if (property == "fontproperties") {
                 return fontProperties(v, &t.font, name, where, error);
             } else if (auto* note = property == "anncoords" ? dynamic_cast<Annotation*>(&t) : nullptr) {
@@ -6928,6 +6962,9 @@ private:
         const std::string where = call.on + ".legend";
         if (call.args.size() > 2) return *error = where + ": legend() takes 0-2 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
         LegendOptions o;
+        bool reverse = false;
+        std::optional<double> frameWidth;
+        Rest after;  // what the setters take
         // Figure.legend: kwargs.setdefault("bbox_transform", self.transSubfigure); None is the box of its parent
         if (const Json* t = keyword(call, "bbox_transform"); !ax && !t) o.anchorTransform = fig().transSubfigure;
         const Json* ncols = nullptr;
@@ -7015,6 +7052,13 @@ private:
                 } else if (value.isBool()) o.shadow = value.asBool();
                 else if (value.isNumber() && (value.asNumber() == 0 || value.asNumber() == 1)) o.shadow = value.asNumber() == 1;
                 else return *error = where + ": Legend shadow must be a dict or bool", false;
+            } else if (name == "reverse") {
+                reverse = truthy(value);
+            } else if (name == "alignment" || name == "draggable") {
+                after.emplace_back(name, &value);
+            } else if (name == "linewidth") {  // (None, skipped above or here: the rcParam's)
+                if (!readFinite(value, &n)) return *error = where + ": linewidth must be a finite number", false;
+                frameWidth = n;
             } else if (name == "mode") {  // (any other text is as None)
                 o.expand = value.isString() && value.asString() == "expand";
             } else if (name == "numpoints" || name == "scatterpoints") {
@@ -7060,9 +7104,17 @@ private:
             if (columns > std::numeric_limits<int>::max()) return *error = where + ": more than 2147483647 columns are not supported yet", false;
         }
         o.ncols = int(std::min(columns, double(handles.size())));
+        if (reverse) {
+            std::reverse(handles.begin(), handles.end());
+            std::reverse(containers.begin(), containers.end());
+            std::reverse(labels.begin(), labels.end());
+        }
         std::string problem;
         auto made = std::make_unique<Legend>(rc_, ax ? ax->figure : fig(), ax, handles, containers, labels, o, &problem);
         if (!problem.empty()) return *error = where + ": " + problem, false;
+        if (frameWidth) made->frame().setLinewidth(*frameWidth);
+        for (const auto& [property, value] : after)
+            if (!legendSetter(*made, property, *value, where, error)) return false;
         if (ax && ax->legend) ax->detached.push_back(std::move(ax->legend));  // (it may be named)
         if (ax) ax->legend = std::move(made), ax->legendAsChild = nullptr;
         else fig().legends.push_back(std::move(made));
@@ -7115,6 +7167,9 @@ private:
                 PathEffects effects;
                 if (!effectsOf(value, &effects, where, error)) return false;
                 style.gridPathEffects = effects, styled = true;
+            } else if (name == "zorder" || name == "label") {  // (the axis draws them in its own order: neither changes anything)
+                if (name == "zorder" && !value.isNull() && !readFinite(value, &n)) return *error = where + ": zorder must be a finite number", false;
+                styled = true;
             } else {
                 return *error = where + ": unsupported keyword " + name, false;
             }
@@ -7265,8 +7320,19 @@ private:
             else p.label = str;
         } else if (name == "path_effects") {
             return effectsOf(v, &p.pathEffects, where, error);
+        } else if (name == "hatch_linewidth") {
+            if (!readFinite(v, &n)) return *error = where + ": hatch_linewidth must be a finite number", false;
+            p.setHatchLinewidth(n, v.isNumber() && v.isInteger());
+        } else if (name == "capstyle" || name == "joinstyle") {
+            const bool cap = name == "capstyle";
+            const std::string s = v.isString() ? v.asString() : "";
+            if (cap ? (s != "butt" && s != "projecting" && s != "round") : (s != "miter" && s != "round" && s != "bevel"))
+                return *error = where + ": " + repr(v) + " is not a valid value for " + name, false;
+            (cap ? p.capstyle : p.joinstyle) = s;
         } else {
-            return *error = where + ": unsupported keyword " + name, false;
+            bool taken = false;
+            if (!commonProperty(p, name, v, where, &taken, error)) return false;
+            if (!taken) return *error = where + ": unsupported keyword " + name, false;
         }
         return true;
     }
@@ -15034,8 +15100,8 @@ private:
                 lc->capstyle = value.asString();
             } else if (name == "transform") {
                 if (!takeTransform(*lc, value, where, error)) return false;
-            } else {
-                return *error = where + ": unsupported keyword " + name, false;
+            } else if (!collectionRest(*lc, {{name, &value}}, where, error)) {
+                return false;
             }
         }
         ax.addLinesCollection(std::move(lc));
@@ -15688,14 +15754,6 @@ private:
         };
         if (name == "antialiased") {
             p.antialiased = v.isNull() ? rc_.boolean("patch.antialiased") : truthy(v);
-            return true;
-        }
-        if (name == "capstyle" || name == "joinstyle") {
-            const bool cap = name == "capstyle";
-            const std::string s = v.isString() ? v.asString() : "";
-            if (cap ? (s != "butt" && s != "projecting" && s != "round") : (s != "miter" && s != "round" && s != "bevel"))
-                return *error = where + ": " + repr(v) + " is not a valid value for " + name, false;
-            (cap ? p.capstyle : p.joinstyle) = s;
             return true;
         }
         if (auto* r = dynamic_cast<Rectangle*>(&p)) {
@@ -17490,6 +17548,9 @@ private:
             if (!v.isNull() && !v.isString()) return *error = where + ": hatch must be a string", false;
             c.hatch = v.isNull() ? std::nullopt : std::optional<std::string>(v.asString());
             c.hatchNumpy = false;
+        } else if (name == "hatch_linewidth") {
+            if (!readFinite(v, &n)) return *error = where + ": hatch_linewidth must be a finite number", false;
+            c.hatchLinewidth = n, c.hatchLinewidthInt = v.isNumber() && v.isInteger();
         } else if (name == "capstyle") {
             const std::string s = v.isString() ? v.asString() : "";
             if (s != "butt" && s != "projecting" && s != "round") return *error = where + ": " + repr(v) + " is not a valid value for capstyle", false;
