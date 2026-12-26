@@ -60,6 +60,7 @@ add_library(calculate-plot STATIC
     src/version.cpp
     src/agg/agg_hooks.cpp
     src/axes/log_ticker.cpp
+    src/axes/more_tickers.cpp
     src/axes/dates.cpp
     src/axes/dateutil.cpp
     src/axes/ticker.cpp
@@ -81,6 +82,7 @@ add_library(calculate-plot STATIC
     src/engine/lines.cpp
     src/engine/path.cpp
     src/engine/text.cpp
+    src/engine/tickers.cpp
     src/engine/text_path.cpp
     src/engine/annotation.cpp
     src/engine/violin.cpp
@@ -157,6 +159,7 @@ add_library(calculate-plot STATIC
     src/support/npy_logf.cpp
     src/support/numpy_str.cpp
     src/support/pylambda.cpp
+    src/support/fstring.cpp
     src/support/pyformat_round.cpp
     src/support/pysum.cpp
     src/support/sha256.cpp)

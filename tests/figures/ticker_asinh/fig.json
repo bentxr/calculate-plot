@@ -1,0 +1,11 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 3], "kwargs": {"figsize": {"$tuple": [9, 2.6]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[-50, 0, 60], [1, 2, 3]]},
+ {"on": "axs[1]", "call": "plot", "args": [[2, 30, 400], [1, 2, 3]]},
+ {"on": "axs[2]", "call": "plot", "args": [[-3, 0, 90], [1, 2, 3]]},
+ {"on": "mticker", "call": "AsinhLocator", "kwargs": {"linear_width": 2.0}, "as": "a"},
+ {"on": "axs[0].xaxis", "call": "set_major_locator", "args": [{"$ref": "a"}]},
+ {"on": "mticker", "call": "AsinhLocator", "args": [1], "kwargs": {"base": 0}, "as": "b"},
+ {"on": "axs[1].xaxis", "call": "set_major_locator", "args": [{"$ref": "b"}]},
+ {"on": "mticker", "call": "AsinhLocator", "args": [1], "kwargs": {"base": 2, "symthresh": 0.5, "numticks": 7}, "as": "d"},
+ {"on": "axs[2].xaxis", "call": "set_major_locator", "args": [{"$ref": "d"}]},
+ {"on": "d", "call": "set_params", "kwargs": {"numticks": 9}}]}

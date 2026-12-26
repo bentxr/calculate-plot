@@ -525,6 +525,11 @@ it comes from in its first lines. The changes, as a whole:
   EllipseCollection, PatchCollection, TriMesh and QuadMesh, and path.py's get_path_collection_extents, translated to
   C++. The sizes of _CollectionWithSizes are held by Collection itself. A legend leaves out what it has no handler for
   without a warning.
+- **Locators and formatters as objects** (src/axes/more_tickers.hpp and .cpp, src/engine/tickers.hpp and .cpp, engine.cpp
+  tickerCall, locatorParams, formatterSetter): ticker.py's classes and axis.py's set_major_locator and its like,
+  translated to C++. An axis keeps its scale's own tickers as members and makes an object of them only when it is asked
+  for one. A locator that would make more than a million ticks is refused. A FuncFormatter takes the functions a figure
+  file can write: a format string whose fields are functions of x, or pos.
 - File names drop the leading underscore (e.g. src/_backend_agg.h is src/agg/backend_agg.h); includes follow.
 - RendererAgg's rasterizer takes Matplotlib's 32 768 blocks of cells on 64-bit targets and 4 096 on 32-bit ones
   (WebAssembly), which have no memory for more: a path that needs more is refused there with the same

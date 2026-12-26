@@ -160,6 +160,9 @@ public:
             return rcCall(call, error);
         if (figure_ && figure_->saveCall) return *error = "a call after savefig is not supported yet: savefig must be the last one", false;
         if (!positionalArguments(call, error)) return false;
+        if (call.on != "mticker")
+            for (const std::string& name : call.as)
+                if (name != call.on) locators_.erase(name), formatters_.erase(name);  // (the name is another object's from now on)
         // dates go only to the Axes' calls (datesTaken says which of those take them)
         std::size_t dates = 0;
         for (const Json& a : call.args) dates += datetimes(a);
@@ -275,6 +278,8 @@ public:
         if (call.on == "mtri") return triCall(call, error);
         if (call.on == "mpatches") return patchesCall(call, "mpatches", error);
         if (call.on == "mcoll") return collectionsCall(call, error);
+        if (call.on == "mticker") return tickerCall(call, error);
+        if (locators_.count(call.on) || formatters_.count(call.on)) return tickerObjectCall(call, error);
         if (call.on == "mpath" || call.on == "mpath.Path") return pathCall(call, error);
         if (contourSets_.count(call.on) && call.method == "clabel") {
             const std::string where = call.on + "." + call.method;
@@ -419,8 +424,506 @@ public:
                 if (datetimes(*part) > 0) (d.onX ? *ax.xaxis : *ax.yaxis).setDateUnits();
     }
 
-    // Axis.set_major_formatter / set_minor_formatter, with NullFormatter() so far. The formatter is the
-    // one of the Ticker the Axes sharing this axis share.
+    // --- Locators and formatters ("mticker": matplotlib.ticker) ---------------------------------------------------
+
+    using Params = std::vector<std::pair<std::string, const Json*>>;
+
+    // MaxNLocator.set_params(**kwargs)
+    bool maxNParams(axes::MaxNLocator& loc, const Params& params, const std::string& where, std::string* error) {
+        // MaxNLocator.set_params
+        std::vector<std::string> unknown;
+        const auto take = [&](const char* name) -> const Json* {
+            for (const auto& p : params)
+                if (p.first == name) return p.second;
+            return nullptr;
+        };
+        for (const auto& p : params)
+            if (p.first != "nbins" && p.first != "symmetric" && p.first != "prune" && p.first != "min_n_ticks" &&
+                p.first != "steps" && p.first != "integer")
+                return *error = where + ": set_params() got an unexpected keyword argument '" + p.first + "'", false;
+        if (const Json* v = take("nbins")) {
+            double n = 0;
+            if (v->isString() && v->asString() == "auto") loc.nbins = 0;
+            else if (readNumber(*v, &n) && !v->isBool() && std::isfinite(n) && std::trunc(n) >= 1) loc.nbins = int(std::trunc(n));
+            else return *error = where + ": nbins must be 'auto' or a positive integer", false;
+        }
+        if (const Json* v = take("symmetric")) {
+            if (!v->isBool()) return *error = where + ": symmetric must be True or False", false;
+            loc.symmetric = v->asBool();
+        }
+        if (const Json* v = take("prune")) {
+            const std::string p = v->isString() ? v->asString() : "";
+            if (!v->isNull() && p != "upper" && p != "lower" && p != "both")
+                return *error = where + ": " + repr(*v) + " is not a valid value for prune. Supported values are 'upper', 'lower', 'both', None", false;
+            loc.prune = p;
+        }
+        if (const Json* v = take("min_n_ticks")) {
+            if (!v->isNumber() || !v->isInteger()) return *error = where + ": min_n_ticks must be an integer", false;
+            loc.minNTicks = std::max(1, int(v->asNumber()));
+        }
+        if (const Json* v = take("steps")) {
+            std::vector<double> steps;
+            if (!v->isNull()) {
+                const std::string bad = "steps argument must be an increasing sequence of numbers between 1 and 10 inclusive";
+                if (!numbers(*v, &steps) || steps.empty()) return *error = where + ": " + bad, false;
+                for (std::size_t i = 1; i < steps.size(); ++i)
+                    if (!(steps[i] - steps[i - 1] > 0)) return *error = where + ": " + bad, false;
+                if (steps.back() > 10 || steps.front() < 1) return *error = where + ": " + bad, false;
+            }
+            loc.setSteps(steps);
+        }
+        if (const Json* v = take("integer")) {
+            if (!v->isBool()) return *error = where + ": integer must be True or False", false;
+            loc.integer = v->asBool();
+        }
+        return true;
+    }
+
+    static bool wholeNumber(const Json& v, int* out) {
+        if (!v.isNumber() || !v.isInteger() || std::fabs(v.asNumber()) > 1e9) return false;
+        *out = int(v.asNumber());
+        return true;
+    }
+
+    // Locator.set_params(**kwargs) of each class
+    bool locatorParams(TickLocator& locator, const Params& params, const std::string& where, std::string* error) {
+        const auto refuse = [&](const std::string& why) { return *error = where + ": " + why, false; };
+        if (auto* maxN = std::get_if<axes::MaxNLocator>(&locator.kind)) return maxNParams(*maxN, params, where, error);
+        for (const auto& [name, value] : params) {
+            const Json& v = *value;
+            const std::string& key = name;
+            const auto unknown = [&] { return refuse("set_params() got an unexpected keyword argument '" + key + "'"); };
+            const auto finite = [&](double* out) { return v.isNull() || readFinite(v, out) || refuse(key + " must be a finite number"); };
+            const auto whole = [&](int* out) { return v.isNull() || wholeNumber(v, out) || refuse(key + " must be a whole number"); };
+            const auto list = [&](std::vector<double>* out) { return v.isNull() || (numbers(v, out) || refuse(key + " must be a list of numbers")); };
+            bool ok = true;
+            if (auto* fixed = std::get_if<TickLocator::Fixed>(&locator.kind)) {
+                int n = 0;
+                if (name != "nbins") return unknown();
+                if (v.isNull()) continue;
+                if (!whole(&n)) return false;
+                if (n < 1) return refuse("nbins must be a positive integer");
+                fixed->nbins = n;
+                if (const auto axis = locator.axis.lock(); axis && (*axis)->tickerAxis().fixedFrom == &locator) (*axis)->tickerAxis().fixedNbins = n;
+            } else if (auto* index = std::get_if<axes::IndexLocator>(&locator.kind)) {
+                if (name != "base" && name != "offset") return unknown();
+                ok = finite(name == "base" ? &index->base : &index->offset);
+                if (index->base == 0) return refuse("base must not be zero");
+            } else if (auto* linear = std::get_if<axes::LinearLocator>(&locator.kind)) {
+                if (name == "presets" && v.isNull()) continue;
+                if (name == "presets") return refuse("presets are not supported yet");
+                if (name != "numticks") return unknown();
+                ok = whole(&linear->numticks);
+                if (linear->numticks < 0) return refuse("Number of samples, " + std::to_string(linear->numticks) + ", must be non-negative.");
+            } else if (auto* multiple = std::get_if<axes::MultipleLocator>(&locator.kind)) {
+                if (name != "base" && name != "offset") return unknown();
+                ok = finite(name == "base" ? &multiple->base : &multiple->offset);
+                if (ok && multiple->base <= 0) return refuse("'step' must be positive");
+            } else if (auto* log = std::get_if<axes::LogLocator>(&locator.kind)) {
+                if (name == "base") {
+                    ok = finite(&log->base);
+                    if (ok && !(log->base > 0 && log->base != 1)) return refuse("base must be positive and not 1");
+                } else if (name == "numticks") {
+                    int n = 0;
+                    if (v.isString() && v.asString() == "auto") log->numticks.reset();
+                    else if (!whole(&n)) return false;
+                    else if (!v.isNull() && n < 0) return refuse("numticks must not be negative");
+                    else if (!v.isNull()) log->numticks = n;
+                } else if (name == "subs") {
+                    std::vector<double> subs;
+                    const std::string text = v.isString() ? v.asString() : "";
+                    if (v.isNull()) continue;
+                    if (v.isString() && text != "all" && text != "auto")
+                        return refuse("A subs string must be 'all' or 'auto'; found " + repr(v) + ".");
+                    if (!v.isString() && !numbers(v, &subs)) return refuse("subs must be None, 'all', 'auto' or a sequence of floats, not " + repr(v) + ".");
+                    log->autoSubs = text == "auto", log->allSubs = text == "all", log->subs = subs;
+                } else {
+                    return unknown();
+                }
+            } else if (auto* symlog = std::get_if<axes::SymmetricalLogLocator>(&locator.kind)) {
+                if (name != "subs" && name != "numticks") return unknown();
+                ok = name == "subs" ? list(&symlog->subs) : whole(&symlog->numticks);
+                if (ok && (symlog->subs.empty() || symlog->numticks < 2)) return refuse(name == "subs" ? "subs must not be empty" : "numticks must be at least 2");
+            } else if (auto* asinh = std::get_if<axes::AsinhLocator>(&locator.kind)) {
+                if (name == "numticks") ok = whole(&asinh->numticks);
+                else if (name == "symthresh") ok = finite(&asinh->symthresh);
+                else if (name == "base") ok = finite(&asinh->base);
+                else if (name == "subs") ok = list(&asinh->subs);
+                else return unknown();
+                if (ok && asinh->numticks < 0) return refuse("Number of samples, " + std::to_string(asinh->numticks) + ", must be non-negative.");
+            } else if (auto* logit = std::get_if<axes::LogitLocator>(&locator.kind)) {
+                if (name != "minor") return refuse("parameters of a LogitLocator other than minor are not supported yet");
+                if (!v.isNull()) logit->minor = truthy(v);
+            } else {
+                // (Locator.set_params: a warning, and nothing done)
+            }
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    // The label of a tick: {"$format": text}, `lambda x, pos: f'...'`
+    bool formatLambda(const Json& v, std::optional<support::FormatLambda>* out) {
+        if (!v.isObject() || v.members()[0].first != "$format") return false;
+        std::string why;
+        *out = support::FormatLambda::parse(v.members()[0].second.asString(), &why);
+        return out->has_value();
+    }
+
+    // mticker.<Class>(...): a locator or a formatter of matplotlib.ticker
+    bool tickerCall(const model::Call& call, std::string* error) {
+        const std::string& m = call.method;
+        const std::string where = "mticker." + m;
+        const auto refuse = [&](const std::string& why) { return *error = where + ": " + why, false; };
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        const std::vector<const char*> logLabels = {"base", "labelOnlyBase", "minor_thresholds", "linthresh"};
+        static const std::map<std::string, Constructor> classes = {
+            {"NullLocator", {{}, 0, {}}},
+            {"FixedLocator", {{"locs", "nbins"}, 1, {}}},
+            {"IndexLocator", {{"base", "offset"}, 2, {}}},
+            {"LinearLocator", {{"numticks", "presets"}, 0, {}}},
+            {"MultipleLocator", {{"base", "offset"}, 0, {}}},
+            {"MaxNLocator", {{"nbins"}, 0, {"steps", "integer", "symmetric", "prune", "min_n_ticks"}}},
+            {"AutoLocator", {{}, 0, {}}},
+            {"AutoMinorLocator", {{"n"}, 0, {}}},
+            {"LogLocator", {{"base", "subs"}, 0, {"numticks"}}},
+            {"SymmetricalLogLocator", {{"transform", "subs", "linthresh", "base"}, 0, {}}},
+            {"AsinhLocator", {{"linear_width", "numticks", "symthresh", "base", "subs"}, 1, {}}},
+            {"LogitLocator", {{"minor"}, 0, {"nbins"}}},
+            {"NullFormatter", {{}, 0, {}}},
+            {"FixedFormatter", {{"seq"}, 1, {}}},
+            {"FuncFormatter", {{"func"}, 1, {}}},
+            {"FormatStrFormatter", {{"fmt"}, 1, {}}},
+            {"StrMethodFormatter", {{"fmt"}, 1, {}}},
+            {"ScalarFormatter", {{"useOffset", "useMathText", "useLocale"}, 0, {"usetex"}}},
+            {"EngFormatter", {{"unit", "places", "sep"}, 0, {"usetex", "useMathText", "useOffset"}}},
+            {"PercentFormatter", {{"xmax", "decimals", "symbol", "is_latex"}, 0, {}}},
+            {"LogFormatter", {logLabels, 0, {}}},
+            {"LogFormatterExponent", {logLabels, 0, {}}},
+            {"LogFormatterMathtext", {logLabels, 0, {}}},
+            {"LogFormatterSciNotation", {logLabels, 0, {}}},
+            {"LogitFormatter", {{}, 0, {"use_overline", "one_half", "minor", "minor_threshold", "minor_number"}}}};
+        const auto found = classes.find(m);
+        if (found == classes.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        Params rest;
+        if (!bind(call, found->second, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return refuse("got an unexpected keyword argument '" + rest[0].first + "'");
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        if (m.size() > 7 && m.compare(m.size() - 7, 7, "Locator") == 0) {
+            auto made = std::make_shared<TickLocator>();
+            Params params;  // those set_params takes
+            for (const auto& [name, value] : given)
+                if (!value->isNull()) params.emplace_back(name, value);
+            const bool classic = rc_.boolean("_internal.classic_mode");
+            if (m == "NullLocator") {
+                made->kind = TickLocator::Null{};
+            } else if (m == "FixedLocator") {
+                TickLocator::Fixed fixed;
+                const Json* locs = get("locs");
+                if (!locs || !numbers(*locs, &fixed.locs)) return refuse("locs must be a list of numbers");
+                fixed.integer = integerList(*locs);
+                int n = 0;
+                if (const Json* v = get("nbins")) {
+                    if (!wholeNumber(*v, &n)) return refuse("nbins must be a whole number");
+                    fixed.nbins = std::max(n, 2);
+                }
+                made->kind = fixed;
+                params.clear();
+            } else if (m == "IndexLocator") {
+                if (params.size() != 2) return refuse("base and offset must be numbers");
+                made->kind = axes::IndexLocator{};
+            } else if (m == "LinearLocator") {
+                made->kind = axes::LinearLocator{};
+            } else if (m == "MultipleLocator") {
+                made->kind = axes::MultipleLocator{};
+            } else if (m == "MaxNLocator") {
+                made->kind = axes::MaxNLocator{};
+            } else if (m == "AutoLocator") {
+                axes::MaxNLocator loc = axes::MaxNLocator::autoLocator();
+                if (classic) loc.nbins = 9, loc.setSteps({1, 2, 5, 10});
+                made->kind = loc;
+            } else if (m == "AutoMinorLocator") {
+                TickLocator::AutoMinor minor;
+                int n = 0;
+                if (const Json* v = get("n"); v && v->isString() && v->asString() == "auto") minor.ndivsRead = true;
+                else if (v && (!wholeNumber(*v, &n) || n < 1)) return refuse("n must be a positive whole number, 'auto' or None");
+                else if (v) minor.ndivs = n;
+                made->kind = minor;
+                params.clear();
+            } else if (m == "LogLocator") {
+                axes::LogLocator log;
+                log.classic = classic;
+                if (classic) log.numticks = 15;
+                made->kind = log;
+                if (given.count("subs") && !get("subs")) std::get<axes::LogLocator>(made->kind).subs = {}, std::get<axes::LogLocator>(made->kind).autoSubs = true;  // None: 'auto'
+            } else if (m == "SymmetricalLogLocator") {
+                axes::SymmetricalLogLocator log;
+                if (get("transform")) return refuse("transform is not supported yet: give linthresh and base");
+                if (!get("linthresh") || !get("base")) return refuse("Either transform, or both linthresh and base, must be provided.");
+                if (!readFinite(*get("linthresh"), &log.linthresh) || !readFinite(*get("base"), &log.base) || !(log.linthresh > 0) || !(log.base > 1))
+                    return refuse("linthresh must be positive and base greater than 1");
+                made->kind = log;
+                params.clear();
+                if (get("subs")) params.emplace_back("subs", get("subs"));
+            } else if (m == "AsinhLocator") {
+                axes::AsinhLocator asinh;
+                if (!get("linear_width") || !readFinite(*get("linear_width"), &asinh.linearWidth) || asinh.linearWidth == 0)
+                    return refuse("linear_width must be a finite number, not 0");
+                made->kind = asinh;
+                params.erase(std::remove_if(params.begin(), params.end(), [](const auto& p) { return p.first == "linear_width"; }), params.end());
+            } else {
+                made->kind = axes::LogitLocator{};
+                if (const Json* v = get("nbins"); v && !(v->isString() && v->asString() == "auto")) return refuse("nbins other than 'auto' is not supported yet");
+                params.erase(std::remove_if(params.begin(), params.end(), [](const auto& p) { return p.first == "nbins"; }), params.end());
+            }
+            if (!params.empty() && !locatorParams(*made, params, where, error)) return false;
+            if (!call.as.empty()) keepTicker(call.as[0], made, nullptr);
+            return true;
+        }
+        auto made = std::make_shared<TickFormatter>();
+        const auto flag = [&](const char* name, bool otherwise) { return get(name) ? truthy(*get(name)) : otherwise; };
+        if (get("usetex") && truthy(*get("usetex"))) return refuse("usetex is not supported yet");
+        if (m == "NullFormatter") {
+            made = nullptr;
+        } else if (m == "FixedFormatter") {
+            TickFormatter::Fixed fixed;
+            if (!labelsList(*given["seq"], &fixed.labels, where, error)) return false;
+            made->kind = fixed;
+        } else if (m == "FuncFormatter") {
+            std::optional<support::FormatLambda> label;
+            if (!formatLambda(*given["func"], &label)) return refuse("func must be a function of x and pos ({\"$format\": text})");
+            made->kind = TickFormatter::Function{*label, ""};
+        } else if (m == "FormatStrFormatter" || m == "StrMethodFormatter") {
+            const Json& fmt = *given["fmt"];
+            if (!fmt.isString()) return refuse("fmt must be a string");
+            if (m[0] == 'F') made->kind = TickFormatter::FormatStr{fmt.asString()};
+            else made->kind = TickFormatter::StrMethod{fmt.asString()};
+        } else if (m == "ScalarFormatter" || m == "EngFormatter") {
+            const bool eng = m[0] == 'E';
+            axes::ScalarFormatter::Settings settings;
+            settings.useOffset = !eng && rc_.boolean("axes.formatter.useoffset");
+            settings.offsetThreshold = int(rc_.number("axes.formatter.offset_threshold"));
+            const auto limits = rc_.numbers("axes.formatter.limits");
+            settings.powerLimits = {int(limits[0]), int(limits[1])};
+            settings.useMathText = flag("useMathText", rc_.boolean("axes.formatter.use_mathtext"));
+            if (const Json* v = get("useOffset"); v && !offsetSetting(*v, &settings)) return refuse("useOffset must be True, False or a finite number");
+            if (!eng) {
+                made->kind = axes::ScalarFormatter(settings);
+            } else {
+                axes::EngFormatter f;
+                f.setSettings(settings);
+                int places = 0;
+                for (const char* name : {"unit", "sep"})
+                    if (const auto it = given.find(name); it != given.end()) {
+                        if (!it->second->isString()) return refuse(std::string(name) + " must be a string");
+                        (name[0] == 'u' ? f.unit : f.sep) = it->second->asString();
+                    }
+                if (const Json* v = get("places")) {
+                    if (!wholeNumber(*v, &places) || places < 0 || places > 100) return refuse("places must be a whole number from 0");
+                    f.places = places;
+                }
+                made->kind = f;
+            }
+        } else if (m == "PercentFormatter") {
+            axes::PercentFormatter f;
+            double decimals = 0;
+            if (const auto it = given.find("xmax"); it != given.end() && !readFinite(*it->second, &f.xmax)) return refuse("xmax must be a finite number");
+            if (f.xmax == 0) return refuse("xmax must not be zero");
+            if (const Json* v = get("decimals")) {
+                if (!readFinite(*v, &decimals) || decimals < 0 || decimals > 100) return refuse("decimals must be a number from 0");
+                f.decimals = int(decimals);
+            }
+            if (const auto it = given.find("symbol"); it != given.end()) {
+                if (!it->second->isNull() && !it->second->isString()) return refuse("symbol must be a string or None");
+                f.symbol = it->second->isNull() ? "" : it->second->asString();
+            }
+            made->kind = f;
+        } else if (m == "LogitFormatter") {
+            axes::LogitFormatter f;
+            f.minor = flag("minor", false), f.useOverline = flag("use_overline", false);
+            made->kind = f;
+            for (const char* name : {"one_half", "minor_threshold", "minor_number"})
+                if (const Json* v = get(name); v && !formatterSetter(*made, std::string("set_") + name, *v, where, error)) return false;
+        } else {
+            axes::LogFormatterSciNotation f;
+            using Kind = axes::LogFormatterSciNotation::Kind;
+            f.kind = m == "LogFormatter" ? Kind::Plain : m == "LogFormatterExponent" ? Kind::Exponent : m == "LogFormatterMathtext" ? Kind::Mathtext : Kind::SciNotation;
+            f.minExponent = int(rc_.number("axes.formatter.min_exponent"));
+            f.labelOnlyBase = flag("labelOnlyBase", false);
+            if (rc_.boolean("_internal.classic_mode")) f.minorThresholds = {0, 0};
+            if (const Json* v = get("minor_thresholds")) {
+                const Json* pair = sequence(*v);
+                if (!pair || pair->size() != 2 || !readNumber((*pair)[0], &f.minorThresholds.first) || !readNumber((*pair)[1], &f.minorThresholds.second))
+                    return refuse("minor_thresholds must be two numbers");
+            }
+            double linthresh = 0;
+            if (const Json* v = get("linthresh")) {
+                if (!readFinite(*v, &linthresh) || !(linthresh > 0)) return refuse("linthresh must be a positive number");
+                f.linthresh = linthresh;
+            }
+            made->kind = f;
+            if (const Json* v = get("base"); v && !formatterSetter(*made, "set_base", *v, where, error)) return false;
+        }
+        if (!call.as.empty()) keepTicker(call.as[0], nullptr, made);
+        return true;
+    }
+
+    // set_useOffset(val): True, False, or a number, the offset itself
+    static bool offsetSetting(const Json& v, axes::ScalarFormatter::Settings* settings) {
+        settings->offset = 0;
+        double n = 0;
+        if (v.isBool()) return settings->useOffset = v.asBool(), true;
+        if (!readFinite(v, &n)) return false;
+        settings->useOffset = n == 1;  // (1 and 0 are in [True, False] too)
+        if (n != 0 && n != 1) settings->offset = n;
+        return true;
+    }
+
+    // Whether every number of a list is written as an integer: NumPy's array of them holds integers
+    static bool integerList(const Json& v) {
+        if (v.isObject()) {
+            if (const Json* array = v.find("$array"); array && array->find("dtype")) return array->find("dtype")->isString() && array->find("dtype")->asString().find("int") != std::string::npos;
+        }
+        const Json* seq = sequence(v);
+        if (!seq || seq->size() == 0) return false;
+        return std::all_of(seq->items().begin(), seq->items().end(), [](const Json& n) { return n.isNumber() && n.isInteger(); });
+    }
+
+    void keepTicker(const std::string& name, const std::shared_ptr<TickLocator>& locator, const std::shared_ptr<TickFormatter>& formatter) {
+        named_.erase(name);
+        locators_.erase(name), formatters_.erase(name);
+        if (locator) locators_[name] = locator;
+        else formatters_[name] = formatter;  // (none: a NullFormatter)
+    }
+
+    // The setters of a formatter
+    bool formatterSetter(TickFormatter& f, const std::string& method, const Json& v, const std::string& where, std::string* error) {
+        const auto refuse = [&](const std::string& why) { return *error = where + ": " + why, false; };
+        int whole = 0;
+        if (method == "set_offset_string") {
+            std::string* offset = std::holds_alternative<TickFormatter::Fixed>(f.kind)      ? &std::get<TickFormatter::Fixed>(f.kind).offset
+                                  : std::holds_alternative<TickFormatter::Function>(f.kind) ? &std::get<TickFormatter::Function>(f.kind).offset
+                                                                                            : nullptr;
+            if (offset) return v.isString() ? (*offset = v.asString(), true) : refuse("the offset must be a string");
+        } else if (axes::ScalarFormatter* s = f.scalar()) {
+            auto settings = s->settings();
+            if (method == "set_scientific") settings.scientific = truthy(v);
+            else if (method == "set_useMathText") settings.useMathText = v.isNull() ? rc_.boolean("axes.formatter.use_mathtext") : truthy(v);
+            else if (method == "set_useLocale") return true;  // (Python's own locale, "C", writes them alike)
+            else if (method == "set_usetex") return !truthy(v) || refuse("usetex is not supported yet");
+            else if (method == "set_useOffset") {
+                if (v.isNull()) settings.useOffset = rc_.boolean("axes.formatter.useoffset"), settings.offset = 0;
+                else if (!offsetSetting(v, &settings)) return refuse("useOffset must be True, False or a finite number");
+            } else if (method == "set_powerlimits") {
+                const Json* pair = sequence(v);
+                int low = 0, high = 0;
+                if (!pair || pair->size() != 2 || !wholeNumber((*pair)[0], &low) || !wholeNumber((*pair)[1], &high))
+                    return refuse("'lims' must be a sequence of length 2");
+                settings.powerLimits = {low, high};
+            } else {
+                return *error = "unsupported call: " + where, false;
+            }
+            return s->setSettings(settings), true;
+        } else if (auto* log = std::get_if<axes::LogFormatterSciNotation>(&f.kind)) {
+            if (method == "set_label_minor") return log->labelOnlyBase = truthy(v), true;
+            if (method == "set_base") {
+                double base = 0;
+                if (!readFinite(v, &base) || !(base > 0) || base == 1) return refuse("base must be positive and not 1");
+                return log->base = base, true;
+            }
+        } else if (auto* logit = std::get_if<axes::LogitFormatter>(&f.kind)) {
+            if (method == "use_overline") return logit->useOverline = truthy(v), true;
+            if (method == "set_one_half") return v.isString() ? (logit->oneHalf = v.asString(), true) : refuse("one_half must be a string");
+            if (method == "set_minor_threshold" || method == "set_minor_number") {
+                if (!wholeNumber(v, &whole)) return refuse("the number must be a whole one");
+                return (method == "set_minor_number" ? logit->minorNumber : logit->minorThreshold) = whole, true;
+            }
+        }
+        return *error = "unsupported call: " + where, false;
+    }
+
+    // A call on a locator or a formatter the figure file named
+    bool tickerObjectCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (!call.as.empty()) return *error = where + " returns nothing to name", false;
+        if (const auto it = locators_.find(call.on); it != locators_.end()) {
+            if (call.method != "set_params") return *error = "unsupported call: " + where, false;
+            Params params;
+            // (the parameters by position: MaxNLocator and Locator take none so)
+            static const std::vector<std::vector<const char*>> order = {{}, {"nbins"}, {"base", "offset"}, {"numticks", "presets"}, {"base", "offset"}, {},
+                                                                        {"base", "subs"}, {"subs", "numticks"}, {"numticks", "symthresh", "base", "subs"}, {"minor"}, {}};
+            const auto& names = order[it->second->kind.index()];
+            if (call.args.size() > names.size()) return *error = where + ": takes its parameters as keywords", false;
+            for (std::size_t i = 0; i < call.args.size(); ++i) params.emplace_back(names[i], &call.args[i]);
+            for (const auto& kw : call.kwargs) params.emplace_back(kw.first, &kw.second);
+            return locatorParams(*it->second, params, where, error);
+        }
+        const auto& formatter = formatters_[call.on];
+        if (!formatter) return *error = "unsupported call: " + where, false;
+        if (call.args.size() + call.kwargs.size() != 1) return *error = where + ": takes one argument", false;
+        return formatterSetter(*formatter, call.method, call.args.empty() ? call.kwargs[0].second : call.args[0], where, error);
+    }
+
+    // What set_major_formatter and a colorbar's format take: a formatter by its name, a function of x and pos, or
+    // NullFormatter() (then `out` holds nothing); false if it is none of them
+    bool formatterOf(const Json& v, std::shared_ptr<TickFormatter>* out) {
+        out->reset();
+        if (v.isObject() && v.members()[0].first == "$new") return v.members()[0].second.asString() == "NullFormatter";
+        if (std::optional<support::FormatLambda> label; formatLambda(v, &label)) {
+            *out = std::make_shared<TickFormatter>();
+            (*out)->kind = TickFormatter::Function{*label, ""};
+            return true;
+        }
+        const std::string* name = referenceOf(v);
+        const auto it = name ? formatters_.find(*name) : formatters_.end();
+        if (it == formatters_.end()) return false;
+        *out = it->second;
+        return true;
+    }
+
+    // Axis.set_major_locator / set_minor_locator / set_major_formatter / set_minor_formatter, and their getters. They
+    // belong to the Ticker the Axes sharing this axis share.
+    bool axisTickerCall(Axis& axis, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const bool major = call.method.find("major") != std::string::npos, locator = call.method.find("locator") != std::string::npos;
+        if (call.method[0] == 'g') {
+            if (!call.args.empty() || !call.kwargs.empty()) return *error = where + ": takes no arguments", false;
+            if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+            const auto l = locator ? axis.locatorObject(major) : nullptr;
+            const auto f = locator ? nullptr : axis.formatterObject(major);
+            if (!l && !f) return *error = where + ": this axis' " + (locator ? "locator" : "formatter") + " is not supported yet as an object", false;
+            if (!call.as.empty()) keepTicker(call.as[0], l, f);
+            return true;
+        }
+        const char* parameter = locator ? "locator" : "formatter";
+        for (const auto& kw : call.kwargs)
+            if (kw.first != parameter) return *error = where + ": got an unexpected keyword argument '" + kw.first + "'", false;
+        const Json* given = argument(call, 0, parameter);
+        if (!given) return *error = where + ": missing 1 required positional argument: '" + parameter + "'", false;
+        if (call.args.size() + call.kwargs.size() > 1) return *error = where + ": takes one argument", false;
+        if (locator) {
+            const std::string* name = referenceOf(*given);
+            const auto it = name ? locators_.find(*name) : locators_.end();
+            if (it == locators_.end()) return *error = where + ": locator must be a locator the figure file made (mticker)", false;
+            axis.setLocator(major, it->second);
+            return true;
+        }
+        std::shared_ptr<TickFormatter> formatter;
+        if (given->isString()) {  // StrMethodFormatter(formatter)
+            formatter = std::make_shared<TickFormatter>();
+            formatter->kind = TickFormatter::StrMethod{given->asString()};
+        } else if (!formatterOf(*given, &formatter)) {
+            return *error = where + ": formatter must be one the figure file made (mticker), a format string or a function of x and pos", false;
+        }
+        axis.setFormatter(major, formatter);
+        return true;
+    }
+
+    // A call on ax.xaxis or ax.yaxis
     bool axisCall(Axis& axis, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
         if (call.method == "set_tick_params") return tickParams(nullptr, &axis, call, error);
@@ -449,18 +952,10 @@ public:
             if (!ok) return *error = where + ": " + *error, false;
             return true;
         }
-        const bool major = call.method == "set_major_formatter";
-        if (!major && call.method != "set_minor_formatter") return *error = "unsupported call: " + where, false;
-        const Json* formatter = call.args.empty() ? keyword(call, "formatter") : &call.args[0];
-        for (const auto& [name, value] : call.kwargs)
-            if (name != "formatter") return *error = where + ": got an unexpected keyword argument '" + name + "'", false;
-        if (!formatter)
-            return *error = where + ": missing 1 required positional argument: 'formatter'", false;
-        if (!(formatter->isObject() && formatter->members()[0].first == "$new" &&
-              formatter->members()[0].second.asString() == "NullFormatter"))
-            return *error = where + ": a formatter other than NullFormatter() is not supported yet", false;
-        (major ? axis.tickerAxis().nullMajorFormatter : axis.tickerAxis().nullMinorFormatter) = true;
-        return true;
+        static const std::set<std::string> tickers = {"set_major_locator", "set_minor_locator", "set_major_formatter", "set_minor_formatter",
+                                                      "get_major_locator", "get_minor_locator", "get_major_formatter", "get_minor_formatter"};
+        if (tickers.count(call.method)) return axisTickerCall(axis, call, error);
+        return *error = "unsupported call: " + where, false;
     }
 
     // Axes.tick_params(axis='both', **kwargs) (`ax`) or Axis.set_tick_params(which='major', reset=False,
@@ -2800,11 +3295,9 @@ private:
         if (const Json* f = argument(call, radial ? 3 : 2, "fmt"); !labels && f && !f->isNull()) {
             if (!f->isString()) return *error = where + ": fmt must be a string", false;
             Axis& owner = axis.tickerAxis();  // FormatStrFormatter(fmt)
+            owner.clearFormatter(true);
             owner.strFormat = f->asString();
             owner.strFormatMethod = false;
-            owner.nullMajorFormatter = false;
-            owner.fixedLabels.reset();
-            owner.dictLabels.reset();
         }
         if (radial) {
             double angle = p.rlabelPosition();  // (None: get_rlabel_position())
@@ -2941,7 +3434,7 @@ private:
         for (Axis* axis : {ax.xaxis.get(), ax.yaxis.get()}) {
             if (which != "both" && which != (axis == ax.xaxis.get() ? "x" : "y")) continue;
             if (!axis->scalarFormatter()) return *error = where + ": This method only works with the ScalarFormatter", false;
-            axes::ScalarFormatter& formatter = axis->tickerAxis().formatter;
+            axes::ScalarFormatter& formatter = *axis->scalarFormatter();
             auto settings = formatter.settings();
             if (scientific) settings.scientific = *scientific;
             if (limits) settings.powerLimits = *limits;
@@ -3013,6 +3506,7 @@ private:
             if (minor && (axis.scale() == "symlog" || axis.scale() == "logit"))
                 return *error = where + ": minor ticks set on a " + axis.scale() + " scale are not supported yet", false;
             if (!axis.setTicks(ticks, labels, error, minor)) return *error = where + ": " + *error, false;
+            if (!minor) axis.tickerAxis().fixedIntegers = integerList(*ticksJson);
             // set_ticklabels(labels, minor=, **kwargs): the keywords go to both labels of each tick there is for the
             // locations (_internal_update)
             return !labels || updateLabels(axis, minor, labelKeywords, false, where, error);
@@ -3310,10 +3804,12 @@ private:
             for (int k = 0; k < 2; ++k) {
                 if (which != "both" && which != (k ? "y" : "x")) continue;
                 Axis& axis = (k ? *ax.yaxis : *ax.xaxis).tickerAxis();
-                if (ax.polar || (axis.dateTickers && !axis.fixedLocs)) {
+                if (axis.majorLocatorObject && !ax.polar) {
+                    if (!locatorParams(*axis.majorLocatorObject, params, where, error)) return false;
+                } else if (ax.polar || (axis.dateTickers && !axis.fixedLocs)) {
                     // ThetaLocator, RadialLocator, AutoDateLocator: Locator.set_params warns and does nothing
-                } else if (axis.indexLocator || axis.logScale() || axis.scale() == "symlog" || axis.scale() == "logit") {
-                    if (!params.empty()) return *error = where + ": parameters of this axis' locator are not supported yet", false;
+                } else if (!axis.fixedLocs && (axis.logScale() || axis.scale() == "symlog" || axis.scale() == "logit")) {
+                    if (!params.empty() && !locatorParams(*axis.locatorObject(true), params, where, error)) return false;
                 } else if (axis.fixedLocs) {
                     // FixedLocator.set_params(nbins=None)
                     for (const auto& [name, value] : params) {
@@ -3324,53 +3820,7 @@ private:
                         axis.fixedNbins = int(value->asNumber());
                     }
                 } else {
-                    // MaxNLocator.set_params
-                    axes::MaxNLocator& loc = axis.locator;
-                    std::vector<std::string> unknown;
-                    const auto take = [&](const char* name) -> const Json* {
-                        for (const auto& p : params)
-                            if (p.first == name) return p.second;
-                        return nullptr;
-                    };
-                    for (const auto& p : params)
-                        if (p.first != "nbins" && p.first != "symmetric" && p.first != "prune" && p.first != "min_n_ticks" &&
-                            p.first != "steps" && p.first != "integer")
-                            return *error = where + ": set_params() got an unexpected keyword argument '" + p.first + "'", false;
-                    if (const Json* v = take("nbins")) {
-                        double n = 0;
-                        if (v->isString() && v->asString() == "auto") loc.nbins = 0;
-                        else if (readNumber(*v, &n) && !v->isBool() && std::isfinite(n) && std::trunc(n) >= 1) loc.nbins = int(std::trunc(n));
-                        else return *error = where + ": nbins must be 'auto' or a positive integer", false;
-                    }
-                    if (const Json* v = take("symmetric")) {
-                        if (!v->isBool()) return *error = where + ": symmetric must be True or False", false;
-                        loc.symmetric = v->asBool();
-                    }
-                    if (const Json* v = take("prune")) {
-                        const std::string p = v->isString() ? v->asString() : "";
-                        if (!v->isNull() && p != "upper" && p != "lower" && p != "both")
-                            return *error = where + ": " + repr(*v) + " is not a valid value for prune. Supported values are 'upper', 'lower', 'both', None", false;
-                        loc.prune = p;
-                    }
-                    if (const Json* v = take("min_n_ticks")) {
-                        if (!v->isNumber() || !v->isInteger()) return *error = where + ": min_n_ticks must be an integer", false;
-                        loc.minNTicks = std::max(1, int(v->asNumber()));
-                    }
-                    if (const Json* v = take("steps")) {
-                        std::vector<double> steps;
-                        if (!v->isNull()) {
-                            const std::string bad = "steps argument must be an increasing sequence of numbers between 1 and 10 inclusive";
-                            if (!numbers(*v, &steps) || steps.empty()) return *error = where + ": " + bad, false;
-                            for (std::size_t i = 1; i < steps.size(); ++i)
-                                if (!(steps[i] - steps[i - 1] > 0)) return *error = where + ": " + bad, false;
-                            if (steps.back() > 10 || steps.front() < 1) return *error = where + ": " + bad, false;
-                        }
-                        loc.setSteps(steps);
-                    }
-                    if (const Json* v = take("integer")) {
-                        if (!v->isBool()) return *error = where + ": integer must be True or False", false;
-                        loc.integer = v->asBool();
-                    }
+                    if (!maxNParams(axis.locator, params, where, error)) return false;
                 }
                 if (tj && !tj->isNull()) ax.tight = tj->asBool();
                 ax.requestAutoscaleView(k == 0, k == 1);
@@ -6199,9 +6649,10 @@ private:
                 sticky.push_back(positions[i] + .5);
             }
             Axis& owner = axis.tickerAxis();
-            if (!owner.fixedLocs) owner.fixedLocs = std::vector<double>{};
+            if (!owner.fixedLocs) owner.clearMajorLocator(), owner.fixedLocs = std::vector<double>{};
+            owner.fixedIntegers = false;
             owner.fixedLocs->insert(owner.fixedLocs->end(), positions.begin(), positions.end());
-            if (!owner.fixedLabels) owner.fixedLabels = std::vector<std::string>{};
+            if (!owner.fixedLabels) owner.clearFormatter(true), owner.fixedLabels = std::vector<std::string>{};
             owner.fixedLabels->insert(owner.fixedLabels->end(), datalabels.begin(), datalabels.end());
             owner.nullMajorFormatter = false;
             ax.requestAutoscaleView(true, true);
@@ -8843,9 +9294,14 @@ private:
                 }
             } else if (name == "ticks") {
                 if (value.isNull()) continue;
+                if (const std::string* ref = referenceOf(value); ref && locators_.count(*ref)) {
+                    o.locator = locators_[*ref];
+                    continue;
+                }
                 std::vector<double> t;
-                if (!numbers(value, &t)) return *error = where + ": ticks must be a list of numbers (locators are not supported yet)", false;
+                if (!numbers(value, &t)) return *error = where + ": ticks must be a list of numbers or a locator the figure file made", false;
                 o.ticks = t;
+                o.integerTicks = integerList(value);
             } else if (name == "fraction" || name == "shrink" || name == "aspect" || name == "pad") {
                 if (!readNumber(value, &v)) return *error = where + ": " + name + " must be a number", false;
                 if (name == "pad") o.pad = v;
@@ -8858,8 +9314,9 @@ private:
                 }
             } else if (name == "format") {
                 if (value.isNull()) continue;
-                if (!value.isString()) return *error = where + ": format must be a format string (formatters are not supported yet)", false;
-                o.format = value.asString();
+                if (value.isString()) o.format = value.asString();
+                else if (std::shared_ptr<TickFormatter> f; formatterOf(value, &f)) o.formatter = f;
+                else return *error = where + ": format must be a format string or a formatter the figure file made", false;
             } else if (name == "values" || name == "boundaries") {
                 if (value.isNull()) continue;
                 std::vector<double> list;
@@ -14250,6 +14707,8 @@ private:
     std::map<std::string, Axes*> axes_;
     // The patches and collections made by their constructors, by the names the figure file gave them, until an Axes or
     // a figure takes them
+    std::map<std::string, std::shared_ptr<TickLocator>> locators_;      // the locators and formatters by their names
+    std::map<std::string, std::shared_ptr<TickFormatter>> formatters_;  // (none: a NullFormatter)
     std::map<std::string, std::unique_ptr<Artist>> patches_;
     std::vector<std::unique_ptr<Artist>> unnamed_;  // those whose name another took before they were added
     std::vector<std::unique_ptr<Figure>> retired_;  // figures that were replaced: a kept shadow or arrow may follow their patches

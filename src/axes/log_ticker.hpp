@@ -19,6 +19,7 @@ struct LogLocator {
     double base = 10.0;
     std::vector<double> subs{1.0};
     bool autoSubs = false;
+    bool allSubs = false;            // 'all': as 'auto', with the decades too
     std::optional<int> numticks;     // nullopt: 'auto' (from the axis' tick space)
     bool classic = false;            // rcParams["_internal.classic_mode"]: the historic choice of decades
     std::optional<double> tickSpace;  // the axis' get_tick_space() before int(), when the locator has an axis
@@ -40,9 +41,12 @@ struct SymmetricalLogLocator {
 };
 
 // LogFormatterSciNotation(base, labelOnlyBase): mathtext labels such as $\mathdefault{10^{3}}$ or
-// $\mathdefault{2\times10^{3}}$.
+// $\mathdefault{2\times10^{3}}$; and the other classes of its family: LogFormatterMathtext (10^{3.30}), LogFormatter
+// (the number itself) and LogFormatterExponent (its exponent).
 class LogFormatterSciNotation {
 public:
+    enum class Kind { SciNotation, Mathtext, Plain, Exponent } kind = Kind::SciNotation;
+    bool unicodeMinus = true;  // rcParams["axes.unicode_minus"], for the two that write no mathtext
     double base = 10.0;
     bool labelOnlyBase = false;
     std::pair<double, double> minorThresholds{1, 0.4};
@@ -53,6 +57,8 @@ public:
     std::string operator()(double x) const;
 
 private:
+    std::string plainLabel(double x, double fx) const;
+    double viewMin_ = 0, viewMax_ = 1;
     std::optional<std::set<double>> sublabels_;
 };
 

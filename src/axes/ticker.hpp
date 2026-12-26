@@ -14,10 +14,11 @@
 namespace calculate_plot::axes {
 
 // ticker.FormatStrFormatter(fmt)(x): fmt % x of a NumPy float
-support::Formatted formatStrFormatter(const std::string& fmt, double x);
+// (`isInt`: of a NumPy integer, what a FixedLocator of integers gives)
+support::Formatted formatStrFormatter(const std::string& fmt, double x, bool isInt = false);
 // ticker.StrMethodFormatter(fmt)(x, pos): fmt.format(x=x, pos=pos), each field's '-' a unicode minus when
 // rcParams["axes.unicode_minus"]
-support::Formatted strMethodFormatter(const std::string& fmt, double x, int pos, bool unicodeMinus);
+support::Formatted strMethodFormatter(const std::string& fmt, double x, int pos, bool unicodeMinus, bool isInt = false);
 
 // transforms._nonsingular: widens a range too small to divide, orders it.
 std::pair<double, double> nonsingular(double vmin, double vmax, double expander = 0.001, double tiny = 1e-15,
@@ -91,7 +92,10 @@ public:
     std::string operator()(double x) const;
     std::string offsetText() const;
 
-private:
+protected:
+    void computeOffset();       // _compute_offset, when useOffset; else the offset given
+    void setOrderOfMagnitude();  // _set_order_of_magnitude
+    void setFormat();            // _set_format
     std::string fixMinus(const std::string& s) const;
     std::string formatData(double value) const;
 

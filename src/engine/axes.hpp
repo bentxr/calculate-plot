@@ -13,6 +13,7 @@
 #include "engine/lines.hpp"
 #include "engine/polar.hpp"
 #include "engine/text.hpp"
+#include "engine/tickers.hpp"
 #include "rc/rc_params.hpp"
 
 #include <array>
@@ -154,7 +155,8 @@ public:
     // reset_ticks: the first tick of each list is made again, with the rcParams of the moment; the others copy it
     void resetTicks();
     static std::vector<double> fixedLocatorValues(const std::vector<double>& locs, std::optional<int> nbins);
-    std::vector<double> indexLocatorValues(const std::array<double, 2>& baseOffset) const;
+    std::array<double, 2> dataInterval() const;  // get_data_interval()
+    std::optional<int> minorDivisions() const;    // rcParams["xtick.minor.ndivs"]; unset for 'auto'
     // The major formatter's format_data_short(value): the pointer's coordinate as the toolbar shows it; nothing
     // where matplotlib raises (ValueError, OverflowError) or for a formatter not ported.
     std::optional<std::string> formatDataShort(double value) const;
@@ -231,7 +233,22 @@ public:
     std::optional<std::vector<double>> fixedMinorLocs;  // FixedLocator as the minor locator (a colorbar's, set_ticks')
     std::optional<std::vector<std::pair<double, std::string>>> minorDictLabels;  // set_ticks(labels=, minor=True)
     bool nullMinorLocator = false;  // NullLocator as the minor locator, whatever the scale (a colorbar's)
-    std::optional<std::array<double, 2>> indexLocator;  // IndexLocator(base, offset): from the data interval
+    // A Locator or a Formatter object in place of the ones above: they come first where they are set, and whatever sets
+    // one of those takes them away
+    std::shared_ptr<TickLocator> majorLocatorObject, minorLocatorObject;
+    std::shared_ptr<TickFormatter> majorFormatterObject, minorFormatterObject;
+    bool fixedIntegers = false;  // fixedLocs are an array of integers
+    const TickLocator* fixedFrom = nullptr;  // the FixedLocator object fixedLocs come from
+    // set_major_locator, set_minor_locator, set_major_formatter, set_minor_formatter; no formatter: NullFormatter()
+    void setLocator(bool major, const std::shared_ptr<TickLocator>& given);
+    void setFormatter(bool major, const std::shared_ptr<TickFormatter>& given);
+    void clearMajorLocator();
+    void clearMinorLocator();
+    void clearFormatter(bool major);
+    // get_major_locator() and get_major_formatter() (minor: likewise): the object, made to stand for the scale's own
+    // one where there is none; null for those that have no object yet
+    std::shared_ptr<TickLocator> locatorObject(bool major);
+    std::shared_ptr<TickFormatter> formatterObject(bool major);
     std::optional<std::vector<std::string>> fixedLabels, fixedMinorLabels;
     // set_ticklabels(labels) with a FixedLocator: a FuncFormatter of {location: label} ('' elsewhere)
     std::optional<std::vector<std::pair<double, std::string>>> dictLabels;
@@ -249,7 +266,7 @@ public:
     std::vector<double> minorTickLocs();  // get_minorticklocs()
     void minorticksOn();
     void minorticksOff();
-    bool scalarFormatter() const;  // whether the major formatter is a ScalarFormatter
+    axes::ScalarFormatter* scalarFormatter() const;  // the major formatter, if it is a ScalarFormatter
     // set_ticklabels' **kwargs: `update` applied to both labels of the first `count` major (minor) ticks, made if need
     // be; the ticks made later copy their labels from the first one (_copy_tick_props)
     template <typename Update>
@@ -272,7 +289,9 @@ private:
     std::vector<Tick*> majorTicks(std::size_t count);
     std::vector<Tick*> minorTicks(std::size_t count);
     std::string offsetString() const;
+    bool builtInScalar() const;  // whether the major formatter is the scale's own ScalarFormatter
     Axes& axes_;
+    std::shared_ptr<Axis*> self_ = std::make_shared<Axis*>(this);  // what the tickers know this axis by
     bool isX_;
     std::string scale_ = "linear";
     ScaleOptions scaleOptions_;

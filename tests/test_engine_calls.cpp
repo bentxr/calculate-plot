@@ -22,6 +22,8 @@ calculate_plot::engine::AggDrawing draw(const std::string& calls) {
 
 const std::string kSubplots = R"({"call": "subplots", "args": [1, 2], "as": ["fig", "axs"]},)";
 
+const std::string kSubplotsFile = R"({"version": 1, "calls": [)" + kSubplots;
+
 struct Refusal {
     const char* call;
     const char* error;
@@ -755,6 +757,65 @@ TEST(CollectionCalls, SayWhatTheyCannotTake) {
               "axs[0].add_collection: the collection must be one the figure file made (a {\"$ref\": name})");
     EXPECT_EQ(error(R"({"on": "mcoll", "call": "EllipseCollection", "args": [1, 1, 0], "kwargs": {"units": "x"}, "as": "p"}, {"on": "fig", "call": "add_artist", "args": [{"$ref": "p"}]})"),
               "fig.add_artist: ellipses in units of an Axes must be added to one");
+}
+
+// The classes of matplotlib.ticker, and the calls that take them
+TEST(TickerCalls, SayWhatTheyCannotTake) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const auto locator = [&](const std::string& name, const std::string& args, const std::string& kwargs = "{}", const std::string& then = "") {
+        return error(R"({"on": "mticker", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs +
+                     R"(, "as": "t"}, {"on": "axs[0].xaxis", "call": "set_major_locator", "args": [{"$ref": "t"}]})" + then);
+    };
+    const auto formatter = [&](const std::string& name, const std::string& args, const std::string& kwargs = "{}", const std::string& then = "") {
+        return error(R"({"on": "mticker", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs +
+                     R"(, "as": "t"}, {"on": "axs[0].xaxis", "call": "set_major_formatter", "args": [{"$ref": "t"}]})" + then);
+    };
+    EXPECT_EQ(locator("MultipleLocator", "[2]"), "");
+    EXPECT_EQ(locator("MultipleLocator", "[0]"), "mticker.MultipleLocator: 'step' must be positive");
+    EXPECT_EQ(locator("MultipleLocator", "[1, 2, 3]"), "mticker.MultipleLocator: takes 2 positional arguments but 3 were given");
+    EXPECT_EQ(locator("MultipleLocator", "[1]", R"({"step": 2})"), "mticker.MultipleLocator: got an unexpected keyword argument 'step'");
+    EXPECT_EQ(locator("OldAutoLocator", "[]"), "mticker.OldAutoLocator is not supported yet");
+    EXPECT_EQ(locator("IndexLocator", "[1]"), "mticker.IndexLocator: missing required argument 'offset'");
+    EXPECT_EQ(locator("FixedLocator", "[3]"), "mticker.FixedLocator: locs must be a list of numbers");
+    EXPECT_EQ(locator("LogLocator", "[10, \"some\"]"), "mticker.LogLocator: A subs string must be 'all' or 'auto'; found 'some'.");
+    EXPECT_EQ(locator("SymmetricalLogLocator", "[]"), "mticker.SymmetricalLogLocator: Either transform, or both linthresh and base, must be provided.");
+    EXPECT_EQ(locator("SymmetricalLogLocator", "[]", R"({"linthresh": 1, "base": 10, "subs": []})"), "mticker.SymmetricalLogLocator: subs must not be empty");
+    EXPECT_EQ(locator("AsinhLocator", "[0]"), "mticker.AsinhLocator: linear_width must be a finite number, not 0");
+    EXPECT_EQ(locator("MultipleLocator", "[1e-9]"), "a locator that makes more than a million ticks is not supported");
+    EXPECT_EQ(locator("MultipleLocator", "[2]", "{}", R"(, {"on": "t", "call": "set_params", "kwargs": {"nbins": 2}})"),
+              "t.set_params: set_params() got an unexpected keyword argument 'nbins'");
+    EXPECT_EQ(locator("MultipleLocator", "[2]", "{}", R"(, {"on": "t", "call": "set_scientific", "args": [true]})"), "unsupported call: t.set_scientific");
+    EXPECT_EQ(locator("ScalarFormatter", "[]"), "axs[0].xaxis.set_major_locator: locator must be a locator the figure file made (mticker)");
+    EXPECT_EQ(formatter("PercentFormatter", "[0]"), "mticker.PercentFormatter: xmax must not be zero");
+    EXPECT_EQ(formatter("ScalarFormatter", "[]", R"({"usetex": true})"), "mticker.ScalarFormatter: usetex is not supported yet");
+    EXPECT_EQ(formatter("FuncFormatter", "[\"{x}\"]"), "mticker.FuncFormatter: func must be a function of x and pos ({\"$format\": text})");
+    EXPECT_EQ(formatter("LogFormatter", "[1]"), "mticker.LogFormatter: base must be positive and not 1");
+    EXPECT_EQ(formatter("LogFormatter", "[10, false, [1]]"), "mticker.LogFormatter: minor_thresholds must be two numbers");
+    EXPECT_EQ(formatter("ScalarFormatter", "[]", "{}", R"(, {"on": "t", "call": "set_powerlimits", "args": [2]})"),
+              "t.set_powerlimits: 'lims' must be a sequence of length 2");
+    EXPECT_EQ(formatter("MultipleLocator", "[2]"),
+              "axs[0].xaxis.set_major_formatter: formatter must be one the figure file made (mticker), a format string or a function of x and pos");
+    EXPECT_EQ(formatter("PercentFormatter", "[]", "{}", R"(, {"on": "axs[0]", "call": "ticklabel_format", "kwargs": {"axis": "x", "style": "plain"}})"),
+              "axs[0].ticklabel_format: This method only works with the ScalarFormatter");
+    // a name another object took is no longer a locator's
+    EXPECT_EQ(locator("MultipleLocator", "[2]", "{}", R"(, {"on": "axs[0]", "call": "text", "args": [0, 0, "a"], "as": "t"}, {"on": "t", "call": "set_text", "args": ["b"]})"), "");
+    // a locator outlives the Axes that took it
+    EXPECT_EQ(locator("FixedLocator", "[[1, 2]]", "{}", R"(, {"on": "axs[0]", "call": "remove"}, {"on": "t", "call": "set_params", "kwargs": {"nbins": 3}})"), "");
+    // the text of a tick is checked as the file is read
+    const auto refused = [](const std::string& text) {
+        std::string why;
+        const auto figure = calculate_plot::model::parseFigure(kSubplotsFile + R"({"on": "axs[0].xaxis", "call": "set_major_formatter", "args": [{"$format": ")" + text + "\"}]}]}", &why);
+        EXPECT_EQ(figure.has_value(), why.empty()) << text;
+        const auto open = why.find("or pos (");
+        return open == std::string::npos ? why : why.substr(open + 7);
+    };
+    EXPECT_EQ(refused("{x:.1f} {{}} {pos}"), "");
+    EXPECT_EQ(refused("{x:.1f"), "(its braces do not match)");
+    EXPECT_EQ(refused("x}"), "(its braces do not match)");
+    EXPECT_EQ(refused("{x!r}").substr(0, 1), "(");
+    EXPECT_EQ(refused("{x:'>5}"), "(a field takes no quotes, backslashes or braces)");
+    EXPECT_EQ(refused("{pos + 1}"), "(unknown name pos (the variable is x; NumPy is np))");
+    EXPECT_EQ(refused("{2}"), "(the function does not use x)");
 }
 
 TEST(LayoutCalls, WhatCannotBeMeasuredStopsTheLayout) {
@@ -1547,12 +1608,12 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].xaxis.set_major_formatter: got multiple values for argument 'formatter'"},
         Refusal{R"({"on": "axs[0].yaxis", "call": "set_minor_formatter", "kwargs": {"fmt": {"$new": "NullFormatter"}}})",
                 "axs[0].yaxis.set_minor_formatter: got an unexpected keyword argument 'fmt'"},
-        Refusal{R"({"on": "axs[0].yaxis", "call": "set_minor_formatter", "args": ["%d"]})",
-                "axs[0].yaxis.set_minor_formatter: a formatter other than NullFormatter() is not supported yet"},
+        Refusal{R"({"on": "axs[0].yaxis", "call": "set_minor_formatter", "args": [3]})",
+                "axs[0].yaxis.set_minor_formatter: formatter must be one the figure file made (mticker), a format string or a function of x and pos"},
         Refusal{R"({"on": "axs[0].yaxis", "call": "set_minor_formatter", "args": [{"$new": "ScalarFormatter"}]})",
-                "axs[0].yaxis.set_minor_formatter: a formatter other than NullFormatter() is not supported yet"},
+                "axs[0].yaxis.set_minor_formatter: formatter must be one the figure file made (mticker), a format string or a function of x and pos"},
         Refusal{R"({"on": "axs[0].xaxis", "call": "set_major_locator", "args": [{"$new": "NullLocator"}]})",
-                "unsupported call: axs[0].xaxis.set_major_locator"},
+                "axs[0].xaxis.set_major_locator: locator must be a locator the figure file made (mticker)"},
         Refusal{R"({"on": "axs[0].zaxis", "call": "set_major_formatter", "args": [{"$new": "NullFormatter"}]})",
                 "axs[0].zaxis is not supported yet"},
         Refusal{R"({"on": "fig.xaxis", "call": "set_major_formatter", "args": [{"$new": "NullFormatter"}]})",
@@ -3027,8 +3088,8 @@ INSTANTIATE_TEST_SUITE_P(
                 "axs[0].locator_params: steps argument must be an increasing sequence of numbers between 1 and 10 inclusive"},
         Refusal{R"({"on": "axs[0]", "call": "set_xticks", "args": [[1, 2, 3]]}, {"on": "axs[0]", "call": "locator_params", "kwargs": {"axis": "x", "steps": [1, 2]}})",
                 "axs[0].locator_params: FixedLocator.set_params() got an unexpected keyword argument 'steps'"},
-        Refusal{R"({"on": "axs[0]", "call": "set_yscale", "args": ["log"]}, {"on": "axs[0]", "call": "locator_params", "kwargs": {"axis": "y", "numticks": 4}})",
-                "axs[0].locator_params: parameters of this axis' locator are not supported yet"}));
+        Refusal{R"({"on": "axs[0]", "call": "set_yscale", "args": ["log"]}, {"on": "axs[0]", "call": "locator_params", "kwargs": {"axis": "y", "nbins": 4}})",
+                "axs[0].locator_params: set_params() got an unexpected keyword argument 'nbins'"}));
 
 // psd, csd, cohere, the single spectra and specgram: matplotlib's errors, and what is not done yet
 class SpectralRefusals : public testing::TestWithParam<Refusal> {};

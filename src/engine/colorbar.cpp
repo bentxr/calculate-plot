@@ -259,21 +259,28 @@ private:
     bool updateTicks(std::pair<std::size_t, std::size_t> inside, std::string* error) {
         Axis& owner = longAxis().tickerAxis();
         if (tickers_) return owner.takeTickers(*tickers_), true;
-        if (o_.ticks) {
+        if (o_.locator) {
+            owner.setLocator(true, o_.locator);
+        } else if (o_.ticks) {
             owner.fixedLocs = *o_.ticks;
+            owner.fixedIntegers = o_.integerTicks;
             if (ticksNbins_) owner.fixedNbins = *ticksNbins_;
         } else if (boundaryNorm_) {
             owner.fixedLocs = m_.norm->spec().boundaries;
             owner.fixedNbins = 10;
         } else if (noNorm_) {
-            owner.indexLocator = std::array<double, 2>{double(1 + int(double(values_.size()) / 10)), 0.5};
+            auto locator = std::make_shared<TickLocator>();
+            locator->kind = axes::IndexLocator{double(1 + int(double(values_.size()) / 10)), 0.5};
+            owner.setLocator(true, locator);
         } else if (boundariesGiven_) {
             owner.fixedLocs = std::vector<double>(boundaries_.begin() + long(inside.first), boundaries_.begin() + long(inside.second));
             owner.fixedNbins = 10;
         }
         if (boundaryNorm_) owner.fixedMinorLocs = m_.norm->spec().boundaries;
         else if (noNorm_ || boundariesGiven_) owner.nullMinorLocator = true;  // (no minor locator of the scale's)
-        if (o_.format) {
+        if (o_.formatter) {
+            owner.setFormatter(true, *o_.formatter);
+        } else if (o_.format) {
             // FormatStrFormatter unless it cannot format 0, then StrMethodFormatter
             const auto probe = support::percentFormat(*o_.format, 0, true);
             if (probe.kind == support::Formatted::Unsupported) return *error = "this colorbar format is not supported yet", false;

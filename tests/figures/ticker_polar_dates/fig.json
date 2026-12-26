@@ -1,0 +1,13 @@
+{"version": 1, "calls": [{"call": "subplot", "args": [1, 2, 1], "kwargs": {"projection": "polar"}, "as": "ax"},
+ {"on": "ax", "call": "plot", "args": [[0, 1, 2, 3], [1, 2, 3, 4]]},
+ {"on": "mticker", "call": "MultipleLocator", "args": [1.5], "as": "a"},
+ {"on": "ax.yaxis", "call": "set_major_locator", "args": [{"$ref": "a"}]},
+ {"on": "mticker", "call": "StrMethodFormatter", "args": ["{x:.2f}"], "as": "b"},
+ {"on": "ax.xaxis", "call": "set_major_formatter", "args": [{"$ref": "b"}]},
+ {"on": "ax.yaxis", "call": "set_major_formatter", "args": [{"$ref": "b"}]},
+ {"call": "subplot", "args": [1, 2, 2], "as": "ax2"},
+ {"on": "mticker", "call": "MultipleLocator", "args": [2], "as": "d"},
+ {"on": "ax2.xaxis", "call": "set_major_locator", "args": [{"$ref": "d"}]},
+ {"on": "mticker", "call": "FormatStrFormatter", "args": ["%.1f"], "as": "e"},
+ {"on": "ax2", "call": "plot", "args": [[{"$datetime": "2026-01-01T00:00:00"}, {"$datetime": "2026-01-04T00:00:00"}, {"$datetime": "2026-01-09T00:00:00"}], [1, 2, 3]]},
+ {"on": "ax2.yaxis", "call": "set_major_formatter", "args": [{"$ref": "e"}]}]}

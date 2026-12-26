@@ -6,6 +6,7 @@
 
 #include "colors/colormap.hpp"
 #include "colors/norms.hpp"
+#include "engine/tickers.hpp"
 
 #include <array>
 #include <memory>
@@ -41,7 +42,10 @@ struct ColorbarOptions {
     bool extendfracAuto = false;                       // extendfrac='auto'
     std::optional<std::array<double, 2>> extendfrac;  // a number (twice) or a pair
     std::optional<std::vector<double>> ticks, boundaries, values;
+    bool integerTicks = false;                          // ticks: a list of integers
+    std::shared_ptr<TickLocator> locator;               // ticks: a Locator
     std::optional<std::string> format;  // a FormatStrFormatter or StrMethodFormatter string
+    std::optional<std::shared_ptr<TickFormatter>> formatter;  // format: a Formatter (none: NullFormatter)
     double fraction = 0.15, shrink = 1.0, aspect = 20;
     std::optional<double> pad;
     std::optional<std::array<double, 2>> anchor, panchor;

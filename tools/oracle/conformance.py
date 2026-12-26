@@ -279,6 +279,7 @@ class Recorder:
         from matplotlib.axes import Axes
         from matplotlib.figure import FigureBase
         from matplotlib.container import Container
+        from matplotlib.ticker import TickHelper
         if isinstance(result, Container):
             n = self.name(result, "container")
             self.name_items(result, n)
@@ -309,6 +310,8 @@ class Recorder:
             return n
         if isinstance(result, Artist):
             return self.name(result, "artist")
+        if isinstance(result, TickHelper):
+            return self.name(result, "ticker")
         if isinstance(result, list) and result and all(isinstance(a, (Artist, Container, list)) for a in result):
             n = self.name(result, "artists")
             self.name_items(result, n)
@@ -371,11 +374,11 @@ def recorded(func, receiver_first):
     return wrapper
 
 
-MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll"}
+MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker"}
 
 
 def recorded_constructor(cls):
-    """cls.__init__ of a class of matplotlib.patches or matplotlib.collections, recorded as a call on mpatches or mcoll."""
+    """cls.__init__ of a class of matplotlib.patches, matplotlib.collections or matplotlib.ticker, recorded as a call on its module."""
     func = cls.__init__
 
     @functools.wraps(func)
@@ -410,7 +413,7 @@ def recorded_assignment(name, prop):
 def install_recorder():
     import inspect
     import matplotlib.pyplot as plt
-    from matplotlib import artist, axis, collections as mcoll, figure, image, legend, lines, patches, spines, text
+    from matplotlib import artist, axis, collections as mcoll, figure, image, legend, lines, patches, spines, text, ticker
     from matplotlib.axes import Axes
     for name, f in list(vars(plt).items()):
         if not name.startswith("_") and inspect.isfunction(f) and f.__module__ == "matplotlib.pyplot" \
@@ -435,6 +438,16 @@ def install_recorder():
             setattr(cls, name, recorded(f, True))
     for cls in [*vars(patches).values(), *vars(mcoll).values()]:
         if inspect.isclass(cls) and issubclass(cls, (patches.Patch, mcoll.Collection)) and "__init__" in vars(cls):
+            cls.__init__ = recorded_constructor(cls)
+    for cls in list(vars(ticker).values()):
+        if not (inspect.isclass(cls) and issubclass(cls, ticker.TickHelper)):
+            continue
+        for name, f in list(vars(cls).items()):
+            if type(f) is property and f.fset is not None and not name.startswith("_"):
+                setattr(cls, name, recorded_assignment(name, f))
+            if name.startswith("set_") and name not in ("set_axis", "set_locs") or name == "use_overline":
+                setattr(cls, name, recorded(f, True))
+        if "__init__" in vars(cls) or cls in (ticker.NullFormatter, ticker.NullLocator):
             cls.__init__ = recorded_constructor(cls)
     del image, legend, lines, patches, spines, text  # imported so that their classes are listed
 

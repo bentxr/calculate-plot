@@ -275,8 +275,12 @@ std::vector<double> visible(const std::vector<double>& locs, double a, double b)
 void ScalarFormatter::setLocs(const std::vector<double>& locs) {
     locs_ = locs;
     if (locs_.empty()) return;
+    computeOffset();
+    setOrderOfMagnitude();
+    setFormat();
+}
 
-    // _compute_offset, if useOffset
+void ScalarFormatter::computeOffset() {
     offset_ = settings_.useOffset ? 0 : settings_.offset;
     const auto vis = visible(locs_, vmin_, vmax_);
     if (settings_.useOffset && !vis.empty()) {
@@ -312,8 +316,9 @@ void ScalarFormatter::setLocs(const std::vector<double>& locs) {
             offset_ = q >= std::pow(10.0, settings_.offsetThreshold - 1) ? sign * q * std::pow(10.0, oom) : 0;
         }
     }
+}
 
-    // _set_order_of_magnitude (0 unless scientific)
+void ScalarFormatter::setOrderOfMagnitude() {  // (0 unless scientific)
     orderOfMagnitude_ = 0;
     std::vector<double> absVis = visible(locs_, vmin_, vmax_);
     for (double& v : absVis) v = std::abs(v);
@@ -333,8 +338,9 @@ void ScalarFormatter::setLocs(const std::vector<double>& locs) {
         }
         if (oom <= lowPower || oom >= highPower) orderOfMagnitude_ = oom;
     }
+}
 
-    // _set_format
+void ScalarFormatter::setFormat() {
     std::vector<double> l = locs_;
     if (locs_.size() < 2) {
         l.push_back(vmin_);  // the axis' view interval, unsorted
@@ -402,10 +408,10 @@ std::string ScalarFormatter::offsetText() const {
     return fixMinus("$" + sciNotStr + "\\mathdefault{" + offsetStr + "}$");
 }
 
-support::Formatted formatStrFormatter(const std::string& fmt, double x) { return support::percentFormat(fmt, x, false, true); }
+support::Formatted formatStrFormatter(const std::string& fmt, double x, bool isInt) { return support::percentFormat(fmt, x, isInt, true); }
 
-support::Formatted strMethodFormatter(const std::string& fmt, double x, int pos, bool unicodeMinus) {
-    return support::keywordFormat(fmt, {{"x", x, false}, {"pos", double(pos), true}}, unicodeMinus);
+support::Formatted strMethodFormatter(const std::string& fmt, double x, int pos, bool unicodeMinus, bool isInt) {
+    return support::keywordFormat(fmt, {{"x", x, isInt}, {"pos", double(pos), true}}, unicodeMinus);
 }
 
 }  // namespace calculate_plot::axes

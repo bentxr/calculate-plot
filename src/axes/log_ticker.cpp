@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <tuple>
 
 namespace calculate_plot::axes {
@@ -97,10 +98,13 @@ std::vector<double> LogLocator::tickValues(double vmin, double vmax) const {
     const long long emax = (long long)std::floor(efmax);
     const long long nAvail = emax - emin + 1;
     std::vector<double> subsUsed = subs;
-    if (autoSubs) {
-        if (nAvail >= 10 || b < 3) return {};  // no minor ticks
+    if (autoSubs || allSubs) {
+        const bool few = nAvail >= 10 || b < 3;
+        if (few && !allSubs) return {};  // no minor ticks
         subsUsed.clear();
-        for (double s = 2.0; s < b; s += 1.0) subsUsed.push_back(s);  // np.arange(2.0, b)
+        if (few) subsUsed.push_back(1.0);
+        else
+            for (double s = allSubs ? 1.0 : 2.0; s < b; s += 1.0) subsUsed.push_back(s);  // np.arange(first, b)
     }
     long long stride = nAvail / (nRequest + 1) + 1;
     const long long nr = (long long)std::ceil(double(nAvail) / double(stride));
@@ -235,6 +239,7 @@ std::pair<double, double> SymmetricalLogLocator::viewLimits(double vmin, double 
 }
 
 void LogFormatterSciNotation::setLocs(double vmin, double vmax) {
+    viewMin_ = vmin, viewMax_ = vmax;
     if (std::isinf(minorThresholds.first)) {
         sublabels_.reset();
         return;
@@ -269,8 +274,8 @@ void LogFormatterSciNotation::setLocs(double vmin, double vmax) {
     } else if (numdec > minorThresholds.second) {
         // set(np.round(np.geomspace(1, b, int(b) // 2 + 1)))
         const int n = int(b) / 2 + 1;
-        std::set<double> s;
-        for (int i = 0; i < n; ++i) s.insert(std::nearbyint(std::pow(b, double(i) / double(n - 1))));
+        std::set<double> s{1};
+        for (int i = 1; i < n; ++i) s.insert(std::nearbyint(std::pow(b, double(i) / double(n - 1))));
         sublabels_ = s;
     } else {
         std::set<double> s;
@@ -279,8 +284,46 @@ void LogFormatterSciNotation::setLocs(double vmin, double vmax) {
     }
 }
 
+namespace {
+
+// LogFormatter._pprint_val(x, d)
+std::string prettyValue(double x, double d) {
+    if (std::fabs(x) < 1e4 && x == std::trunc(x)) return support::percentF(x + 0.0, 0);  // '%d' of a whole number
+    const auto percent = [&](const char* fmt) { return support::percentFormat(fmt, x, false).text; };
+    std::string s = percent(d < 1e-2 ? "%1.3e" : d <= 1 ? "%1.3f" : d <= 10 ? "%1.2f" : d <= 1e5 ? "%1.1f" : "%1.1e");
+    const auto strip = [](std::string t) {  // rstrip('0').rstrip('.')
+        t.erase(t.find_last_not_of('0') + 1);
+        t.erase(t.find_last_not_of('.') + 1);
+        return t;
+    };
+    const auto e = s.find('e');
+    if (e == std::string::npos) return strip(s);
+    const int exponent = std::atoi(s.c_str() + e + 1);
+    return strip(s.substr(0, e)) + (exponent ? "e" + std::to_string(exponent) : "");
+}
+
+}  // namespace
+
+std::string LogFormatterSciNotation::plainLabel(double x, double fx) const {
+    // _num_to_string of the value, or for LogFormatterExponent of its exponent
+    const auto [vmin, vmax] = nonsingular(viewMin_, viewMax_, 0.05);
+    std::string s;
+    if (kind == Kind::Plain)
+        s = 1 <= x && x <= 10000 ? prettyValue(x, vmax - vmin) : support::percentFormat("%1.0e", x, false).text;
+    else if (1 <= std::fabs(fx) && std::fabs(fx) <= 10000)
+        s = prettyValue(fx, std::log(vmax - vmin) / std::log(base));
+    else
+        s = support::percentFormat("%1.0g", fx, false).text;
+    if (!unicodeMinus) return s;
+    std::string out;
+    for (char c : s) out += c == '-' ? std::string("\xe2\x88\x92") : std::string(1, c);
+    return out;
+}
+
 std::string LogFormatterSciNotation::operator()(double x) const {
-    // LogFormatterMathtext.__call__
+    // LogFormatterMathtext.__call__ (LogFormatter.__call__ for the plain ones)
+    const bool plain = kind == Kind::Plain || kind == Kind::Exponent;
+    if (x == 0 && plain) return "0";
     if (x == 0) return "$\\mathdefault{0}$";
     const std::string sign = x < 0 ? "-" : "";
     x = std::fabs(x);
@@ -291,9 +334,12 @@ std::string LogFormatterSciNotation::operator()(double x) const {
     const double coeff = pyRoundInt(std::pow(b, fx - exponent));
     if (labelOnlyBase && !isDecade) return "";
     if (sublabels_ && !sublabels_->count(coeff)) return "";
+    if (plain) return plainLabel(x, fx);
     if (isDecade) fx = pyRoundInt(fx);
     const std::string baseText = std::fmod(b, 1.0) == 0.0 ? std::to_string((long long)b) : support::pythonRepr(b);
     if (std::fabs(fx) < minExponent) return "$\\mathdefault{" + sign + support::percentG(x, 6) + "}$";
+    if (!isDecade && kind == Kind::Mathtext)  // LogFormatterMathtext._non_decade_format
+        return "$\\mathdefault{" + sign + baseText + "^{" + support::percentF(fx, 2) + "}}$";
     if (!isDecade) {
         // LogFormatterSciNotation._non_decade_format
         const double fb = b;
