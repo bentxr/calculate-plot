@@ -221,6 +221,11 @@ TEST(FigureModel, RefusesWhatIsNotAPlainCallList) {
     EXPECT_NE(refused("[]").find("object"), std::string::npos);
     EXPECT_NE(refused(R"({"version":2,"calls":[]})").find("version"), std::string::npos);
     EXPECT_NE(refused(R"({"version":1,"calls":[{"call":"__import__"}]})").find("__import__"), std::string::npos);
+    // __call__ and __getitem__ are the two special names: x(...) and x[key], on an object
+    EXPECT_NE(refused(R"({"version":1,"calls":[{"call":"__call__"}]})").find("__call__ needs \"on\""), std::string::npos);
+    EXPECT_NE(refused(R"({"version":1,"calls":[{"on":"mpl.colormaps","call":"__getitem__","args":["a","b"]}]})").find("one key"), std::string::npos);
+    EXPECT_NE(refused(R"({"version":1,"calls":[{"on":"colors","call":"__init__"}]})").find("__init__"), std::string::npos);
+    EXPECT_NE(refused(R"({"version":1,"calls":[{"call":"figure","as":"mpl"}]})").find("mpl"), std::string::npos);
     EXPECT_NE(refused(R"({"version":1,"calls":[{"call":"plot;import os"}]})").find("name"), std::string::npos);
     EXPECT_NE(refused(R"({"version":1,"calls":[{"on":"ax","call":"plot"}]})").find("ax"), std::string::npos);  // unknown object
     EXPECT_NE(refused(R"({"version":1,"calls":[{"call":"figure","as":"1x"}]})").find("name"), std::string::npos);

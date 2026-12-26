@@ -65,6 +65,7 @@ add_library(calculate-plot STATIC
     src/axes/dateutil.cpp
     src/axes/ticker.cpp
     src/colors/colormap.cpp
+    src/colors/multivariate.cpp
     src/colors/norms.cpp
     src/colors/colors.cpp
     src/engine/artist.cpp
@@ -102,6 +103,7 @@ add_library(calculate-plot STATIC
     src/engine/table.cpp
     src/engine/spectral.cpp
     src/engine/polar.cpp
+    src/engine/light_source.cpp
     src/engine/sankey.cpp
     src/tables/csv.cpp
     src/tables/csv_writer.cpp

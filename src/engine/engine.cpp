@@ -25,6 +25,8 @@
 #include "engine/offsetbox.hpp"
 #include "engine/patches.hpp"
 #include "engine/path_effects.hpp"
+#include "colors/multivariate.hpp"
+#include "engine/light_source.hpp"
 #include "engine/sankey.hpp"
 #include "engine/tight_layout.hpp"
 #include "engine/violin.hpp"
@@ -190,7 +192,7 @@ public:
         if (!positionalArguments(call, error)) return false;
         if (call.on != "mticker")
             for (const std::string& name : call.as)
-                if (name != call.on) locators_.erase(name), formatters_.erase(name);  // (the name is another object's from now on)
+                if (name != call.on) locators_.erase(name), formatters_.erase(name), colormaps_.erase(name), lights_.erase(name), arrays_.erase(name), bivariate_.erase(name), multivariate_.erase(name);  // (the name is another object's from now on)
         // dates go only to the Axes' calls (withUnits says which of those take them)
         if (times(call) > 0 && (call.on.empty() ? pyplotOfAxes().count(call.method) == 0 : axes_.count(call.on) == 0))
             return *error = (call.on.empty() ? std::string("plt") : call.on) + "." + call.method + ": dates are not supported yet", false;
@@ -225,6 +227,7 @@ public:
             if (call.method == "clim" || call.method == "sci" || call.method == "gci" || call.method == "set_cmap" || colormapShortcuts().count(call.method))
                 return currentImageCall(call, error);
             if (call.method == "imread") return imread(call, error);
+            if (call.method == "get_cmap") return getCmap(call, error);
             if (call.method == "rgrids" || call.method == "thetagrids") {
                 if (!gca().polar) return *error = "plt." + call.method + ": " + call.method + " only defined for polar Axes", false;
                 if (call.args.empty() && call.kwargs.empty()) return true;  // (it returns the lines and labels there are)
@@ -296,7 +299,13 @@ public:
                 return figureCall(c, error);
             }
         }
-        if (call.on == "colors") return colorsCall(call, error);
+        if (call.on == "colors" || call.on == "colors.LinearSegmentedColormap") return colorsCall(call, error);
+        if (colormaps_.count(call.on)) return colormapCall(call, error);
+        if (lights_.count(call.on)) return lightCall(call, error);
+        if (call.on.rfind("mpl.", 0) == 0) return registryCall(call, error);
+        if (bivariate_.count(call.on)) return bivariateCall(call, error);
+        if (multivariate_.count(call.on)) return multivariateCall(call, error);
+        if (norms_.count(call.on)) return normCall(call, error);
         if (call.on == "mtri") return triCall(call, error);
         if (call.on == "mpatches") return patchesCall(call, "mpatches", error);
         if (call.on == "mcoll") return collectionsCall(call, error);
@@ -5144,7 +5153,8 @@ private:
         std::vector<double> linewidths;
         bool linewidthsGiven = false;
         std::optional<double> zorder, vmin, vmax;
-        std::string label, cmapName = rc_.text("image.cmap");
+        std::string label;
+        const Json *cmapJson = nullptr, *normJson = nullptr;
         // (edgecolors and linewidths, scatter's own, join the keywords to normalise unless they are None)
         const auto ownNone = [](const std::string& name, const Json& value) {
             return (name == "edgecolors" || name == "linewidths") && value.isNull();
@@ -5155,8 +5165,11 @@ private:
         for (const auto& [name, value] : call.kwargs) {
             if (name == "x" || name == "y" || name == "s" || name == "c" || ownNone(name, value)) continue;
             if (name == "cmap") {
-                if (!value.isNull() && !value.isString()) return *error = where + ": cmap must be a colormap name", false;
-                if (value.isString()) cmapName = value.asString();
+                cmapJson = &value;
+                continue;
+            }
+            if (name == "norm") {
+                normJson = &value;
                 continue;
             }
             if (name == "vmin" || name == "vmax") {
@@ -5299,21 +5312,17 @@ private:
         collection->pathEffects = effects;
         if (alpha) collection->setAlpha(alpha);
         if (mapped) {  // set_cmap, set_norm(Normalize()), set_array(c), _scale_norm
-            collection->cmap = colors::Colormap::named(cmapName);
-            if (!collection->cmap) return *error = where + ": '" + cmapName + "' is not a valid value for cmap", false;
+            colors::Colormap cmap;
+            bool normObject = false;
+            if (!colorizer(&cmap, &collection->norm, cmapJson, normJson, nullptr, false, where, &normObject, error)) return false;
+            collection->cmap = cmap;
             // set_array of the masked values (masked: they map to 'bad'), set_clim, then autoscale_None
             colors::MaskedArray values;
             values.data = *mappedValues;
             values.mask = bad;
-            colors::NormSpec spec;
-            spec.vmin = vmin;
-            spec.vmax = vmax;
-            if (!colors::Norm::make(spec, collection->norm.get(), error)) return *error = where + ": " + *error, false;
-            collection->norm->autoscaleNone(colors::processValue(values));
             collection->array = values;
-        } else if (vmin || vmax || cmapName != rc_.text("image.cmap")) {
-            // matplotlib warns that these are ignored without values to map
-        }
+            if (!scaleNorm(*collection, normObject, vmin, vmax, where, error)) return false;
+        }  // (matplotlib warns that these are ignored without values to map)
         if (!mapped) collection->cmap = colors::Colormap::named(rc_.text("image.cmap"));
         collection->transform = std::make_shared<transforms::IdentityTransform>();
         collection->transformSet = true;
@@ -9611,8 +9620,12 @@ private:
     }
 
     bool colorsCall(const model::Call& call, std::string* error) {
-        const std::string where = "colors." + call.method;
+        const std::string where = call.on + "." + call.method;
         if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (call.method == "SegmentedBivarColormap" || call.method == "BivarColormapFromImage") return makeBivariate(call, where, error);
+        if (call.method == "MultivarColormap") return makeMultivariate(call, where, error);
+        if (call.method == "LightSource" && call.on == "colors") return makeLight(call, where, error);
+        if (call.method == "ListedColormap" || call.method == "LinearSegmentedColormap" || call.on != "colors") return makeColormap(call, where, error);
         struct Parameters {
             const char* cls;
             std::vector<const char*> positional, keywordOnly, required;
@@ -9691,6 +9704,634 @@ private:
         return true;
     }
 
+    // What a name given again stood for (colours: a colormap, a norm, a light, an array)
+    void forgetName(const std::string& name) {
+        named_.erase(name), axes_.erase(name), mappables_.erase(name), pies_.erase(name), sankeys_.erase(name), norms_.erase(name);
+        colormaps_.erase(name), usedColormaps_.erase(name), lights_.erase(name), arrays_.erase(name), bivariate_.erase(name), multivariate_.erase(name);
+    }
+
+    // colors.LightSource(azdeg=315, altdeg=45, hsv_min_val=0, hsv_max_val=1, hsv_min_sat=1, hsv_max_sat=0)
+    bool makeLight(const model::Call& call, const std::string& where, std::string* error) {
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, {{"azdeg", "altdeg", "hsv_min_val", "hsv_max_val", "hsv_min_sat", "hsv_max_sat"}, 0, {}}, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        LightSource light;
+        const std::pair<const char*, double*> values[] = {{"azdeg", &light.azdeg}, {"altdeg", &light.altdeg}, {"hsv_min_val", &light.hsv.minVal},
+                                                          {"hsv_max_val", &light.hsv.maxVal}, {"hsv_min_sat", &light.hsv.minSat}, {"hsv_max_sat", &light.hsv.maxSat}};
+        for (const auto& [name, to] : values)
+            if (given.count(name) && !readFinite(*given[name], to)) return *error = where + ": " + name + " must be a finite number", false;
+        if (call.as.empty()) return true;
+        forgetName(call.as[0]);
+        lights_[call.as[0]] = light;
+        return true;
+    }
+
+    // hillshade, shade_normals, shade, shade_rgb, blend_hsv, blend_soft_light and blend_overlay: each gives an array
+    bool lightCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method, &m = call.method;
+        const LightSource& light = lights_.at(call.on);
+        static const std::map<std::string, Constructor> methods = {
+            {"hillshade", {{"elevation", "vert_exag", "dx", "dy", "fraction"}, 1, {}}},
+            {"shade_normals", {{"normals", "fraction"}, 1, {}}},
+            {"shade", {{"data", "cmap", "norm", "blend_mode", "vmin", "vmax", "vert_exag", "dx", "dy", "fraction"}, 2, {"hsv_max_sat", "hsv_max_val", "hsv_min_val", "hsv_min_sat"}}},
+            {"shade_rgb", {{"rgb", "elevation", "fraction", "blend_mode", "vert_exag", "dx", "dy"}, 2, {"hsv_max_sat", "hsv_max_val", "hsv_min_val", "hsv_min_sat"}}},
+            {"blend_hsv", {{"rgb", "intensity", "hsv_max_sat", "hsv_max_val", "hsv_min_val", "hsv_min_sat"}, 2, {}}},
+            {"blend_soft_light", {{"rgb", "intensity"}, 2, {}}},
+            {"blend_overlay", {{"rgb", "intensity"}, 2, {}}}};
+        const auto method = methods.find(m);
+        if (method == methods.end()) return *error = where + " is not supported yet", false;
+        if (call.as.size() > 1) return *error = where + " returns one array: name it once", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, method->second, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+
+        // an array of NumPy, or one an earlier call gave; `channels`: those it may have
+        const auto array = [&](const char* name, const std::vector<int>& channels, bool single, ImageArray* out) {
+            const Json& v = *given[name];
+            if (!v.isObject() || (v.members()[0].first != "$array" && v.members()[0].first != "$ref"))
+                return *error = where + ": " + name + " must be an array ({\"$array\": ...}, or one a call gave)", false;
+            if (!arrayOf(v, out, error)) return *error = where + ": " + name + ": " + *error, false;
+            if (std::find(channels.begin(), channels.end(), out->channels) == channels.end())
+                return *error = where + ": " + name + " does not have the shape this needs", false;
+            const bool ok = out->dtype == colors::DType::Float64 || (single ? out->dtype == colors::DType::Float32 : out->dtype == colors::DType::Int64);
+            return ok || (*error = where + ": " + name + " of " + colors::dtypeName(out->dtype) + " is not supported yet: use float64", false);
+        };
+        double exaggeration = 1, dx = 1, dy = 1, fraction = 1;
+        LightSource::Saturation hsv = light.hsv;
+        const std::pair<const char*, double*> numbersOf[] = {{"vert_exag", &exaggeration}, {"dx", &dx}, {"dy", &dy}, {"fraction", &fraction},
+                                                             {"hsv_max_sat", &hsv.maxSat}, {"hsv_max_val", &hsv.maxVal}, {"hsv_min_val", &hsv.minVal}, {"hsv_min_sat", &hsv.minSat}};
+        bool hsvGiven = false;
+        for (const auto& [name, to] : numbersOf) {
+            const bool ofHsv = std::string(name).rfind("hsv", 0) == 0;
+            if (!given.count(name) || (ofHsv && given[name]->isNull())) continue;
+            if (!readFinite(*given[name], to)) return *error = where + ": " + name + " must be a finite number", false;
+            hsvGiven = hsvGiven || ofHsv;
+        }
+        std::string mode = m == "shade" ? "overlay" : "hsv";
+        if (m == "blend_soft_light") mode = "soft";
+        if (m == "blend_overlay") mode = "overlay";
+        if (const auto it = given.find("blend_mode"); it != given.end()) {
+            mode = it->second->isString() ? it->second->asString() : "";
+            if (mode != "hsv" && mode != "soft" && mode != "overlay")
+                return *error = where + ": \"blend_mode\" must be 'hsv', 'soft' or 'overlay' (a function is not supported)", false;
+        }
+        if (hsvGiven && mode != "hsv") return *error = where + ": blend_mode '" + mode + "' got an unexpected hsv keyword argument", false;
+
+        ImageArray out, rgb, elevation, intensity;
+        if (m == "hillshade") {
+            if (!array("elevation", {0}, false, &elevation)) return false;
+            if (!light.hillshade(elevation, exaggeration, dx, dy, fraction, &out, error)) return *error = where + ": " + *error, false;
+        } else if (m == "shade_normals") {
+            if (!array("normals", {3}, false, &elevation)) return false;
+            out = light.shadeNormals(elevation, fraction);
+        } else {
+            if (m == "shade") {
+                if (!array("data", {0}, false, &elevation)) return false;
+                colors::Colormap cmap;
+                if (!referenceOf(*given["cmap"])) return *error = where + ": cmap must be a colormap object (plt.get_cmap gives them), not a name", false;
+                std::shared_ptr<colors::Norm> norm;
+                bool normObject = false;
+                const Json* n = given.count("norm") && !given["norm"]->isNull() ? given["norm"] : nullptr;
+                if (n && !referenceOf(*n)) return *error = where + ": norm must be a norm the figure file made", false;
+                if (!colorizer(&cmap, &norm, given["cmap"], n, nullptr, false, where, &normObject, error)) return false;
+                colors::MaskedArray values;
+                values.data = elevation.data, values.dtype = elevation.dtype;
+                if (!normObject) {
+                    double least = HUGE_VAL, most = -HUGE_VAL;
+                    for (const double v : elevation.data) {
+                        if (std::isnan(v)) return *error = where + ": data with NaN needs a norm, or vmin and vmax", false;
+                        least = std::min(least, v), most = std::max(most, v);
+                    }
+                    for (const auto& [name, to] : {std::pair<const char*, double*>{"vmin", &least}, {"vmax", &most}})
+                        if (given.count(name) && !given[name]->isNull() && !readFinite(*given[name], to)) return *error = where + ": " + name + " must be a finite number", false;
+                    norm->setVmin(least), norm->setVmax(most);
+                }
+                std::vector<colors::Rgba> table;
+                if (!colors::mapColors(values, *norm, cmap, std::nullopt, &table, error)) return *error = where + ": " + *error, false;
+                rgb.rows = elevation.rows, rgb.cols = elevation.cols, rgb.channels = 4;
+                for (const colors::Rgba& c : table) rgb.data.insert(rgb.data.end(), c.begin(), c.end());
+            } else if (!array("rgb", {3, 4}, true, &rgb)) {
+                return false;
+            }
+            if (m == "shade_rgb" && !array("elevation", {0}, false, &elevation)) return false;
+            if (m.rfind("blend_", 0) == 0) {
+                if (!array("intensity", {1}, false, &intensity)) return false;
+            } else if (!light.hillshade(elevation, exaggeration, dx, dy, fraction, &intensity, error)) {
+                return *error = where + ": " + *error, false;
+            }
+            if (intensity.rows != rgb.rows || intensity.cols != rgb.cols) return *error = where + ": the colours and the elevations must have the same shape", false;
+            if (!LightSource::blend(mode, rgb, intensity, hsv, &out, error)) return *error = where + ": " + *error, false;
+            if (m == "shade") {  // the shaded colours with the colormap's alpha
+                const auto per = std::size_t(out.channels);
+                for (std::size_t i = 0; i < intensity.data.size(); ++i)
+                    for (std::size_t k = 0; k < 3; ++k) rgb.data[i * 4 + k] = out.data[i * per + k];
+                out = rgb;
+            }
+        }
+        if (call.as.empty()) return true;
+        forgetName(call.as[0]);
+        arrays_[call.as[0]] = std::move(out);
+        return true;
+    }
+
+    // --- colormaps of several variables, and what is called as a function ---
+
+    // cmap(X, alpha=None, bytes=False[, clip=True]): X the array, or a sequence of `variables` of them
+    struct ColourCall {
+        std::vector<colors::MaskedArray> values;
+        int rows = 0, cols = 0;
+        std::optional<double> alpha;
+        bool bytes = false, clip = true;
+    };
+    static colors::MaskedArray maskedOf(ImageArray a) { return {std::move(a.data), std::move(a.mask), a.dtype}; }
+
+    // An array that is NumPy's, or that a call gave, of two dimensions
+    bool grid(const Json& v, const std::string& where, ImageArray* out, std::string* error) {
+        if (!v.isObject() || (v.members()[0].first != "$array" && v.members()[0].first != "$ref"))
+            return *error = where + ": takes an array ({\"$array\": ...}, or one a call gave)", false;
+        if (!arrayOf(v, out, error)) return *error = where + ": " + *error, false;
+        return out->channels == 0 || (*error = where + ": an array of more than two dimensions is not supported yet", false);
+    }
+
+    bool colourCall(const model::Call& call, std::size_t variables, ColourCall* out, std::string* error) {
+        const std::string& where = call.on;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const bool several = multivariate_.count(call.on) != 0;
+        if (!bind(call, {several ? std::vector<const char*>{"X", "alpha", "bytes", "clip"} : std::vector<const char*>{"X", "alpha", "bytes"}, 1, {}}, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        const Json* list = variables > 1 ? sequence(*given["X"]) : nullptr;
+        if (variables > 1 && (!list || list->size() != variables))
+            return *error = where + ": the data must be a sequence of " + std::to_string(variables) + " arrays", false;
+        for (std::size_t i = 0; i < variables; ++i) {
+            ImageArray a;
+            if (!grid(list ? (*list)[i] : *given["X"], where, &a, error)) return false;
+            if (i && (a.rows != out->rows || a.cols != out->cols)) return *error = where + ": the arrays must have the same shape", false;
+            out->rows = a.rows, out->cols = a.cols;
+            out->values.push_back(maskedOf(std::move(a)));
+        }
+        double alpha = 0;
+        if (given.count("alpha") && !given["alpha"]->isNull()) {
+            if (!readFinite(*given["alpha"], &alpha)) return *error = where + ": alpha must be a number (an array is not supported yet)", false;
+            out->alpha = alpha;
+        }
+        for (const auto& [name, to] : {std::pair<const char*, bool*>{"bytes", &out->bytes}, {"clip", &out->clip}}) {
+            if (!given.count(name)) continue;
+            if (!given[name]->isBool()) return *error = where + ": " + name + " must be True or False", false;
+            *to = given[name]->asBool();
+        }
+        return true;
+    }
+
+    bool keepColours(const model::Call& call, const ColourCall& c, const std::vector<colors::Rgba>& made, bool single) {
+        if (call.as.empty()) return true;
+        ImageArray out;
+        out.rows = c.rows, out.cols = c.cols, out.channels = 4;
+        out.dtype = c.bytes ? colors::DType::UInt8 : single ? colors::DType::Float32 : colors::DType::Float64;
+        for (const colors::Rgba& rgba : made) out.data.insert(out.data.end(), rgba.begin(), rgba.end());
+        forgetName(call.as[0]);
+        arrays_[call.as[0]] = std::move(out);
+        return true;
+    }
+
+    // norm(value): the values from 0 to 1 (its limits taken from them when it has none)
+    bool normCall(const model::Call& call, std::string* error) {
+        if (call.method != "__call__") return *error = call.on + "." + call.method + " is not supported yet", false;
+        if (call.args.size() != 1 || !call.kwargs.empty() || call.as.size() > 1) return *error = call.on + ": takes one array, and gives one", false;
+        ImageArray a;
+        if (!grid(call.args[0], call.on, &a, error)) return false;
+        colors::MaskedArray out;
+        if (!(*norms_.at(call.on))(maskedOf(a), &out, error)) return *error = call.on + ": " + *error, false;
+        if (call.as.empty()) return true;
+        a.data = std::move(out.data), a.mask = std::move(out.mask), a.dtype = out.dtype;
+        forgetName(call.as[0]);
+        arrays_[call.as[0]] = std::move(a);
+        return true;
+    }
+
+    // mpl.colormaps[name], mpl.bivar_colormaps[name], mpl.multivar_colormaps[name]
+    bool registryCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on;
+        if (call.method != "__getitem__" || (where != "mpl.colormaps" && where != "mpl.bivar_colormaps" && where != "mpl.multivar_colormaps"))
+            return *error = where + "." + call.method + " is not supported yet", false;
+        if (!call.args[0].isString()) return *error = where + ": the key must be the name of a colormap", false;
+        if (call.as.size() > 1) return *error = where + " gives one object: name it once", false;
+        const std::string& name = call.args[0].asString();
+        const auto unknown = [&] { return *error = where + ": KeyError: \"'" + name + "' is not a known colormap name\"", false; };
+        if (where == "mpl.colormaps") {
+            auto map = colors::Colormap::named(name);
+            return map ? keepColormap(call, std::move(*map)) : unknown();
+        }
+        if (where == "mpl.bivar_colormaps") {
+            auto map = colors::BivarColormap::named(name);
+            return map ? keepBivariate(call, std::move(*map)) : unknown();
+        }
+        auto map = colors::MultivarColormap::named(name);
+        return map ? keepMultivariate(call, std::move(*map)) : unknown();
+    }
+
+    bool keepBivariate(const model::Call& call, colors::BivarColormap map) {
+        if (!call.as.empty()) forgetName(call.as[0]), bivariate_.insert_or_assign(call.as[0], std::move(map));
+        return true;
+    }
+    bool keepMultivariate(const model::Call& call, colors::MultivarColormap map) {
+        if (!call.as.empty()) forgetName(call.as[0]), multivariate_.insert_or_assign(call.as[0], std::move(map));
+        return true;
+    }
+
+    // shape, origin and name of a bivariate colormap
+    bool bivariateSettings(const std::map<std::string, const Json*>& given, const std::string& where, colors::BivarColormap* map, std::string* error) {
+        for (const auto& [name, value] : given) {
+            if (value->isNull()) continue;
+            if (name == "name") {
+                if (!value->isString()) return *error = where + ": name must be a string", false;
+                map->name = value->asString();
+            } else if (name == "shape") {
+                const std::string shape = value->isString() ? value->asString() : "";
+                if (shape != "square" && shape != "circle" && shape != "ignore" && shape != "circleignore")
+                    return *error = where + ": " + repr(*value) + " is not a valid value for shape; supported values are 'square', 'circle', 'ignore', 'circleignore'", false;
+                map->shape = shape;
+            } else if (name == "origin") {
+                std::vector<double> at;
+                if (!numbers(*value, &at) || at.size() != 2 || !(at[0] >= 0 && at[0] <= 1 && at[1] >= 0 && at[1] <= 1)) return *error = where + ": origin must be two numbers from 0 to 1", false;
+                map->origin = {at[0], at[1]};
+            } else if (name == "bad" || name == "outside") {
+                if (!rgba(*value, name, where, name == "bad" ? &map->bad : &map->outside, error)) return false;
+            }
+        }
+        return true;
+    }
+
+    // SegmentedBivarColormap(patch, N=256, shape='square', origin=(0, 0), name=...) and BivarColormapFromImage(lut, shape, origin, name)
+    bool makeBivariate(const model::Call& call, const std::string& where, std::string* error) {
+        const bool patch = call.method == "SegmentedBivarColormap";
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, {patch ? std::vector<const char*>{"patch", "N", "shape", "origin", "name"} : std::vector<const char*>{"lut", "shape", "origin", "name"}, 1, {}}, where, &given, &rest, error))
+            return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        const Json& table = *given[patch ? "patch" : "lut"];
+        ImageArray a;
+        if (!table.isObject() || !arrayOf(table, &a, error)) return *error = where + ": " + (patch ? "patch" : "lut") + " must be an array ({\"$array\": ...})", false;
+        if (a.channels != 3 && (patch || a.channels != 4)) return *error = where + ": the array must be of shape " + (patch ? "(n, m, 3)" : "(n, m, 3) or (n, m, 4)"), false;
+        const bool bytes = a.dtype == colors::DType::UInt8, single = a.dtype == colors::DType::Float32;
+        if (a.dtype != colors::DType::Float64 && (patch || (!bytes && !single))) return *error = where + ": an array of " + colors::dtypeName(a.dtype) + " is not supported yet", false;
+        for (const double v : a.data)
+            if (!(v >= 0 && v <= (bytes ? 255 : 1))) return *error = where + ": the colours must be from 0 to 1", false;
+        colors::BivarColormap map;
+        if (patch) {
+            long long size = 256;
+            if (given.count("N") && (!lutSize(*given["N"], &size) || size > 1024)) return *error = where + ": N must be an integer from 1 to 1024", false;
+            std::vector<std::array<double, 3>> colours;
+            for (std::size_t i = 0; i < a.data.size(); i += 3) colours.push_back({a.data[i], a.data[i + 1], a.data[i + 2]});
+            map = colors::BivarColormap::segmented(colours, a.rows, a.cols, size);
+            map.name = "segmented bivariate colormap";
+        } else {
+            map.n = a.rows, map.m = a.cols, map.name = "from image", map.single = bytes || single;
+            const auto per = std::size_t(a.channels);
+            for (std::size_t i = 0; i < a.data.size(); i += per) {
+                colors::Rgba c{0, 0, 0, 1};
+                for (std::size_t k = 0; k < per; ++k) c[k] = bytes ? double(float(a.data[i + k]) / 255.0f) : a.data[i + k];
+                map.lut.push_back(c);
+            }
+        }
+        return bivariateSettings(given, where, &map, error) && keepBivariate(call, std::move(map));
+    }
+
+    bool bivariateCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method, &m = call.method;
+        const colors::BivarColormap& own = bivariate_.at(call.on);
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (m == "__call__") {
+            ColourCall c;
+            std::vector<colors::Rgba> made;
+            if (!colourCall(call, 2, &c, error)) return false;
+            if (!own(c.values[0], c.values[1], c.alpha, c.bytes, &made, error)) return *error = call.on + ": " + *error, false;
+            return keepColours(call, c, made, own.single);
+        }
+        if (m == "__getitem__") {
+            double k = 0;
+            if (!readNumber(call.args[0], &k) || (k != 0 && k != 1)) return *error = call.on + ": KeyError: only 0 or 1 are valid keys for BivarColormap", false;
+            return keepColormap(call, own.slice(int(k)));
+        }
+        static const std::map<std::string, Constructor> methods = {{"copy", {{}, 0, {}}}, {"with_extremes", {{}, 0, {"bad", "outside", "shape", "origin"}}},
+            {"resampled", {{"lutshape", "transposed"}, 1, {}}}, {"reversed", {{"axis_0", "axis_1"}, 0, {}}}, {"transposed", {{}, 0, {}}}};
+        const auto method = methods.find(m);
+        if (method == methods.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, method->second, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        colors::BivarColormap map = own;
+        if (m == "copy" || m == "with_extremes") return bivariateSettings(given, where, &map, error) && keepBivariate(call, std::move(map));
+        std::array<long long, 2> size{0, 0};
+        bool transposed = m == "transposed", reversed[2] = {true, true};
+        for (const auto& [name, to] : {std::pair<const char*, bool*>{"transposed", &transposed}, {"axis_0", &reversed[0]}, {"axis_1", &reversed[1]}}) {
+            if (!given.count(name)) continue;
+            if (!given[name]->isBool()) return *error = where + ": " + name + " must be True or False", false;
+            *to = given[name]->asBool();
+        }
+        if (m == "reversed") size = {reversed[0] ? -1 : 1, reversed[1] ? -1 : 1};
+        if (m == "resampled") {
+            const Json* shape = sequence(*given["lutshape"]);
+            if (!shape || shape->size() != 2) return *error = where + ": lutshape must be of length 2", false;
+            for (std::size_t k = 0; k < 2; ++k) {
+                double v = 0;
+                if ((*shape)[k].isNull()) continue;
+                if (!(*shape)[k].isInteger() || !readNumber((*shape)[k], &v) || v == 0 || std::fabs(v) > 1024) return *error = where + ": lutshape must be of integers, 1 to 1024 (negative ones reverse), or None", false;
+                size[k] = static_cast<long long>(v);
+            }
+        }
+        if (!own.resampled(size, transposed, &map, error)) return *error = where + ": " + *error, false;
+        return keepBivariate(call, std::move(map));
+    }
+
+    // MultivarColormap(colormaps, combination_mode, name='multivariate colormap')
+    bool makeMultivariate(const model::Call& call, const std::string& where, std::string* error) {
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, {{"colormaps", "combination_mode", "name"}, 2, {}}, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        const Json* list = sequence(*given["colormaps"]);
+        if (!list || list->size() < 2) return *error = where + ": A MultivarColormap must have more than one colormap.", false;
+        colors::MultivarColormap map;
+        for (const Json& item : list->items()) {
+            if (item.isNull()) return *error = where + ": colormaps must be colormaps or their names", false;
+            map.parts.emplace_back();
+            if (!colormapOf(item, &map.parts.back(), where, error)) return false;
+        }
+        const std::string mode = given["combination_mode"]->isString() ? given["combination_mode"]->asString() : "";
+        if (mode != "sRGB_add" && mode != "sRGB_sub")
+            return *error = where + ": " + repr(*given["combination_mode"]) + " is not a valid value for combination_mode; supported values are 'sRGB_add', 'sRGB_sub'", false;
+        map.subtract = mode == "sRGB_sub";
+        return keepMultivariate(call, std::move(map));
+    }
+
+    bool multivariateCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method, &m = call.method;
+        const colors::MultivarColormap& own = multivariate_.at(call.on);
+        const std::size_t count = own.parts.size();
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (m == "__call__") {
+            ColourCall c;
+            std::vector<colors::Rgba> made;
+            if (!colourCall(call, count, &c, error)) return false;
+            if (!own(c.values, c.alpha, c.bytes, c.clip, &made, error)) return *error = call.on + ": " + *error, false;
+            return keepColours(call, c, made, false);
+        }
+        if (m == "__getitem__") {
+            double k = 0;
+            if (!call.args[0].isInteger() || !readNumber(call.args[0], &k) || k < 0 || k >= double(count)) return *error = call.on + ": IndexError: list index out of range", false;
+            return keepColormap(call, own.parts[std::size_t(k)]);
+        }
+        static const std::map<std::string, Constructor> methods = {{"copy", {{}, 0, {}}}, {"with_extremes", {{}, 0, {"bad", "under", "over"}}}, {"resampled", {{"lutshape"}, 1, {}}}};
+        const auto method = methods.find(m);
+        if (method == methods.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, method->second, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        colors::MultivarColormap map = own;
+        for (const auto& [name, value] : given) {
+            if (value->isNull() && name != "lutshape") continue;
+            if (name == "bad") {
+                if (!rgba(*value, name, where, &map.bad, error)) return false;
+                continue;
+            }
+            const Json* each = sequence(*value);
+            if (!each || each->size() != count)
+                return *error = where + ": " + (name == "lutshape" ? "lutshape must be of length " : "*" + name + "* must contain a color for each scalar colormap i.e. be of length ") + std::to_string(count), false;
+            for (std::size_t k = 0; k < count; ++k) {
+                const Json& one = (*each)[k];
+                if (one.isNull()) continue;
+                colors::Colormap& part = map.parts[k];
+                if (name == "lutshape") {
+                    long long n = 0;
+                    if (!lutSize(one, &n)) return *error = where + ": lutshape must be of integers from 1 to 65536, or None", false;
+                    if (!colors::Colormap(part).resampled(n, &part, error)) return *error = where + ": " + *error, false;
+                    continue;
+                }
+                colors::Rgba c;
+                if (!rgba(one, name, where, &c, error)) return false;
+                if (name == "under") part.setExtremes(std::nullopt, c, std::nullopt);
+                else part.setExtremes(std::nullopt, std::nullopt, c);
+            }
+        }
+        return keepMultivariate(call, std::move(map));
+    }
+
+    // --- colormaps as objects ---
+    bool keepColormap(const model::Call& call, colors::Colormap cmap) {
+        if (call.as.empty()) return true;
+        const std::string& name = call.as[0];
+        forgetName(name);
+        colormaps_.insert_or_assign(name, std::move(cmap));
+        return true;
+    }
+
+    bool rgba(const Json& v, const std::string& name, const std::string& where, colors::Rgba* out, std::string* error) {
+        colors::Spec spec;
+        std::string why;
+        if (!color(v, &spec, {}, &why)) return *error = where + ": " + name + " " + repr(v) + " is not a valid color" + (why.empty() ? "" : ": " + why), false;
+        const auto c = colors::toRgba(spec, std::nullopt, rc_, &why);
+        return c ? (*out = *c, true) : (*error = where + ": " + why, false);
+    }
+
+    // The keywords bad, under and over; `without`: the others the call has
+    bool extremes(const std::map<std::string, const Json*>& given, const std::string& where, std::optional<colors::Rgba> (*out)[3], std::string* error) {
+        const char* const names[3] = {"bad", "under", "over"};
+        for (int i = 0; i < 3; ++i) {
+            const auto it = given.find(names[i]);
+            colors::Rgba c;
+            if (it == given.end() || it->second->isNull()) continue;
+            if (!rgba(*it->second, names[i], where, &c, error)) return false;
+            (*out)[i] = c;
+        }
+        return true;
+    }
+
+    // A size of a table: from 1 to 65536 colours
+    static bool lutSize(const Json& v, long long* out) {
+        double n = 0;
+        return v.isNumber() && v.isInteger() && readNumber(v, &n) && n >= 1 && n <= 65536 && (*out = static_cast<long long>(n), true);
+    }
+
+    // ListedColormap(colors, name='unnamed', N=None, *, bad, under, over), LinearSegmentedColormap(name, segmentdata, N=256, gamma=1.0, *, ...)
+    // and LinearSegmentedColormap.from_list(name, colors, N=256, gamma=1.0, *, ...)
+    bool makeColormap(const model::Call& call, const std::string& where, std::string* error) {
+        const bool listed = call.method == "ListedColormap", fromList = call.method == "from_list";
+        if (!listed && !fromList && call.on != "colors") return *error = where + " is not supported yet", false;
+        const Constructor signature = listed     ? Constructor{{"colors", "name", "N"}, 1, {"bad", "under", "over"}}
+                                      : fromList ? Constructor{{"name", "colors", "N", "gamma"}, 2, {"bad", "under", "over"}}
+                                                 : Constructor{{"name", "segmentdata", "N", "gamma"}, 2, {"bad", "under", "over"}};
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        std::optional<colors::Rgba> ends[3];
+        if (!extremes(given, where, &ends, error)) return false;
+        std::string name = "unnamed";
+        if (const auto it = given.find("name"); it != given.end()) {
+            if (!it->second->isString()) return *error = where + ": name must be a string", false;
+            name = it->second->asString();
+        }
+        long long n = 256;
+        const bool sized = given.count("N") && !given["N"]->isNull();
+        if (sized && !lutSize(*given["N"], &n)) return *error = where + ": N must be an integer from 1 to 65536", false;
+        double gamma = 1;
+        if (given.count("gamma") && (!readFinite(*given["gamma"], &gamma) || gamma <= 0)) return *error = where + ": gamma must be a positive number", false;
+        colors::Colormap made;
+        if (!listed && !fromList) {
+            const Json* data = dictionary(*given["segmentdata"]);
+            if (!data) return *error = where + ": segmentdata must be a dict ({\"$dict\": {...}})", false;
+            std::array<colors::Colormap::Segments, 4> channels;
+            const char* const names[4] = {"red", "green", "blue", "alpha"};
+            for (std::size_t k = 0; k < 4; ++k) {
+                const Json* channel = data->find(names[k]);
+                if (!channel && k < 3) return *error = where + ": KeyError: '" + names[k] + "'", false;
+                const Json* rows = channel ? sequence(*channel) : nullptr;
+                if (channel && (!rows || rows->size() == 0)) return *error = where + ": " + names[k] + " must be a list of (x, y0, y1) (a function is not supported yet)", false;
+                for (std::size_t i = 0; rows && i < rows->size(); ++i) {
+                    std::vector<double> row;
+                    if (!numbers((*rows)[i], &row) || row.size() != 3 || !std::isfinite(row[0]) || !std::isfinite(row[1]) || !std::isfinite(row[2]))
+                        return *error = where + ": " + names[k] + " must be a list of (x, y0, y1), three finite numbers each", false;
+                    channels[k].push_back({row[0], row[1], row[2]});
+                }
+            }
+            if (!colors::Colormap::segmented(name, channels, n, gamma, &made, error)) return *error = where + ": " + *error, false;
+        } else {
+            const Json* list = given["colors"];
+            if (list->isObject() && list->members()[0].first == "$array" && list->members()[0].second.find("data")) list = list->members()[0].second.find("data");
+            list = sequence(*list);
+            if (!list || list->size() == 0) return *error = where + ": colors must be a list of colours", false;
+            std::vector<colors::Rgba> table;
+            std::optional<std::vector<double>> values;
+            for (const Json& item : list->items()) {
+                colors::Spec spec;
+                if (!color(item, &spec)) break;
+                const auto c = colors::toRgba(spec, std::nullopt, rc_, nullptr);
+                if (!c) break;
+                table.push_back(*c);
+            }
+            if (table.size() != list->size() && fromList) {  // (value, colour) pairs
+                table.clear(), values.emplace();
+                for (const Json& item : list->items()) {
+                    const Json* pair = sequence(item);
+                    double at = 0;
+                    colors::Rgba c;
+                    if (!pair || pair->size() != 2 || !readNumber((*pair)[0], &at)) return *error = where + ": colors must be colours, or (value, colour) pairs", false;
+                    if (!rgba((*pair)[1], "colors", where, &c, error)) return false;
+                    values->push_back(at), table.push_back(c);
+                }
+            }
+            if (table.size() != list->size()) return *error = where + ": colors must be a list of colours", false;
+            if (fromList) {
+                if (!colors::Colormap::fromList(name, table, values, n, gamma, &made, error)) return *error = where + ": " + *error, false;
+            } else {
+                const std::vector<colors::Rgba> once = table;
+                if (sized) table.clear();  // itertools.cycle
+                for (std::size_t i = 0; sized && i < std::size_t(n); ++i) table.push_back(once[i % once.size()]);
+                made = colors::Colormap::listed(table, name);
+            }
+        }
+        made.setExtremes(ends[0], ends[1], ends[2]);
+        return keepColormap(call, std::move(made));
+    }
+
+    // plt.get_cmap(name=None, lut=None)
+    bool getCmap(const model::Call& call, std::string* error) {
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (call.as.size() > 1) return *error = "plt.get_cmap returns one object: name it once", false;
+        if (!bind(call, {{"name", "lut"}, 0, {}}, "plt.get_cmap", &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = "plt.get_cmap: got an unexpected keyword argument '" + rest[0].first + "'", false;
+        colors::Colormap cmap;
+        const Json none;
+        if (!colormapOf(given.count("name") ? *given["name"] : none, &cmap, "plt.get_cmap", error, "name")) return false;
+        if (given.count("lut") && !given["lut"]->isNull()) {
+            long long n = 0;
+            if (!lutSize(*given["lut"], &n)) return *error = "plt.get_cmap: lut must be an integer from 1 to 65536", false;
+            if (!colors::Colormap(cmap).resampled(n, &cmap, error)) return *error = "plt.get_cmap: " + *error, false;
+        }
+        return keepColormap(call, std::move(cmap));
+    }
+
+    // A colormap: its name, None for rcParams["image.cmap"], or one the figure file made
+    bool colormapOf(const Json& v, colors::Colormap* out, const std::string& where, std::string* error, const char* what = "cmap") {
+        if (const std::string* reference = referenceOf(v)) {
+            const auto it = colormaps_.find(*reference);
+            if (it == colormaps_.end()) return *error = where + ": " + *reference + " is not a colormap the figure file made", false;
+            usedColormaps_.insert(*reference);
+            return *out = it->second, true;
+        }
+        if (!v.isNull() && !v.isString()) return *error = where + ": cmap must be a colormap name", false;
+        const std::string name = v.isNull() ? rc_.text("image.cmap") : v.asString();
+        const auto cmap = colors::Colormap::named(name);
+        return cmap ? (*out = *cmap, true) : (*error = where + ": '" + name + "' is not a valid value for " + what, false);
+    }
+
+    // A method of a colormap the figure file made
+    bool colormapCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method, &m = call.method;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (m == "__call__") {
+            ColourCall c;
+            if (!colourCall(call, 1, &c, error)) return false;
+            std::vector<colors::Rgba> made;
+            const std::vector<double> alpha{c.alpha.value_or(1)};
+            if (!colormaps_.at(call.on)(c.values[0], c.alpha ? &alpha : nullptr, c.bytes, &made, error)) return *error = call.on + ": " + *error, false;
+            return keepColours(call, c, made, false);
+        }
+        static const std::map<std::string, Constructor> methods = {
+            {"copy", {{}, 0, {}}}, {"with_extremes", {{}, 0, {"bad", "under", "over"}}}, {"set_extremes", {{}, 0, {"bad", "under", "over"}}},
+            {"with_alpha", {{"alpha"}, 1, {}}}, {"resampled", {{"lutsize"}, 1, {}}}, {"reversed", {{"name"}, 0, {}}},
+            {"set_bad", {{"color", "alpha"}, 0, {}}}, {"set_under", {{"color", "alpha"}, 0, {}}}, {"set_over", {{"color", "alpha"}, 0, {}}}};
+        const auto method = methods.find(m);
+        if (method == methods.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, method->second, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        colors::Colormap cmap = colormaps_.at(call.on);
+        std::optional<colors::Rgba> ends[3];
+        if (!extremes(given, where, &ends, error)) return false;
+        double alpha = 1;
+        const Json* a = given.count("alpha") && !given["alpha"]->isNull() ? given["alpha"] : nullptr;
+        if ((a || m == "with_alpha") && (!a || !readFinite(*a, &alpha) || alpha < 0 || alpha > 1)) return *error = where + ": 'alpha' must be between 0 and 1, inclusive", false;
+        if (m.rfind("set_", 0) == 0) {  // (they change the one object, also for what has it already)
+            if (!call.as.empty()) return *error = where + " returns nothing to name", false;
+            if (usedColormaps_.count(call.on)) return *error = where + ": changing a colormap that is in use is not supported yet: use with_extremes, or change it before", false;
+            if (m != "set_extremes") {
+                colors::Rgba c;
+                const Json black = Json::string("k");
+                if (!rgba(given.count("color") ? *given["color"] : black, "color", where, &c, error)) return false;
+                if (a) c[3] = alpha;
+                ends[m == "set_bad" ? 0 : m == "set_under" ? 1 : 2] = c;
+            }
+            cmap.setExtremes(ends[0], ends[1], ends[2]);
+            colormaps_.insert_or_assign(call.on, std::move(cmap));
+            return true;
+        }
+        if (m == "with_extremes") cmap.setExtremes(ends[0], ends[1], ends[2]);
+        if (m == "with_alpha") cmap = cmap.withAlpha(alpha);
+        if (m == "resampled") {
+            long long n = 0;
+            if (!lutSize(*given["lutsize"], &n)) return *error = where + ": lutsize must be an integer from 1 to 65536", false;
+            if (!colors::Colormap(cmap).resampled(n, &cmap, error)) return *error = where + ": " + *error, false;
+        }
+        if (m == "reversed") {
+            if (cmap.hasFunctionChannels()) return *error = where + ": a colormap made by functions is not supported yet", false;
+            cmap = cmap.reversed();
+            if (const auto it = given.find("name"); it != given.end() && !it->second->isNull()) {
+                if (!it->second->isString()) return *error = where + ": name must be a string or None", false;
+                cmap.rename(it->second->asString());
+            }
+        }
+        return keepColormap(call, std::move(cmap));
+    }
+
 
     // The Axes a value names ({"$ref": "ax"} or {"$ref": "axs[0, 1]"}); nullptr for anything else
     Axes* axesOf(const Json& v) {
@@ -9766,7 +10407,7 @@ private:
     bool arrayOf(const Json& v, ImageArray* out, std::string* error) const {
         if (v.isObject() && v.members().size() == 1 && v.members()[0].first == "$ref") {
             const auto it = arrays_.find(v.members()[0].second.asString());
-            if (it == arrays_.end()) return *error = v.members()[0].second.asString() + " is not an array that imread gave", false;
+            if (it == arrays_.end()) return *error = v.members()[0].second.asString() + " is not an array that a call gave", false;
             return *out = it->second, true;
         }
         return readArray(v, out, error);
@@ -9954,19 +10595,20 @@ private:
         if (call.method == "set_cmap") {
             given = argument(call, 0, "cmap");
             if (!given || call.args.size() + call.kwargs.size() != 1) return *error = where + ": takes one colormap", false;
-            if (!given->isNull() && !given->isString()) return *error = where + ": cmap must be a colormap name", false;
         } else if (!call.args.empty() || !call.kwargs.empty()) {
             return *error = where + " takes no arguments", false;
         }
-        const std::string name = !given ? call.method : given->isNull() ? rc_.text("image.cmap") : given->asString();
-        const auto cmap = colors::Colormap::named(name);
-        if (!cmap) return *error = where + ": '" + name + "' is not a valid value for name", false;
-        if (!rc_.set("image.cmap", Json::string(name), error)) return *error = where + ": " + *error, false;
+        colors::Colormap cmap;
+        const Json own = Json::string(call.method);
+        if (!colormapOf(given ? *given : own, &cmap, where, error, "name")) return false;
+        if (!colors::Colormap::named(cmap.name()))  // (the rcParam takes the name, and saving the figure looks it up)
+            return *error = where + ": '" + cmap.name() + "' is not the name of a registered colormap: matplotlib cannot save the figure then", false;
+        if (!rc_.set("image.cmap", Json::string(cmap.name()), error)) return *error = where + ": " + *error, false;
         const Mappable* m = gci();
         if (!m) return true;
         Artist* artist = m->artist;
         if (dynamic_cast<PcolorImage*>(artist)) return *error = where + ": Cannot change colors after loading data", false;
-        setCmap(*artist, *cmap);
+        setCmap(*artist, cmap);
         return changed([&](const Artist* a, const colors::Norm*) { return a == artist; }, error) || (*error = where + ": " + *error, false);
     }
 
@@ -10136,16 +10778,11 @@ private:
     bool colorizer(colors::Colormap* cmapOut, std::shared_ptr<colors::Norm>* normOut, const Json* c, const Json* n,
                    const colors::Colormap* cmapDefault, bool noNorm, const std::string& where, bool* normObject, std::string* error) {
         if (c && !c->isNull()) {
-            if (!c->isString()) return *error = where + ": cmap must be a colormap name", false;
-            const auto cmap = colors::Colormap::named(c->asString());
-            if (!cmap) return *error = where + ": '" + c->asString() + "' is not a valid value for cmap", false;
-            *cmapOut = *cmap;
+            if (!colormapOf(*c, cmapOut, where, error)) return false;
         } else if (cmapDefault) {
             *cmapOut = *cmapDefault;
         } else {
-            const auto cmap = colors::Colormap::named(rc_.text("image.cmap"));
-            if (!cmap) return *error = where + ": '" + rc_.text("image.cmap") + "' is not a valid value for cmap", false;
-            *cmapOut = *cmap;
+            if (!colormapOf(Json(), cmapOut, where, error)) return false;
         }
         *normObject = false;
         if (n && n->isObject() && n->members()[0].first == "$ref") {
@@ -15668,11 +16305,10 @@ private:
                            bool* taken, std::string* error) {
         *taken = true;
         if (name == "cmap") {
-            const auto cmap = colors::Colormap::named(v.isNull() ? rc_.text("image.cmap") : v.isString() ? v.asString() : "");
-            if (!v.isNull() && !v.isString()) return *error = where + ": cmap must be a colormap name", false;
-            if (!cmap) return *error = where + ": " + repr(v) + " is not a valid value for cmap", false;
+            colors::Colormap cmap;
+            if (!colormapOf(v, &cmap, where, error)) return false;
             if (dynamic_cast<PcolorImage*>(&a)) return *error = where + ": Cannot change colors after loading data", false;
-            setCmap(a, *cmap);
+            setCmap(a, cmap);
             return changed([&](const Artist* other, const colors::Norm*) { return other == &a; }, error) || (*error = where + ": " + *error, false);
         }
         if (name == "clim") {  // (vmin, vmax), or vmin alone
@@ -16587,6 +17223,11 @@ private:
     std::map<std::string, BoxStyle> boxStyles_;
     std::map<std::string, ArrowStyle> arrowStyles_;
     std::map<std::string, ConnectionStyle> connectionStyles_;
+    std::map<std::string, colors::Colormap> colormaps_;  // the colormaps the figure file made
+    std::map<std::string, colors::BivarColormap> bivariate_;
+    std::map<std::string, colors::MultivarColormap> multivariate_;
+    std::map<std::string, LightSource> lights_;          // the light sources
+    std::set<std::string> usedColormaps_;               // those that something has
     std::map<std::string, std::shared_ptr<colors::Norm>> norms_;  // the norms colors.* calls made
     std::map<std::string, std::shared_ptr<tri::Triangulation>> triangulations_;  // the mtri.Triangulation calls'
     std::map<std::string, ImageArray> arrays_;               // the arrays plt.imread gave, by name

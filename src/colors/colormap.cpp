@@ -33,16 +33,16 @@ const support::Json& registry() {
 double f32(double v) { return double(float(v)); }
 
 // _create_lookup_table(N, data, gamma=1.0) of segment data: linear interpolation between the segments
-std::vector<double> lookupTable(long long n, const std::vector<std::array<double, 3>>& segments) {
+std::vector<double> lookupTable(long long n, const std::vector<std::array<double, 3>>& segments, double gamma) {
     std::vector<double> lut;
     if (n == 1) {
         lut = {segments.back()[1]};  // the y = f(x=1) value
     } else {
         std::vector<double> x;
         for (const auto& s : segments) x.push_back(s[0] * double(n - 1));
-        // xind = (N - 1) * np.linspace(0, 1, N) ** gamma (gamma 1: the values themselves)
+        // xind = (N - 1) * np.linspace(0, 1, N) ** gamma (NumPy has 1, 2 and 0.5 apart)
         std::vector<double> xind = support::npLinspace(0, 1, n);
-        for (double& v : xind) v = double(n - 1) * v;
+        for (double& v : xind) v = double(n - 1) * (gamma == 1 ? v : gamma == 2 ? v * v : gamma == 0.5 ? std::sqrt(v) : std::pow(v, gamma));
         lut.push_back(segments.front()[2]);
         for (long long i = 1; i < n - 1; ++i) {
             const double xi = xind[std::size_t(i)];
@@ -116,15 +116,57 @@ std::optional<Colormap> Colormap::named(const std::string& name) {
 }
 
 Colormap Colormap::listed(const std::vector<Rgba>& colors, const std::string& name, std::optional<Rgba> under,
-                          std::optional<Rgba> over) {
+                          std::optional<Rgba> over, std::optional<Rgba> bad) {
     Colormap m;
     m.name_ = name;
     m.listed_ = true;
     m.colors_ = colors;
     m.under_ = under;
     m.over_ = over;
+    if (bad) m.bad_ = *bad;
     m.n_ = (long long)colors.size();
     m.init();
+    return m;
+}
+
+bool Colormap::segmented(const std::string& name, const std::array<Segments, 4>& data, long long n, double gamma, Colormap* out, std::string* error) {
+    Colormap m;
+    m.name_ = name, m.n_ = n, m.gamma_ = gamma;
+    for (std::size_t k = 0; k < 4; ++k) {
+        const Segments& s = data[k];
+        if (s.empty()) continue;
+        if (s.front()[0] != 0.0 || s.back()[0] != 1.0) return *error = "data mapping points must start with x=0 and end with x=1", false;
+        for (std::size_t i = 1; i < s.size(); ++i)
+            if (s[i][0] < s[i - 1][0]) return *error = "data mapping points must have x in increasing order", false;
+        m.channels_[k].present = true, m.channels_[k].segments = s;
+    }
+    m.init();
+    return *out = m, true;
+}
+
+bool Colormap::fromList(const std::string& name, const std::vector<Rgba>& colors, std::optional<std::vector<double>> values, long long n, double gamma,
+                        Colormap* out, std::string* error) {
+    if (!values) values = support::npLinspace(0, 1, (long long)colors.size());
+    const std::vector<double>& x = *values;
+    for (std::size_t i = 0; i < x.size(); ++i)
+        if (!(x[i] >= 0 && x[i] <= 1) || (i && x[i] < x[i - 1]))
+            return *error = "the values passed in the (value, color) pairs must increase monotonically from 0 to 1.", false;
+    std::array<Segments, 4> data;
+    for (std::size_t k = 0; k < 4; ++k)
+        for (std::size_t i = 0; i < colors.size(); ++i) data[k].push_back({x[i], colors[i][k], colors[i][k]});
+    return segmented(name, data, n, gamma, out, error);
+}
+
+void Colormap::setExtremes(std::optional<Rgba> bad, std::optional<Rgba> under, std::optional<Rgba> over) {
+    if (bad) bad_ = *bad;
+    if (under) under_ = under;
+    if (over) over_ = over;
+    updateExtremes();
+}
+
+Colormap Colormap::withAlpha(double alpha) const {
+    Colormap m = *this;
+    for (Rgba& row : m.lut_) row[3] = alpha;
     return m;
 }
 
@@ -151,14 +193,17 @@ void Colormap::init() {
         for (std::size_t k = 0; k < 4; ++k) {
             const Channel& c = channels_[k];
             if (!c.present) continue;
-            const std::vector<double> values = c.lut.empty() ? lookupTable(n_, c.segments) : c.lut;
+            const std::vector<double> values = c.lut.empty() ? lookupTable(n_, c.segments, k < 3 ? gamma_ : 1) : c.lut;
             for (long long i = 0; i < n_; ++i) lut_[std::size_t(i)][k] = values.size() == 1 ? values[0] : values[std::size_t(i)];
         }
     }
-    // _update_lut_extremes: the under and over colours, else the ends; bad transparent black
+    updateExtremes();
+}
+
+void Colormap::updateExtremes() {  // the under and over colours, else the ends; bad transparent black unless given
     lut_[std::size_t(n_)] = under_ ? *under_ : lut_[0];
     lut_[std::size_t(n_ + 1)] = over_ ? *over_ : lut_[std::size_t(n_ - 1)];
-    lut_[std::size_t(n_ + 2)] = Rgba{0, 0, 0, 0};
+    lut_[std::size_t(n_ + 2)] = bad_;
 }
 
 bool Colormap::resampled(long long lutsize, Colormap* out, std::string* error) const {
@@ -174,6 +219,7 @@ bool Colormap::resampled(long long lutsize, Colormap* out, std::string* error) c
         r.colors_ = c;
     }
     r.n_ = lutsize;
+    r.gamma_ = 1;  // (matplotlib makes the new one without it)
     r.init();
     *out = r;
     return true;

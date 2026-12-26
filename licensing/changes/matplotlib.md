@@ -556,6 +556,13 @@ it comes from in its first lines. The changes, as a whole:
 - **Sankey diagrams** (src/engine/sankey.hpp and .cpp; engine.cpp sankeyCall, sankeyAdd): sankey.py, translated to C++ as
   calls of a figure file. The geometry is apart from the patch and the texts; a function as the format is refused, and what
   matplotlib writes to its log is not written.
+- **Colormaps as objects** (src/colors/colormap.cpp; src/colors/multivariate.hpp and .cpp; engine.cpp makeColormap, colormapCall,
+  makeBivariate, makeMultivariate, normCall): colors.py's ListedColormap, LinearSegmentedColormap, BivarColormap and
+  MultivarColormap, and _cm_bivar.py and _cm_multivar.py (in data/colormaps.json), translated to C++ as calls of a figure
+  file. They are values here: a colormap in use cannot be changed. Functions as segment data, arrays of alphas and plots of
+  several arrays (MultiNorm) are refused.
+- **Light sources** (src/engine/light_source.hpp and .cpp; engine.cpp lightCall): colors.py's LightSource, rgb_to_hsv and
+  hsv_to_rgb, translated to C++; elevations are float64 or int64 without a mask, and a function as the blend mode is refused.
 - **Keywords of new Axes** (engine.cpp axesKeywords, axesProperties): _base.py's _AxesBase.__init__, translated to C++, for
   every call that makes Axes.
 - **Spines, ticks and axes as objects** (src/engine/axes.cpp Spine, Axis::setLabelCoords, Axis::ticks; engine.cpp

@@ -2073,6 +2073,100 @@ TEST(SankeyCalls, AreForgottenWithTheirFigure) {
     EXPECT_NE(draw(kSubplots + R"({"on": "sankey", "call": "Sankey", "args": [{"$ref": "axs[0]"}], "as": "s"}, {"call": "figure"}, {"on": "s", "call": "add"})").error, "");
 }
 
+// Colormaps made by a figure file: matplotlib.colors' classes, and their methods
+TEST(ColormapCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const auto listed = [&](const std::string& rest) { return error(R"({"on": "colors", "call": "ListedColormap", )" + rest + "}"); };
+    EXPECT_EQ(listed(R"("args": [["r", "g"]])"), "");
+    EXPECT_EQ(listed(R"("args": [["r", "g"], "two", 5])"), "");
+    EXPECT_EQ(listed(R"("args": [[]])"), "colors.ListedColormap: colors must be a list of colours");
+    EXPECT_EQ(listed(R"("args": [["r", "nocolour"]])"), "colors.ListedColormap: colors must be a list of colours");
+    EXPECT_EQ(listed(R"("args": [["r"], "one", 0])"), "colors.ListedColormap: N must be an integer from 1 to 65536");
+    EXPECT_EQ(listed(R"("args": [["r"]], "kwargs": {"over": "nocolour"})").find("colors.ListedColormap: over"), 0u);
+    EXPECT_EQ(listed(R"("args": [["r"]], "kwargs": {"wobble": 1})"), "colors.ListedColormap: got an unexpected keyword argument 'wobble'");
+    const auto fromList = [&](const std::string& rest) { return error(R"({"on": "colors.LinearSegmentedColormap", "call": "from_list", )" + rest + "}"); };
+    EXPECT_EQ(fromList(R"("args": ["a", [[0, "r"], [1, "g"]]])"), "");
+    EXPECT_EQ(fromList(R"("args": ["a", [[0, "r"], [0.9, "g"]]])"), "colors.LinearSegmentedColormap.from_list: data mapping points must start with x=0 and end with x=1");
+    EXPECT_EQ(fromList(R"("args": ["a", [[0, "r"], [2, "b"], [1, "g"]]])"),
+              "colors.LinearSegmentedColormap.from_list: the values passed in the (value, color) pairs must increase monotonically from 0 to 1.");
+    EXPECT_EQ(fromList(R"("args": ["a", ["r", "g"]], "kwargs": {"gamma": -1})"), "colors.LinearSegmentedColormap.from_list: gamma must be a positive number");
+    const auto segmented = [&](const std::string& data) { return error(R"({"on": "colors", "call": "LinearSegmentedColormap", "args": ["s", )" + data + "]}"); };
+    const std::string ramp = "[[0, 0, 0], [1, 1, 1]]";
+    EXPECT_EQ(segmented(R"({"$dict": {"red": )" + ramp + R"(, "green": )" + ramp + R"(, "blue": )" + ramp + "}}"), "");
+    EXPECT_EQ(segmented(R"({"$dict": {"red": )" + ramp + "}}"), "colors.LinearSegmentedColormap: KeyError: 'green'");
+    EXPECT_EQ(segmented(R"({"$dict": {"red": [[0.5, 0, 0], [1, 1, 1]], "green": )" + ramp + R"(, "blue": )" + ramp + "}}"),
+              "colors.LinearSegmentedColormap: data mapping points must start with x=0 and end with x=1");
+    EXPECT_EQ(segmented("3"), "colors.LinearSegmentedColormap: segmentdata must be a dict ({\"$dict\": {...}})");
+}
+
+TEST(ColormapCalls, MethodsSayWhatTheyCannotTake) {
+    const auto on = [](const std::string& rest, const std::string& more = "") {
+        return draw(kSubplots + R"({"call": "get_cmap", "args": ["viridis"], "as": "cm"}, )" + more + R"({"on": "cm", )" + rest + "}").error;
+    };
+    EXPECT_EQ(on(R"("call": "set_bad", "args": ["r"])"), "");
+    EXPECT_EQ(on(R"("call": "with_alpha", "args": [2])"), "cm.with_alpha: 'alpha' must be between 0 and 1, inclusive");
+    EXPECT_EQ(on(R"("call": "resampled", "args": [0])"), "cm.resampled: lutsize must be an integer from 1 to 65536");
+    EXPECT_EQ(on(R"("call": "is_gray")"), "cm.is_gray is not supported yet");
+    EXPECT_EQ(on(R"("call": "set_over", "args": ["r"])", R"({"on": "axs[0]", "call": "imshow", "args": [[[1, 2], [3, 4]]], "kwargs": {"cmap": {"$ref": "cm"}}},)"),
+              "cm.set_over: changing a colormap that is in use is not supported yet: use with_extremes, or change it before");
+    EXPECT_EQ(on(R"("call": "__call__", "args": [[[1, 2], [3, 4]]])"), "cm: takes an array ({\"$array\": ...}, or one a call gave)");
+    EXPECT_EQ(draw(kSubplots + R"({"call": "get_cmap", "args": ["virids"]})").error, "plt.get_cmap: 'virids' is not a valid value for name");
+    EXPECT_EQ(draw(kSubplots + R"({"on": "colors", "call": "ListedColormap", "args": [["r"], "own"], "as": "cm"}, {"call": "set_cmap", "args": [{"$ref": "cm"}]})").error,
+              "plt.set_cmap: 'own' is not the name of a registered colormap: matplotlib cannot save the figure then");
+    EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "imshow", "args": [[[1, 2], [3, 4]]], "kwargs": {"cmap": {"$ref": "axs"}}})").error,
+              "axs[0].imshow: axs is not a colormap the figure file made");
+    // a name used again is no longer the colormap
+    EXPECT_EQ(on(R"("call": "copy")", R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "as": "cm"},)"), "unsupported call: cm.copy");
+}
+
+TEST(ColormapCalls, SeveralVariablesAreReadAsMatplotlibReadsThem) {
+    const std::string x = R"({"$array": {"dtype": "float64", "data": [[0.1, 0.2], [0.3, 0.4]]}})";
+    const auto bi = [&](const std::string& rest) { return draw(kSubplots + R"({"on": "mpl.bivar_colormaps", "call": "__getitem__", "args": ["BiCone"], "as": "cm"}, {"on": "cm", )" + rest + "}").error; };
+    EXPECT_EQ(bi(R"("call": "__call__", "args": [[)" + x + "," + x + "]]"), "");
+    EXPECT_EQ(bi(R"("call": "__call__", "args": [[)" + x + "]]"), "cm: the data must be a sequence of 2 arrays");
+    EXPECT_EQ(bi(R"("call": "__call__", "args": [[)" + x + R"(, {"$array": {"dtype": "float64", "data": [[1, 2]]}}]])"), "cm: the arrays must have the same shape");
+    EXPECT_EQ(bi(R"("call": "__call__", "args": [[)" + x + R"(, {"$array": {"dtype": "int64", "data": [[1, 2], [3, 4]]}}]])"),
+              "cm: Circular bivariate colormaps are only implemented for use with with floats");
+    EXPECT_EQ(bi(R"("call": "__getitem__", "args": [2])"), "cm: KeyError: only 0 or 1 are valid keys for BivarColormap");
+    EXPECT_EQ(bi(R"("call": "with_extremes", "kwargs": {"shape": "star"})"),
+              "cm.with_extremes: 'star' is not a valid value for shape; supported values are 'square', 'circle', 'ignore', 'circleignore'");
+    EXPECT_EQ(bi(R"("call": "resampled", "args": [[1, 2, 3]])"), "cm.resampled: lutshape must be of length 2");
+    EXPECT_EQ(draw(kSubplots + R"({"on": "mpl.bivar_colormaps", "call": "__getitem__", "args": ["viridis"]})").error,
+              "mpl.bivar_colormaps: KeyError: \"'viridis' is not a known colormap name\"");
+    EXPECT_EQ(draw(kSubplots + R"({"on": "mpl.rcParams", "call": "__getitem__", "args": ["x"]})").error, "mpl.rcParams.__getitem__ is not supported yet");
+    const auto several = [&](const std::string& args) { return draw(kSubplots + R"({"on": "colors", "call": "MultivarColormap", "args": )" + args + "}").error; };
+    EXPECT_EQ(several(R"([["Reds", "Blues"], "sRGB_add"])"), "");
+    EXPECT_EQ(several(R"([["Reds"], "sRGB_add"])"), "colors.MultivarColormap: A MultivarColormap must have more than one colormap.");
+    EXPECT_EQ(several(R"([["Reds", "Blues"], "add"])"), "colors.MultivarColormap: 'add' is not a valid value for combination_mode; supported values are 'sRGB_add', 'sRGB_sub'");
+    const auto multi = [&](const std::string& rest) { return draw(kSubplots + R"({"on": "mpl.multivar_colormaps", "call": "__getitem__", "args": ["3VarAddA"], "as": "cm"}, {"on": "cm", )" + rest + "}").error; };
+    EXPECT_EQ(multi(R"("call": "with_extremes", "kwargs": {"under": ["r"]})"), "cm.with_extremes: *under* must contain a color for each scalar colormap i.e. be of length 3");
+    EXPECT_EQ(multi(R"("call": "__call__", "args": [[)" + x + "," + x + "," + x + R"(]], "kwargs": {"bytes": true, "clip": false})"),
+              "cm: clip cannot be false while bytes is true as uint8 does not support values below 0 or above 255.");
+}
+
+TEST(LightCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
+    const std::string z = R"({"$array": {"dtype": "float64", "data": [[1, 2], [3, 4]]}})";
+    const auto light = [&](const std::string& rest) {
+        return draw(kSubplots + R"({"call": "get_cmap", "as": "cm"}, {"on": "colors", "call": "LightSource", "as": "ls"}, {"on": "ls", )" + rest + "}").error;
+    };
+    EXPECT_EQ(light(R"("call": "hillshade", "args": [)" + z + "]"), "");
+    EXPECT_EQ(light(R"("call": "hillshade", "args": [[[1, 2], [3, 4]]])"), "ls.hillshade: elevation must be an array ({\"$array\": ...}, or one a call gave)");
+    EXPECT_EQ(light(R"("call": "hillshade", "args": [{"$array": {"dtype": "float64", "data": [[1, 2]]}}])"),
+              "ls.hillshade: Shape of array too small to calculate a numerical gradient, at least (edge_order + 1) elements are required.");
+    EXPECT_EQ(light(R"("call": "hillshade", "args": [{"$array": {"dtype": "uint8", "data": [[1, 2], [3, 4]]}}])"), "ls.hillshade: elevation of uint8 is not supported yet: use float64");
+    EXPECT_EQ(light(R"("call": "shade", "args": [)" + z + R"(, {"$ref": "cm"}])"), "");
+    EXPECT_EQ(light(R"("call": "shade", "args": [)" + z + R"(, "viridis"])"), "ls.shade: cmap must be a colormap object (plt.get_cmap gives them), not a name");
+    EXPECT_EQ(light(R"("call": "shade", "args": [)" + z + R"(, {"$ref": "cm"}], "kwargs": {"blend_mode": "burn"})"),
+              "ls.shade: \"blend_mode\" must be 'hsv', 'soft' or 'overlay' (a function is not supported)");
+    EXPECT_EQ(light(R"("call": "shade", "args": [)" + z + R"(, {"$ref": "cm"}], "kwargs": {"hsv_max_sat": 1})"), "ls.shade: blend_mode 'overlay' got an unexpected hsv keyword argument");
+    const std::string rgb = R"({"$array": {"dtype": "float32", "data": [[[0, 0, 0], [1, 1, 1]]]}})";
+    EXPECT_EQ(light(R"("call": "shade_rgb", "args": [)" + rgb + "," + z + "]"), "ls.shade_rgb: the colours and the elevations must have the same shape");
+    EXPECT_EQ(light(R"("call": "blend_hsv", "args": [)" + rgb + R"(, {"$array": {"dtype": "float64", "data": [[[0], [1]]]}}])"),
+              "ls.blend_hsv: Cannot cast array data from dtype('float64') to dtype('float32') according to the rule 'safe'");
+    EXPECT_EQ(light(R"("call": "shine")"), "ls.shine is not supported yet");
+    EXPECT_EQ(draw(kSubplots + R"({"on": "colors", "call": "LightSource", "args": ["a"]})").error, "colors.LightSource: azdeg must be a finite number");
+}
+
 // Axes.bar_label(container, labels=None, *, fmt='%g', label_type='edge', padding=0, **kwargs): the
 // container is a bar call's result, named in the figure file.
 TEST(BarCalls, LabelsAreReadAsMatplotlibReadsThem) {

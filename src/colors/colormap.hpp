@@ -24,7 +24,17 @@ public:
     // ListedColormap(colors, name, under=, over=): a colormap of these colours (to_rgba_array of them), with
     // its own colours under and over the ends when given
     static Colormap listed(const std::vector<Rgba>& colors, const std::string& name, std::optional<Rgba> under = std::nullopt,
-                           std::optional<Rgba> over = std::nullopt);
+                           std::optional<Rgba> over = std::nullopt, std::optional<Rgba> bad = std::nullopt);
+    using Segments = std::vector<std::array<double, 3>>;  // x, y0, y1
+    // LinearSegmentedColormap(name, segmentdata, N, gamma): the segments of red, green, blue and alpha (empty: 1)
+    static bool segmented(const std::string& name, const std::array<Segments, 4>& data, long long n, double gamma, Colormap* out, std::string* error);
+    // LinearSegmentedColormap.from_list: the colours at these values, or evenly spaced without them
+    static bool fromList(const std::string& name, const std::vector<Rgba>& colors, std::optional<std::vector<double>> values, long long n, double gamma,
+                         Colormap* out, std::string* error);
+    // _set_extremes: the colours given take the place of those it has
+    void setExtremes(std::optional<Rgba> bad, std::optional<Rgba> under, std::optional<Rgba> over);
+    Colormap withAlpha(double alpha) const;  // with_alpha: every colour of the table with it
+    void rename(const std::string& name) { name_ = name; }
 
     const std::string& name() const { return name_; }
     std::size_t size() const { return std::size_t(n_); }  // N
@@ -48,12 +58,15 @@ private:
         std::vector<double> lut;                      // a function's values, at N = 256 only
     };
     void init();  // _init: the table from the colours or the segments
+    void updateExtremes();  // _update_lut_extremes
 
     std::string name_;
     long long n_ = 0;
     bool listed_ = false;
     std::vector<Rgba> colors_;          // ListedColormap
     std::optional<Rgba> under_, over_;  // _rgba_under, _rgba_over
+    Rgba bad_{0, 0, 0, 0};              // _rgba_bad
+    double gamma_ = 1;                  // LinearSegmentedColormap: of red, green and blue
     std::array<Channel, 4> channels_;   // LinearSegmentedColormap: red, green, blue, alpha
     std::vector<Rgba> lut_;
 };

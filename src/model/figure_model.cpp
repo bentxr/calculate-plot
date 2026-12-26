@@ -365,8 +365,8 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     // the modules the script imports: calls may be on "colors" (matplotlib.colors), "mtri" (matplotlib.tri),
     // "mpatches" (matplotlib.patches), "mpath" and "mpath.Path" (matplotlib.path), "mcoll"
     // (matplotlib.collections), "mticker" (matplotlib.ticker), and no result takes their names
-    static const std::set<std::string> modules = {"plt", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mtransforms", "offsetbox", "patheffects", "sankey", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
-    std::set<std::string> known = {"colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mtransforms", "offsetbox", "patheffects", "sankey"};
+    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mtransforms", "offsetbox", "patheffects", "sankey", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
+    std::set<std::string> known = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mticker", "mtransforms", "offsetbox", "patheffects", "sankey"};
     std::string why;
     const std::function<bool(const Json&, std::vector<Call>*)> read = [&](const Json& list, std::vector<Call>* out) {
         const auto refuse = [&](const std::string& message) { return why = message, false; };
@@ -374,7 +374,8 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
             if (!c.isObject()) return refuse("each call is an object");
             Call call;
             const Json* method = c.find("call");
-            if (!method || !method->isString() || !isIdentifier(method->asString()))
+            const bool special = method && method->isString() && (method->asString() == "__call__" || method->asString() == "__getitem__");  // x(...) and x[key]
+            if (!method || !method->isString() || !(special || isIdentifier(method->asString())))
                 return refuse("a call needs a method name, a plain identifier: " +
                             (method && method->isString() ? method->asString() : std::string("(none)")));
             call.method = method->asString();
@@ -386,6 +387,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
                     return refuse("unknown object " + on->asString() + " in a call to " + call.method);
                 call.on = on->asString();
             }
+            if (special && call.on.empty()) return refuse(call.method + " needs \"on\", the object");
             if (const Json* args = c.find("args")) {
                 if (!args->isArray()) return refuse("\"args\" must be a list");
                 for (const Json& a : args->items()) {
@@ -415,6 +417,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
                 }
                 call.as = names;
             }
+            if (call.method == "__getitem__" && (call.args.size() != 1 || !call.kwargs.empty())) return refuse("__getitem__ takes one key");
             const Json* block = c.find("calls");
             call.with = block && block->isArray();
             if (call.isBlock() != call.with)
@@ -466,7 +469,7 @@ bool holds(const Json& v, const char* key) {
 bool usesCycler(const Json& v) { return holds(v, "$cycler"); }
 
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
-    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, effectsModule = false, sankeyModule = false, mlabModule = false;
+    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, mplModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
     std::function<bool(const Json&)> mlabUsed = [&](const Json& v) {
         if (v.isArray()) {
@@ -490,8 +493,9 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         for (const auto& kw : call.kwargs) bytes = bytes || holds(kw.second, "$bytes");
         for (const auto& a : call.args) mlabModule = mlabModule || mlabUsed(a);
         for (const auto& kw : call.kwargs) mlabModule = mlabModule || mlabUsed(kw.second);
-        colorsModule = colorsModule || call.on == "colors";
+        colorsModule = colorsModule || call.on == "colors" || call.on == "colors.LinearSegmentedColormap";
         triModule = triModule || call.on == "mtri";
+        mplModule = mplModule || call.on.rfind("mpl.", 0) == 0;
         patchesModule = patchesModule || call.on == "mpatches";
         collectionsModule = collectionsModule || call.on == "mcoll";
         tickerModule = tickerModule || call.on == "mticker";
@@ -512,8 +516,8 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
                       ": this script draws the same figure with Matplotlib 3.11.2.\n" +
                       std::string(files ? "import csv\n" : "") + std::string(datetimes ? "import datetime\n" : "") +
                       "import locale\n" + std::string(files ? "import pathlib\n" : "") +
-                      std::string(bytes ? "from base64 import b64decode\nfrom io import BytesIO\n" : "") + "\n"
-                      "import matplotlib.pyplot as plt\n" + std::string(cyclers ? "from cycler import cycler\n" : "") + std::string(colorsModule ? "from matplotlib import colors\n" : "") +
+                      std::string(bytes ? "from base64 import b64decode\nfrom io import BytesIO\n" : "") + "\n" +
+                      std::string(mplModule ? "import matplotlib as mpl\n" : "") + "import matplotlib.pyplot as plt\n" + std::string(cyclers ? "from cycler import cycler\n" : "") + std::string(colorsModule ? "from matplotlib import colors\n" : "") +
                       std::string(mlabModule ? "from matplotlib import mlab\n" : "") +
                       std::string(offsetboxModule ? "from matplotlib import offsetbox\n" : "") +
                       std::string(effectsModule ? "from matplotlib import patheffects\n" : "") +
@@ -544,7 +548,8 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         std::string line = indent + (call.isBlock() ? "with " : "");
         for (std::size_t i = 0; i < call.as.size(); ++i) line += (i ? ", " : "") + call.as[i];
         if (!call.as.empty()) line += " = ";
-        line += (call.on.empty() ? std::string("plt") : call.on) + "." + call.method + "(";
+        const bool item = call.method == "__getitem__";
+        line += (call.on.empty() ? std::string("plt") : call.on) + (item ? "[" : call.method == "__call__" ? "(" : "." + call.method + "(");
         bool first = true;
         for (const auto& a : call.args) {
             line += (first ? "" : ", ") + python(a);
@@ -554,7 +559,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
             line += (first ? "" : ", ") + key + "=" + python(value);
             first = false;
         }
-        out += line + (call.isBlock() ? "):\n" : ")\n");
+        out += line + (call.isBlock() ? "):\n" : item ? "]\n" : ")\n");
         for (const Call& inside : call.calls) write(inside, indent + "    ");
         if (call.isBlock() && call.calls.empty()) out += indent + "    pass\n";
     };

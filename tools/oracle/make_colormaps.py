@@ -14,6 +14,7 @@ import pathlib
 import random
 
 import matplotlib
+import matplotlib._cm_multivar
 import numpy as np
 from matplotlib import cm, colors
 
@@ -61,15 +62,34 @@ for name in registry:
             spec[key] = [[num(v) for v in row] for row in np.asarray(data[key], float)]
     segmented[name] = spec
 
+# the colormaps of several variables: the patches of the bivariate ones, the colours of each part of the multivariate ones
+patches, bivariate, multivariate = {}, {}, {}
+for name in matplotlib.bivar_colormaps:
+    cmap = matplotlib.bivar_colormaps[name]
+    if name.endswith("_r"):
+        continue
+    assert isinstance(cmap, colors.SegmentedBivarColormap) and cmap.N == cmap.M == 256, name
+    patch = [[[num(v) for v in c] for c in row] for row in cmap.patch]
+    same = next((k for k, v in patches.items() if v == patch), name)
+    patches[same] = patch
+    bivariate[name] = {"patch": same, "shape": cmap.shape, "origin": list(cmap.origin)}
+for name in matplotlib.multivar_colormaps:
+    cmap = matplotlib.multivar_colormaps[name]
+    if name.endswith("_r"):
+        continue
+    families = matplotlib._cm_multivar
+    parts = [[[num(v) for v in c] for c in getattr(families, f"_{name}{i}_data")] for i in range(len(cmap))]
+    multivariate[name] = {"mode": cmap.combination_mode, "parts": parts}
+
 (ROOT / "data" / "colormaps.json").write_text(json.dumps({
     "_provenance": [
-        "Derived from Matplotlib 3.11.2: lib/matplotlib/_cm.py and lib/matplotlib/_cm_listed.py (the colormaps'",
+        "Derived from Matplotlib 3.11.2: lib/matplotlib/_cm.py, _cm_listed.py, _cm_bivar.py and _cm_multivar.py (the colormaps'",
         "colours and segment data; the channels _cm.py computes with functions as their 256 values),",
         "written by tools/oracle/make_colormaps.py.",
         "Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved",
         "Licence: LICENSES/Matplotlib.txt.",
     ],
-    "listed": listed, "segmented": segmented}, separators=(",", ":")) + "\n")
+    "listed": listed, "segmented": segmented, "bivariate": bivariate, "bivariate_patches": patches, "multivariate": multivariate}, separators=(",", ":")) + "\n")
 
 # Normalize + viridis, as scatter maps its values
 rnd = random.Random(21)
