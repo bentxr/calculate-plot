@@ -277,8 +277,8 @@ it comes from in its first lines. The changes, as a whole:
   with datetime.strftime's directives for dates in the C locale. The axes' units for dates: Axis.update_units
   with the DateConverter (_update_axisinfo the first time: the date tickers unless a FixedLocator is set) where
   _process_unit_info and plot's _plot_args call it (plot, step, scatter, fill_between(x), axhline / axvline after
-  their bounds are read, axhspan / axvspan, hlines / vlines, set_xlim / set_ylim); a call is refused when it holds
-  dates elsewhere or a list mixing dates with numbers; rcParams date.converter 'concise', another date.epoch and a
+  their bounds are read, axhspan / axvspan, hlines / vlines, set_xlim / set_ylim; the other calls: see Units);
+  a call is refused when it holds dates elsewhere or a list mixing dates with numbers; rcParams date.converter 'concise', another date.epoch and a
   timezone other than UTC are refused.
   Function scales: scale.py's FuncTransform, FuncScale and FuncScaleLog (FuncTransform + LogTransform, a LogScale
   for the locators, formatters and limit_range_for_scale), over the functions of figure files
@@ -541,6 +541,11 @@ it comes from in its first lines. The changes, as a whole:
   collections and texts (backend_bases.py), translated to C++. pyplot.py's xkcd is a call, or a block, of a
   figure file. The effects are made by calls of a figure file, and the
   keywords of the graphics context are checked there, not when drawing. A TickedStroke of more than a million ticks is refused.
+- **Units** (src/engine/units.hpp and .cpp; src/model/time_values.hpp and .cpp; engine.cpp withUnits, unitData, spansConverted,
+  markUnits; Axis::setCategoryTickers): category.py's UnitData, locator and formatter, axis.py's update_units and convert_units,
+  _base.py's _process_unit_info and _axes.py's _convert_dx, translated to C++ as one step before each call of an Axes: texts
+  become places of categories, dates day numbers, and spans of time differences of day numbers. Texts mixed with numbers in
+  plot, categories on polar axes and categories that an Axes sharing the axis would have to move are refused.
 - **Offset boxes** (src/engine/offsetbox.hpp and .cpp; annotation.hpp AnnotationBase; engine.cpp offsetboxCall, anchoredBox,
   boxSetter, boxCall): offsetbox.py's boxes and image.py's BboxImage, translated to C++ as calls of a figure file; the legend
   packs its entries with the same classes. A packer's `sep` must be a number. The Draggable classes are not included.

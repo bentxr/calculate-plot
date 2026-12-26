@@ -69,6 +69,8 @@ TEST(FigureTables, ColumnsOfEveryType) {
                       {"$datetime": "2026-01-08T01:02:03.250000"}], [1.5, 2.5, 3.5, 4.5]])"));
     expectSame(figure(R"("call": "fill_between", "args": [)" + column("ra") + ", " + column("odd name") + R"(], "kwargs": {"where": )" + column("ok") + "}"),
                figure(R"("call": "fill_between", "args": [[1.5, 2.5, 3.5, 4.5], [1, 2, 3, 4]], "kwargs": {"where": [true, false, false, true]})"));
+    expectSame(figure(R"("call": "bar", "args": [)" + column("kind") + ", " + column("ra") + "]"),
+               figure(R"("call": "bar", "args": [["star", "galaxy", "star", "quasar"], [1.5, 2.5, 3.5, 4.5]])"));
 }
 
 TEST(FigureTables, ExpressionsAndSubsets) {

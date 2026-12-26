@@ -6,6 +6,7 @@
 #include "axes/log_ticker.hpp"
 #include "axes/more_tickers.hpp"
 #include "axes/ticker.hpp"
+#include "engine/units.hpp"
 #include "support/fstring.hpp"
 
 #include <memory>
@@ -33,7 +34,7 @@ struct TickLocator {
         bool ndivsRead = false;  // the first use reads the rcParam where ndivs was None
     };
     std::variant<Null, Fixed, axes::IndexLocator, axes::LinearLocator, axes::MultipleLocator, axes::MaxNLocator, axes::LogLocator,
-                 axes::SymmetricalLogLocator, axes::AsinhLocator, axes::LogitLocator, AutoMinor>
+                 axes::SymmetricalLogLocator, axes::AsinhLocator, axes::LogitLocator, AutoMinor, CategoryLocator>
         kind;
     std::weak_ptr<Axis*> axis;
     bool isDefault = false;  // an axis' own (isDefault_majloc), given by get_major_locator
@@ -63,7 +64,7 @@ struct TickFormatter {
         std::string format;
     };
     std::variant<Fixed, Function, FormatStr, StrMethod, axes::ScalarFormatter, axes::EngFormatter, axes::PercentFormatter,
-                 axes::LogFormatterSciNotation, axes::LogitFormatter>
+                 axes::LogFormatterSciNotation, axes::LogitFormatter, CategoryFormatter>
         kind;
     std::weak_ptr<Axis*> axis;
     bool isDefault = false;

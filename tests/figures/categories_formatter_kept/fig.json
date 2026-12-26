@@ -1,0 +1,78 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      3.5
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "set_xticks",
+   "args": [
+    [
+     0,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "plot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     1,
+     2.5,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "plot",
+   "args": [
+    [
+     "$x^2$",
+     "α β",
+     ""
+    ],
+    [
+     1,
+     2.5,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "tick_params",
+   "kwargs": {
+    "axis": "x",
+    "rotation": 30
+   }
+  },
+  {
+   "on": "fig",
+   "call": "tight_layout"
+  }
+ ]
+}

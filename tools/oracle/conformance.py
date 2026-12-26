@@ -23,6 +23,7 @@ Results: build/conformance/results.json and a summary on standard output.
 import argparse
 import collections
 import concurrent.futures
+import datetime
 import functools
 import json
 import math
@@ -86,6 +87,16 @@ def plain(v, names):
         raise NotRecorded("a masked array")
     if isinstance(v, KeptArray):
         return {"$array": {"dtype": v.array.dtype.name, "data": plain(v.array, names)}}
+    if isinstance(v, datetime.datetime) and v.tzinfo is None:
+        return {"$datetime": v.isoformat()}
+    if isinstance(v, datetime.timedelta):
+        return {"$timedelta": [v.days, v.seconds, v.microseconds]}
+    if isinstance(v, np.ndarray) and v.dtype.kind in "mM" and v.ndim and np.datetime_data(v.dtype)[0] in TIME_UNITS \
+            and np.datetime_data(v.dtype)[1] == 1:
+        data = np.datetime_as_string(v) if v.dtype.kind == "M" else np.where(np.isnat(v), "NaT", v.astype("int64").astype(object))
+        return {"$array": {"dtype": v.dtype.name, "data": data.tolist()}}
+    if isinstance(v, np.ndarray) and v.dtype.kind == "U":
+        return plain(v.tolist(), names)
     if isinstance(v, np.ndarray):
         if v.dtype.kind not in "biuf":
             raise NotRecorded(f"an array of {v.dtype}")
@@ -97,6 +108,9 @@ def plain(v, names):
     if id(v) in names:
         raise NotRecorded(f"an object as an argument ({type(v).__name__})")
     raise NotRecorded(f"an argument of type {type(v).__module__}.{type(v).__qualname__}")
+
+
+TIME_UNITS = {"D", "h", "m", "s", "ms", "us", "ns"}
 
 
 class KeptArray:

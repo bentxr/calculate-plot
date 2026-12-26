@@ -81,6 +81,7 @@ add_library(calculate-plot STATIC
     src/engine/legend.cpp
     src/engine/lines.cpp
     src/engine/offsetbox.cpp
+    src/engine/units.cpp
     src/engine/path.cpp
     src/engine/path_effects.cpp
     src/engine/text.cpp
@@ -122,6 +123,7 @@ add_library(calculate-plot STATIC
     src/agg/backend_agg.cpp
     src/model/figure_model.cpp
     src/model/tables_in_figures.cpp
+    src/model/time_values.cpp
     src/png/png.cpp
     src/png/pillow_png.cpp
     src/rc/cycler.cpp

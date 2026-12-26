@@ -101,7 +101,8 @@ TEST(Schema, CallsSayWhetherTheirDataTakeDates) {
         ASSERT_TRUE(dates && dates->isBool()) << call.find("call")->asString();
         if (dates->asBool()) withDates.insert(call.find("on")->asString() + "." + call.find("call")->asString());
     }
-    EXPECT_EQ(withDates, (std::set<std::string>{"axes.plot", "axes.step", "axes.scatter", "axes.fill_between", "axes.fill_betweenx",
-                                                "axes.axhline", "axes.axvline", "axes.axhspan", "axes.axvspan", "axes.hlines",
-                                                "axes.vlines", "axes.set_xlim", "axes.set_ylim"}));
+    EXPECT_EQ(withDates, (std::set<std::string>{
+        "axes.axhline", "axes.axhspan", "axes.axvline", "axes.axvspan", "axes.bar", "axes.barh", "axes.errorbar", "axes.fill",
+        "axes.fill_between", "axes.fill_betweenx", "axes.hist", "axes.hlines", "axes.loglog", "axes.plot", "axes.scatter",
+        "axes.semilogx", "axes.semilogy", "axes.set_xlim", "axes.set_ylim", "axes.stairs", "axes.step", "axes.vlines"}));
 }

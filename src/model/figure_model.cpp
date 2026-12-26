@@ -1,5 +1,6 @@
 #include "model/figure_model.hpp"
 
+#include "model/time_values.hpp"
 #include "support/base64.hpp"
 #include "support/fstring.hpp"
 #include "support/pylambda.hpp"
@@ -128,11 +129,13 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
             static const std::set<std::string> dtypes = {"bool", "uint8", "int16", "uint16", "int32", "int64", "float32", "float64"};
             const Json* dtype = a.isObject() ? a.find("dtype") : nullptr;
             const Json* data = a.isObject() ? a.find("data") : nullptr;
+            if (v.members().size() == 1 && a.members().size() == 2 && dtype && dtype->isString() && units::isTimeType(dtype->asString()) && data && data->isArray())
+                return units::validTimeArray(dtype->asString(), *data, error);
             if (v.members().size() != 1 || !dtype || !data || a.members().size() != 2 || !dtype->isString() ||
                 !dtypes.count(dtype->asString()) || !data->isArray()) {
                 if (error)
                     *error = "{\"$array\": ...} must be {\"dtype\": one of bool, uint8, int16, uint16, int32, int64, "
-                             "float32, float64, \"data\": [...]}";
+                             "float32, float64, datetime64[unit], timedelta64[unit], \"data\": [...]}";
                 return false;
             }
             return validValue(*data, known, error);
@@ -174,6 +177,11 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
             axes::dates::DateTime dt;
             if (v.members().size() == 1 && d.isString() && axes::dates::parseIso(d.asString(), &dt)) return true;
             if (error) *error = "{\"$datetime\": ...} must be a date and time as YYYY-MM-DDTHH:MM:SS (a year from 1 to 9999)";
+            return false;
+        }
+        if (v.members()[0].first == "$timedelta") {
+            if (v.members().size() == 1 && units::timedelta(v)) return true;
+            if (error) *error = "{\"$timedelta\": ...} must be [days, seconds, microseconds], whole numbers";
             return false;
         }
         if (v.members()[0].first == "$func") {
@@ -238,7 +246,7 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
         }
         if (v.members().size() != 1 || v.members()[0].first != "$tuple" || !v.members()[0].second.isArray()) {
             if (error)
-                *error = "an object value must be {\"$tuple\": [...]}, {\"$dict\": {...}}, {\"$float\": ...}, {\"$new\": ...}, {\"$ref\": ...}, {\"$datetime\": ...}, {\"$lambda\": ...}, {\"$format\": ...}, {\"$cycler\": ...} or {\"$func\": ...}, not " +
+                *error = "an object value must be {\"$tuple\": [...]}, {\"$dict\": {...}}, {\"$float\": ...}, {\"$new\": ...}, {\"$ref\": ...}, {\"$datetime\": ...}, {\"$timedelta\": ...}, {\"$lambda\": ...}, {\"$format\": ...}, {\"$cycler\": ...} or {\"$func\": ...}, not " +
                          (v.members().empty() ? std::string("{}") : v.members()[0].first);
             return false;
         }
@@ -268,6 +276,7 @@ std::string python(const Json& v) {
         if (v.members()[0].first == "$new") return "plt." + v.members()[0].second.asString() + "()";
         if (v.members()[0].first == "$array") {
             const Json& a = v.members()[0].second;
+            if (units::isTimeType(a.find("dtype")->asString())) return "np.array(" + python(*a.find("data")) + ", dtype='" + a.find("dtype")->asString() + "')";
             return "np.array(" + python(*a.find("data")) + ", dtype=np." + a.find("dtype")->asString() + ")";
         }
         if (v.members()[0].first == "$ref") return v.members()[0].second.asString();
@@ -290,6 +299,13 @@ std::string python(const Json& v) {
             if (dt.second || dt.microsecond) out += ", " + std::to_string(dt.second);
             if (dt.microsecond) out += ", " + std::to_string(dt.microsecond);
             return out + ")";
+        }
+        if (v.members()[0].first == "$timedelta") {  // repr(datetime.timedelta)
+            static const char* const names[] = {"days", "seconds", "microseconds"};
+            std::string out;
+            for (std::size_t i = 0; i < 3; ++i)
+                if (const Json& part = v.members()[0].second[i]; part.asNumber() != 0) out += (out.empty() ? "" : ", ") + std::string(names[i]) + "=" + python(part);
+            return "datetime.timedelta(" + (out.empty() ? "0" : out) + ")";
         }
         if (v.members()[0].first == "$cycler") {
             std::string out = "cycler(";
@@ -423,7 +439,7 @@ bool uses(const Json& v, bool datetime) {
     }
     if (!v.isObject()) return false;
     for (const auto& [key, value] : v.members()) {
-        if (datetime && key == "$datetime") return true;
+        if (datetime && (key == "$datetime" || key == "$timedelta")) return true;
         if (!datetime && key == "$array") return true;
         if (!datetime && key == "$func" && value.isString() && value.asString().rfind("np.", 0) == 0) return true;
         if (!datetime && key == "$lambda" && value.isString()) {

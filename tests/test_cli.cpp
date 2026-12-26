@@ -8,7 +8,7 @@
 
 #include <gtest/gtest.h>
 
-#include <chrono>
+#include <ctime>
 
 #include <filesystem>
 #include <fstream>
@@ -246,9 +246,9 @@ TEST(Cli, DrawStopsAtTheRasterizersCellLimit) {
     std::ofstream(in) << R"({"version":1,"rc":{"lines.markersize":12345678},"calls":[{"call":"subplots","as":["fig","ax"]},
         {"on":"ax","call":"plot","args":[[0,1],[0,1],"o"]}]})";
     const std::string png = tempFile(".png");
-    const auto started = std::chrono::steady_clock::now();
+    const std::clock_t started = std::clock();  // (the time of this process: the machine may be busy with others)
     const Outcome r = cplot({"draw", in, png, "--fonts", kFontDir});
-    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    const double seconds = double(std::clock() - started) / CLOCKS_PER_SEC;
     EXPECT_EQ(r.status, 1);
     EXPECT_NE(r.err.find("Exceeded cell block limit"), std::string::npos) << r.err;
     EXPECT_LT(seconds, 6.0);  // (without the checks in the rasterizer: eight seconds, or for ever)

@@ -99,7 +99,7 @@ INSTANTIATE_TEST_SUITE_P(
     Engine, TextRefusals,
     testing::Values(
         Refusal{R"({"on": "axs[0]", "call": "text", "args": ["a", 2, "t"], "kwargs": {}})",
-                "axs[0].text: x and y must be numbers"},
+                "axs[0].text: Missing category information for StrCategoryConverter; this might be caused by unintendedly mixing categorical and numeric data"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1, [2], "t"], "kwargs": {}})",
                 "axs[0].text: x and y must be numbers"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [1], "kwargs": {}})",
@@ -891,6 +891,57 @@ TEST(PathEffectCalls, OfTheRcParams) {
     EXPECT_EQ(on(R"({"call": "rc", "args": ["path"], "kwargs": {"effects": [{"$ref": "n"}]}})"), "");
     EXPECT_EQ(on(R"({"on": "plt.rcParams", "call": "update", "args": [{"$dict": {"path.effects": [1]}}]})"),
               "plt.rcParams.update: path_effects must be a list of effects the figure file made (patheffects)");
+}
+
+// The units of an axis: categories, datetime64, timedelta64 and datetime.timedelta
+TEST(UnitCalls, SayWhatTheyCannotTake) {
+    const auto on = [](const std::string& method, const std::string& args, const std::string& kwargs = "{}", const std::string& first = "") {
+        return draw(kSubplots + first + R"({"on": "axs[0]", "call": ")" + method + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + "}").error;
+    };
+    const std::string day = R"({"$datetime": "2024-03-01T00:00:00"})", hour = R"({"$timedelta": [0, 3600, 0]})";
+    const std::string days64 = R"({"$array": {"dtype": "datetime64[D]", "data": ["2024-03-01"]}})";
+    const std::string texts = R"({"on": "axs[0]", "call": "plot", "args": [["a", "b"], [1, 2]]}, )";
+    const std::string dates = R"({"on": "axs[0]", "call": "plot", "args": [[)" + day + "], [1]]}, ";
+    EXPECT_EQ(on("scatter", R"([["a", 1], [1, 2]])"), "axs[0].scatter: 'value' must be an instance of str or bytes, not a int");
+    EXPECT_EQ(on("bar", R"([["a", null], [1, 2]])"), "axs[0].bar: 'value' must be an instance of str or bytes, not a None");
+    EXPECT_EQ(on("scatter", R"([[1, "a"], [1, 2]])"), "axs[0].scatter: could not convert string to float: 'a'");
+    EXPECT_EQ(on("plot", R"([["a", 1], [1, 2]])"), "axs[0].plot: a list that mixes texts with numbers is not supported yet");
+    EXPECT_EQ(on("plot", R"([["a"], [1]])", "{}", dates), "axs[0].plot: Failed to convert value(s) to axis units: texts among dates");
+    EXPECT_EQ(on("scatter", "[[" + day + "], [1]]", "{}", texts), "axs[0].scatter: Failed to convert value(s) to axis units: dates among categories");
+    EXPECT_EQ(on("text", R"(["a", 1, "x"])").find("axs[0].text: Missing category information for StrCategoryConverter"), 0u);
+    EXPECT_EQ(on("text", R"(["b", 1, "x"])", "{}", texts), "");
+    EXPECT_EQ(on("text", R"(["z", 1, "x"])", "{}", texts), "axs[0].text: a category the axis does not have yet ('z') is not supported here yet");
+    EXPECT_EQ(on("set_xticks", R"([["a"]])").find("axs[0].set_xticks: Missing category information"), 0u);
+    EXPECT_EQ(on("set_xlim", R"(["ab"])"), "axs[0].set_xlim: a text alone is not a pair of limits");
+    EXPECT_EQ(on("set_xlim", R"(["a", 3])"), "axs[0].set_xlim: 'value' must be an instance of str or bytes, not a int");
+    EXPECT_EQ(on("set_xlim", R"(["a", 3])", "{}", texts), "");
+    EXPECT_EQ(on("hexbin", R"([["a"], ["b"]])").empty(), false);
+    EXPECT_EQ(on("bar", R"([[1, 2], [1, 2], )" + hour + "]"), "axs[0].bar: dates are not supported yet outside the data");
+    EXPECT_EQ(on("plot", "[[" + hour + "], [1]]"), "axs[0].plot: x and y must be lists of numbers");
+    EXPECT_EQ(on("bar", "[[" + day + "], [1], [" + hour + ", 1]]"), "axs[0].bar: a list that mixes spans of time with others is not supported yet");
+    EXPECT_EQ(on("errorbar", "[" + days64 + ", [1]]", R"({"xerr": )" + hour + "}"),
+              "axs[0].errorbar: the errors of dates must be spans of time ({\"$timedelta\": ...} or an array of timedelta64)");
+    EXPECT_EQ(on("errorbar", "[" + days64 + ", [1]]", R"({"xerr": {"$array": {"dtype": "timedelta64[h]", "data": [1]}}})"), "");
+    // the times themselves
+    const auto readable = [](const std::string& value) {
+        std::string why;
+        const auto read = calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"call": "plot", "args": [)" + value + "]}]}", &why);
+        return read ? "" : why;
+    };
+    const auto array = [&](const std::string& dtype, const std::string& data) { return readable(R"({"$array": {"dtype": ")" + dtype + R"(", "data": )" + data + "}}"); };
+    const std::string shape = R"( holds texts YYYY-MM-DD[THH[:MM[:SS[.f]]]] no finer than its unit, or "NaT")";
+    EXPECT_EQ(array("datetime64[ns]", R"(["2024-03-01T10:20:30.123456789"])"), "");
+    EXPECT_EQ(array("timedelta64[h]", R"(["NaT", -3])"), "");
+    EXPECT_EQ(array("datetime64[D]", R"(["2024-03-01T10"])"), "plot: an array of datetime64[D]" + shape);
+    EXPECT_EQ(array("datetime64[ns]", R"(["1500-01-01"])"), "plot: an array of datetime64[ns]" + shape);
+    EXPECT_EQ(array("datetime64[D]", R"(["2024-02-30"])"), "plot: an array of datetime64[D]" + shape);
+    EXPECT_EQ(array("datetime64", R"(["2024-03-01"])"), "plot: the unit of datetime64 must be one of [D], [h], [m], [s], [ms], [us], [ns]");
+    EXPECT_EQ(array("timedelta64[s]", "[1.5]"), "plot: an array of timedelta64[s] holds whole numbers (less than 1e9), or \"NaT\"");
+    EXPECT_EQ(readable(R"({"$timedelta": [1, 2]})"), "plot: {\"$timedelta\": ...} must be [days, seconds, microseconds], whole numbers");
+    // categories that an Axes sharing the axis would have to move
+    const std::string twin = texts + R"({"on": "axs[0]", "call": "twinx", "as": "t"}, {"on": "t", "call": "plot", "args": )";
+    EXPECT_EQ(draw(kSubplots + twin + R"([["a", "b", "c"], [1, 2, 3]]})").error, "");
+    EXPECT_EQ(draw(kSubplots + twin + R"([["b", "a"], [1, 2]]})").error, "t.plot: categories other than those of an Axes that shares the axis are not supported yet");
 }
 
 // The boxes of matplotlib.offsetbox
@@ -2570,18 +2621,19 @@ TEST_P(DateRefusals, NameTheCallAndTheReason) {
 INSTANTIATE_TEST_SUITE_P(
     Engine, DateRefusals,
     testing::Values(
-        Refusal{R"({"on": "axs[0]", "call": "bar", "args": [[{"$datetime": "2020-01-01T00:00:00"}], [1]]})",
-                "axs[0].bar: dates are not supported yet"},
-        Refusal{R"({"on": "axs[0]", "call": "errorbar", "args": [[{"$datetime": "2020-01-01T00:00:00"}], [1]]})",
-                "axs[0].errorbar: dates are not supported yet"},
+        Refusal{R"({"on": "axs[0]", "call": "hexbin", "args": [[{"$datetime": "2020-01-01T00:00:00"}], [1]]})",
+                "axs[0].hexbin: dates are not supported yet"},
+        Refusal{R"({"on": "axs[0]", "call": "errorbar", "args": [[{"$datetime": "2020-01-01T00:00:00"}], [1]], "kwargs": {"xerr": 1}})",
+                "axs[0].errorbar: the errors of dates must be spans of time ({\"$timedelta\": ...} or an array of timedelta64)"},
         Refusal{R"({"on": "axs[0]", "call": "text", "args": [{"$datetime": "2020-01-01T00:00:00"}, 1, "a"]})",
-                "axs[0].text: dates are not supported yet"},
+                "axs[0].text: dates on an axis without date units are not supported yet"},
         Refusal{R"({"on": "fig", "call": "text", "args": [{"$datetime": "2020-01-01T00:00:00"}, 1, "a"]})",
                 "fig.text: dates are not supported yet"},
-        Refusal{R"({"call": "bar", "args": [[{"$datetime": "2020-01-01T00:00:00"}], [1]]})",
-                "plt.bar: dates are not supported yet"},
-        Refusal{R"({"on": "axs[0]", "call": "set", "kwargs": {"xlim": [{"$datetime": "2020-01-01T00:00:00"}, {"$datetime": "2020-01-02T00:00:00"}]}})",
-                "axs[0].set: dates are not supported yet"},
+        Refusal{R"({"call": "hist2d", "args": [[{"$datetime": "2020-01-01T00:00:00"}], [1]]})",
+                "plt.hist2d: dates are not supported yet"},
+        Refusal{R"({"on": "axs[0]", "call": "set", "kwargs": {"xlim": [{"$datetime": "2020-01-01T00:00:00"}, {"$datetime": "2020-01-02T00:00:00"}]}})", ""},
+        Refusal{R"({"on": "axs[0]", "call": "set", "kwargs": {"title": {"$datetime": "2020-01-01T00:00:00"}}})",
+                "axs[0].set_title: dates are not supported yet"},
         Refusal{R"({"on": "axs[0]", "call": "plot", "args": [[1, 2], [1, 2]], "kwargs": {"linewidth": {"$datetime": "2020-01-01T00:00:00"}}})",
                 "axs[0].plot: dates are not supported yet outside the data"},
         Refusal{R"({"on": "axs[0]", "call": "scatter", "args": [[1], [1], [{"$datetime": "2020-01-01T00:00:00"}]]})",

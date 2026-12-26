@@ -1,0 +1,100 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    4
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      12,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "hist",
+   "args": [
+    [
+     "b",
+     "a",
+     "b",
+     "c",
+     "b"
+    ]
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "hist",
+   "args": [
+    [
+     [
+      "a",
+      "b",
+      "a"
+     ],
+     [
+      "c",
+      "a"
+     ]
+    ]
+   ],
+   "kwargs": {
+    "stacked": true
+   }
+  },
+  {
+   "on": "a[2]",
+   "call": "hist",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "a"
+    ]
+   ],
+   "kwargs": {
+    "bins": [
+     "a",
+     "b",
+     "c"
+    ],
+    "orientation": "horizontal"
+   }
+  },
+  {
+   "on": "a[3]",
+   "call": "hist",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "a",
+     "d"
+    ]
+   ],
+   "kwargs": {
+    "bins": 4,
+    "range": {
+     "$tuple": [
+      "a",
+      "c"
+     ]
+    },
+    "histtype": "step"
+   }
+  }
+ ]
+}

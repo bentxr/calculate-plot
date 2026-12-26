@@ -1,0 +1,158 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    3
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      11,
+      3.5
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "bar",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     1,
+     2.5,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "twinx",
+   "as": "t"
+  },
+  {
+   "on": "t",
+   "call": "plot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     30,
+     20,
+     10
+    ],
+    "r-o"
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "plot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     1,
+     2.5,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "set_xscale",
+   "args": [
+    "log"
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "plot",
+   "args": [
+    [
+     "b",
+     "z"
+    ],
+    [
+     1,
+     2.5
+    ]
+   ]
+  },
+  {
+   "on": "a[2]",
+   "call": "plot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     1,
+     2.5,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[2]",
+   "call": "cla"
+  },
+  {
+   "on": "a[2]",
+   "call": "plot",
+   "args": [
+    [
+     "c",
+     "a"
+    ],
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[2].xaxis",
+   "call": "set_major_formatter",
+   "args": [
+    "<{x}>"
+   ]
+  },
+  {
+   "on": "a[2]",
+   "call": "minorticks_on"
+  }
+ ]
+}

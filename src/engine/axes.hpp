@@ -228,6 +228,12 @@ public:
     axes::dates::AutoDateLocator dateLocator;
     axes::dates::AutoDateFormatter dateFormatter;
     void setDateUnits();  // update_units with datetimes: the first time, _update_axisinfo
+    // Category units: the texts this axis and those sharing it have met (UnitData); the tickers that write them come
+    // with the call that brought the first ones (`categoriesFresh`)
+    std::shared_ptr<Categories> categories;
+    bool categoriesFresh = false;
+    void setCategoryTickers();  // _update_axisinfo of the StrCategoryConverter
+    bool hasUnits() const { return dateUnits || categories; }
     std::optional<axes::AutoMinorLocator> minorLocator;  // of a linear scale, if rcParams["xtick.minor.visible"]
     axes::LogFormatterSciNotation logFormatter, logMinorFormatter;
     // NullFormatter() set as the major or the minor formatter: no labels, no offset text. The scale's

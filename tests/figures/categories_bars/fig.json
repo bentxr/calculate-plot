@@ -1,0 +1,172 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    3
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      11,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0, 0]",
+   "call": "bar",
+   "args": [
+    [
+     "apples",
+     "pears",
+     "plums"
+    ],
+    [
+     3,
+     1.5,
+     2
+    ]
+   ],
+   "kwargs": {
+    "yerr": 0.2,
+    "capsize": 3,
+    "width": 0.3
+   }
+  },
+  {
+   "on": "a[0, 1]",
+   "call": "barh",
+   "args": [
+    [
+     "apples",
+     "pears",
+     "plums"
+    ],
+    [
+     3,
+     1.5,
+     2
+    ]
+   ],
+   "kwargs": {
+    "height": 0.7,
+    "xerr": [
+     0.1,
+     0.2,
+     0.3
+    ]
+   }
+  },
+  {
+   "on": "a[0, 2]",
+   "call": "bar",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     "lo",
+     "hi",
+     "mid"
+    ]
+   ]
+  },
+  {
+   "on": "a[1, 0]",
+   "call": "bar",
+   "args": [
+    "one",
+    3
+   ]
+  },
+  {
+   "on": "a[1, 0]",
+   "call": "bar",
+   "args": [
+    [
+     "two",
+     "three"
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "bottom": 0.1,
+    "log": true
+   }
+  },
+  {
+   "on": "a[1, 1]",
+   "call": "errorbar",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     1,
+     2.5,
+     2
+    ]
+   ],
+   "kwargs": {
+    "yerr": 0.3,
+    "fmt": "s-"
+   }
+  },
+  {
+   "on": "a[1, 1]",
+   "call": "stem",
+   "args": [
+    [
+     "b",
+     "c",
+     "e"
+    ],
+    [
+     1,
+     2,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "a[1, 2]",
+   "call": "errorbar",
+   "args": [
+    [
+     1,
+     2.5,
+     2
+    ],
+    [
+     "a",
+     "b",
+     "c"
+    ]
+   ],
+   "kwargs": {
+    "xerr": [
+     0.1,
+     0.2,
+     0.3
+    ],
+    "fmt": "o",
+    "capsize": 4
+   }
+  }
+ ]
+}

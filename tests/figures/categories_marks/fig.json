@@ -1,0 +1,199 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    3
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      11,
+      3.5
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "a"
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "plot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     1,
+     2.5,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "text",
+   "args": [
+    "b",
+    2,
+    "here"
+   ]
+  },
+  {
+   "on": "a[0]",
+   "call": "annotate",
+   "args": [
+    "there"
+   ],
+   "kwargs": {
+    "xy": {
+     "$tuple": [
+      "c",
+      2
+     ]
+    },
+    "xytext": {
+     "$tuple": [
+      "a",
+      2.2
+     ]
+    },
+    "arrowprops": {
+     "$dict": {
+      "arrowstyle": "->"
+     }
+    }
+   }
+  },
+  {
+   "on": "a[0]",
+   "call": "arrow",
+   "args": [
+    "a",
+    1,
+    1,
+    0.5
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "broken_barh",
+   "args": [
+    [
+     {
+      "$tuple": [
+       1,
+       2
+      ]
+     },
+     {
+      "$tuple": [
+       4,
+       1
+      ]
+     }
+    ],
+    {
+     "$tuple": [
+      "row",
+      0.5
+     ]
+    }
+   ]
+  },
+  {
+   "on": "a[1]",
+   "call": "broken_barh",
+   "args": [
+    [
+     {
+      "$tuple": [
+       2,
+       2
+      ]
+     }
+    ],
+    {
+     "$tuple": [
+      "row 2",
+      0.4
+     ]
+    }
+   ],
+   "kwargs": {
+    "align": "center"
+   }
+  },
+  {
+   "on": "a[1]",
+   "call": "broken_barh",
+   "args": [
+    [
+     {
+      "$tuple": [
+       2,
+       2
+      ]
+     }
+    ],
+    {
+     "$tuple": [
+      "row 4",
+      0.1
+     ]
+    }
+   ],
+   "kwargs": {
+    "align": "center"
+   }
+  },
+  {
+   "on": "a[2]",
+   "call": "plot",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ],
+    [
+     1,
+     2.5,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "a[2]",
+   "call": "set_xticks",
+   "args": [
+    [
+     "a",
+     "c"
+    ]
+   ],
+   "kwargs": {
+    "labels": [
+     "A",
+     "C"
+    ]
+   }
+  },
+  {
+   "on": "a[2]",
+   "call": "set_yticks",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ]
+  }
+ ]
+}

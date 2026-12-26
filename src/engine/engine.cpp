@@ -27,6 +27,7 @@
 #include "engine/path_effects.hpp"
 #include "engine/tight_layout.hpp"
 #include "engine/violin.hpp"
+#include "model/time_values.hpp"
 #include "png/png.hpp"
 #include "rc/rc_params.hpp"
 #include "rc/rc_validate.hpp"
@@ -80,26 +81,50 @@ std::string pythonTypeName(const Json& v) {
 // A date of a figure file: {"$datetime": "YYYY-MM-DDTHH:MM:SS[.ffffff]"}
 bool isDatetime(const Json& v) { return v.isObject() && v.members().size() == 1 && v.members()[0].first == "$datetime"; }
 
-// How many dates a value holds, at any depth
-std::size_t datetimes(const Json& v) {
-    if (isDatetime(v)) return 1;
+namespace units = model::units;
+
+// How many times a value holds, at any depth: dates and spans of time, as the figure file writes them or as numbers of
+// an axis with date units
+std::size_t times(const Json& v) {
+    bool dates = false;
+    std::string unit;
+    if (isDatetime(v) || units::isDay(v) || units::timedelta(v) || units::timeArray(v, &dates, &unit)) return 1;
     std::size_t n = 0;
     if (v.isArray())
-        for (const Json& item : v.items()) n += datetimes(item);
+        for (const Json& item : v.items()) n += times(item);
     if (v.isObject())
-        for (const auto& member : v.members()) n += datetimes(member.second);
+        for (const auto& member : v.members()) n += times(member.second);
     return n;
 }
 
-// A number, or a date as its day number (date2num: what the axes' DateConverter makes of it; which
-// calls take dates is decided before, see Executor::datesTaken)
-bool readNumber(const Json& v, double* out) {
-    if (isDatetime(v)) {
-        axes::dates::DateTime d;
-        if (!v.members()[0].second.isString() || !axes::dates::parseIso(v.members()[0].second.asString(), &d)) return false;
-        *out = axes::dates::date2num(d);
-        return true;
+std::size_t times(const model::Call& call) {
+    std::size_t n = 0;
+    for (const Json& a : call.args) n += times(a);
+    for (const auto& kw : call.kwargs) n += times(kw.second);
+    return n;
+}
+
+// Each value of a list, or of lists in it, or the value itself
+void eachLeaf(const Json& v, const std::function<void(const Json&)>& f) {
+    if (const Json* seq = sequence(v)) {
+        for (const Json& item : seq->items()) eachLeaf(item, f);
+    } else {
+        f(v);
     }
+}
+
+// The value with each of its leaves replaced, lists as they were
+Json mapLeaves(const Json& v, const std::function<Json(const Json&)>& f) {
+    const Json* seq = sequence(v);
+    if (!seq) return f(v);
+    std::vector<Json> items;
+    for (const Json& item : seq->items()) items.push_back(mapLeaves(item, f));
+    return seq == &v ? Json::array(std::move(items)) : Json::object({{"$tuple", Json::array(std::move(items))}});
+}
+
+// A number, or what the axes' units made of a date or of a category (Executor::withUnits)
+bool readNumber(const Json& v, double* out) {
+    if (const Json* n = units::number(v)) return readNumber(*n, out);
     if (v.isObject() && v.members().size() == 1 && v.members()[0].first == "$float") {
         const std::string& f = v.members()[0].second.asString();
         *out = f == "nan" ? std::numeric_limits<double>::quiet_NaN()
@@ -165,11 +190,8 @@ public:
         if (call.on != "mticker")
             for (const std::string& name : call.as)
                 if (name != call.on) locators_.erase(name), formatters_.erase(name);  // (the name is another object's from now on)
-        // dates go only to the Axes' calls (datesTaken says which of those take them)
-        std::size_t dates = 0;
-        for (const Json& a : call.args) dates += datetimes(a);
-        for (const auto& kw : call.kwargs) dates += datetimes(kw.second);
-        if (dates > 0 && (call.on.empty() ? pyplotOfAxes().count(call.method) == 0 : axes_.count(call.on) == 0))
+        // dates go only to the Axes' calls (withUnits says which of those take them)
+        if (times(call) > 0 && (call.on.empty() ? pyplotOfAxes().count(call.method) == 0 : axes_.count(call.on) == 0))
             return *error = (call.on.empty() ? std::string("plt") : call.on) + "." + call.method + ": dates are not supported yet", false;
         if (call.on.empty() && call.method == "figure") return figure(call, error);
         if (call.on.empty() && call.method == "subplots") return subplots(call, error);
@@ -331,20 +353,36 @@ public:
         return ofAxes;
     }
 
-    // The data of a call ported with units, as matplotlib passes them through the axes' units
-    // (_process_unit_info, or update_units in plot's _plot_args), in its order: each a list of parts
-    // taken together (on the x axis or not). nullopt for a call not ported with units.
+    // The data of a call that matplotlib passes through the axes' units (_process_unit_info, update_units in plot's
+    // _plot_args, or convert_units alone), in its order: each a list of parts converted together (on the x axis or not).
+    // nullopt for a call ported without units.
     struct UnitData {
         bool onX;
         std::vector<const Json*> parts;
+        enum Kind {
+            Data,      // gives an axis without units those of the data
+            Separate,  // likewise, each part converted by itself (limits)
+            Placed     // convert_units alone: the axis must have its units
+        } kind = Data;
     };
+    // The calls that hand their data to another Axes' call, which meets the units there
+    static bool handsOn(const std::string& m) { return m == "set" || m == "semilogx" || m == "semilogy" || m == "loglog"; }
+
     std::optional<std::vector<UnitData>> unitData(const model::Call& call) {
         const std::string& m = call.method;
         std::vector<UnitData> out;
-        const auto one = [&](bool onX, std::size_t i, const char* name) {
-            if (const Json* v = argument(call, i, name)) out.push_back({onX, {v}});
+        const auto one = [&](bool onX, std::size_t i, const char* name, UnitData::Kind kind = UnitData::Data) {
+            if (const Json* v = argument(call, i, name)) out.push_back({onX, {v}, kind});
         };
-        if (m == "plot" || m == "step") {  // (x, y, fmt) groups
+        const auto pair = [&](const Json* v, UnitData::Kind kind) {  // (x, y)
+            const Json* seq = v ? sequence(*v) : nullptr;
+            if (seq && seq->size() == 2) out.push_back({true, {&(*seq)[0]}, kind}), out.push_back({false, {&(*seq)[1]}, kind});
+        };
+        const auto horizontal = [&](const char* fallback) {
+            const Json* o = keyword(call, "orientation");
+            return (o && o->isString() ? o->asString() : fallback) == "horizontal";
+        };
+        if (m == "plot" || m == "step" || m == "fill") {  // (x, y, fmt) groups
             std::size_t i = 0;
             while (i < call.args.size()) {  // as plot() reads them
                 std::vector<const Json*> group;
@@ -355,7 +393,7 @@ public:
                 if (group.size() == 2) out.push_back({true, {group[0]}});
                 out.push_back({false, {group.back()}});
             }
-        } else if (m == "scatter") {
+        } else if (m == "scatter" || m == "errorbar") {
             one(true, 0, "x");
             one(false, 1, "y");
         } else if (m == "fill_between" || m == "fill_betweenx") {
@@ -363,6 +401,72 @@ public:
             one(x, 0, x ? "x" : "y");
             one(!x, 1, x ? "y1" : "x1");
             one(!x, 2, x ? "y2" : "x2");
+        } else if (m == "bar" || m == "barh") {
+            const bool barh = m == "barh";
+            if (barh || horizontal("vertical")) {
+                one(true, barh ? 3 : 0, barh ? "left" : "x");
+                one(true, barh ? 1 : 2, "width");
+                one(false, barh ? 0 : 3, barh ? "y" : "bottom");
+            } else {
+                one(true, 0, "x");
+                one(false, 3, "bottom");
+                one(false, 1, "height");
+            }
+        } else if (m == "hist") {
+            const bool x = !horizontal("vertical");
+            if (const Json* v = argument(call, 0, "x")) {
+                const Json* seq = sequence(*v);
+                bool dates = false;
+                std::string unit;
+                const bool nested = seq && std::any_of(seq->items().begin(), seq->items().end(),
+                                                       [&](const Json& e) { return sequence(e) || units::timeArray(e, &dates, &unit); });
+                if (nested) {
+                    for (const Json& e : seq->items()) out.push_back({x, {&e}});
+                } else {
+                    out.push_back({x, {v}});
+                }
+            }
+            one(x, 2, "range", UnitData::Placed);
+            one(x, 1, "bins", UnitData::Placed);
+        } else if (m == "stem") {
+            const bool x = !horizontal("vertical");
+            if (call.args.size() > 1 && !call.args[1].isString()) out.push_back({x, {&call.args[0]}}), out.push_back({!x, {&call.args[1]}});
+        } else if (m == "stackplot") {
+            one(true, 0, "x");
+        } else if (m == "stairs") {
+            const bool x = !horizontal("vertical");
+            one(x, 1, "edges");
+            one(!x, 0, "values");
+            one(!x, 2, "baseline");
+        } else if (m == "eventplot") {
+            const bool x = horizontal("horizontal") && !(call.args.size() > 1 && call.args[1].isString() && call.args[1].asString() != "horizontal");
+            one(!x, 2, "lineoffsets");
+            one(x, 0, "positions");
+        } else if (m == "broken_barh") {
+            const Json* ranges = argument(call, 0, "xranges");
+            if (const Json* seq = ranges ? sequence(*ranges) : nullptr) {
+                UnitData d{true, {}};
+                for (const Json& r : seq->items())
+                    if (const Json* range = sequence(r); range && range->size() == 2) d.parts.push_back(&(*range)[0]);
+                out.push_back(d);
+            }
+            const Json* yrange = argument(call, 1, "yrange");
+            if (const Json* seq = yrange ? sequence(*yrange) : nullptr; seq && seq->size() == 2) out.push_back({false, {&(*seq)[0]}});
+        } else if (m == "pcolormesh" || m == "pcolor" || m == "contour" || m == "contourf" || m == "quiver" || m == "barbs") {
+            const std::size_t least = m == "quiver" || m == "barbs" ? 4 : 3;
+            if (call.args.size() >= least) out.push_back({true, {&call.args[0]}}), out.push_back({false, {&call.args[1]}});
+        } else if (m == "imshow") {
+            const Json* extent = keyword(call, "extent");
+            if (const Json* seq = extent ? sequence(*extent) : nullptr; seq && seq->size() == 4)
+                out.push_back({true, {&(*seq)[0], &(*seq)[1]}}), out.push_back({false, {&(*seq)[2], &(*seq)[3]}});
+        } else if (m == "text" || m == "arrow") {
+            one(true, 0, "x", UnitData::Placed);
+            one(false, 1, "y", UnitData::Placed);
+        } else if (m == "annotate") {
+            pair(argument(call, 1, "xy"), UnitData::Placed);
+            pair(argument(call, 2, "xytext"), UnitData::Placed);
+        } else if (m == "set_xticks" || m == "set_yticks") {
+            one(m == "set_xticks", 0, "ticks", UnitData::Placed);
         } else if (m == "axvline" || m == "axhline") {
             one(m == "axvline", 0, m == "axvline" ? "x" : "y");
         } else if (m == "axvspan" || m == "axhspan") {  // [xmin, xmax] together
@@ -378,7 +482,7 @@ public:
             one(!x, 2, x ? "ymax" : "xmax");
         } else if (m == "set_xlim" || m == "set_ylim") {  // (v0, v1) together
             const bool x = m == "set_xlim";
-            UnitData d{x, {}};
+            UnitData d{x, {}, UnitData::Separate};
             if (call.args.size() == 1 && sequence(call.args[0])) {
                 for (const Json& v : sequence(call.args[0])->items()) d.parts.push_back(&v);
             } else {
@@ -386,48 +490,311 @@ public:
                     if (const Json* v = argument(call, i, x ? (i ? "right" : "left") : (i ? "top" : "bottom"))) d.parts.push_back(v);
             }
             out.push_back(d);
+        } else if (m == "axis") {  // [xmin, xmax, ymin, ymax]
+            const Json* seq = call.args.empty() ? nullptr : sequence(call.args[0]);
+            static const char* const names[] = {"xmin", "xmax", "ymin", "ymax"};
+            for (std::size_t k = 0; k < 2; ++k) {
+                UnitData d{k == 0, {}, UnitData::Separate};
+                for (std::size_t i = 2 * k; i < 2 * k + 2; ++i)
+                    if (const Json* v = seq ? (seq->size() == 4 ? &(*seq)[i] : nullptr) : keyword(call, names[i])) d.parts.push_back(v);
+                out.push_back(d);
+            }
         } else {
             return std::nullopt;
         }
         return out;
     }
 
-    // Whether the call takes the dates it holds: only in its data, and not mixed with numbers in one list
-    // (matplotlib picks the converter by the first finite value, then converts or breaks by the
-    // others' types: not ported)
-    bool datesTaken(const model::Call& call, std::string* error) {
-        std::size_t all = 0;
-        for (const Json& a : call.args) all += datetimes(a);
-        for (const auto& kw : call.kwargs) all += datetimes(kw.second);
-        if (all == 0) return true;
-        const std::string where = call.on + "." + call.method;
-        const auto data = unitData(call);
-        if (!data) return *error = where + ": dates are not supported yet", false;
-        std::size_t inData = 0;
-        for (const UnitData& d : *data) {
-            std::size_t n = 0, values = 0;
-            for (const Json* part : d.parts) {
-                n += datetimes(*part);
-                const Json* seq = sequence(*part);
-                if (!seq) values += !part->isNull();
-                else
-                    for (const Json& item : seq->items()) values += !item.isNull();
-            }
-            if (n > 0 && n != values) return *error = where + ": a list that mixes dates with numbers is not supported yet", false;
-            inData += n;
+    // The value a part of a call's own copy holds, to be replaced
+    static Json& own(const Json* part) { return const_cast<Json&>(*part); }
+
+    // A time of the figure file with the unit of the datetime64 array it is in ('' for a datetime), and a list of them
+    struct Moment {
+        units::Span at;
+        std::string unit;
+    };
+    static std::vector<std::optional<Moment>> moments(const Json& v) {
+        std::vector<std::optional<Moment>> out;
+        bool dates = false;
+        std::string unit;
+        if (const Json* data = units::timeArray(v, &dates, &unit); data && dates) {
+            eachLeaf(*data, [&](const Json& item) {
+                const auto t = units::datetime64(item, unit);
+                out.push_back(t ? std::optional<Moment>({*t, unit}) : std::nullopt);
+            });
+        } else {
+            eachLeaf(v, [&](const Json& item) {
+                const auto t = units::datetime(item);
+                out.push_back(t ? std::optional<Moment>({*t, ""}) : std::nullopt);
+            });
         }
-        if (inData != all) return *error = where + ": dates are not supported yet outside the data", false;
+        return out;
+    }
+
+    // Spans of time beside dates (a bar's width, an error): `each` makes of every one the number to draw with, by its
+    // place in its row. A whole number beside a datetime64 counts its unit. *taken: whether there were any.
+    static bool spans(const Json& v, const std::string& unit, const std::function<Json(units::Span, std::size_t)>& each, Json* out, bool* taken) {
+        bool dates = false, whole = true;
+        std::string own;
+        const Json* data = units::timeArray(v, &dates, &own);
+        if (dates) return false;
+        std::size_t n = 0;
+        std::size_t found = 0, leaves = 0;
+        const auto convert = [&](const Json& item) {
+            ++leaves;
+            std::optional<units::Span> span = data ? units::timedelta64(item, own) : units::timedelta(item);
+            if (!span && !data && !unit.empty() && item.isNumber() && item.isInteger()) span = units::timedelta64(item, unit);
+            if (!span) return whole = false, item;
+            ++found;
+            return each(*span, n++);
+        };
+        const Json& from = data ? *data : v;
+        const Json* rows = sequence(from);
+        if (rows && std::any_of(rows->items().begin(), rows->items().end(), [](const Json& r) { return sequence(r); })) {
+            std::vector<Json> items;
+            for (const Json& row : rows->items()) n = 0, items.push_back(mapLeaves(row, convert));
+            *out = Json::array(std::move(items));
+        } else {
+            *out = mapLeaves(from, convert);
+        }
+        *taken = found > 0;
+        return !found || found == leaves;
+    }
+
+    // Axes._convert_dx and errorbar's additions with times: each span becomes the difference of two day numbers
+    bool spansConverted(model::Call& call, const std::string& where, std::string* error) {
+        const std::string& m = call.method;
+        // (nothing to do for a call without spans or datetime64)
+        const auto widths = [&](const Json* dx, const Json* x0) {
+            if (!dx || dx->isNull()) return true;
+            const auto at = x0 ? moments(*x0) : std::vector<std::optional<Moment>>{};
+            const auto first = std::find_if(at.begin(), at.end(), [](const auto& t) { return t.has_value(); });
+            if (first == at.end()) return true;  // (spans without a date are refused with what is left over)
+            const units::Span base = (*first)->at;
+            const double from = units::date2num(base);
+            Json made;
+            bool taken = false;
+            if (!spans(*dx, (*first)->unit, [&](units::Span d, std::size_t) { return Json::real(units::date2num(base + d) - from); }, &made, &taken))
+                return *error = where + ": a list that mixes spans of time with others is not supported yet", false;
+            if (taken) own(dx) = made;
+            return true;
+        };
+        if (m == "bar" || m == "barh") {
+            const bool barh = m == "barh";
+            const Json* x = argument(call, barh ? 3 : 0, barh ? "left" : "x");
+            const Json* y = argument(call, barh ? 0 : 3, barh ? "y" : "bottom");
+            return widths(argument(call, barh ? 1 : 2, "width"), x) && widths(keyword(call, "xerr"), x) &&
+                   widths(argument(call, barh ? 2 : 1, "height"), y) && widths(keyword(call, "yerr"), y);
+        }
+        if (m == "broken_barh") {
+            const Json* ranges = argument(call, 0, "xranges");
+            const Json* yrange = argument(call, 1, "yrange");
+            std::vector<const Json*> pairs;
+            if (const Json* seq = ranges ? sequence(*ranges) : nullptr)
+                for (const Json& r : seq->items()) pairs.push_back(&r);
+            if (yrange) pairs.push_back(yrange);
+            for (const Json* p : pairs)
+                if (const Json* pair = sequence(*p); pair && pair->size() == 2 && !widths(&(*pair)[1], &(*pair)[0])) return false;
+            return true;
+        }
+        if (m != "errorbar") return true;
+        for (const bool x : {true, false}) {
+            const Json* err = argument(call, x ? 3 : 2, x ? "xerr" : "yerr");
+            const Json* dep = argument(call, x ? 0 : 1, x ? "x" : "y");
+            if (!err || err->isNull() || !dep) continue;
+            const auto at = moments(*dep);
+            const auto first = std::find_if(at.begin(), at.end(), [](const auto& t) { return t.has_value(); });
+            if (first == at.end()) continue;
+            // the ends of the bars are dates: the distances to them, the lower ones and the upper ones
+            const Json* rows = sequence(*err);
+            const bool two = rows && std::any_of(rows->items().begin(), rows->items().end(), [](const Json& r) { return sequence(r); });
+            std::vector<Json> both;
+            for (const int side : {-1, 1}) {
+                const auto distance = [&](units::Span d, std::size_t i) {
+                    if (i >= at.size() || !at[i]) return Json::real(0);
+                    const double centre = units::date2num(at[i]->at);
+                    return Json::real(side < 0 ? centre - units::date2num(at[i]->at - d) : units::date2num(at[i]->at + d) - centre);
+                };
+                Json from = *err, made;
+                bool dates = false, taken = false;
+                std::string unit;
+                const Json* data = units::timeArray(*err, &dates, &unit);
+                const Json* outer = data ? data : rows;
+                const bool twoRows = data ? outer->size() == 2 && sequence((*outer)[0]) : two;
+                if (twoRows) {
+                    if (outer->size() != 2) return *error = where + ": '" + (x ? "xerr" : "yerr") + "' must be a span, a list of them, or two lists", false;
+                    from = (*outer)[side < 0 ? 0 : 1];
+                    if (data) from = Json::object({{"$array", Json::object({{"dtype", Json::string("timedelta64[" + unit + "]")}, {"data", from}})}});
+                } else if (!outer) {
+                    from = Json::array(std::vector<Json>(at.size(), *err));  // one for every point
+                }
+                const bool mixed = (*first)->unit.empty() == (data != nullptr);  // (NumPy adds no timedelta64 to objects, nor the other way)
+                if (mixed || !spans(from, (*first)->unit, distance, &made, &taken) || !taken)
+                    return *error = where + ": the errors of dates must be spans of time ({\"$timedelta\": ...} or an array of timedelta64)", false;
+                if (made.size() != at.size()) return *error = where + ": '" + (x ? "xerr" : "yerr") + "' must have one value, or one for each point", false;
+                both.push_back(made);
+            }
+            own(err) = Json::array(std::move(both));
+        }
         return true;
     }
 
-    // Axis.update_units of the call's data that are dates: the axis takes the DateConverter (and the
-    // first time its tickers), as matplotlib does before the data are added
-    void markDateUnits(Axes& ax, const model::Call& call) {
+    // Whether texts are data here: a list of them, or one alone where no format or name can stand
+    static bool hasTexts(const model::Call& call, const Json& part) {
+        if (part.isString()) return call.method != "plot" && call.method != "step" && call.method != "fill" && call.method != "hist";
+        bool found = false;
+        eachLeaf(part, [&](const Json& v) { found = found || v.isString(); });
+        return found;
+    }
+
+    // The categories an axis has, or new ones for it and the axes sharing it (Axis.set_units)
+    bool categoriesFor(Axis& axis, const std::vector<std::string>& texts, const std::string& where, std::string* error) {
+        if (axis.categories) return true;
+        const auto fresh = std::make_shared<Categories>();
+        for (const std::string& t : texts) fresh->of(t);
+        const std::vector<Axes*>& sharing = axis.axes().shared(axis.isX()).members;
+        for (Axes* other : sharing) {
+            const Axis& theirs = axis.isX() ? *other->xaxis : *other->yaxis;
+            // (what they drew is where their own categories put it: those must stay where they are)
+            if (theirs.categories && !std::equal(theirs.categories->names.begin(), theirs.categories->names.end(), fresh->names.begin(),
+                                                 fresh->names.begin() + long(std::min(theirs.categories->names.size(), fresh->names.size()))))
+                return *error = where + ": categories other than those of an Axes that shares the axis are not supported yet", false;
+        }
+        for (Axes* other : sharing) (axis.isX() ? *other->xaxis : *other->yaxis).categories = fresh;
+        axis.categories = fresh;
+        axis.categoriesFresh = true;
+        return true;
+    }
+
+    // One of unitData's: its times as day numbers, its texts as the places of categories
+    bool converted(Axes& ax, const model::Call& call, const UnitData& d, const std::string& where, std::string* error) {
+        Axis& axis = d.onX ? *ax.xaxis : *ax.yaxis;
+        std::size_t dates = 0, texts = 0, others = 0;
+        const Json* other = nullptr;
+        bool textFirst = false, seen = false;
+        for (const Json* part : d.parts) {
+            bool ofDates = false;
+            std::string unit;
+            if (const Json* data = units::timeArray(*part, &ofDates, &unit)) {  // the array as a list
+                const Json items = *data;
+                own(part) = mapLeaves(items, [&](const Json& item) {
+                    if (!ofDates) return units::isNaT(item) ? Json::object({{"$float", Json::string("nan")}}) : item;  // (a timedelta64 is its number)
+                    const auto t = units::datetime64(item, unit);
+                    return units::day(t ? units::date2num(*t) : std::nan(""));
+                });
+            } else if (times(*part) > 0) {
+                own(part) = mapLeaves(*part, [](const Json& item) {
+                    const auto t = units::datetime(item);
+                    return t ? units::day(units::date2num(*t)) : item;
+                });
+            }
+            const bool ofTexts = hasTexts(call, *part);
+            if (part->isString() && !ofTexts) continue;
+            eachLeaf(*part, [&](const Json& v) {
+                if (v.isString()) ++texts;
+                else if (units::isDay(v)) ++dates;
+                else if (!v.isNull() || ofTexts) ++others, other = other ? other : &v;
+                if (!v.isNull() && !seen) seen = true, textFirst = v.isString();
+            });
+        }
+        if (dates > 0) {
+            if (others > 0) return *error = where + ": a list that mixes dates with numbers is not supported yet", false;
+            if (texts > 0 || axis.categories) return *error = where + ": Failed to convert value(s) to axis units: dates among categories", false;
+            if (d.kind == UnitData::Placed && !axis.dateUnits) {
+                // (hist converts its bins after its data)
+                if (call.method != "hist") return *error = where + ": dates on an axis without date units are not supported yet", false;
+            }
+            return true;
+        }
+        if (texts == 0) return true;
+        if (axis.dateUnits) return *error = where + ": Failed to convert value(s) to axis units: texts among dates", false;
+        if (ax.polar) return *error = where + ": categories on polar axes are not supported yet", false;
+        const bool each = d.kind == UnitData::Separate && axis.categories;  // (limits are converted one by one)
+        if (others > 0 && !each) {
+            if (call.method == "plot" || call.method == "step" || call.method == "fill")
+                return *error = where + ": a list that mixes texts with numbers is not supported yet", false;
+            if (!textFirst) {
+                std::string text;
+                for (const Json* part : d.parts) eachLeaf(*part, [&](const Json& v) { text = text.empty() && v.isString() ? v.asString() : text; });
+                return *error = where + ": could not convert string to float: " + support::pythonStrRepr(text), false;
+            }
+            return *error = where + ": 'value' must be an instance of str or bytes, not a " + (other->isNull() ? "None" : pythonTypeName(*other)), false;
+        }
+        if (call.method == "set_xlim" || call.method == "set_ylim") {  // (a limit alone is unpacked as two, a text being iterable)
+            const Json* hi = argument(call, 1, d.onX ? "right" : "top");
+            const Json* lo = argument(call, 0, d.onX ? "left" : "bottom");
+            if ((!hi || hi->isNull()) && lo && lo->isString())
+                return *error = where + ": a text alone is not a pair of limits", false;
+        }
+        std::vector<std::string> names;
+        for (const Json* part : d.parts) {
+            if (part->isString() && !hasTexts(call, *part)) continue;
+            if (const Json* seq = sequence(*part); seq && std::any_of(seq->items().begin(), seq->items().end(), [](const Json& e) { return sequence(e); }))
+                return *error = where + ": categories must be in a flat list", false;
+            eachLeaf(*part, [&](const Json& v) {
+                if (v.isString()) names.push_back(v.asString());
+            });
+        }
+        if (d.kind == UnitData::Placed) {
+            if (!axis.categories)
+                return *error = where + ": Missing category information for StrCategoryConverter; this might be caused by unintendedly mixing categorical and numeric data", false;
+            // (matplotlib adds it to the axis when it draws the text, after the categories of later calls)
+            if (call.method != "hist" && call.method != "set_xticks" && call.method != "set_yticks")
+                for (const std::string& name : names)
+                    if (!axis.categories->has(name))
+                        return *error = where + ": a category the axis does not have yet (" + support::pythonStrRepr(name) + ") is not supported here yet", false;
+        }
+        if (!categoriesFor(axis, names, where, error)) return false;
+        for (const Json* part : d.parts) {
+            if (!hasTexts(call, *part)) continue;
+            own(part) = mapLeaves(*part, [&](const Json& v) { return v.isString() ? units::place(axis.categories->of(v.asString())) : v; });
+        }
+        return true;
+    }
+
+    // The call with its data through the axes' units, as matplotlib converts them (Axis.convert_units): dates to day
+    // numbers, texts to the places of categories. *made stays empty where there is nothing of either.
+    bool withUnits(Axes& ax, const model::Call& call, std::optional<model::Call>* made, std::string* error) {
+        const std::size_t before = times(call);
+        const std::string where = call.on + "." + call.method;
+        if (handsOn(call.method)) return true;
+        const auto given = unitData(call);
+        if (!given) return before == 0 || (*error = where + ": dates are not supported yet", false);
+        const bool texts = std::any_of(given->begin(), given->end(), [&](const UnitData& d) {
+            return std::any_of(d.parts.begin(), d.parts.end(), [&](const Json* part) { return hasTexts(call, *part); });
+        });
+        if (before == 0 && !texts) return true;
+        *made = call;
+        model::Call& mine = **made;
+        if (before > 0 && !spansConverted(mine, where, error)) return false;
+        const auto all = *unitData(mine);
+        for (const UnitData& d : all)
+            if (!converted(ax, mine, d, where, error)) return false;
+        std::size_t inData = 0;
+        for (const UnitData& d : all)
+            for (const Json* part : d.parts) inData += times(*part);
+        if (inData != times(mine)) return *error = where + ": dates are not supported yet outside the data", false;
+        // (the calls that read the view first take their units after it, by themselves)
+        static const std::set<std::string> themselves = {"plot", "step", "scatter", "fill_between", "fill_betweenx", "axvline", "axhline", "axvspan",
+                                                         "axhspan", "vlines", "hlines", "set_xlim", "set_ylim", "axis"};
+        if (!themselves.count(call.method)) markUnits(ax, mine);
+        return true;
+    }
+
+    // Axis.update_units of the call's data that have units: the axis takes the converter (and the first time its
+    // tickers), as matplotlib does before the data are added
+    void markUnits(Axes& ax, const model::Call& call) {
         const auto data = unitData(call);
         if (!data) return;
-        for (const UnitData& d : *data)
+        for (const UnitData& d : *data) {
+            if (d.kind == UnitData::Placed) continue;
+            Axis& axis = d.onX ? *ax.xaxis : *ax.yaxis;
             for (const Json* part : d.parts)
-                if (datetimes(*part) > 0) (d.onX ? *ax.xaxis : *ax.yaxis).setDateUnits();
+                eachLeaf(*part, [&](const Json& v) {
+                    if (units::isDay(v)) axis.setDateUnits();
+                    if (units::isPlace(v)) axis.setCategoryTickers();
+                });
+        }
     }
 
     // --- Locators and formatters ("mticker": matplotlib.ticker) ---------------------------------------------------
@@ -3192,6 +3559,12 @@ private:
     }
 
     bool axesCall(Axes& ax, const model::Call& call, std::string* error) {
+        std::optional<model::Call> made;
+        if (!withUnits(ax, call, &made, error)) return false;
+        return axesCallConverted(ax, made ? *made : call, error);
+    }
+
+    bool axesCallConverted(Axes& ax, const model::Call& call, std::string* error) {
         // get_xticklabels and its like: the axis' own getters
         static const std::map<std::string, const char*> getters = {
             {"ticklabels", "get_ticklabels"}, {"majorticklabels", "get_majorticklabels"}, {"minorticklabels", "get_minorticklabels"},
@@ -3246,7 +3619,6 @@ private:
                 if (auto* c = dynamic_cast<Collection*>(ax.children[i].get())) c->pathEffects = effects;
             return true;
         }
-        if (!datesTaken(call, error)) return false;
         if (ax.secondary) {
             // SecondaryAxis: its labels, tick parameters, ticks, colour and alignment
             const std::string& m = call.method;
@@ -3813,7 +4185,7 @@ private:
                         else if (kw.first != "emit") unused.push_back(kw.first);
                     }
                 }
-                markDateUnits(ax, call);
+                markUnits(ax, call);
                 for (int k = 0; k < 2; ++k) {
                     const Json* lo = limits[2 * k];
                     const Json* hi = limits[2 * k + 1];
@@ -4352,7 +4724,7 @@ private:
                 else if (a->isBool()) autoscale = a->asBool();
                 else return *error = where + ": auto must be True, False or None", false;
             }
-            markDateUnits(ax, call);  // (_set_lim: _process_unit_info first)
+            markUnits(ax, call);  // (_set_lim: _process_unit_info first)
             const Json* given[2] = {call.args.size() > 0 ? &call.args[0] : keyword(call, lo),
                                     call.args.size() > 1 ? &call.args[1] : keyword(call, hi)};
             if (call.args.size() == 1 && sequence(call.args[0]) && sequence(call.args[0])->size() == 2) {
@@ -4608,7 +4980,7 @@ private:
         const std::string where = call.on + ".plot";
         // Line2D properties by their full names (aliases normalised)
         if (!givenOnce(call, lineAliases(), where, error)) return false;
-        markDateUnits(ax, call);  // (_plot_args: update_units of each group's x and y, before the lines are added)
+        markUnits(ax, call);  // (_plot_args: update_units of each group's x and y, before the lines are added)
         std::vector<std::pair<std::string, const Json*>> props;
         for (const auto& [name, value] : call.kwargs) props.emplace_back(fullName(name, lineAliases()), &value);
         std::vector<const Json*> args;
@@ -4682,7 +5054,7 @@ private:
     // Axes.scatter(x, y, s=None, c=None, *, marker=None, alpha=None, linewidths=None, edgecolors=None, ...)
     bool scatter(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + ".scatter";
-        markDateUnits(ax, call);
+        markUnits(ax, call);
         const Json* x = call.args.size() > 0 ? &call.args[0] : keyword(call, "x");
         const Json* y = call.args.size() > 1 ? &call.args[1] : keyword(call, "y");
         const Json* s = call.args.size() > 2 ? &call.args[2] : keyword(call, "s");
@@ -4902,7 +5274,7 @@ private:
         const bool alongY = call.method == "fill_betweenx";
         const std::string where = call.on + "." + call.method;
         const char* const names[3] = {alongY ? "y" : "x", alongY ? "x1" : "y1", alongY ? "x2" : "y2"};
-        markDateUnits(ax, call);  // (_fill_between_process_units)
+        markUnits(ax, call);  // (_fill_between_process_units)
         const Json* xa = call.args.size() > 0 ? &call.args[0] : keyword(call, names[0]);
         const Json* y1a = call.args.size() > 1 ? &call.args[1] : keyword(call, names[1]);
         const Json* y2a = call.args.size() > 2 ? &call.args[2] : keyword(call, names[2]);
@@ -6095,7 +6467,7 @@ private:
         const auto view = axis.viewInterval();
         const double bmin = std::min(view[0], view[1]), bmax = std::max(view[0], view[1]);
         const bool rescale = at < bmin || at > bmax;
-        markDateUnits(ax, call);  // (after get_ybound / get_xbound, as matplotlib does)
+        markUnits(ax, call);  // (after get_ybound / get_xbound, as matplotlib does)
         auto line = horizontal ? std::make_unique<Line2D>(rc_, std::vector<double>{lo, hi}, std::vector<double>{at, at})
                                : std::make_unique<Line2D>(rc_, std::vector<double>{at, at}, std::vector<double>{lo, hi});
         line->transform = horizontal ? ax.yaxisTransform : ax.xaxisTransform;
@@ -7939,7 +8311,8 @@ private:
             align = a->asString();
         }
         double y0 = yv[0], y1 = 0;
-        const double dy = yv[1];
+        // Axes._convert_dx: (y0 + height) - y0, unless y0 has units
+        const double dy = units::number((*sequence(*yr))[0]) ? yv[1] : (yv[0] + yv[1]) - yv[0];
         if (align == "bottom") {
             y1 = y0 + dy;
         } else if (align == "center") {
@@ -11780,7 +12153,7 @@ private:
     bool axspan(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
         const bool horizontal = call.method == "axhspan";
-        markDateUnits(ax, call);
+        markUnits(ax, call);
         const char* names[4] = {horizontal ? "ymin" : "xmin", horizontal ? "ymax" : "xmax", horizontal ? "xmin" : "ymin",
                                 horizontal ? "xmax" : "ymax"};
         double v[4] = {0, 0, 0, 1};
@@ -11977,13 +12350,21 @@ private:
                 }
             for (double& d : *dx) d = (x0 + d) - x0;
         };
-        convertDx(xs, &v[barh ? 1 : 2]);
-        convertDx(ys, &v[barh ? 2 : 1]);
+        // (with units on either side x0 + dx raises, or the addition was done with the times: as given)
+        const auto unitless = [](const Json* json) {
+            bool found = false;
+            if (json) eachLeaf(*json, [&](const Json& leaf) { found = found || units::number(leaf); });
+            return !found;
+        };
+        const Json *xArg = given[barh ? 3 : 0], *yArg = given[barh ? 0 : 3], *widthArg = given[barh ? 1 : 2], *heightArg = given[barh ? 2 : 1];
+        const bool plain[2] = {unitless(xArg), unitless(yArg)};
+        if (plain[0] && unitless(widthArg)) convertDx(xs, &v[barh ? 1 : 2]);
+        if (plain[1] && unitless(heightArg)) convertDx(ys, &v[barh ? 2 : 1]);
         // xerr and yerr the same way when a number or a list of numbers (else x0 + ddx raises: as given)
         Json convertedErr[2];
         for (int k = 0; k < 2; ++k) {
             const Json*& err = k == 0 ? xerr : yerr;
-            if (!err || err->isNull()) continue;
+            if (!err || err->isNull() || !plain[k]) continue;
             std::vector<double> e;
             double one = 0;
             const bool scalar = readNumber(*err, &one);
@@ -12899,7 +13280,7 @@ private:
         const std::string where = call.on + "." + call.method;
         const bool vertical = call.method == "vlines";
         const char* names[3] = {vertical ? "x" : "y", vertical ? "ymin" : "xmin", vertical ? "ymax" : "xmax"};
-        markDateUnits(ax, call);
+        markUnits(ax, call);
         std::vector<double> v[3];
         for (int i = 0; i < 3; ++i) {
             const Json* a = argument(call, std::size_t(i), names[i]);

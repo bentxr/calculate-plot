@@ -41,6 +41,8 @@ std::vector<double> TickLocator::ticks(Axis& asking) {
             return {};
         } else if constexpr (std::is_same_v<L, Fixed>) {
             return Axis::fixedLocatorValues(l.locs, l.nbins);
+        } else if constexpr (std::is_same_v<L, CategoryLocator>) {
+            return l.ticks();
         } else if constexpr (std::is_same_v<L, axes::IndexLocator>) {
             const auto data = of.dataInterval();
             return l.tickValues(data[0], data[1]);
@@ -87,7 +89,7 @@ std::pair<double, double> TickLocator::viewLimits(double v0, double v1, Axis& as
             l.roundNumbers = round;
             return l.viewLimits(v0, v1);
         } else if constexpr (std::is_same_v<L, Null> || std::is_same_v<L, Fixed> || std::is_same_v<L, AutoMinor> ||
-                             std::is_same_v<L, axes::IndexLocator> || std::is_same_v<L, axes::AsinhLocator>) {
+                             std::is_same_v<L, CategoryLocator> || std::is_same_v<L, axes::IndexLocator> || std::is_same_v<L, axes::AsinhLocator>) {
             return axes::nonsingular(v0, v1);
         } else {
             if constexpr (std::is_same_v<L, axes::LogLocator>) l.minpos = of.sharedMinpos();

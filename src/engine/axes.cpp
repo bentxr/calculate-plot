@@ -652,6 +652,27 @@ void Axis::setDateUnits() {
     for (std::size_t i = 0; i < 7; ++i) owner.dateFormatter.formats[i] = rc_.text(std::string("date.autoformatter.") + keys[i]);
 }
 
+void Axis::setCategoryTickers() {
+    if (!categoriesFresh) return;
+    categoriesFresh = false;
+    Axis& owner = tickerAxis();
+    // (isDefault_majloc and isDefault_majfmt: what someone set stays)
+    if (!owner.fixedLocs && (!owner.majorLocatorObject || owner.majorLocatorObject->isDefault)) {
+        owner.clearMajorLocator();
+        owner.majorLocatorObject = std::make_shared<TickLocator>();
+        owner.majorLocatorObject->kind = CategoryLocator{categories};
+        owner.majorLocatorObject->axis = self_;
+        owner.majorLocatorObject->isDefault = true;
+    }
+    const bool given = owner.nullMajorFormatter || owner.fixedLabels || owner.dictLabels || owner.strFormat;
+    if (!given && (!owner.majorFormatterObject || owner.majorFormatterObject->isDefault)) {
+        owner.majorFormatterObject = std::make_shared<TickFormatter>();
+        owner.majorFormatterObject->kind = CategoryFormatter{categories};
+        owner.majorFormatterObject->axis = self_;
+        owner.majorFormatterObject->isDefault = true;
+    }
+}
+
 void Axis::takeScale(const Axis& other) {
     scale_ = other.scale_, scaleOptions_ = other.scaleOptions_;
     locator = other.locator, formatter = other.formatter;
@@ -1467,14 +1488,16 @@ std::vector<Tick*> Axis::updateTicks() {
     if (groupVisible(majorTickKw_)) {
         std::vector<double> locs = majorTickLocs();
         std::vector<std::string> labels;
+        const bool integerLocs = owner.fixedLocs ? owner.fixedIntegers
+                                                 : owner.majorLocatorObject && std::holds_alternative<CategoryLocator>(owner.majorLocatorObject->kind);
         if (owner.majorFormatterObject) {
-            labels = owner.majorFormatterObject->labels(locs, owner.fixedLocs && owner.fixedIntegers, owner);
+            labels = owner.majorFormatterObject->labels(locs, integerLocs, owner);
         } else if (owner.nullMajorFormatter) {
             labels.assign(locs.size(), "");
         } else if (owner.strFormat) {
             for (std::size_t i = 0; i < locs.size(); ++i) {
-                const auto f = owner.strFormatMethod ? axes::strMethodFormatter(*owner.strFormat, locs[i], int(i), rc_.boolean("axes.unicode_minus"), owner.fixedLocs && owner.fixedIntegers)
-                                                     : axes::formatStrFormatter(*owner.strFormat, locs[i], owner.fixedLocs && owner.fixedIntegers);
+                const auto f = owner.strFormatMethod ? axes::strMethodFormatter(*owner.strFormat, locs[i], int(i), rc_.boolean("axes.unicode_minus"), integerLocs)
+                                                     : axes::formatStrFormatter(*owner.strFormat, locs[i], integerLocs);
                 if (f.kind != support::Formatted::Text)
                     support::noteRaised(f.kind == support::Formatted::Raised ? f.text : "this tick format is not supported yet");
                 labels.push_back(f.kind == support::Formatted::Text ? f.text : "");
