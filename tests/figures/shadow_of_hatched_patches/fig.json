@@ -1,0 +1,117 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      4,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "patheffects",
+   "call": "withSimplePatchShadow",
+   "args": [
+    {
+     "$tuple": [
+      1,
+      0
+     ]
+    }
+   ],
+   "as": "s"
+  },
+  {
+   "on": "patheffects",
+   "call": "withSimplePatchShadow",
+   "args": [
+    {
+     "$tuple": [
+      6,
+      -6
+     ]
+    }
+   ],
+   "kwargs": {
+    "rho": 0.6
+   },
+   "as": "t"
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.1
+     ]
+    },
+    0.3,
+    0.5
+   ],
+   "kwargs": {
+    "fc": "y",
+    "ec": "k",
+    "hatch": "x",
+    "path_effects": [
+     {
+      "$ref": "s"
+     }
+    ]
+   },
+   "as": "p"
+  },
+  {
+   "on": "ax",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "p"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0.5,
+      0.1
+     ]
+    },
+    0.3,
+    0.5
+   ],
+   "kwargs": {
+    "fc": "none",
+    "ec": "k",
+    "hatch": "/",
+    "path_effects": [
+     {
+      "$ref": "t"
+     }
+    ]
+   },
+   "as": "q"
+  },
+  {
+   "on": "ax",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "q"
+    }
+   ]
+  }
+ ]
+}

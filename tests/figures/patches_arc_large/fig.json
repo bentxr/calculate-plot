@@ -1,0 +1,114 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      6,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Arc",
+   "args": [
+    {
+     "$tuple": [
+      0,
+      -1500
+     ]
+    },
+    3000,
+    3000
+   ],
+   "kwargs": {
+    "theta1": 0,
+    "theta2": 180,
+    "lw": 2
+   },
+   "as": "p0"
+  },
+  {
+   "on": "axs[0]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "p0"
+    }
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_xlim",
+   "args": [
+    -1,
+    1
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_ylim",
+   "args": [
+    -1,
+    1
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Arc",
+   "args": [
+    {
+     "$tuple": [
+      1300.5,
+      0.3
+     ]
+    },
+    2600,
+    3300
+   ],
+   "kwargs": {
+    "theta1": 90,
+    "theta2": 270,
+    "lw": 2
+   },
+   "as": "p1"
+  },
+  {
+   "on": "axs[1]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "p1"
+    }
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_xlim",
+   "args": [
+    -1,
+    1
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_ylim",
+   "args": [
+    -1,
+    1
+   ]
+  }
+ ]
+}

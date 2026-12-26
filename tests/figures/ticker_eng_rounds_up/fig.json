@@ -1,0 +1,124 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "FixedLocator",
+   "args": [
+    [
+     999.9999,
+     1000.4,
+     500,
+     999999.9
+    ]
+   ],
+   "as": "f"
+  },
+  {
+   "on": "mticker",
+   "call": "EngFormatter",
+   "as": "e"
+  },
+  {
+   "on": "axs[0].xaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "f"
+    }
+   ]
+  },
+  {
+   "on": "axs[0].xaxis",
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "e"
+    }
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_xscale",
+   "args": [
+    "log"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_xlim",
+   "args": [
+    400,
+    2000000.0
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "FixedLocator",
+   "args": [
+    [
+     999.6,
+     1000.4,
+     1001
+    ]
+   ],
+   "as": "g"
+  },
+  {
+   "on": "mticker",
+   "call": "EngFormatter",
+   "args": [
+    "V"
+   ],
+   "kwargs": {
+    "places": 0
+   },
+   "as": "h"
+  },
+  {
+   "on": "axs[1].yaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "g"
+    }
+   ]
+  },
+  {
+   "on": "axs[1].yaxis",
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "h"
+    }
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_ylim",
+   "args": [
+    999,
+    1002
+   ]
+  }
+ ]
+}

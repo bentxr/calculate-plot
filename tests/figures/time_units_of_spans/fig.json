@@ -1,0 +1,117 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    3
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      12,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "errorbar",
+   "args": [
+    {
+     "$array": {
+      "dtype": "datetime64[s]",
+      "data": [
+       "2024-03-01T10:00:00",
+       "2024-03-01T12:00:00"
+      ]
+     }
+    },
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "xerr": {
+     "$array": {
+      "dtype": "timedelta64[m]",
+      "data": [
+       47,
+       94
+      ]
+     }
+    },
+    "fmt": "o"
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "errorbar",
+   "args": [
+    {
+     "$array": {
+      "dtype": "datetime64[s]",
+      "data": [
+       "2024-03-01T10:00:00",
+       "2024-03-01T12:00:00"
+      ]
+     }
+    },
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "xerr": {
+     "$array": {
+      "dtype": "timedelta64[s]",
+      "data": [
+       1900,
+       3800
+      ]
+     }
+    },
+    "fmt": "o"
+   }
+  },
+  {
+   "on": "axs[2]",
+   "call": "errorbar",
+   "args": [
+    {
+     "$array": {
+      "dtype": "datetime64[s]",
+      "data": [
+       "2024-03-01T10:00:00",
+       "2024-03-01T12:00:00"
+      ]
+     }
+    },
+    [
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "xerr": {
+     "$array": {
+      "dtype": "timedelta64[ms]",
+      "data": [
+       2500000,
+       5000000
+      ]
+     }
+    },
+    "fmt": "o"
+   }
+  }
+ ]
+}

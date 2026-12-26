@@ -1,0 +1,176 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      4,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "offsetbox",
+   "call": "DrawingArea",
+   "args": [
+    30,
+    20,
+    0,
+    4
+   ],
+   "as": "d0"
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0,
+      0
+     ]
+    },
+    12,
+    12
+   ],
+   "kwargs": {
+    "fc": "C0"
+   },
+   "as": "r0"
+  },
+  {
+   "on": "d0",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "r0"
+    }
+   ]
+  },
+  {
+   "on": "offsetbox",
+   "call": "DrawingArea",
+   "args": [
+    40,
+    20,
+    12,
+    4
+   ],
+   "as": "d1"
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0,
+      0
+     ]
+    },
+    12,
+    12
+   ],
+   "kwargs": {
+    "fc": "C1"
+   },
+   "as": "r1"
+  },
+  {
+   "on": "d1",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "r1"
+    }
+   ]
+  },
+  {
+   "on": "offsetbox",
+   "call": "DrawingArea",
+   "args": [
+    20,
+    20,
+    5,
+    4
+   ],
+   "as": "d2"
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0,
+      0
+     ]
+    },
+    12,
+    12
+   ],
+   "kwargs": {
+    "fc": "C2"
+   },
+   "as": "r2"
+  },
+  {
+   "on": "d2",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "r2"
+    }
+   ]
+  },
+  {
+   "on": "offsetbox",
+   "call": "HPacker",
+   "kwargs": {
+    "children": [
+     {
+      "$ref": "d0"
+     },
+     {
+      "$ref": "d1"
+     },
+     {
+      "$ref": "d2"
+     }
+    ],
+    "pad": 2,
+    "sep": 5
+   },
+   "as": "h"
+  },
+  {
+   "on": "offsetbox",
+   "call": "AnchoredOffsetbox",
+   "args": [
+    "center"
+   ],
+   "kwargs": {
+    "child": {
+     "$ref": "h"
+    }
+   },
+   "as": "b"
+  },
+  {
+   "on": "ax",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ]
+  }
+ ]
+}

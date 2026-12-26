@@ -2212,6 +2212,11 @@ TEST(LightCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     EXPECT_EQ(light(R"("call": "shade_rgb", "args": [)" + rgb + "," + z + "]"), "ls.shade_rgb: the colours and the elevations must have the same shape");
     EXPECT_EQ(light(R"("call": "blend_hsv", "args": [)" + rgb + R"(, {"$array": {"dtype": "float64", "data": [[[0], [1]]]}}])"),
               "ls.blend_hsv: Cannot cast array data from dtype('float64') to dtype('float32') according to the rule 'safe'");
+    const auto blended = [&](const std::string& first) {
+        return light(R"("call": "blend_hsv", "args": [{"$array": {"dtype": "float64", "data": [[)" + first + R"(, [1, 1, 1]]]}}, {"$array": {"dtype": "float64", "data": [[[0], [1]]]}}])");
+    };
+    EXPECT_EQ(blended("[1, 0, 0]"), "");
+    for (const char* outside : {"[1.5, 0, 0]", "[0, 0, 1.5]", "[-0.5, 0, 0]"}) EXPECT_EQ(blended(outside), "ls.blend_hsv: Input array must be in the range [0, 1].") << outside;
     EXPECT_EQ(light(R"("call": "shine")"), "ls.shine is not supported yet");
     EXPECT_EQ(draw(kSubplots + R"({"on": "colors", "call": "LightSource", "args": ["a"]})").error, "colors.LightSource: azdeg must be a finite number");
 }

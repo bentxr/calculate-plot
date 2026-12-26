@@ -1,0 +1,124 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    4
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      12,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "AsinhLocator",
+   "args": [
+    1.0
+   ],
+   "as": "l0"
+  },
+  {
+   "on": "axs[0].yaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "l0"
+    }
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_ylim",
+   "args": [
+    -10,
+    10.5
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "AsinhLocator",
+   "args": [
+    1.0
+   ],
+   "as": "l1"
+  },
+  {
+   "on": "axs[1].yaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "l1"
+    }
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_ylim",
+   "args": [
+    -10,
+    14
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "AsinhLocator",
+   "args": [
+    1.0
+   ],
+   "as": "l2"
+  },
+  {
+   "on": "axs[2].yaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "l2"
+    }
+   ]
+  },
+  {
+   "on": "axs[2]",
+   "call": "set_ylim",
+   "args": [
+    -0.5,
+    0.45
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "AsinhLocator",
+   "args": [
+    1.0
+   ],
+   "as": "l3"
+  },
+  {
+   "on": "axs[3].yaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "l3"
+    }
+   ]
+  },
+  {
+   "on": "axs[3]",
+   "call": "set_ylim",
+   "args": [
+    -300,
+    290
+   ]
+  }
+ ]
+}

@@ -1,0 +1,190 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "on": "plt.rcParams",
+   "call": "update",
+   "args": [
+    {
+     "$dict": {
+      "axes.autolimit_mode": "round_numbers"
+     }
+    }
+   ]
+  },
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    3
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      9,
+      3
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "MultipleLocator",
+   "args": [
+    2,
+    0.75
+   ],
+   "as": "a"
+  },
+  {
+   "on": "axs[0].xaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "plot",
+   "args": [
+    [
+     0.8,
+     3,
+     9.1
+    ],
+    [
+     1,
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "MultipleLocator",
+   "args": [
+    0.5
+   ],
+   "kwargs": {
+    "offset": -7.75
+   },
+   "as": "b"
+  },
+  {
+   "on": "axs[0].yaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     0.03,
+     50,
+     90
+    ]
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "LogLocator",
+   "as": "l"
+  },
+  {
+   "on": "axs[1].yaxis",
+   "call": "set_major_locator",
+   "args": [
+    {
+     "$ref": "l"
+    }
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_ylim",
+   "args": [
+    -5,
+    200
+   ]
+  },
+  {
+   "on": "axs[2]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     40.2,
+     40.6,
+     41
+    ]
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "PercentFormatter",
+   "as": "p"
+  },
+  {
+   "on": "axs[2].yaxis",
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "p"
+    }
+   ]
+  },
+  {
+   "on": "axs[2]",
+   "call": "set_ylim",
+   "args": [
+    40,
+    41
+   ]
+  },
+  {
+   "on": "mticker",
+   "call": "PercentFormatter",
+   "args": [
+    1
+   ],
+   "as": "q"
+  },
+  {
+   "on": "axs[2].xaxis",
+   "call": "set_major_formatter",
+   "args": [
+    {
+     "$ref": "q"
+    }
+   ]
+  },
+  {
+   "on": "axs[2]",
+   "call": "set_xlim",
+   "args": [
+    5,
+    5.01
+   ]
+  }
+ ]
+}
