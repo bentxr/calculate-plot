@@ -893,6 +893,54 @@ TEST(PathEffectCalls, OfTheRcParams) {
               "plt.rcParams.update: path_effects must be a list of effects the figure file made (patheffects)");
 }
 
+// The boxes of matplotlib.offsetbox
+TEST(OffsetboxCalls, SayWhatTheyCannotTake) {
+    const auto on = [](const std::string& calls) {
+        return draw(kSubplots + R"({"on": "offsetbox", "call": "TextArea", "args": ["t"], "as": "t"}, {"on": "offsetbox", "call": "DrawingArea", "args": [10, 10], "as": "d"},
+            {"on": "mpatches", "call": "Circle", "args": [[0, 0]], "as": "c"}, )" + calls).error;
+    };
+    const auto made = [&](const std::string& name, const std::string& args, const std::string& kwargs = "{}") {
+        return on(R"({"on": "offsetbox", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + R"(, "as": "x"})");
+    };
+    EXPECT_EQ(made("AnchoredText", R"(["s", 10])"), "");
+    EXPECT_EQ(made("AnchoredText", R"(["s", 0])").find("offsetbox.AnchoredText: 0 is not a valid value for loc"), 0u);
+    EXPECT_EQ(made("AnchoredText", R"(["s", "best"])").find("offsetbox.AnchoredText: 'best' is not a valid value for loc"), 0u);
+    EXPECT_EQ(made("AnchoredText", R"(["s", 1])", R"({"prop": {"$dict": {"va": "top"}}})"), "offsetbox.AnchoredText: Mixing verticalalignment with AnchoredText is not supported.");
+    EXPECT_EQ(made("AnchoredText", R"(["s", 1])", R"({"bbox_to_anchor": [1, 2, 3]})"), "offsetbox.AnchoredText: bbox_to_anchor must be (x, y) or (x, y, width, height), or None");
+    EXPECT_EQ(made("AnchoredText", R"(["s", 1])", R"({"borderpad": "a"})"), "offsetbox.AnchoredText: borderpad must be a finite number or a pair of them");
+    EXPECT_EQ(made("AnchoredText", R"(["s", 1])", R"({"wobble": 1})"), "offsetbox.AnchoredText: unsupported keyword wobble");
+    EXPECT_EQ(made("AnchoredOffsetbox", "[1]"), "offsetbox.AnchoredOffsetbox: child must be a box the figure file made (offsetbox)");
+    EXPECT_EQ(made("AnchoredOffsetbox", "[1]", R"({"child": {"$ref": "t"}, "prop": {"$dict": {"color": "r"}}})"), "offsetbox.AnchoredOffsetbox: prop: got an unexpected keyword argument 'color'");
+    EXPECT_EQ(made("TextArea", "[]"), "offsetbox.TextArea: missing required argument 's'");
+    EXPECT_EQ(made("DrawingArea", R"(["a", 1])"), "offsetbox.DrawingArea: width must be a finite number");
+    EXPECT_EQ(made("DrawingArea", "[1, 1]", R"({"colour": 1})"), "offsetbox.DrawingArea: got an unexpected keyword argument 'colour'");
+    EXPECT_EQ(made("AuxTransformBox", "[1]").find("offsetbox.AuxTransformBox: aux_transform must be a transform"), 0u);
+    EXPECT_EQ(made("HPacker", "[]"), "offsetbox.HPacker: children must be a list of boxes");
+    EXPECT_EQ(made("HPacker", "[]", R"({"children": [{"$ref": "c"}]})"), "offsetbox.HPacker: children must be boxes the figure file made (offsetbox)");
+    EXPECT_EQ(made("VPacker", "[]", R"({"children": [{"$ref": "t"}], "align": "middle"})"), "offsetbox.VPacker: 'middle' is not a valid value for align");
+    EXPECT_EQ(made("VPacker", "[]", R"({"children": [{"$ref": "t"}], "mode": "loose"})"), "offsetbox.VPacker: 'loose' is not a valid value for mode");
+    EXPECT_EQ(made("PaddedBox", "[1]"), "offsetbox.PaddedBox: child must be a box the figure file made (offsetbox)");
+    EXPECT_EQ(made("OffsetImage", "[1]").find("offsetbox.OffsetImage: "), 0u);
+    EXPECT_EQ(made("AnnotationBbox", R"([{"$ref": "t"}, [0, 0]])", R"({"xycoords": "offset points"})"), "offsetbox.AnnotationBbox: xycoords cannot be an offset coordinate");
+    EXPECT_EQ(made("AnnotationBbox", R"([{"$ref": "t"}, [0, 0]])", R"({"boxcoords": "offset fontsize"})"), "offsetbox.AnnotationBbox: 'AnnotationBbox' object has no attribute 'get_size'");
+    EXPECT_EQ(made("AnnotationBbox", R"([{"$ref": "t"}, [0, 0]])", R"({"arrowprops": 1})"), "offsetbox.AnnotationBbox: arrowprops must be a dict ({\"$dict\": {...}}) or None");
+    EXPECT_EQ(made("DraggableOffsetBox", "[1, 2]"), "offsetbox.DraggableOffsetBox is not supported yet");
+    // what is put in them, and where they are put
+    EXPECT_EQ(on(R"({"on": "d", "call": "add_artist", "args": [{"$ref": "t"}]})"), "d.add_artist: give it a patch or a collection the figure file made and no Axes has");
+    EXPECT_EQ(on(R"({"on": "axs[0]", "call": "add_patch", "args": [{"$ref": "c"}]}, {"on": "d", "call": "add_artist", "args": [{"$ref": "c"}]})"),
+              "d.add_artist: give it a patch or a collection the figure file made and no Axes has");
+    EXPECT_EQ(on(R"({"on": "d", "call": "set_width", "args": [null]})"), "d.set_width: width must be a finite number");
+    EXPECT_EQ(on(R"({"on": "t", "call": "set_zoom", "args": [2]})"), "t.set_zoom: unsupported keyword zoom");
+    const std::string placed = "fig.add_artist: a box placed by an Axes must be added to one (or give it a bbox_to_anchor, or coordinates of the figure)";
+    EXPECT_EQ(on(R"({"on": "offsetbox", "call": "AnchoredText", "args": ["s", 1], "as": "a"}, {"on": "fig", "call": "add_artist", "args": [{"$ref": "a"}]})"), placed);
+    EXPECT_EQ(on(R"({"on": "offsetbox", "call": "AnnotationBbox", "args": [{"$ref": "t"}, [0, 0]], "as": "a"}, {"on": "fig", "call": "add_artist", "args": [{"$ref": "a"}]})"), placed);
+    // as matplotlib: nothing to measure
+    const std::string anchored = R"({"on": "offsetbox", "call": "AnchoredOffsetbox", "args": [1], "kwargs": {"child": {"$ref": "b"}}, "as": "a"}, {"on": "axs[0]", "call": "add_artist", "args": [{"$ref": "a"}]})";
+    EXPECT_EQ(on(R"({"on": "offsetbox", "call": "VPacker", "kwargs": {"children": []}, "as": "b"}, )" + anchored), "max() iterable argument is empty");
+    EXPECT_EQ(on(R"({"on": "offsetbox", "call": "HPacker", "kwargs": {"children": []}, "as": "b"}, )" + anchored), "");
+    EXPECT_EQ(on(R"({"on": "offsetbox", "call": "AuxTransformBox", "args": [{"$ref": "axs[0].transData"}], "as": "b"}, )" + anchored), "'bboxes' cannot be empty");
+}
+
 // Transforms made by a figure file
 TEST(TransformCalls, SayWhatTheyCannotTake) {
     const auto made = [](const std::string& name, const std::string& args, const std::string& kwargs = "{}") {

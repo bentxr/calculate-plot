@@ -591,6 +591,8 @@
     "src/engine/legend.hpp",
     "src/engine/lines.cpp",
     "src/engine/lines.hpp",
+    "src/engine/offsetbox.cpp",
+    "src/engine/offsetbox.hpp",
     "src/engine/path.cpp",
     "src/engine/path.hpp",
     "src/engine/quiver.cpp",

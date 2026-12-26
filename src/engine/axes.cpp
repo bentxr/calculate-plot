@@ -12,6 +12,7 @@
 #include "engine/image.hpp"
 #include "engine/inset.hpp"
 #include "engine/legend.hpp"
+#include "engine/offsetbox.hpp"
 #include "rc/rc_params.hpp"
 #include "support/pyformat.hpp"
 #include "support/raised.hpp"
@@ -2733,7 +2734,22 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
         if (b && isFiniteBox(*b)) bb.push_back(*b);
     };
     for (auto& c : children) {
-        if (!c->visible) continue;
+        if (!c->visible || !c->inLayout) continue;
+        // boxes count whatever clips them (the `noclip` types); an OffsetBox cut by its clip box, when that is on
+        if (auto* box = dynamic_cast<OffsetBox*>(c.get())) {
+            auto b = box->windowExtent(renderer).points();
+            if (c->clipOn && c->clipBox) {  // Bbox.intersection
+                const auto k = c->clipBox->points();
+                b = {std::max(b[0], k[0]), std::max(b[1], k[1]), std::min(b[2], k[2]), std::min(b[3], k[3])};
+                if (b[0] > b[2] || b[1] > b[3]) continue;
+            }
+            extra(transforms::Bbox(b));
+            continue;
+        }
+        if (auto* box = dynamic_cast<AnnotationBbox*>(c.get())) {
+            extra(box->windowExtent(renderer));
+            continue;
+        }
         // The children are clipped by the patch's box (set_clip_path(self.patch): a box, no path).
         // matplotlib leaves out those whose clip box equals the Axes' box (_fully_clipped_to_axes);
         // the two can differ in the last bits, and then it adds the child's window extent cut by the
@@ -2780,14 +2796,14 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
     }
     if (axisOn && frameOn) {
         for (auto& s : spines)
-            if (s->visible) extra(s->windowExtent());
+            if (s->visible && s->inLayout) extra(s->windowExtent());
         for (auto& s : extraSpines)
-            if (auto* p = dynamic_cast<Patch*>(s.get()); p && p->visible) extra(p->windowExtent());
+            if (auto* p = dynamic_cast<Patch*>(s.get()); p && p->visible && p->inLayout) extra(p->windowExtent());
     }
     for (auto& child : childAxes)  // (the child Axes come before the legend in get_children)
         if (child->visible && child->inLayout) extra(child->tightbbox(renderer, false));
-    if (legend && legend->visible) extra(static_cast<Legend&>(*legend).tightbbox(renderer));
-    if (patch->visible) {
+    if (legend && legend->visible && legend->inLayout) extra(static_cast<Legend&>(*legend).tightbbox(renderer));
+    if (patch->visible && patch->inLayout) {
         // Patch.get_window_extent: the path's extents (its MOVETO and LINETO vertices) through its transform
         const Path path = patch->path();
         const auto m = patch->fullTransform()->matrix();

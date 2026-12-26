@@ -1,0 +1,6 @@
+{"version": 1, "calls": [{"call": "subplots", "kwargs": {"figsize": {"$tuple": [5, 4]}, "layout": "constrained"}, "as": ["fig", "ax"]},
+ {"on": "offsetbox", "call": "AnchoredText", "args": ["outside", "upper left"], "kwargs": {"bbox_to_anchor": {"$tuple": [1.05, 1.0]}, "bbox_transform": {"$ref": "ax.transAxes"}}, "as": "a"},
+ {"on": "ax", "call": "add_artist", "args": [{"$ref": "a"}]},
+ {"on": "offsetbox", "call": "TextArea", "args": ["far"], "as": "t"},
+ {"on": "offsetbox", "call": "AnnotationBbox", "args": [{"$ref": "t"}, {"$tuple": [0.5, 0]}], "kwargs": {"xybox": {"$tuple": [0.5, -0.4]}, "xycoords": "axes fraction"}, "as": "b"},
+ {"on": "ax", "call": "add_artist", "args": [{"$ref": "b"}]}]}

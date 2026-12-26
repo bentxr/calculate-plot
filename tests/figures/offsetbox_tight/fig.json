@@ -1,0 +1,10 @@
+{"version": 1, "calls": [{"call": "subplots", "kwargs": {"figsize": {"$tuple": [5, 4]}}, "as": ["fig", "ax"]},
+ {"on": "ax", "call": "set_title", "args": ["tight"]},
+ {"on": "offsetbox", "call": "AnchoredText", "args": ["outside", "upper left"], "kwargs": {"bbox_to_anchor": {"$tuple": [1.05, 1.0]}, "bbox_transform": {"$ref": "ax.transAxes"}}, "as": "a"},
+ {"on": "ax", "call": "add_artist", "args": [{"$ref": "a"}]},
+ {"on": "offsetbox", "call": "TextArea", "args": ["far"], "as": "t"},
+ {"on": "offsetbox", "call": "AnnotationBbox", "args": [{"$ref": "t"}, {"$tuple": [0.5, 0]}], "kwargs": {"xybox": {"$tuple": [0.5, -0.4]}, "xycoords": "axes fraction", "arrowprops": {"$dict": {"arrowstyle": "->"}}}, "as": "b"},
+ {"on": "ax", "call": "add_artist", "args": [{"$ref": "b"}]},
+ {"on": "offsetbox", "call": "AnchoredText", "args": ["of the figure", "lower left"], "kwargs": {"bbox_to_anchor": {"$tuple": [0.0, 0.0]}, "bbox_transform": {"$ref": "fig.transFigure"}}, "as": "f"},
+ {"on": "fig", "call": "add_artist", "args": [{"$ref": "f"}]},
+ {"on": "fig", "call": "savefig", "args": ["x.png"], "kwargs": {"bbox_inches": "tight"}}]}

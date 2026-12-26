@@ -22,6 +22,7 @@
 #include "engine/image.hpp"
 #include "engine/inset.hpp"
 #include "engine/legend.hpp"
+#include "engine/offsetbox.hpp"
 #include "engine/patches.hpp"
 #include "engine/path_effects.hpp"
 #include "engine/tight_layout.hpp"
@@ -281,6 +282,7 @@ public:
         if (call.on == "mcoll") return collectionsCall(call, error);
         if (call.on == "mticker") return tickerCall(call, error);
         if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
+        if (call.on == "offsetbox") return offsetboxCall(call, error);
         if (call.on == "patheffects") return effectsCall(call, error);
         if (transforms_.count(call.on)) return transformObjectCall(call, error);
         if (locators_.count(call.on) || formatters_.count(call.on)) return tickerObjectCall(call, error);
@@ -5652,11 +5654,16 @@ private:
 
     // Annotation.__init__'s arrow: FancyArrowPatch((0, 0), (1, 1), **arrowprops) without relpos (with an arrow
     // style) or without width, headwidth, headlength and shrink (without one, which update_positions reads)
-    bool annotationArrow(Annotation& a, const Json& props, const std::string& where, std::string* error) {
-        Annotation::ArrowProps ap;
-        const Json* style = props.find("arrowstyle");
-        ap.hasArrowstyle = style != nullptr;
+    // `styled`: an AnnotationBbox's, which has the keywords of an arrow with a style whether one is given or not
+    struct NoteArrow {
+        Annotation::ArrowProps props;
         std::array<double, 2> relpos{0.5, 0.5};
+        std::unique_ptr<FancyArrowPatch> arrow;
+    };
+    bool annotationArrow(NoteArrow* made, const Json& props, bool styled, const std::string& where, std::string* error) {
+        Annotation::ArrowProps& ap = made->props;
+        ap.hasArrowstyle = styled || props.find("arrowstyle");
+        std::array<double, 2>& relpos = made->relpos;
         const auto number = [&](const char* key, double* out) {
             const Json* j = props.find(key);
             if (!j) return true;
@@ -5707,7 +5714,7 @@ private:
             }
         }
         if (!patchConstructor(*arrow, patchKwargs, where, error)) return false;
-        a.setArrow(std::move(arrow), ap, relpos);
+        made->arrow = std::move(arrow);
         return true;
     }
 
@@ -5747,7 +5754,11 @@ private:
         std::vector<std::pair<std::string, const Json*>> given;
         for (const auto& [name, value] : call.kwargs)
             if (std::find(std::begin(names), std::end(names), name) == std::end(names)) given.emplace_back(name, &value);
-        if (arrowprops && !annotationArrow(*a, arrowprops->members()[0].second, where, error)) return false;
+        if (arrowprops) {
+            NoteArrow made;
+            if (!annotationArrow(&made, arrowprops->members()[0].second, false, where, error)) return false;
+            a->setArrow(std::move(made.arrow), made.props, made.relpos);
+        }
         if (!textProperties(*a, given, TextKeywords::Construct, where, error)) return false;
         // clip_on=True: clipped by the Axes' patch (a box); _add_text: the figure
         const Json* clipOn = keyword(call, "clip_on");
@@ -5879,6 +5890,8 @@ private:
         const std::string where = call.on + ".legend";
         if (call.args.size() > 2) return *error = where + ": legend() takes 0-2 positional arguments but " + std::to_string(call.args.size()) + " were given", false;
         LegendOptions o;
+        // Figure.legend: kwargs.setdefault("bbox_transform", self.transSubfigure); None is the box of its parent
+        if (const Json* t = keyword(call, "bbox_transform"); !ax && !t) o.anchorTransform = fig().transSubfigure;
         const Json* ncols = nullptr;
         const Json* ncol = nullptr;
         // Legend.__init__'s parameters whose None is the default (alignment's is not one; the column
@@ -13186,7 +13199,21 @@ private:
         }
         if (n.kind == Kind::Artist && name == "arrow_patch") {
             auto* note = dynamic_cast<Annotation*>(n.artist);
-            return note && note->arrow() && (*out = Named::of(note->arrow(), n.axes), true);
+            auto* boxed = dynamic_cast<AnnotationBbox*>(n.artist);
+            FancyArrowPatch* arrow = note ? note->arrow() : boxed ? boxed->arrow() : nullptr;
+            return arrow && (*out = Named::of(arrow, n.axes), true);
+        }
+        if (n.kind == Kind::Artist && (name == "patch" || name == "txt" || name == "offsetbox" || name == "image")) {
+            auto* anchored = dynamic_cast<AnchoredOffsetbox*>(n.artist);
+            auto* padded = dynamic_cast<PaddedBox*>(n.artist);
+            auto* boxed = dynamic_cast<AnnotationBbox*>(n.artist);
+            auto* image = dynamic_cast<OffsetImage*>(n.artist);
+            Artist* part = nullptr;
+            if (name == "patch") part = anchored ? anchored->patch.get() : padded ? padded->patch.get() : boxed ? boxed->patch.get() : nullptr;
+            else if (name == "txt") part = anchored ? anchored->text.get() : nullptr;
+            else if (name == "offsetbox") part = boxed ? &boxed->box() : nullptr;
+            else part = image ? &image->image : nullptr;
+            return part && (*out = Named::of(part, n.axes), true);
         }
         if (n.kind == Kind::Artist && name == "legendPatch") {
             auto* legend = dynamic_cast<Legend*>(n.artist);
@@ -13416,7 +13443,8 @@ private:
             (name == "visible" ? a.visible : name == "in_layout" ? a.inLayout : name == "rasterized" ? a.rasterized : a.clipOn) = truthy(v);
         } else if (name == "zorder") {
             // None: the class's
-            const double own = dynamic_cast<Line2D*>(&a) ? 2 : dynamic_cast<Text*>(&a) ? 3 : dynamic_cast<Legend*>(&a) ? 5 : dynamic_cast<ImageBase*>(&a) ? 0 : 1;
+            const double own = dynamic_cast<Line2D*>(&a) ? 2 : dynamic_cast<Text*>(&a) ? 3 : dynamic_cast<Legend*>(&a) ? 5 : dynamic_cast<ImageBase*>(&a) ? 0 : dynamic_cast<AnchoredOffsetbox*>(&a) ? 5
+                               : dynamic_cast<AnnotationBbox*>(&a) ? 3 : dynamic_cast<OffsetBox*>(&a) ? 0 : 1;
             if (!v.isNull() && !readFinite(v, &n)) return *error = where + ": zorder must be a finite number", false;
             a.zorder = v.isNull() ? own : n;
         } else if (name == "gid" || name == "url") {
@@ -13436,7 +13464,8 @@ private:
             for (std::size_t i = 0; seq && i < seq->size(); ++i)
                 if (i > 2 || (!(*seq)[i].isNull() && !readNumber((*seq)[i], &s[i]))) return *error = where + ": scale, length and randomness must be numbers", false;
             a.sketch = s;
-        } else if (name == "transform" && (dynamic_cast<Line2D*>(&a) || dynamic_cast<Text*>(&a) || dynamic_cast<ImageBase*>(&a))) {
+        } else if (name == "transform" && (dynamic_cast<Line2D*>(&a) || dynamic_cast<Text*>(&a) || dynamic_cast<ImageBase*>(&a) || dynamic_cast<OffsetBox*>(&a) ||
+                                           dynamic_cast<AnnotationBbox*>(&a))) {  // (the boxes place themselves whatever it is)
             return takeTransform(a, v, where, error);
         } else if (name == "path_effects") {
             return effectsOf(v, &a.pathEffects, where, error);
@@ -14362,6 +14391,314 @@ private:
         return *error = where + ": Unknown property " + name, false;
     }
 
+    // --- Boxes made by their constructors ("offsetbox": matplotlib.offsetbox) ------------------------------------
+
+    // The box a {"$ref": name} stands for
+    OffsetBox* boxNamed(const Json& v) {
+        const std::string* name = referenceOf(v);
+        Named n;
+        std::string why;
+        return name && resolve(*name, &n, &why) ? dynamic_cast<OffsetBox*>(n.artist) : nullptr;
+    }
+
+    // FontProperties(size=v) in points; rcParams["legend.fontsize"] for None
+    bool boxFontsize(const Json* v, double* out, const std::string& where, std::string* error) {
+        if (!v || v->isNull()) return *out = text::fontSizeOf(rc_.value("legend.fontsize"), rc_), true;
+        Text t(rc_, 0, 0, "");
+        return textProperties(t, {{"fontsize", v}}, TextKeywords::Construct, where, error) && (*out = t.font.size, true);
+    }
+
+    // bbox_to_anchor: None, or two or four numbers
+    static bool boxAnchor(const Json* v, std::optional<std::array<double, 4>>* out, const std::string& where, std::string* error) {
+        out->reset();
+        if (!v || v->isNull()) return true;
+        const Json* seq = sequence(*v);
+        std::array<double, 4> a{0, 0, 0, 0};
+        bool ok = seq && (seq->size() == 2 || seq->size() == 4);
+        for (std::size_t i = 0; ok && i < seq->size(); ++i) ok = readFinite((*seq)[i], &a[i]);
+        if (!ok) return *error = where + ": bbox_to_anchor must be (x, y) or (x, y, width, height), or None", false;
+        *out = a;
+        return true;
+    }
+    bool boxAnchorTransform(const Json* v, transforms::TransformPtr* out, const std::string& where, std::string* error) {
+        out->reset();
+        return !v || v->isNull() || (*out = transformNamed(*v)) || noTransform(where, "bbox_transform", error);
+    }
+
+    // The properties the boxes have beside every artist's
+    bool boxSetter(OffsetBox& box, const std::string& name, const Json& v, const std::string& where, std::string* error) {
+        double n = 0;
+        if (name == "width" || name == "height") {
+            const bool none = v.isNull() && !dynamic_cast<DrawingArea*>(&box);
+            if (!none && !readFinite(v, &n)) return *error = where + ": " + name + " must be a finite number", false;
+            (name == "width" ? box.width : box.height) = none ? std::nullopt : std::optional<double>(n);
+            return true;
+        }
+        if (name == "offset") {
+            std::array<double, 2> xy{};
+            if (!readPair(v, &xy)) return *error = where + ": offset must be a pair of finite numbers", false;
+            return box.setOffset(xy[0], xy[1]), true;
+        }
+        if (auto* area = dynamic_cast<TextArea*>(&box)) {
+            if (name == "text") return textSetter(area->text, "text", v, where, error);
+            if (name == "multilinebaseline") return area->multilinebaseline = truthy(v), true;
+        }
+        if (auto* image = dynamic_cast<OffsetImage*>(&box)) {
+            if (name == "zoom") return readFinite(v, &image->zoom) || (*error = where + ": zoom must be a finite number", false);
+            if (name == "data") return imageSetter(image->image, nullptr, "data", v, where, error);
+        }
+        if (auto* anchored = dynamic_cast<AnchoredOffsetbox*>(&box)) {
+            if (name == "bbox_to_anchor") return anchored->anchorTransform.reset(), boxAnchor(&v, &anchored->anchor, where, error);
+            if (name == "child") {
+                OffsetBox* child = boxNamed(v);
+                if (!child || child == &box) return *error = where + ": child must be a box the figure file made (offsetbox)", false;
+                anchored->setChild(*child);
+                if (box.figure) placed(*child, box.axes, *box.figure);
+                return true;
+            }
+        }
+        return *error = where + ": unsupported keyword " + name, false;
+    }
+
+    // The calls of a box that are not setters of one value
+    bool boxCall(OffsetBox& box, const model::Call& call, const std::string& where, bool* taken, std::string* error) {
+        auto* area = dynamic_cast<DrawingArea*>(&box);
+        auto* aux = dynamic_cast<AuxTransformBox*>(&box);
+        auto* anchored = dynamic_cast<AnchoredOffsetbox*>(&box);
+        *taken = true;
+        if (call.method == "add_artist" && (area || aux)) {
+            if (!onlyNamed(call, {"a"}, where, error)) return false;
+            const Json* a = argument(call, 0, "a");
+            const std::string* name = a ? referenceOf(*a) : nullptr;
+            const auto it = name ? patches_.find(*name) : patches_.end();
+            Artist* artist = it == patches_.end() ? nullptr : it->second.get();
+            if (!dynamic_cast<Patch*>(artist) && !dynamic_cast<Collection*>(artist))
+                return *error = where + ": give it a patch or a collection the figure file made and no Axes has", false;
+            area ? area->add(*artist) : aux->add(*artist);
+            if (box.figure) placed(*artist, box.axes, *box.figure);
+            return true;
+        }
+        if (call.method == "set_bbox_to_anchor" && anchored) {
+            if (!onlyNamed(call, {"bbox", "transform"}, where, error)) return false;
+            const Json* bbox = argument(call, 0, "bbox");
+            if (!bbox) return *error = where + ": missing 1 required positional argument: 'bbox'", false;
+            if (bbox->isNull() && box.figure && !box.axes) return *error = where + ": a box of the figure needs a bbox_to_anchor", false;
+            return boxAnchor(bbox, &anchored->anchor, where, error) && boxAnchorTransform(argument(call, 1, "transform"), &anchored->anchorTransform, where, error);
+        }
+        return *taken = false, true;
+    }
+
+    // offsetbox.<Class>(...)
+    bool offsetboxCall(const model::Call& call, std::string* error) {
+        const std::string& m = call.method;
+        const std::string where = "offsetbox." + m;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        static const std::map<std::string, Constructor> classes = {
+            {"TextArea", {{"s"}, 1, {"textprops", "multilinebaseline"}}},
+            {"DrawingArea", {{"width", "height", "xdescent", "ydescent", "clip"}, 2, {}}},
+            {"AuxTransformBox", {{"aux_transform"}, 1, {}}},
+            {"HPacker", {{"pad", "sep", "width", "height", "align", "mode", "children"}, 0, {}}},
+            {"VPacker", {{"pad", "sep", "width", "height", "align", "mode", "children"}, 0, {}}},
+            {"PaddedBox", {{"child", "pad"}, 1, {"draw_frame", "patch_attrs"}}},
+            {"OffsetImage", {{"arr"}, 1, {"zoom", "cmap", "norm", "interpolation", "origin", "filternorm", "filterrad", "resample", "dpi_cor"}}},
+            {"AnchoredOffsetbox", {{"loc"}, 1, {"pad", "borderpad", "child", "prop", "frameon", "bbox_to_anchor", "bbox_transform"}}},
+            {"AnchoredText", {{"s", "loc"}, 2, {"pad", "borderpad", "prop", "frameon", "bbox_to_anchor", "bbox_transform"}}},
+            {"AnnotationBbox", {{"offsetbox", "xy", "xybox", "xycoords", "boxcoords"}, 2,
+                                {"frameon", "pad", "annotation_clip", "box_alignment", "bboxprops", "arrowprops", "fontsize"}}}};
+        const auto found = classes.find(m);
+        if (found == classes.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, found->second, where, &given, &rest, error)) return false;
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() ? nullptr : it->second;
+        };
+        const auto valued = [&](const char* name) { return get(name) && !get(name)->isNull() ? get(name) : nullptr; };
+        const auto number = [&](const char* name, double* out) {
+            const Json* v = get(name);
+            return !v || readFinite(*v, out) || (*error = where + ": " + name + " must be a finite number", false);
+        };
+        const auto pair = [&](const char* name, std::array<double, 2>* out) {
+            const Json* v = valued(name);
+            return !v || readPair(*v, out) || (*error = where + ": " + name + " must be a pair of finite numbers", false);
+        };
+        const auto child = [&](const char* name) {
+            OffsetBox* box = get(name) ? boxNamed(*get(name)) : nullptr;
+            if (!box) *error = where + ": " + name + " must be a box the figure file made (offsetbox)";
+            return box;
+        };
+        const auto keepWith = [&](std::unique_ptr<Artist> made) {  // the other keywords are properties
+            for (const auto& [name, v] : rest)
+                if (!artistProperty(Named::of(made.get(), nullptr), name, *v, where, error)) return false;
+            return keepArtist(call, std::move(made));
+        };
+        if (!rest.empty() && m != "OffsetImage" && m != "AnchoredOffsetbox" && m != "AnchoredText" && m != "AnnotationBbox")
+            return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        if (m == "TextArea" || m == "AnchoredText") {
+            // (AnchoredText: TextArea(s, textprops=prop), whose font is the box's)
+            const bool anchored = m == "AnchoredText";
+            const char* const properties_ = anchored ? "prop" : "textprops";
+            const Json* multiline = get("multilinebaseline");
+            auto area = std::make_unique<TextArea>(rc_, "", multiline && truthy(*multiline));
+            if (!textSetter(area->text, "text", *get("s"), where, error)) return false;
+            Kw props;
+            std::vector<std::pair<std::string, const Json*>> views;
+            if (!properties(valued(properties_), properties_, where, &props, error)) return false;
+            for (const auto& [name, v] : props) {
+                if (anchored && (name == "va" || name == "verticalalignment")) return *error = where + ": Mixing verticalalignment with AnchoredText is not supported.", false;
+                views.emplace_back(name, &v);
+            }
+            if (!textProperties(area->text, views, TextKeywords::Construct, where, error)) return false;
+            area->takeTransform();
+            if (!anchored) return keepArtist(call, std::move(area));
+            return anchoredBox(std::move(area), get, where, error, keepWith);
+        }
+        if (m == "AnchoredOffsetbox") return anchoredBox(nullptr, get, where, error, keepWith);
+        if (m == "DrawingArea") {
+            double size[4] = {0, 0, 0, 0};
+            if (!number("width", &size[0]) || !number("height", &size[1]) || !number("xdescent", &size[2]) || !number("ydescent", &size[3])) return false;
+            auto area = std::make_unique<DrawingArea>(rc_, size[0], size[1], size[2], size[3]);
+            area->clipChildren = get("clip") && truthy(*get("clip"));
+            return keepArtist(call, std::move(area));
+        }
+        if (m == "AuxTransformBox") {
+            const auto t = transformNamed(*get("aux_transform"));
+            if (!t) return noTransform(where, "aux_transform", error);
+            return keepArtist(call, std::make_unique<AuxTransformBox>(rc_, t));
+        }
+        if (m == "HPacker" || m == "VPacker") {
+            double pad = 0, sep = 0;
+            std::vector<Artist*> children;
+            if (!number("pad", &pad) || !number("sep", &sep)) return false;
+            const Json* list = valued("children") ? sequence(*valued("children")) : nullptr;
+            for (std::size_t i = 0; list && i < list->size(); ++i) {
+                OffsetBox* box = boxNamed((*list)[i]);
+                if (!box) return *error = where + ": children must be boxes the figure file made (offsetbox)", false;
+                children.push_back(box);
+            }
+            if (!list) return *error = where + ": children must be a list of boxes", false;
+            const auto choice = [&](const char* name, std::string* out, std::initializer_list<const char*> of) {
+                const Json* v = get(name);
+                if (!v) return true;
+                *out = v->isString() ? v->asString() : "";
+                return std::find_if(of.begin(), of.end(), [&](const char* o) { return *out == o; }) != of.end() ||
+                       (*error = where + ": " + repr(*v) + " is not a valid value for " + name, false);
+            };
+            std::string align = "baseline", mode = "fixed";
+            if (!choice("align", &align, {"baseline", "left", "top", "right", "bottom", "center"}) || !choice("mode", &mode, {"fixed", "expand", "equal"})) return false;
+            auto packer = std::make_unique<Packer>(rc_, m == "VPacker", pad, sep, align, children);
+            packer->mode = mode;
+            for (const char* name : {"width", "height"})
+                if (const Json* v = get(name); v && !boxSetter(*packer, name, *v, where, error)) return false;
+            return keepArtist(call, std::move(packer));
+        }
+        if (m == "PaddedBox") {
+            double pad = 0;
+            OffsetBox* inside = child("child");
+            if (!inside || !number("pad", &pad)) return false;
+            auto box = std::make_unique<PaddedBox>(rc_, *inside, pad, get("draw_frame") && truthy(*get("draw_frame")));
+            Kw attrs;
+            if (!properties(valued("patch_attrs"), "patch_attrs", where, &attrs, error) ||
+                !artistProperties(Named::of(box->patch.get(), nullptr), attrs, false, where, error))
+                return false;
+            return keepArtist(call, std::move(box));
+        }
+        if (m == "OffsetImage") {
+            auto box = std::make_unique<OffsetImage>(rc_);
+            ImageBase& image = box->image;
+            bool normObject = false, taken = false;
+            ImageArray data;
+            if (!number("zoom", &box->zoom)) return false;
+            if (!colorizer(&image.cmap, &image.norm, get("cmap"), get("norm"), nullptr, false, where, &normObject, error)) return false;
+            if (get("dpi_cor")) box->dpiCor = truthy(*get("dpi_cor"));
+            for (const char* name : {"interpolation", "origin", "filternorm", "filterrad", "resample"})
+                if (const Json* v = get(name); v && !imageProperty(image, name, *v, where, &taken, error)) return false;
+            if (get("resample") && get("resample")->isNull()) image.resample = rc_.boolean("image.resample");
+            for (const auto& [name, v] : rest)
+                if (!artistProperty(Named::of(&image, nullptr), name, *v, where, error)) return false;
+            if (!arrayOf(*get("arr"), &data, error) || !image.setData(data, error)) return *error = where + ": " + *error, false;
+            return keepArtist(call, std::move(box));
+        }
+        // AnnotationBbox
+        OffsetBox* inside = child("offsetbox");
+        std::array<double, 2> xy{}, xybox{}, alignment{0.5, 0.5};
+        double pad = 0.4, size = 0;
+        if (!inside || !pair("xy", &xy) || (xybox = xy, !pair("xybox", &xybox)) || !pair("box_alignment", &alignment) || !number("pad", &pad) ||
+            !boxFontsize(get("fontsize"), &size, where, error))
+            return false;
+        AnnotationCoords xycoords, boxcoords;
+        xycoords.names = {"data"};
+        if (get("xycoords") && !annotationCoords(*get("xycoords"), false, &xycoords, where, error)) return false;
+        boxcoords = xycoords;
+        if (valued("boxcoords") && !annotationCoords(*valued("boxcoords"), true, &boxcoords, where, error)) return false;
+        for (const AnnotationCoords* c : {&xycoords, &boxcoords})
+            for (const std::string& name : c->names)
+                if (name.find("fontsize") != std::string::npos) return *error = where + ": 'AnnotationBbox' object has no attribute 'get_size'", false;
+        std::optional<bool> clip;
+        if (valued("annotation_clip")) clip = truthy(*valued("annotation_clip"));
+        auto note = std::make_unique<AnnotationBbox>(rc_, *inside, xy, xybox, xycoords, boxcoords, clip, !get("frameon") || truthy(*get("frameon")), pad, size);
+        note->alignment = alignment;
+        if (const Json* v = valued("arrowprops")) {
+            const Json* dict = dictionary(*v);
+            NoteArrow made;
+            if (!dict) return *error = where + ": arrowprops must be a dict ({\"$dict\": {...}}) or None", false;
+            if (!annotationArrow(&made, *dict, true, where, error)) return false;
+            const std::size_t own = dict->members().size() - (dict->find("relpos") ? 1 : 0);
+            note->setArrow(std::move(made.arrow), made.relpos, made.props.mutationScale, made.props.patchAGiven, own > 0);
+        }
+        Kw frame;
+        if (!properties(valued("bboxprops"), "bboxprops", where, &frame, error) ||
+            !artistProperties(Named::of(note->patch.get(), nullptr), frame, true, where, error))
+            return false;
+        return keepWith(std::move(note));
+    }
+
+    // AnchoredOffsetbox.__init__, of a child or of an AnchoredText's text
+    template <class Get, class Keep>
+    bool anchoredBox(std::unique_ptr<TextArea> text, const Get& get, const std::string& where, std::string* error, const Keep& keep) {
+        int code = 0;
+        double loc = 0, pad = 0.4, size = 0;
+        const Json& at = *get("loc");
+        if (at.isString()) code = anchoredCode(at.asString());
+        else if (at.isNumber() && at.isInteger() && readNumber(at, &loc) && loc >= 1 && loc <= 10) code = int(loc);
+        if (code == 0)
+            return *error = where + ": " + repr(at) + " is not a valid value for loc; supported values are 'upper right', 'upper left', 'lower left', "
+                                    "'lower right', 'right', 'center left', 'center right', 'lower center', 'upper center', 'center'", false;
+        if (const Json* v = get("pad"); v && !readFinite(*v, &pad)) return *error = where + ": pad must be a finite number", false;
+        if (!boxFontsize(nullptr, &size, where, error)) return false;
+        if (const Json* v = text ? nullptr : get("prop"); v && !v->isNull()) {  // (only its size counts)
+            Kw props;
+            std::vector<std::pair<std::string, const Json*>> views;
+            if (!properties(v, "prop", where, &props, error)) return false;
+            for (const auto& [name, value] : props) {
+                static const std::set<std::string> names = {"family", "style", "variant", "weight", "stretch", "size", "math_fontfamily"};
+                if (!names.count(name)) return *error = where + ": prop: got an unexpected keyword argument '" + name + "'", false;
+                views.emplace_back(name, &value);
+                if (name == "size" && !boxFontsize(value.isNull() ? &rc_.value("font.size") : &value, &size, where, error)) return false;
+            }
+            Text checked(rc_, 0, 0, "");
+            if (!textProperties(checked, views, TextKeywords::Construct, where, error)) return false;
+        }
+        auto box = std::make_unique<AnchoredOffsetbox>(rc_, code, !get("frameon") || truthy(*get("frameon")), size);
+        box->pad = pad;
+        if (const Json* v = get("borderpad"); v && !readPair(*v, &box->borderpad)) {
+            if (!readFinite(*v, &box->borderpad[0])) return *error = where + ": borderpad must be a finite number or a pair of them", false;
+            box->borderpad[1] = box->borderpad[0];
+        }
+        if (!boxAnchor(get("bbox_to_anchor"), &box->anchor, where, error) || !boxAnchorTransform(get("bbox_transform"), &box->anchorTransform, where, error)) return false;
+        if (text) {
+            box->patch->mutationScale = text->text.font.size;
+            box->text = std::move(text);
+            box->setChild(*box->text);
+        } else {
+            OffsetBox* child = get("child") ? boxNamed(*get("child")) : nullptr;
+            if (!child) return *error = where + ": child must be a box the figure file made (offsetbox)", false;
+            box->setChild(*child);
+        }
+        return keep(std::move(box));
+    }
+
     // patheffects.<Class>(...)
     bool effectsCall(const model::Call& call, std::string* error) {
         const std::string where = "patheffects." + call.method;
@@ -14475,6 +14812,14 @@ private:
     static void placed(Artist& a, Axes* ax, Figure& f) {
         if (auto* p = dynamic_cast<Patch*>(&a)) placed(*p, ax, f);
         if (auto* c = dynamic_cast<Collection*>(&a)) c->axes = ax, c->figure = &f;
+        if (auto* box = dynamic_cast<OffsetBox*>(&a)) {
+            box->place(ax, f);
+            for (Artist* inside : box->contents()) placed(*inside, ax, f);
+        }
+        if (auto* note = dynamic_cast<AnnotationBbox*>(&a)) {
+            note->place(ax, f);
+            placed(note->box(), ax, f);
+        }
     }
 
     // The T (a Patch, a Collection, or either: Artist) an add_* call is given, no longer kept here; null (with the
@@ -14537,6 +14882,10 @@ private:
         if (!patch) return false;
         if (const auto* e = dynamic_cast<const EllipseCollection*>(patch.get()); e && e->needsAxes())
             return *error = where + ": ellipses in units of an Axes must be added to one", false;
+        const auto* anchored = dynamic_cast<const AnchoredOffsetbox*>(patch.get());
+        const auto* note = dynamic_cast<const AnnotationBbox*>(patch.get());
+        if ((anchored && !anchored->anchor) || (note && note->needsAxes()))
+            return *error = where + ": a box placed by an Axes must be added to one (or give it a bbox_to_anchor, or coordinates of the figure)", false;
         placed(*patch, nullptr, f);
         if (!patch->transformSet) patch->transform = f.transSubfigure, patch->transformSet = true;
         f.artists.push_back(std::move(patch));
@@ -15205,6 +15554,8 @@ private:
         if (auto* image = dynamic_cast<ImageBase*>(&a)) return imageSetter(*image, n.axes, name, v, where, error);
         if (auto* c = dynamic_cast<Collection*>(&a)) return collectionSetter(*c, name, v, where, error);
         if (auto* legend = dynamic_cast<Legend*>(&a)) return legendSetter(*legend, name, v, where, error);
+        if (auto* box = dynamic_cast<OffsetBox*>(&a)) return boxSetter(*box, name, v, where, error);
+        if (auto* note = dynamic_cast<AnnotationBbox*>(&a); note && name == "fontsize") return boxFontsize(&v, &note->fontsize, where, error);
         return *error = where + ": the setters of this artist are not supported yet", false;
     }
 
@@ -15318,6 +15669,8 @@ private:
         }
         if (m == "autoscale" || m == "autoscale_None") return noArguments(call, error) && autoscaleColors(*n.artist, n.axes, m == "autoscale", where, error);
         bool taken = false;
+        if (auto* box = dynamic_cast<OffsetBox*>(n.artist); box && !boxCall(*box, call, where, &taken, error)) return false;
+        if (taken) return true;
         if (dynamic_cast<Spine*>(n.artist) && m == "set_bounds") {  // set_bounds(low=None, high=None), or the pair as low
             static const std::vector<const char*> parameters = {"low", "high"};
             if (!onlyNamed(call, parameters, where, error)) return false;

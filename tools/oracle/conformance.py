@@ -427,11 +427,11 @@ def recorded(func, receiver_first):
 
 
 MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker",
-           "matplotlib.patheffects": "patheffects"}
+           "matplotlib.patheffects": "patheffects", "matplotlib.offsetbox": "offsetbox"}
 
 
 def recorded_constructor(cls):
-    """cls.__init__ of a class of matplotlib.patches, .collections, .ticker or .patheffects, recorded as a call on its module."""
+    """cls.__init__ of a class of matplotlib.patches, .collections, .ticker, .patheffects or .offsetbox, recorded as a call on its module."""
     func = cls.__init__
 
     @functools.wraps(func)
@@ -466,7 +466,7 @@ def recorded_assignment(name, prop):
 def install_recorder():
     import inspect
     import matplotlib.pyplot as plt
-    from matplotlib import artist, axis, collections as mcoll, figure, image, legend, lines, patches, patheffects, \
+    from matplotlib import artist, axis, collections as mcoll, figure, image, legend, lines, offsetbox, patches, patheffects, \
         spines, text, ticker
     from matplotlib.axes import Axes
     for name, f in list(vars(plt).items()):
@@ -492,6 +492,9 @@ def install_recorder():
             setattr(cls, name, recorded(f, True))
     for cls in [*vars(patches).values(), *vars(mcoll).values()]:
         if inspect.isclass(cls) and issubclass(cls, (patches.Patch, mcoll.Collection)) and "__init__" in vars(cls):
+            cls.__init__ = recorded_constructor(cls)
+    for cls in list(vars(offsetbox).values()):
+        if inspect.isclass(cls) and issubclass(cls, (offsetbox.OffsetBox, offsetbox.AnnotationBbox)) and "__init__" in vars(cls):
             cls.__init__ = recorded_constructor(cls)
     for cls in list(vars(patheffects).values()):
         if inspect.isclass(cls) and issubclass(cls, patheffects.AbstractPathEffect):

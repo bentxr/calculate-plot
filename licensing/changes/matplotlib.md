@@ -541,6 +541,9 @@ it comes from in its first lines. The changes, as a whole:
   collections and texts (backend_bases.py), translated to C++. pyplot.py's xkcd is a call, or a block, of a
   figure file. The effects are made by calls of a figure file, and the
   keywords of the graphics context are checked there, not when drawing. A TickedStroke of more than a million ticks is refused.
+- **Offset boxes** (src/engine/offsetbox.hpp and .cpp; annotation.hpp AnnotationBase; engine.cpp offsetboxCall, anchoredBox,
+  boxSetter, boxCall): offsetbox.py's boxes and image.py's BboxImage, translated to C++ as calls of a figure file; the legend
+  packs its entries with the same classes. A packer's `sep` must be a number. The Draggable classes are not included.
 - **Spines, ticks and axes as objects** (src/engine/axes.cpp Spine, Axis::setLabelCoords, Axis::ticks; engine.cpp
   spineProperty, axisPartsCall): spines.py's set_position, set_bounds and SpinesProxy and axis.py's getters of ticks,
   tick lines and labels, translated to C++ as calls of a figure file. The ticks an axis no longer uses are kept while the

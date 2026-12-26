@@ -49,46 +49,46 @@ std::string annotationCoordsError(const std::string& name, bool offset) {
 Annotation::Annotation(const rc::Params& rc, Axes& axes, std::string s, std::array<double, 2> xy,
                        std::array<double, 2> xytext, AnnotationCoords xycoords, AnnotationCoords textcoords,
                        std::optional<bool> clip)
-    : Text(rc, xytext[0], xytext[1], std::move(s)), axes_(axes), xy_(xy), xycoords_(std::move(xycoords)),
-      textcoords_(std::move(textcoords)), clip_(clip) {
+    : Text(rc, xytext[0], xytext[1], std::move(s)), AnnotationBase(&axes, &axes.figure, xy, std::move(xycoords), clip),
+      textcoords_(std::move(textcoords)) {
     transform = std::make_shared<transforms::IdentityTransform>();  // (Axes.annotate sets it)
     transformSet = true;
 }
 
-transforms::TransformPtr Annotation::oneTransform(Renderer& renderer, const std::string& name) {
-    if (name == "data") return axes_.transData;
+transforms::TransformPtr AnnotationBase::oneTransform(Renderer& renderer, const std::string& name) {
+    if (name == "data") return noteAxes_->transData;
     std::string bbox, unit;
     split(name, &bbox, &unit);
     std::array<double, 2> xy0{0, 0};
     std::array<double, 4> box{0, 0, 0, 0};
-    if (bbox == "figure") box = axes_.figure.root().bbox->points();  // (figbbox)
-    else if (bbox == "subfigure") box = axes_.figure.bbox->points();
-    else if (bbox == "axes") box = axes_.bbox->points();
+    if (bbox == "figure") box = noteFigure_->root().bbox->points();  // (figbbox)
+    else if (bbox == "subfigure") box = noteFigure_->bbox->points();
+    else if (bbox == "axes") box = noteAxes_->bbox->points();
     if (bbox == "offset") xy0 = positionXY(renderer);
     else xy0 = {box[0], box[1]};  // bbox0.p0
     auto tr = std::make_shared<transforms::Affine2D>();
-    const double dpi = axes_.figure.dpi;
+    const double dpi = noteFigure_->dpi;
     if (unit == "points") tr->scale(dpi / 72);
-    else if (unit == "fontsize") tr->scale(font.size * dpi / 72);
+    else if (unit == "fontsize") tr->scale(fontPoints() * dpi / 72);
     else if (unit == "fraction") tr->scale(box[2] - box[0], box[3] - box[1]);  // *bbox0.size
     tr->translate(xy0[0], xy0[1]);
     return tr;
 }
 
-transforms::TransformPtr Annotation::coordsTransform(Renderer& renderer, const AnnotationCoords& coords) {
+transforms::TransformPtr AnnotationBase::coordsTransform(Renderer& renderer, const AnnotationCoords& coords) {
     if (coords.box) return std::make_shared<transforms::BboxTransformTo>(std::make_shared<transforms::Bbox>(coords.box(renderer)));
     if (coords.names.size() == 2) return transforms::blend(oneTransform(renderer, coords.names[0]), oneTransform(renderer, coords.names[1]));
     return oneTransform(renderer, coords.names[0]);
 }
 
-std::array<double, 2> Annotation::positionXY(Renderer& renderer) {
+std::array<double, 2> AnnotationBase::positionXY(Renderer& renderer) {
     return coordsTransform(renderer, xycoords_)->transform(xy_[0], xy_[1]);
 }
 
-bool Annotation::checkXY(Renderer& renderer) {
+bool AnnotationBase::checkXY(Renderer& renderer) {
     if ((clip_ && *clip_) || (!clip_ && xycoords_.isData())) {
         const auto p = positionXY(renderer);
-        return axes_.containsPoint(p[0], p[1]);
+        return noteAxes_->containsPoint(p[0], p[1]);
     }
     return true;
 }

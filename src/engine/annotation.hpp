@@ -31,18 +31,36 @@ struct AnnotationCoords {
 // `offset`: whether 'offset ...' may be used (textcoords, not xycoords).
 std::string annotationCoordsError(const std::string& name, bool offset);
 
+// _AnnotationBase: the annotated point and the coordinate systems positions are given in
+class AnnotationBase {
+public:
+    virtual ~AnnotationBase() = default;
+    // _check_xy: whether it is drawn (with annotation_clip True, or None and xycoords 'data': the
+    // annotated point in the Axes)
+    bool checkXY(Renderer& renderer);
+
+protected:
+    AnnotationBase(Axes* axes, const Figure* figure, std::array<double, 2> xy, AnnotationCoords xycoords, std::optional<bool> clip)
+        : noteAxes_(axes), noteFigure_(figure), xy_(xy), xycoords_(std::move(xycoords)), clip_(clip) {}
+    virtual double fontPoints() const = 0;  // get_size
+    transforms::TransformPtr coordsTransform(Renderer& renderer, const AnnotationCoords& coords);  // _get_xy_transform
+    transforms::TransformPtr oneTransform(Renderer& renderer, const std::string& name);
+    std::array<double, 2> positionXY(Renderer& renderer);  // _get_position_xy: the annotated point in pixels
+    Axes* noteAxes_;
+    const Figure* noteFigure_;
+    std::array<double, 2> xy_;
+    AnnotationCoords xycoords_;
+    std::optional<bool> clip_;
+};
+
 // Annotation(text, xy, xytext, xycoords, textcoords, annotation_clip): a Text at xytext in the text
 // coordinates, which may be relative to xy in its own; drawn only where _check_xy allows.
-class Annotation : public Text {
+class Annotation : public Text, public AnnotationBase {
 public:
     Annotation(const rc::Params& rc, Axes& axes, std::string s, std::array<double, 2> xy, std::array<double, 2> xytext,
                AnnotationCoords xycoords, AnnotationCoords textcoords, std::optional<bool> clip);
     void draw(Renderer& renderer) override;
     transforms::Bbox windowExtent(Renderer& renderer) override;
-    // _check_xy: whether it is drawn (with annotation_clip True, or None and xycoords 'data': the
-    // annotated point in the Axes)
-    bool checkXY(Renderer& renderer);
-
     // arrowprops: the arrow from the text to xy. With an arrow style ('arrowstyle' given), the arrow starts
     // at relpos of the text's box; without one it is a 'simple' arrow made from width, headwidth and
     // headlength (points), shrunk by `shrink` of its length, from the side of the text nearest xy.
@@ -56,14 +74,9 @@ public:
     FancyArrowPatch* arrow() { return arrow_.get(); }
 
 private:
-    transforms::TransformPtr coordsTransform(Renderer& renderer, const AnnotationCoords& coords);  // _get_xy_transform
-    transforms::TransformPtr oneTransform(Renderer& renderer, const std::string& name);
-    std::array<double, 2> positionXY(Renderer& renderer);  // _get_position_xy: the annotated point in pixels
-    void updatePositions(Renderer& renderer);                // the text's transform: the text coordinates'
-    Axes& axes_;
-    std::array<double, 2> xy_;
-    AnnotationCoords xycoords_, textcoords_;
-    std::optional<bool> clip_;
+    double fontPoints() const override { return font.size; }
+    void updatePositions(Renderer& renderer);  // the text's transform: the text coordinates'
+    AnnotationCoords textcoords_;
     std::unique_ptr<FancyArrowPatch> arrow_;
     ArrowProps arrowProps_;
     std::array<double, 2> arrowRelpos_{0.5, 0.5};

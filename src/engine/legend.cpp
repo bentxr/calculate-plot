@@ -1,5 +1,4 @@
-// Derived from Matplotlib 3.11.2: lib/matplotlib/legend.py (Legend), lib/matplotlib/offsetbox.py
-// (TextArea, DrawingArea, HPacker, VPacker and their helpers) and lib/matplotlib/legend_handler.py
+// Derived from Matplotlib 3.11.2: lib/matplotlib/legend.py (Legend) and lib/matplotlib/legend_handler.py
 // (HandlerLine2D, HandlerPathCollection, HandlerPolyCollection, HandlerPatch, HandlerErrorbar), with
 // legends of Axes or of the figure.
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
@@ -24,182 +23,10 @@ namespace {
 using transforms::Bbox;
 
 Bbox fromBounds(double x0, double y0, double w, double h) { return Bbox({x0, y0, x0 + w, y0 + h}); }
-Bbox padded(const Bbox& b, double pad) {
-    const auto p = b.points();
-    return Bbox({p[0] - pad, p[1] - pad, p[2] + pad, p[3] + pad});
-}
+
 double pyMax(double a, double b) { return b > a ? b : a; }
 
-// _get_aligned_offsets(yspans, height=None, align)
-std::pair<std::array<double, 2>, std::vector<double>> alignedOffsets(const std::vector<std::array<double, 2>>& spans,
-                                                                    const std::string& align) {
-    double height = spans[0][1] - spans[0][0];
-    for (const auto& s : spans) height = pyMax(height, s[1] - s[0]);
-    std::vector<double> offsets;
-    if (align == "baseline") {
-        double lo = spans[0][0], hi = spans[0][1];
-        for (const auto& s : spans) lo = s[0] < lo ? s[0] : lo, hi = s[1] > hi ? s[1] : hi;
-        offsets.assign(spans.size(), 0.0);
-        return {{lo, hi}, offsets};
-    }
-    for (const auto& s : spans) {
-        if (align == "left" || align == "bottom") offsets.push_back(-s[0]);
-        else if (align == "right" || align == "top") offsets.push_back(height - s[1]);
-        else offsets.push_back((height - (s[1] - s[0])) * .5 - s[0]);  // center
-    }
-    return {{0.0, height}, offsets};
-}
-
-// _get_packed_offsets(widths, total=None, sep, mode='fixed'): np.cumsum([0] + [w + sep ...])
-std::pair<double, std::vector<double>> packedOffsets(const std::vector<double>& widths, double sep) {
-    std::vector<double> offsets;
-    double acc = 0;
-    for (double w : widths) {
-        offsets.push_back(acc);
-        acc += w + sep;
-    }
-    return {acc - sep, offsets};
-}
-
 }  // namespace
-
-// --- TextArea, DrawingArea, packers --------------------------------------------------------------
-
-TextArea::TextArea(const rc::Params& rc, const Figure& figure, const std::string& s, bool multilinebaseline)
-    : text(rc, 0, 0, s),
-      offsetTransform_(std::make_shared<transforms::Affine2D>()),
-      baselineTransform_(std::make_shared<transforms::Affine2D>()),
-      multilinebaseline_(multilinebaseline) {
-    text.figure = &figure;
-    text.transform = transforms::compose(offsetTransform_, baselineTransform_);
-}
-
-transforms::Bbox TextArea::bbox(Renderer& renderer) {
-    const FontSpec spec{text::findFontsByProps(text.font, renderer.rc()), text.font.size, text.font};
-    const TextMetrics lp = renderer.textWidthHeightDescent("lp", spec, false);
-    const double hLp = lp.height, dLp = lp.descent;
-    const Text::Layout layout = text.layout(renderer);
-    double lastDescent = layout.lines.back().descent;
-    const double w = layout.bbox.width();
-    double h = layout.bbox.height();
-    *baselineTransform_ = transforms::Affine2D();
-    if (layout.lines.size() > 1 && multilinebaseline_) {
-        const double ydNew = 0.5 * h - 0.5 * (hLp - dLp);
-        baselineTransform_->translate(0, lastDescent - ydNew);
-        lastDescent = ydNew;
-    } else {  // single line
-        const double hd = pyMax(hLp - dLp, h - lastDescent);
-        h = hd + lastDescent;
-    }
-    const std::string& ha = text.horizontalAlignment;
-    const double x0 = ha == "left" ? 0 : ha == "center" ? -w / 2 : -w;
-    return fromBounds(x0, -lastDescent, w, h);
-}
-
-void TextArea::setOffset(double x, double y) {
-    OffsetBox::setOffset(x, y);
-    *offsetTransform_ = transforms::Affine2D();
-    offsetTransform_->translate(x, y);
-}
-
-void TextArea::draw(Renderer& renderer) { text.draw(renderer); }
-
-DrawingArea::DrawingArea(double w, double h, double xd, double yd)
-    : width(w), height(h), xdescent(xd), ydescent(yd),
-      offsetTransform_(std::make_shared<transforms::Affine2D>()),
-      dpiTransform_(std::make_shared<transforms::Affine2D>()) {}
-
-transforms::TransformPtr DrawingArea::transform() const { return transforms::compose(dpiTransform_, offsetTransform_); }
-
-transforms::Bbox DrawingArea::bbox(Renderer& renderer) {
-    const double dpiCor = renderer.pointsToPixels(1.);
-    return fromBounds(-xdescent * dpiCor, -ydescent * dpiCor, width * dpiCor, height * dpiCor);
-}
-
-void DrawingArea::setOffset(double x, double y) {
-    OffsetBox::setOffset(x, y);
-    *offsetTransform_ = transforms::Affine2D();
-    offsetTransform_->translate(x, y);
-}
-
-void DrawingArea::draw(Renderer& renderer) {
-    const double dpiCor = renderer.pointsToPixels(1.);
-    *dpiTransform_ = transforms::Affine2D();
-    dpiTransform_->scale(dpiCor);
-    for (auto& c : children_) c->draw(renderer);
-}
-
-Packer::Packer(bool vertical, double pad, double sep, std::string align, std::vector<OffsetBox*> children)
-    : vertical_(vertical), pad_(pad), sep_(sep), align_(std::move(align)), children_(std::move(children)) {}
-
-std::pair<transforms::Bbox, std::vector<std::array<double, 2>>> Packer::bboxAndChildOffsets(Renderer& renderer) {
-    const double dpicor = renderer.pointsToPixels(1.);
-    const double pad = pad_ * dpicor, sep = sep_ * dpicor;
-    std::vector<Bbox> bboxes;
-    for (OffsetBox* c : children_)
-        if (c->visible) bboxes.push_back(c->bbox(renderer));
-    std::vector<std::array<double, 2>> offsets;
-    if (!vertical_) {  // HPacker
-        if (bboxes.empty()) return {padded(fromBounds(0, 0, 0, 0), pad), {}};
-        std::vector<std::array<double, 2>> spans;
-        std::vector<double> widths;
-        for (const auto& b : bboxes) {
-            const auto p = b.points();
-            spans.push_back({p[1], p[3]});
-            widths.push_back(b.width());
-        }
-        const auto [yspan, yoffsets] = alignedOffsets(spans, align_);
-        auto [width, xoffsets] = packedOffsets(widths, sep);
-        const double x0 = bboxes[0].points()[0];
-        for (std::size_t i = 0; i < xoffsets.size(); ++i) xoffsets[i] -= (bboxes[i].points()[0] - x0);
-        for (std::size_t i = 0; i < xoffsets.size(); ++i) offsets.push_back({xoffsets[i], yoffsets[i]});
-        return {padded(fromBounds(x0, yspan[0], width, yspan[1] - yspan[0]), pad), offsets};
-    }
-    // VPacker
-    std::vector<std::array<double, 2>> spans;
-    std::vector<double> heights;
-    for (const auto& b : bboxes) {
-        const auto p = b.points();
-        spans.push_back({p[0], p[2]});
-        heights.push_back(b.height());
-    }
-    const auto [xspan, xoffsets] = alignedOffsets(spans, align_);
-    auto [height, yoffsets] = packedOffsets(heights, sep);
-    for (std::size_t i = 0; i < yoffsets.size(); ++i) yoffsets[i] = height - (yoffsets[i] + bboxes[i].points()[3]);
-    const double ydescent = yoffsets[0];
-    for (double& y : yoffsets) y = y - ydescent;
-    for (std::size_t i = 0; i < xoffsets.size(); ++i) offsets.push_back({xoffsets[i], yoffsets[i]});
-    return {padded(fromBounds(xspan[0], -ydescent, xspan[1] - xspan[0], height), pad), offsets};
-}
-
-transforms::Bbox Packer::bbox(Renderer& renderer) { return bboxAndChildOffsets(renderer).first; }
-
-std::array<double, 2> Packer::offset(const transforms::Bbox& b, Renderer& renderer) {
-    if (offsetFunction) {
-        const auto p = b.points();
-        return offsetFunction(b.width(), b.height(), -p[0], -p[1], renderer);
-    }
-    return offset_;
-}
-
-transforms::Bbox Packer::windowExtent(Renderer& renderer) {
-    const Bbox b = bbox(renderer);
-    const auto o = offset(b, renderer);
-    const auto p = b.points();
-    return Bbox({p[0] + o[0], p[1] + o[1], p[2] + o[0], p[3] + o[1]});
-}
-
-void Packer::draw(Renderer& renderer) {
-    const auto [b, offsets] = bboxAndChildOffsets(renderer);
-    const auto o = offset(b, renderer);
-    std::size_t i = 0;
-    for (OffsetBox* c : children_) {
-        if (!c->visible) continue;
-        c->setOffset(o[0] + offsets[i][0], o[1] + offsets[i][1]);
-        c->draw(renderer);
-        ++i;
-    }
-}
 
 // --- Legend --------------------------------------------------------------------------------------
 
@@ -422,9 +249,9 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
         textbox->text.horizontalAlignment = "left";
         textbox->text.font = prop;
         textbox->text.setColor(rc.text("text.color"));  // labelcolor: rcParams["text.color"]
-        auto handlebox = std::make_unique<DrawingArea>(handlelength_ * fontsize, height, 0., descent);
-        const double xd = handlebox->xdescent, yd = handlebox->ydescent, w = handlebox->width, h = handlebox->height;
-        const transforms::TransformPtr trans = handlebox->transform();
+        auto handlebox = std::make_unique<DrawingArea>(rc, handlelength_ * fontsize, height, 0., descent);
+        const double xd = handlebox->xdescent, yd = handlebox->ydescent, w = *handlebox->width, h = *handlebox->height;
+        const transforms::TransformPtr trans = handlebox->area();
         if (const ErrorbarContainer* barContainer = containers[i]; barContainer && barContainer->isBars) {
             // HandlerPatch(update_func=update_from_first_child): a Rectangle like the first bar
             auto rect = std::make_unique<Rectangle>(rc, -xd, -yd, w, h);
@@ -667,31 +494,31 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
     }
     // np.array_split(handles_and_labels, ncols), empty columns dropped
     const int ncols = o.ncols;
-    std::vector<OffsetBox*> columns;
+    std::vector<Artist*> columns;
     const std::size_t n = items.size();
     std::size_t at = 0;
     for (int c = 0; c < ncols; ++c) {
         const std::size_t count = n / std::size_t(ncols) + (std::size_t(c) < n % std::size_t(ncols) ? 1 : 0);
         if (!count) continue;
-        std::vector<OffsetBox*> itemboxes;
+        std::vector<Artist*> itemboxes;
         for (std::size_t k = at; k < at + count; ++k) {
-            std::vector<OffsetBox*> pair = o.markerfirst ? std::vector<OffsetBox*>{items[k].first, items[k].second}
-                                                         : std::vector<OffsetBox*>{items[k].second, items[k].first};
-            boxes_.push_back(std::make_unique<Packer>(false, 0, handletextpad_ * fontsize, "baseline", pair));
+            std::vector<Artist*> pair = o.markerfirst ? std::vector<Artist*>{items[k].first, items[k].second}
+                                                         : std::vector<Artist*>{items[k].second, items[k].first};
+            boxes_.push_back(std::make_unique<Packer>(rc, false, 0, handletextpad_ * fontsize, "baseline", pair));
             itemboxes.push_back(boxes_.back().get());
         }
         at += count;
-        boxes_.push_back(std::make_unique<Packer>(true, 0, labelspacing_ * fontsize, o.markerfirst ? "baseline" : "right",
+        boxes_.push_back(std::make_unique<Packer>(rc, true, 0, labelspacing_ * fontsize, o.markerfirst ? "baseline" : "right",
                                                   itemboxes));
         columns.push_back(boxes_.back().get());
     }
-    boxes_.push_back(std::make_unique<Packer>(false, 0, columnspacing_ * fontsize, "baseline", columns));
+    boxes_.push_back(std::make_unique<Packer>(rc, false, 0, columnspacing_ * fontsize, "baseline", columns));
     OffsetBox* handleBox = boxes_.back().get();
     auto title = std::make_unique<TextArea>(rc, figure, "", false);
     titleBox_ = title.get();
     boxes_.push_back(std::move(title));
-    auto legendBox = std::make_unique<Packer>(true, borderpad_ * fontsize, labelspacing_ * fontsize, "center",
-                                              std::vector<OffsetBox*>{titleBox_, handleBox});
+    auto legendBox = std::make_unique<Packer>(rc, true, borderpad_ * fontsize, labelspacing_ * fontsize, "center",
+                                              std::vector<Artist*>{titleBox_, handleBox});
     legendBox_ = legendBox.get();
     boxes_.push_back(std::move(legendBox));
 
@@ -779,17 +606,8 @@ transforms::Bbox Legend::anchor() const {
 }
 
 std::array<double, 2> Legend::anchoredBbox(int loc, const transforms::Bbox& b, Renderer& renderer) {
-    // offsetbox._get_anchored_bbox with pad = borderaxespad * points_to_pixels(fontsize)
     const double pad = borderaxespad_ * renderer.pointsToPixels(fontsize_);
-    static const double coefs[11][2] = {{0, 0},   {1.0, 1.0}, {0, 1.0},   {0, 0},   {1.0, 0}, {1.0, 0.5},
-                                        {0, 0.5}, {1.0, 0.5}, {0.5, 0},   {0.5, 1.0}, {0.5, 0.5}};
-    // "NE", "NW", "SW", "SE", "E", "W", "E", "S", "N", "C"
-    const auto parent = anchor().points();
-    const Bbox container({parent[0] + pad, parent[1] + pad, parent[2] - pad, parent[3] - pad});  // padded(-pad)
-    const auto [l, bb, w, h] = container.bounds();
-    const auto [L, B, W, H] = b.bounds();
-    const auto p = b.points();
-    return {p[0] + ((l + coefs[loc][0] * (w - W)) - L), p[1] + ((bb + coefs[loc][1] * (h - H)) - B)};
+    return engine::anchoredBbox(loc, b, anchor(), pad, pad);
 }
 
 std::array<double, 2> Legend::findBestPosition(double width, double height, Renderer& renderer) {

@@ -80,6 +80,7 @@ add_library(calculate-plot STATIC
     src/engine/hatch.cpp
     src/engine/legend.cpp
     src/engine/lines.cpp
+    src/engine/offsetbox.cpp
     src/engine/path.cpp
     src/engine/path_effects.cpp
     src/engine/text.cpp

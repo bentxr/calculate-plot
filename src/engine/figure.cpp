@@ -12,6 +12,7 @@
 #include "engine/axes.hpp"
 #include "engine/image.hpp"
 #include "engine/legend.hpp"
+#include "engine/offsetbox.hpp"
 #include "engine/text.hpp"
 #include "render/replay.hpp"
 
@@ -315,15 +316,17 @@ transforms::Bbox Figure::tightbbox(Renderer& renderer) {
     // The children that are not Axes, visible and in the layout: the texts and the legends (the patch
     // is not in the layout). get_tightbbox is a text's window extent (nothing clips it), a legend's box's.
     for (auto& t : texts)
-        if (t->visible) bb.push_back(static_cast<Text&>(*t).windowExtent(renderer));
+        if (t->visible && t->inLayout) bb.push_back(static_cast<Text&>(*t).windowExtent(renderer));
     for (auto& a : artists)
         if (a->visible && a->inLayout) {
             if (auto* p = dynamic_cast<Patch*>(a.get())) bb.push_back(p->windowExtent());
+            if (auto* o = dynamic_cast<OffsetBox*>(a.get())) bb.push_back(o->windowExtent(renderer));
+            if (auto* o = dynamic_cast<AnnotationBbox*>(a.get())) bb.push_back(o->windowExtent(renderer));
             if (auto* c = dynamic_cast<Collection*>(a.get()))  // Collection.get_window_extent
                 bb.push_back(transforms::Bbox(c->dataLim(std::make_shared<transforms::IdentityTransform>()).points));
         }
     for (auto& l : legends)
-        if (l->visible) bb.push_back(static_cast<Legend&>(*l).tightbbox(renderer));
+        if (l->visible && l->inLayout) bb.push_back(static_cast<Legend&>(*l).tightbbox(renderer));
     // a subfigure's, in pixels
     for (auto& f : subfigs)
         if (f->visible) bb.push_back(f->tightbbox(renderer));

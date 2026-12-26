@@ -1,0 +1,71 @@
+# Written by calculate-plot 0.1.0: this script draws the same figure with Matplotlib 3.11.2.
+import locale
+
+import matplotlib.pyplot as plt
+from matplotlib import offsetbox
+import matplotlib.patches as mpatches
+
+# Text is shaped for the language of the locale: this is the one the figure was made with.
+try:
+    locale.setlocale(locale.LC_CTYPE, "C.UTF-8")
+except locale.Error:
+    locale.setlocale(locale.LC_CTYPE, "C")
+
+fig, axs = plt.subplots(2, 3, figsize=(10, 6))
+p0t0 = offsetbox.TextArea('one', textprops={'size': 10})
+p0t1 = offsetbox.TextArea('Two\ng', textprops={'size': 16})
+p0t2 = offsetbox.TextArea('3', textprops={'size': 8})
+p0d = offsetbox.DrawingArea(30, 20, 2, 3)
+p0c = mpatches.Circle((12, 8), 6, fc='c')
+p0d.add_artist(p0c)
+p0 = offsetbox.HPacker(children=[p0t0, p0t1, p0t2, p0d], align='baseline', pad=2, sep=4)
+p0a = offsetbox.AnchoredOffsetbox('center', child=p0, pad=0.3)
+axs[0, 0].add_artist(p0a)
+p1t0 = offsetbox.TextArea('one', textprops={'size': 10})
+p1t1 = offsetbox.TextArea('Two\ng', textprops={'size': 16})
+p1t2 = offsetbox.TextArea('3', textprops={'size': 8})
+p1d = offsetbox.DrawingArea(30, 20, 2, 3)
+p1c = mpatches.Circle((12, 8), 6, fc='c')
+p1d.add_artist(p1c)
+p1 = offsetbox.HPacker(children=[p1t0, p1t1, p1t2, p1d], align='top', pad=2, sep=4)
+p1a = offsetbox.AnchoredOffsetbox('center', child=p1, pad=0.3)
+axs[0, 1].add_artist(p1a)
+p2t0 = offsetbox.TextArea('one', textprops={'size': 10})
+p2t1 = offsetbox.TextArea('Two\ng', textprops={'size': 16})
+p2t2 = offsetbox.TextArea('3', textprops={'size': 8})
+p2d = offsetbox.DrawingArea(30, 20, 2, 3)
+p2c = mpatches.Circle((12, 8), 6, fc='c')
+p2d.add_artist(p2c)
+p2 = offsetbox.HPacker(children=[p2t0, p2t1, p2t2, p2d], align='bottom', pad=2, sep=4)
+p2a = offsetbox.AnchoredOffsetbox('center', child=p2, pad=0.3)
+axs[0, 2].add_artist(p2a)
+p3t0 = offsetbox.TextArea('one', textprops={'size': 10})
+p3t1 = offsetbox.TextArea('Two\ng', textprops={'size': 16})
+p3t2 = offsetbox.TextArea('3', textprops={'size': 8})
+p3d = offsetbox.DrawingArea(30, 20, 2, 3)
+p3c = mpatches.Circle((12, 8), 6, fc='c')
+p3d.add_artist(p3c)
+p3 = offsetbox.VPacker(children=[p3t0, p3t1, p3t2, p3d], align='left', pad=1, sep=3)
+p3a = offsetbox.AnchoredOffsetbox('center', child=p3, pad=0.3)
+axs[1, 0].add_artist(p3a)
+p4t0 = offsetbox.TextArea('one', textprops={'size': 10})
+p4t1 = offsetbox.TextArea('Two\ng', textprops={'size': 16})
+p4t2 = offsetbox.TextArea('3', textprops={'size': 8})
+p4d = offsetbox.DrawingArea(30, 20, 2, 3)
+p4c = mpatches.Circle((12, 8), 6, fc='c')
+p4d.add_artist(p4c)
+p4 = offsetbox.VPacker(children=[p4t0, p4t1, p4t2, p4d], align='right', pad=1, sep=3)
+p4a = offsetbox.AnchoredOffsetbox('center', child=p4, pad=0.3)
+axs[1, 1].add_artist(p4a)
+p5t0 = offsetbox.TextArea('one', textprops={'size': 10})
+p5t1 = offsetbox.TextArea('Two\ng', textprops={'size': 16})
+p5t2 = offsetbox.TextArea('3', textprops={'size': 8})
+p5d = offsetbox.DrawingArea(30, 20, 2, 3)
+p5c = mpatches.Circle((12, 8), 6, fc='c')
+p5d.add_artist(p5c)
+p5 = offsetbox.VPacker(children=[p5t0, p5t1, p5t2, p5d], align='center', pad=1, sep=3)
+p5a = offsetbox.AnchoredOffsetbox('center', child=p5, pad=0.3)
+axs[1, 2].add_artist(p5a)
+
+if __name__ == "__main__":
+    plt.show()

@@ -1,0 +1,8 @@
+{"version": 1, "calls": [{"call": "subplots", "kwargs": {"figsize": {"$tuple": [5, 4]}}, "as": ["fig", "ax"]},
+ {"on": "offsetbox", "call": "AnchoredText", "args": ["cut", "lower left"], "kwargs": {"bbox_to_anchor": {"$tuple": [0.9, 0.9]}, "bbox_transform": {"$ref": "ax.transAxes"}}, "as": "b"},
+ {"on": "ax", "call": "add_artist", "args": [{"$ref": "b"}]},
+ {"on": "b", "call": "set_clip_on", "args": [true]},
+ {"on": "offsetbox", "call": "AnchoredText", "args": ["away", "lower left"], "kwargs": {"bbox_to_anchor": {"$tuple": [1.5, 0.9]}, "bbox_transform": {"$ref": "ax.transAxes"}}, "as": "d"},
+ {"on": "ax", "call": "add_artist", "args": [{"$ref": "d"}]},
+ {"on": "d", "call": "set_clip_on", "args": [true]},
+ {"on": "fig", "call": "savefig", "args": ["x.png"], "kwargs": {"bbox_inches": "tight"}}]}
