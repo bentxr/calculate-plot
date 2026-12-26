@@ -186,3 +186,25 @@ TEST(Table, SliceKeepsEveryColumnsRows) {
     EXPECT_FALSE(t.slice({true}));
     EXPECT_EQ(t.rows(), 4u);
 }
+
+// Copies share the values, which never change, so that a table can be handed to other threads at no cost; what is told
+// about a column in one copy is not told in another.
+TEST(Table, ACopySharesItsColumns) {
+    Table t;
+    std::string error;
+    Column flux(ColumnType::Real);
+    flux.appendReal(1.5);
+    ASSERT_TRUE(t.addColumn("flux", flux, &error));
+    ASSERT_TRUE(t.addColumn("raw", flux, &error));
+    Table copy = t;
+    EXPECT_EQ(copy.column("flux"), t.column("flux"));
+    const Column* before = t.column("flux");
+    ASSERT_TRUE(copy.describeColumn("flux", "Jy", "flux density"));
+    EXPECT_EQ(t.column("flux"), before);
+    EXPECT_EQ(t.column("flux")->unit, "");
+    EXPECT_EQ(copy.column("flux")->unit, "Jy");
+    EXPECT_EQ(copy.column("flux")->real(0), 1.5);
+    EXPECT_EQ(copy.column("raw"), t.column("raw"));
+    ASSERT_TRUE(copy.addColumn("more", flux, &error));
+    EXPECT_EQ(t.column("more"), nullptr);
+}

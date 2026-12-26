@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -83,11 +84,12 @@ struct Subset {
     int depth = 0;  // how many subsets it is made of, one within another
 };
 
+// (A copy costs little, whatever the number of rows: the columns are shared.)
 class Table {
 public:
     std::string name;
 
-    std::size_t rows() const { return columns_.empty() ? 0 : columns_[0].column.size(); }
+    std::size_t rows() const { return columns_.empty() ? 0 : columns_[0].column->size(); }
     std::vector<std::string> columnNames() const;
 
     // Adds a column after the last. False, with the reason in *error, when the name is empty or taken or the
@@ -115,7 +117,7 @@ private:
 
     struct Named {
         std::string name;
-        Column column;
+        std::shared_ptr<const Column> column;  // shared by the copies of the table: it never changes
     };
     std::vector<Named> columns_;
     std::vector<Subset> subsets_;
