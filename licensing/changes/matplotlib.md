@@ -541,6 +541,8 @@ it comes from in its first lines. The changes, as a whole:
   collections and texts (backend_bases.py), translated to C++. pyplot.py's xkcd is a call, or a block, of a
   figure file. The effects are made by calls of a figure file, and the
   keywords of the graphics context are checked there, not when drawing. A TickedStroke of more than a million ticks is refused.
+- **data=** (engine.cpp withData): __init__.py's _preprocess_data, _replacer and _label_from_arg with the arguments that each method of
+  axes/_axes.py gives it, as one table, and axes/_base.py's own rule for plot; the columns are those of a dict.
 - **The colorbar as an object** (src/engine/colorbar.*; engine.cpp colorbarCall): colorbar.py's set_ticks, set_ticklabels, set_label,
   minorticks_on / off, add_lines, update_normal, update_ticks and remove, translated to C++ as calls of a figure file.
 - **SVG text kept as text** (src/svg/svg_renderer.* drawTextAsText, drawMathtextAsText; font_manager.* cssFamilies; the trace of

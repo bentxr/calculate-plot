@@ -1996,7 +1996,9 @@ TEST(FillCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
               "axs[0].fill: plot() with multiple groups of data (i.e., pairs of x and y) does not support multiple labels");
     EXPECT_EQ(error("[[0, 1], [0, 1], [0, 1]]", "{}"), "");  // (x, y, then y alone: two polygons)
     EXPECT_EQ(error("[[0, 1, 2], [0, 1]]", "{}"), "axs[0].fill: x and y must have same first dimension");
-    EXPECT_EQ(error(one, R"({"data": [1]})"), "axs[0].fill: data is not supported yet");
+    EXPECT_EQ(error(one, R"({"data": [1]})"), "");  // ([0, 1, 0] can be read as a colour, so it is taken for a format, then drawn as data)
+    EXPECT_EQ(error("[[0, 1, 2], [0, 5, 0]]", R"({"data": [1]})"),
+              "axs[0].fill: with data, a list as the second of two arguments is neither a data key nor a format string: give an array");
     EXPECT_EQ(error(one, R"({"markevery": 2})"), "axs[0].fill: unsupported keyword markevery");
     EXPECT_EQ(error(one, R"({"closed": "yes"})"), "axs[0].fill: closed must be True, False or None");
     EXPECT_EQ(error(one, R"({"c": "r", "color": "g"})").find("axs[0].fill:"), 0u);
@@ -2816,6 +2818,24 @@ class DateRefusals : public testing::TestWithParam<Refusal> {};
 TEST_P(DateRefusals, NameTheCallAndTheReason) {
     const auto drawing = draw(kSubplots + GetParam().call);
     EXPECT_EQ(drawing.error, GetParam().error);
+}
+
+// data=: names in place of the data
+TEST(DataKeyword, WhatItRefuses) {
+    const auto with = [](const std::string& method, const std::string& args, const std::string& data) {
+        return draw(R"({"call": ")" + method + R"(", "args": )" + args + R"(, "kwargs": {"data": )" + data + "}}").error;
+    };
+    const std::string t = R"({"$dict": {"a": [1, 2], "b": [3, 4], "r": [5, 6]}})";
+    EXPECT_EQ(with("plot", R"(["a", "b"])", t), "");
+    EXPECT_EQ(with("plot", R"(["a", "r"])", t), "");  // (a column before a format)
+    EXPECT_EQ(with("plot", R"([[1, 2], [3, 4], "r"])", "null"), "");
+    EXPECT_EQ(with("scatter", R"([[1, 2], [3, 4]])", "[1]"), "");  // (nothing in it can be named)
+    EXPECT_EQ(with("plot", R"(["a", "zz"])", t), "plt.plot: 'zz' is neither a data key nor a valid format string (unrecognized character 'z')");
+    EXPECT_EQ(with("plot", R"(["a", [3, 4]])", t),
+              "plt.plot: with data, a list as the second of two arguments is neither a data key nor a format string: give an array");
+    EXPECT_EQ(with("plot", R"(["a", "b", "a", "b"])", t),
+              "plt.plot: Using arbitrary long args with data is not supported due to ambiguity of arguments; use multiple plotting calls instead");
+    EXPECT_NE(with("axhline", "[1]", t), "");
 }
 
 // The colorbar as an object

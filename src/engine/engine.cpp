@@ -762,6 +762,135 @@ public:
         return true;
     }
 
+    // The call without its data=: texts that name a column of it are that column. Which arguments can be names, and
+    // which one is the label where none is given, are matplotlib's (_preprocess_data of each method); plot, and what
+    // calls it, has a rule of its own (_process_plot_var_args). *made stays empty where no data are given.
+    bool withData(const model::Call& call, std::optional<model::Call>* made, std::string* error) {
+        const Json* data = keyword(call, "data");
+        if (!data) return true;
+        struct Rule {
+            std::vector<std::string> parameters;  // that can be given by position, as far as they matter here
+            std::vector<std::string> replaced;    // empty: every argument
+            std::string label;                    // the parameter that names the label, if one does
+        };
+        static const std::map<std::string, Rule> rules = {
+            {"acorr", {{"x"}, {"x"}, "x"}},
+            {"angle_spectrum", {{"x"}, {"x"}, ""}},
+            {"bar", {}},
+            {"barbs", {}},
+            {"barh", {}},  // (bar's)
+            {"boxplot", {}},
+            {"broken_barh", {}},
+            {"cohere", {{"x", "y"}, {"x", "y"}, ""}},
+            {"contour", {}},
+            {"contourf", {}},
+            {"csd", {{"x", "y"}, {"x", "y"}, "y"}},
+            {"ecdf", {{"x", "weights"}, {"x", "weights"}, "x"}},
+            {"errorbar", {{"x", "y", "yerr", "xerr"}, {"x", "y", "xerr", "yerr"}, "y"}},
+            {"eventplot",
+             {{"positions", "orientation", "lineoffsets", "linelengths", "linewidths", "colors", "alpha", "linestyles"},
+              {"positions", "lineoffsets", "linelengths", "linewidths", "colors", "linestyles"},
+              ""}},
+            {"fill_between", {{"x", "y1", "y2", "where"}, {"x", "y1", "y2", "where"}, ""}},
+            {"fill_betweenx", {{"y", "x1", "x2", "where"}, {"y", "x1", "x2", "where"}, ""}},
+            {"hexbin", {{"x", "y", "C"}, {"x", "y", "C"}, "y"}},
+            {"hist",
+             {{"x", "bins", "range", "density", "weights", "cumulative", "bottom", "histtype", "align", "orientation", "rwidth", "log", "color", "label"},
+              {"x", "weights"},
+              "x"}},
+            {"hist2d", {{"x", "y", "bins", "range", "density", "weights"}, {"x", "y", "weights"}, ""}},
+            {"hlines", {{"y", "xmin", "xmax", "colors", "linestyles", "label"}, {"y", "xmin", "xmax", "colors"}, "y"}},
+            {"imshow", {}},
+            {"magnitude_spectrum", {{"x"}, {"x"}, ""}},
+            {"pcolor", {}},
+            {"pcolorfast", {}},
+            {"pcolormesh", {}},
+            {"phase_spectrum", {{"x"}, {"x"}, ""}},
+            {"pie", {{"x", "explode", "labels", "colors"}, {"x", "explode", "labels", "colors"}, ""}},
+            {"psd", {{"x"}, {"x"}, ""}},
+            {"quiver", {}},
+            {"scatter",
+             {{"x", "y", "s", "c"}, {"x", "y", "s", "linewidths", "edgecolors", "c", "facecolor", "facecolors", "color"}, "y"}},
+            {"specgram", {{"x"}, {"x"}, ""}},
+            {"stackplot", {}},
+            {"stairs", {}},
+            {"stem", {}},
+            {"streamplot",
+             {{"x", "y", "u", "v", "density", "linewidth", "color", "cmap", "norm", "arrowsize", "arrowstyle", "minlength", "transform", "zorder", "start_points"},
+              {"x", "y", "u", "v", "start_points"},
+              ""}},
+            {"violinplot", {{"dataset"}, {"dataset"}, ""}},
+            {"vlines", {{"x", "ymin", "ymax", "colors", "linestyles", "label"}, {"x", "ymin", "ymax", "colors"}, "x"}},
+            {"xcorr", {{"x", "y"}, {"x", "y"}, "y"}},
+        };
+        static const std::set<std::string> plots = {"plot", "step", "fill", "loglog", "semilogx", "semilogy"};
+        const bool plotted = plots.count(call.method) > 0;
+        const auto rule = rules.find(call.method);
+        if (!plotted && rule == rules.end()) return true;  // (a method without data=: it says so itself)
+        const std::string where = call.on + "." + call.method;
+        *made = call;
+        model::Call& mine = **made;
+        mine.kwargs.erase(std::find_if(mine.kwargs.begin(), mine.kwargs.end(), [](const auto& kw) { return kw.first == "data"; }));
+        if (data->isNull()) return true;
+        if (referenceOf(*data)) return *error = where + ": data given by a name is not supported yet", false;
+        const Json* columns = dictionary(*data);  // (what cannot be asked for a column leaves every text as it is)
+        const auto column = [&](const Json& v) { return columns && v.isString() ? columns->find(v.asString()) : nullptr; };
+        const auto replace = [&](Json* v) {
+            if (const Json* found = column(*v)) *v = Json(*found);
+        };
+        const auto labelled = [&](const Json* name) {  // (a name that is not a text: label=None)
+            if (name && name->isString()) mine.kwargs.emplace_back("label", *name);
+        };
+        if (plotted) {
+            if (call.args.size() > 3)
+                return *error = where + ": Using arbitrary long args with data is not supported due to ambiguity of arguments; use multiple plotting calls instead",
+                       false;
+            std::size_t namer = call.args.size() == 3 ? 1 : 0;
+            if (call.args.size() == 2) {
+                std::optional<std::string> linestyle, marker;
+                std::optional<colors::Spec> colour;
+                std::string why;
+                const Json& second = call.args[1];
+                // (a list or a tuple is read as a colour first; then a list ends in an error; an array is data)
+                const bool array = second.isObject() && second.members().size() == 1 && second.members()[0].first == "$array";
+                bool format = false;
+                if (second.isString()) format = plotFormat(second.asString(), &linestyle, &marker, &colour, &why);
+                else if (!array) format = color(second, &colour.emplace());
+                if (!format && second.isArray())
+                    return *error = where + ": with data, a list as the second of two arguments is neither a data key nor a format string: give an array",
+                           false;
+                if (!format && second.isString() && !column(second))
+                    return *error = where + ": '" + second.asString() + "' is neither a data key nor a valid format string (" +
+                                    why.substr(why.find('(') == std::string::npos ? 0 : why.find('(') + 1),
+                           false;
+                if (!format || column(second)) namer = 1;
+            }
+            for (Json& a : mine.args) replace(&a);
+            const auto given = std::find_if(mine.kwargs.begin(), mine.kwargs.end(), [](const auto& kw) { return kw.first == "label"; });
+            if (given != mine.kwargs.end() && !given->second.isNull()) return true;
+            if (given != mine.kwargs.end()) mine.kwargs.erase(given);
+            if (!call.args.empty()) labelled(&call.args[namer]);
+            return true;
+        }
+        const Rule& r = rule->second;
+        const auto replaced = [&](const std::string& name) {
+            return r.replaced.empty() || std::find(r.replaced.begin(), r.replaced.end(), name) != r.replaced.end();
+        };
+        const Json* namer = nullptr;
+        bool label = keyword(call, "label") != nullptr;
+        for (std::size_t i = 0; i < call.args.size(); ++i) {
+            const std::string name = i < r.parameters.size() ? r.parameters[i] : "";
+            if (replaced(name)) replace(&mine.args[i]);
+            if (name == "label") label = true;
+            if (!r.label.empty() && name == r.label) namer = &call.args[i];
+        }
+        for (auto& [name, value] : mine.kwargs)
+            if (replaced(name)) replace(&value);
+        if (r.label.empty() || label) return true;
+        labelled(namer ? namer : keyword(call, r.label.c_str()));
+        return true;
+    }
+
     // The call with its data through the axes' units, as matplotlib converts them (Axis.convert_units): dates to day
     // numbers, texts to the places of categories. *made stays empty where there is nothing of either.
     bool withUnits(Axes& ax, const model::Call& call, std::optional<model::Call>* made, std::string* error) {
@@ -3780,9 +3909,11 @@ private:
     }
 
     bool axesCall(Axes& ax, const model::Call& call, std::string* error) {
-        std::optional<model::Call> made;
-        if (!withUnits(ax, call, &made, error)) return false;
-        return axesCallConverted(ax, made ? *made : call, error);
+        std::optional<model::Call> named, made;
+        if (!withData(call, &named, error)) return false;
+        const model::Call& mine = named ? *named : call;
+        if (!withUnits(ax, mine, &made, error)) return false;
+        return axesCallConverted(ax, made ? *made : mine, error);
     }
 
     bool axesCallConverted(Axes& ax, const model::Call& call, std::string* error) {
@@ -5123,6 +5254,10 @@ private:
     // A one-dimensional list of numbers (ints and floats alike).
     bool numbers(const Json& v, std::vector<double>* out) {
         const Json* s = sequence(v);
+        if (!s && v.isObject() && v.members().size() == 1 && v.members()[0].first == "$array") {  // (of float64 or int64: the numbers as they are)
+            const Json *type = v.members()[0].second.find("dtype"), *data = v.members()[0].second.find("data");
+            if (type && type->isString() && (type->asString() == "float64" || type->asString() == "int64") && data) s = sequence(*data);
+        }
         if (!s) return false;
         out->clear();
         for (const Json& x : s->items()) {

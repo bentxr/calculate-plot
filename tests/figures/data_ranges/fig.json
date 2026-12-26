@@ -1,0 +1,262 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "fill_between",
+   "args": [
+    "x",
+    "lo",
+    "hi"
+   ],
+   "kwargs": {
+    "data": {
+     "$dict": {
+      "x": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "lo": [
+       1,
+       0,
+       1,
+       2
+      ],
+      "hi": [
+       3,
+       2,
+       4,
+       3
+      ],
+      "on": [
+       true,
+       true,
+       false,
+       true
+      ],
+      "c": [
+       "r",
+       "g",
+       "b",
+       "k"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "fill_betweenx",
+   "args": [
+    "x",
+    "lo",
+    "hi"
+   ],
+   "kwargs": {
+    "where": "on",
+    "data": {
+     "$dict": {
+      "x": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "lo": [
+       1,
+       0,
+       1,
+       2
+      ],
+      "hi": [
+       3,
+       2,
+       4,
+       3
+      ],
+      "on": [
+       true,
+       true,
+       false,
+       true
+      ],
+      "c": [
+       "r",
+       "g",
+       "b",
+       "k"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "hlines",
+   "args": [
+    "x",
+    "lo",
+    "hi"
+   ],
+   "kwargs": {
+    "colors": "c",
+    "data": {
+     "$dict": {
+      "x": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "lo": [
+       1,
+       0,
+       1,
+       2
+      ],
+      "hi": [
+       3,
+       2,
+       4,
+       3
+      ],
+      "on": [
+       true,
+       true,
+       false,
+       true
+      ],
+      "c": [
+       "r",
+       "g",
+       "b",
+       "k"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "legend"
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "vlines",
+   "args": [
+    "x",
+    "lo",
+    "hi",
+    "c",
+    "dashed"
+   ],
+   "kwargs": {
+    "data": {
+     "$dict": {
+      "x": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "lo": [
+       1,
+       0,
+       1,
+       2
+      ],
+      "hi": [
+       3,
+       2,
+       4,
+       3
+      ],
+      "on": [
+       true,
+       true,
+       false,
+       true
+      ],
+      "c": [
+       "r",
+       "g",
+       "b",
+       "k"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "vlines",
+   "args": [
+    "hi",
+    0,
+    1
+   ],
+   "kwargs": {
+    "data": {
+     "$dict": {
+      "x": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "lo": [
+       1,
+       0,
+       1,
+       2
+      ],
+      "hi": [
+       3,
+       2,
+       4,
+       3
+      ],
+      "on": [
+       true,
+       true,
+       false,
+       true
+      ],
+      "c": [
+       "r",
+       "g",
+       "b",
+       "k"
+      ]
+     }
+    },
+    "label": "heights"
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "legend"
+  }
+ ]
+}
