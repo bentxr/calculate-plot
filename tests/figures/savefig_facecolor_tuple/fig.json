@@ -1,0 +1,43 @@
+{
+ "version": 1,
+ "rc": {
+  "savefig.facecolor": {
+   "$tuple": [
+    0,
+    1,
+    0.4
+   ]
+  },
+  "savefig.edgecolor": {
+   "$tuple": [
+    1,
+    0,
+    0,
+    0.5
+   ]
+  }
+ },
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      3,
+      2
+     ]
+    }
+   }
+  },
+  {
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ]
+  }
+ ]
+}

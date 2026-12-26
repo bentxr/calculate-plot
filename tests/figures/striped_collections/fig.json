@@ -1,0 +1,179 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "vlines",
+   "args": [
+    [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    0,
+    1
+   ],
+   "kwargs": {
+    "linewidth": 20,
+    "linestyle": [
+     ":",
+     "-",
+     "--"
+    ],
+    "gapcolor": "orange",
+    "alpha": 0.5
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "vlines",
+   "args": [
+    [
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    0,
+    1
+   ],
+   "kwargs": {
+    "linewidth": 12,
+    "linestyle": [
+     ":",
+     "-",
+     "--"
+    ],
+    "gapcolor": [
+     "r",
+     "k"
+    ],
+    "alpha": 0.5
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "hlines",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    0,
+    1
+   ],
+   "kwargs": {
+    "lw": 8,
+    "ls": "--",
+    "colors": [
+     "r",
+     "g"
+    ]
+   },
+   "as": "h"
+  },
+  {
+   "on": "h",
+   "call": "set_gapcolor",
+   "args": [
+    "0.5"
+   ]
+  },
+  {
+   "on": "h",
+   "call": "set_alpha",
+   "args": [
+    0.4
+   ]
+  },
+  {
+   "on": "mcoll",
+   "call": "LineCollection",
+   "args": [
+    [
+     [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     [
+      [
+       0,
+       1
+      ],
+      [
+       1,
+       0
+      ]
+     ],
+     [
+      [
+       0,
+       0.5
+      ],
+      [
+       1,
+       0.5
+      ]
+     ]
+    ]
+   ],
+   "kwargs": {
+    "linewidths": 6,
+    "linestyles": {
+     "$tuple": [
+      0,
+      {
+       "$tuple": [
+        2,
+        1
+       ]
+      }
+     ]
+    },
+    "gapcolor": [
+     "y",
+     "c"
+    ]
+   },
+   "as": "c"
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "add_collection",
+   "args": [
+    {
+     "$ref": "c"
+    }
+   ]
+  }
+ ]
+}

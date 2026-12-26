@@ -42,6 +42,7 @@ public:
     void setFacecolor(const ColorArg& c);
     void setEdgecolor(const ColorArg& c);
     void setHatchcolor(const ColorArg& c);  // (Default: rc hatch.color; update_from does not copy it yet)
+    void setGapcolor(std::optional<std::vector<colors::Spec>> c) { gapcolor_ = std::move(c); }  // LineCollection.set_gapcolor
     void setLinewidths(std::vector<double> lw);  // empty: the default (patch.linewidth)
     void setAntialiaseds(std::vector<bool> aa) { antialiaseds_ = std::move(aa); }  // set_antialiased
     // set_linestyle: named styles ('solid', 'dashed', 'dashdot', 'dotted' or their symbols)
@@ -122,6 +123,7 @@ private:
     bool sized_ = false;
     std::vector<double> sizes_;
     ColorArg originalFacecolor_, originalEdgecolor_, originalHatchcolor_;
+    std::optional<std::vector<colors::Spec>> gapcolor_;  // (takes the alpha when drawn, as set_alpha sets it again)
     std::vector<colors::Rgba> hatchcolors_;
     bool hatchIsEdge_ = false;
     std::vector<colors::Rgba> facecolors_, edgecolors_;

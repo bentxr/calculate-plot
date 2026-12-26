@@ -1,0 +1,121 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "subplot_kw": {
+     "$dict": {
+      "projection": "polar"
+     }
+    },
+    "figsize": {
+     "$tuple": [
+      8,
+      8
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "set_rlabel_position",
+   "args": [
+    315
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "tick_params",
+   "kwargs": {
+    "rotation": "auto"
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "set_thetamin",
+   "args": [
+    15
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "set_thetamax",
+   "args": [
+    140
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "tick_params",
+   "kwargs": {
+    "rotation": "auto"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "set_thetamin",
+   "args": [
+    105
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "set_thetamax",
+   "args": [
+    320
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "set_theta_direction",
+   "args": [
+    "clockwise"
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "tick_params",
+   "kwargs": {
+    "labelrotation": {
+     "$tuple": [
+      "auto",
+      20
+     ]
+    }
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "tick_params",
+   "kwargs": {
+    "axis": "x",
+    "labelrotation": {
+     "$tuple": [
+      "default",
+      30
+     ]
+    }
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "tick_params",
+   "kwargs": {
+    "axis": "y",
+    "labelrotation": [
+     "auto",
+     10
+    ]
+   }
+  }
+ ]
+}

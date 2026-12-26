@@ -1,0 +1,58 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "sharex": true,
+    "sharey": true
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     4
+    ]
+   ]
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "plot",
+   "args": [
+    [
+     3,
+     4
+    ],
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "set_aspect",
+   "args": [
+    2
+   ],
+   "kwargs": {
+    "share": true
+   }
+  }
+ ]
+}

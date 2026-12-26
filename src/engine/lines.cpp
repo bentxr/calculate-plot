@@ -665,6 +665,7 @@ void Line2D::updateFrom(const Line2D& o) {
     linestyle_ = o.linestyle_;
     linewidth_ = o.linewidth_;
     color = o.color;
+    gapcolor = o.gapcolor;
     markersize = o.markersize;
     markerfacecolor = o.markerfacecolor;
     markerfacecoloralt = o.markerfacecoloralt;
@@ -839,6 +840,13 @@ void Line2D::draw(Renderer& given) {
         gc.capstyle = isDashed() ? dashCapstyle : solidCapstyle;
         gc.snap = drawnSnap(renderer);
         if (sketch) gc.setSketch((*sketch)[0], (*sketch)[1], (*sketch)[2]);
+        if (linewidth_ > 0 && isDashed() && gapcolor && dashes_.second && !dashes_.second->empty()) {  // the gaps first
+            const auto gap = *colors::toRgba(*gapcolor, alpha, rc_, nullptr);
+            const auto [offset, gaps] = inverseDashes(dashes_.first, *dashes_.second);
+            gc.setForeground(std::vector<double>(gap.begin(), gap.end()));
+            if (const char* problem = gc.setDashes(offset, gaps)) renderer.unsupported(problem);
+            renderer.drawPath(gc, tpath, affine, std::nullopt);
+        }
         const auto rgba = *colors::toRgba(color, alpha, rc_, nullptr);
         gc.setForeground(std::vector<double>(rgba.begin(), rgba.end()));
         if (const char* problem = linewidth_ > 0 ? gc.setDashes(dashes_.first, dashes_.second) : gc.setDashes(0, std::nullopt))

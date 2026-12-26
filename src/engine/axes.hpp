@@ -63,6 +63,12 @@ private:
     double width_ = 0, height_ = 0;
 };
 
+// Tick._labelrotation: 'auto' (`turned`: the labels of a polar Axes follow the circle) or 'default', and an angle
+struct LabelRotation {
+    bool turned = false;
+    double angle = 0;
+};
+
 // The visibility switches of a group of ticks (Axis._major_tick_kw).
 struct TickSwitches {
     bool tick1On = true, tick2On = true, label1On = true, label2On = false;
@@ -74,7 +80,8 @@ struct TickSwitches {
     std::optional<double> gridLinewidth, gridAlpha;
     std::optional<PathEffects> gridPathEffects;
     // What set_tick_params has set (Tick.__init__'s keywords; unset: the rcParams)
-    std::optional<double> size, width, pad, zorder, labelsize, labelrotation;
+    std::optional<double> size, width, pad, zorder, labelsize;
+    std::optional<LabelRotation> labelrotation;
     std::optional<std::string> tickdir, labelrotationMode;
     std::optional<colors::Spec> color, labelcolor;
     std::optional<std::vector<std::string>> labelfontfamily;
@@ -83,7 +90,8 @@ struct TickSwitches {
 // set_tick_params' keywords as _translate_tick_params leaves them, each given or not
 struct TickParams {
     std::optional<bool> tick1On, tick2On, label1On, label2On, gridOn;
-    std::optional<double> size, width, pad, zorder, labelsize, labelrotation;
+    std::optional<double> size, width, pad, zorder, labelsize;
+    std::optional<LabelRotation> labelrotation;
     std::optional<std::string> tickdir, labelrotationMode;
     std::optional<colors::Spec> color, labelcolor;
     std::optional<std::vector<std::string>> labelfontfamily;
@@ -109,6 +117,7 @@ public:
 
     Line2D tick1line, tick2line, gridline;
     Text label1, label2;
+    LabelRotation labelrotation;
     bool isMajor;  // in Axis.majorTicks (or minorTicks)
     // a theta tick's label padding (ThetaTick's _text1_translate, _text2_translate), after the labels' transforms
     std::shared_ptr<transforms::ScaledTranslation> text1Translate, text2Translate;

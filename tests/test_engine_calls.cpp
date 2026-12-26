@@ -3798,3 +3798,34 @@ TEST(ArtistCalls, NamesOutliveTheirArtists) {
     EXPECT_EQ(draw(kSubplots + line + R"({"on": "fig", "call": "clear"}, {"on": "l[0]", "call": "set_color", "args": ["r"]})").error, "");
     EXPECT_EQ(draw(kSubplots + line + R"({"call": "figure"}, {"on": "l[0]", "call": "set_color", "args": ["r"]})").error, "unsupported call: l[0].set_color");
 }
+
+// Clip paths, gaps between dashes, rotations of tick labels, shared aspects and flags of barbs: what is not one says why.
+TEST(ArtistCalls, ClipPathsAndGaps) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const std::string line = R"({"on": "axs[0]", "call": "plot", "args": [[1, 2], "--"], "as": "l"},)";
+    const std::string path = R"({"on": "mpath", "call": "Path", "args": [[[0, 0], [1, 0], [1, 1]]], "as": "p"},)";
+    EXPECT_EQ(error(line + path + R"({"on": "l[0]", "call": "set_clip_path", "args": [{"$ref": "p"}]})"), "l[0].set_clip_path: a path needs its transform");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "set_clip_path", "args": [3]})"),
+              "l[0].set_clip_path: Invalid arguments to set_clip_path: give it a patch, or a path and its transform");
+    EXPECT_EQ(error(line + path + R"({"on": "l[0]", "call": "set_clip_path", "kwargs": {"path": {"$ref": "p"}, "transform": {"$ref": "axs[0].transAxes"}}})"), "");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "set_gapcolor", "args": ["no colour"]})"), "l[0].set_gapcolor: bad gapcolor");
+    EXPECT_EQ(error(R"({"on": "mpatches", "call": "Circle", "args": [[0, 0]], "kwargs": {"edgegapcolor": "no colour"}, "as": "c"})"),
+              "mpatches.Circle: edgegapcolor is not a colour");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "vlines", "args": [1, 0, 1], "kwargs": {"gapcolor": 3}})"), "axs[0].vlines: bad gapcolor");
+    EXPECT_EQ(error(line + R"({"on": "l[0]", "call": "changed"})"), "unsupported call: l[0].changed");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "tick_params", "kwargs": {"labelrotation": "round"}})"),
+              "axs[0].tick_params: 'round' is not a valid value for labelrotation. Supported values are 'auto', 'default'");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "tick_params", "kwargs": {"labelrotation": [1, 2, 3]}})"),
+              "axs[0].tick_params: labelrotation must be an angle, a mode, or (mode, angle)");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "barbs", "args": [[1, 2], [3, 4]], "kwargs": {"flip_barb": [[true, 1]]}})"),
+              "axs[0].barbs: flip_barb must be True, False or a list of them");
+}
+
+// An animated artist of the figure itself is left out of a save; one of an Axes is drawn.
+TEST(ArtistCalls, AnimatedArtistsOfTheFigure) {
+    const std::string text = R"({"on": "fig", "call": "text", "args": [0.5, 0.5, "moving"], "kwargs": {"animated": )";
+    const auto without = draw(kSubplots.substr(0, kSubplots.size() - 1));
+    ASSERT_EQ(without.error, "");
+    EXPECT_EQ(draw(kSubplots + text + "true}}").trace, without.trace);
+    EXPECT_NE(draw(kSubplots + text + "false}}").trace, without.trace);
+}

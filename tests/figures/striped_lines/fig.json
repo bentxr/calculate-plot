@@ -1,0 +1,246 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0.1,
+     0.8,
+     0.3,
+     0.6,
+     0.2,
+     0.9
+    ]
+   ],
+   "kwargs": {
+    "color": "orange",
+    "gapcolor": "blue",
+    "linestyle": "--",
+    "lw": 5,
+    "label": "blue in orange"
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     1.1,
+     1.8,
+     1.3,
+     1.6,
+     1.2,
+     1.9
+    ]
+   ],
+   "kwargs": {
+    "color": "red",
+    "gapcolor": "black",
+    "linestyle": {
+     "$tuple": [
+      0,
+      {
+       "$tuple": [
+        2,
+        5,
+        4,
+        2
+       ]
+      }
+     ]
+    },
+    "lw": 5,
+    "label": "black in red",
+    "alpha": 0.5
+   }
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "legend",
+   "kwargs": {
+    "handlelength": 5
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0.1,
+     0.8,
+     0.3,
+     0.6,
+     0.2,
+     0.9
+    ]
+   ],
+   "kwargs": {
+    "gapcolor": "r",
+    "lw": 4
+   }
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "plot",
+   "args": [
+    [
+     1.1,
+     1.8,
+     1.3,
+     1.6,
+     1.2,
+     1.9
+    ],
+    "o:"
+   ],
+   "kwargs": {
+    "lw": 3
+   },
+   "as": "l"
+  },
+  {
+   "on": "l[0]",
+   "call": "set_gapcolor",
+   "args": [
+    {
+     "$tuple": [
+      0,
+      1,
+      0,
+      0.4
+     ]
+    }
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "axhline",
+   "args": [
+    0.5
+   ],
+   "kwargs": {
+    "ls": "-.",
+    "lw": 6,
+    "gapcolor": "0.7"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "axvline",
+   "args": [
+    0.5
+   ],
+   "kwargs": {
+    "ls": "--",
+    "lw": 0,
+    "gapcolor": "r"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "axline",
+   "args": [
+    {
+     "$tuple": [
+      0,
+      0
+     ]
+    }
+   ],
+   "kwargs": {
+    "slope": 1,
+    "ls": ":",
+    "lw": 4,
+    "gapcolor": "C3"
+   }
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "plot",
+   "args": [
+    [
+     0.1,
+     0.8,
+     0.3,
+     0.6,
+     0.2,
+     0.9
+    ]
+   ],
+   "kwargs": {
+    "ls": "--",
+    "lw": 4,
+    "gapcolor": "g"
+   },
+   "as": "m"
+  },
+  {
+   "on": "m[0]",
+   "call": "set_gapcolor",
+   "args": [
+    null
+   ]
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "step",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5
+    ],
+    [
+     0.1,
+     0.8,
+     0.3,
+     0.6,
+     0.2,
+     0.9
+    ]
+   ],
+   "kwargs": {
+    "ls": {
+     "$tuple": [
+      3,
+      {
+       "$tuple": [
+        4,
+        1,
+        1,
+        2
+       ]
+      }
+     ]
+    },
+    "lw": 4,
+    "gapcolor": "y",
+    "dash_capstyle": "round"
+   }
+  }
+ ]
+}

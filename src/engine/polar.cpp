@@ -229,8 +229,9 @@ private:
     std::string mode_;
 };
 
-// RadialTick._determine_anchor in the 'default' rotation mode
-std::pair<std::string, std::string> determineAnchor(double angle, bool start) {
+// RadialTick._determine_anchor (`turned`: in the 'auto' rotation mode)
+std::pair<std::string, std::string> determineAnchor(bool turned, double angle, bool start) {
+    if (turned) return {(-90 <= angle && angle <= 90) == start ? "left" : "right", "center"};
     if (start) {
         if (angle < -68.5) return {"center", "top"};
         if (angle < -23.5) return {"left", "top"};
@@ -396,7 +397,16 @@ void updatePolarTick(Axes& ax, Tick& tick, bool isX, double loc) {
     const PolarAxesState& p = *ax.polar;
     const double direction = p.thetaDirection(), offset = p.thetaOffset();
     if (isX) {
-        // (the label keeps the rotation it was given: the rotation mode is 'default'); the padding
+        // the labels along the circle, never upside down, in the mode 'auto'
+        double turn = tick.labelrotation.angle;
+        if (tick.labelrotation.turned) {
+            double text = pyMod(rad2deg(loc * direction + offset), 360) - 90;
+            if (text > 90) text -= 180;
+            else if (text < -90) text += 180;
+            turn = text + tick.labelrotation.angle;
+        }
+        tick.label1.setRotation(turn), tick.label2.setRotation(turn);
+        // the padding
         if (!tick.text1Translate) return;
         const double pad = tick.padPoints() + 7;
         const double angle = loc * direction + offset;
@@ -409,9 +419,12 @@ void updatePolarTick(Axes& ax, Tick& tick, bool isX, double loc) {
     const double thetamin = rad2deg(std::min(v[0], v[2])), thetamax = rad2deg(std::max(v[0], v[2]));
     const double offsetDeg = rad2deg(offset);
     const bool full = isFullCircleDeg(thetamin, thetamax);
+    const LabelRotation& given = tick.labelrotation;
+    const auto turned = [&](double angle) { return given.turned ? pyMod(angle + 90, 180) - 90 + given.angle : given.angle; };
+    tick.label1.setRotation(turned(pyMod((full ? p.rlabelPosition() : thetamin) * direction + offsetDeg, 360) - 90));
     if (!full) {
         const double angle = pyMod(thetamin * direction + offsetDeg, 360) - 90;
-        const auto [ha, va] = determineAnchor(angle, direction > 0);
+        const auto [ha, va] = determineAnchor(given.turned, angle, direction > 0);
         tick.label1.horizontalAlignment = ha;
         tick.label1.verticalAlignment = va;
     } else {
@@ -419,7 +432,8 @@ void updatePolarTick(Axes& ax, Tick& tick, bool isX, double loc) {
         tick.tick2line.visible = false;
     }
     const double angle = pyMod(thetamax * direction + offsetDeg, 360) - 90;
-    const auto [ha, va] = determineAnchor(angle, direction < 0);
+    const auto [ha, va] = determineAnchor(given.turned, angle, direction < 0);
+    tick.label2.setRotation(turned(angle));
     tick.label2.horizontalAlignment = ha;
     tick.label2.verticalAlignment = va;
 }

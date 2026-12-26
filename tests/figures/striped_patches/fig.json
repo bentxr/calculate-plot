@@ -1,0 +1,319 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "figsize": {
+     "$tuple": [
+      8,
+      6
+     ]
+    }
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.1
+     ]
+    },
+    0.3,
+    0.3
+   ],
+   "kwargs": {
+    "fill": false,
+    "edgecolor": "blue",
+    "edgegapcolor": "orange",
+    "linestyle": "--",
+    "linewidth": 3
+   },
+   "as": "a"
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Ellipse",
+   "args": [
+    {
+     "$tuple": [
+      0.7,
+      0.3
+     ]
+    },
+    0.3,
+    0.2
+   ],
+   "kwargs": {
+    "edgecolor": "red",
+    "edgegapcolor": "yellow",
+    "linestyle": ":",
+    "linewidth": 3,
+    "alpha": 0.5,
+    "hatch": "/"
+   },
+   "as": "b"
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Polygon",
+   "args": [
+    [
+     [
+      0.1,
+      0.6
+     ],
+     [
+      0.3,
+      0.9
+     ],
+     [
+      0.4,
+      0.6
+     ]
+    ]
+   ],
+   "kwargs": {
+    "fill": false,
+    "edgecolor": "green",
+    "edgegapcolor": "purple",
+    "linestyle": "-.",
+    "linewidth": 3
+   },
+   "as": "c"
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "c"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Circle",
+   "args": [
+    {
+     "$tuple": [
+      0.7,
+      0.7
+     ]
+    },
+    0.1
+   ],
+   "kwargs": {
+    "edgecolor": "green",
+    "edgegapcolor": "purple",
+    "linewidth": 3
+   },
+   "as": "d"
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "d"
+    }
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "axhspan",
+   "args": [
+    0.2,
+    0.6
+   ],
+   "kwargs": {
+    "ec": "k",
+    "ls": "--",
+    "lw": 4,
+    "facecolor": "0.8"
+   },
+   "as": "s"
+  },
+  {
+   "on": "s",
+   "call": "set_edgegapcolor",
+   "args": [
+    "r"
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0.1,
+      0.7
+     ]
+    },
+    0.5,
+    0.2
+   ],
+   "kwargs": {
+    "ec": "b",
+    "ls": {
+     "$tuple": [
+      2,
+      {
+       "$tuple": [
+        3,
+        2
+       ]
+      }
+     ]
+    },
+    "lw": 5
+   },
+   "as": "e"
+  },
+  {
+   "on": "e",
+   "call": "set_alpha",
+   "args": [
+    0.3
+   ]
+  },
+  {
+   "on": "e",
+   "call": "set_edgegapcolor",
+   "args": [
+    "r"
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "e"
+    }
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "bar",
+   "args": [
+    [
+     1,
+     2
+    ],
+    [
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "edgecolor": "k",
+    "linestyle": "--",
+    "linewidth": 3,
+    "edgegapcolor": "w",
+    "label": "bars"
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "legend"
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0.2,
+      0.2
+     ]
+    },
+    0.5,
+    0.5
+   ],
+   "kwargs": {
+    "ec": "b",
+    "ls": "--",
+    "lw": 0,
+    "edgegapcolor": "r"
+   },
+   "as": "g"
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "g"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Rectangle",
+   "args": [
+    {
+     "$tuple": [
+      0.3,
+      0.3
+     ]
+    },
+    0.5,
+    0.5
+   ],
+   "kwargs": {
+    "ec": "b",
+    "ls": "--",
+    "lw": 4,
+    "edgegapcolor": "r"
+   },
+   "as": "h"
+  },
+  {
+   "on": "h",
+   "call": "set_edgegapcolor",
+   "args": [
+    null
+   ]
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "add_patch",
+   "args": [
+    {
+     "$ref": "h"
+    }
+   ]
+  }
+ ]
+}

@@ -66,7 +66,7 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
     is("axes.legend.ncols", true);
     is("axes.legend.mode", true);
     is("axes.legend.handleheight", true);
-    is("axes.plot.gapcolor", false);
+    is("axes.plot.gapcolor", true);
     is("axes.scatter.hatch", false);
     is("axes.fill.closed", true);
     is("axes.fill.hatch", true);
@@ -88,16 +88,16 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
 TEST(Schema, WhatCannotBeToldIsCounted) {
     // the counts move as calculate-plot grows: then look at the list and set them again
     int taken = 0, refused = 0, unknown = 0;
-    std::string unknowns;
+    std::string unknowns, takens;
     for (const auto& [key, value] : flags()) {
         if (value.isNull()) ++unknown, unknowns += key + "\n";
-        else if (value.asBool()) ++taken;
+        else if (value.asBool()) ++taken, takens += key + "\n";
         else ++refused;
     }
     std::printf("schema: %d taken, %d not supported yet, %d not told\n", taken, refused, unknown);
     EXPECT_EQ(taken + refused + unknown, 900);
-    EXPECT_EQ(taken, 699);
-    EXPECT_EQ(refused, 127);
+    EXPECT_EQ(taken, 718) << takens;
+    EXPECT_EQ(refused, 108);
     EXPECT_EQ(unknown, 74) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
 }
 

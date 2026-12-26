@@ -1,0 +1,67 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "loglog",
+   "args": [
+    [
+     1,
+     10,
+     100
+    ],
+    [
+     1,
+     50,
+     20
+    ]
+   ],
+   "kwargs": {
+    "lw": 12
+   },
+   "as": "l"
+  },
+  {
+   "on": "mpatches",
+   "call": "Polygon",
+   "args": [
+    [
+     [
+      2,
+      2
+     ],
+     [
+      60,
+      3
+     ],
+     [
+      20,
+      40
+     ]
+    ]
+   ],
+   "kwargs": {
+    "transform": {
+     "$ref": "ax.transData"
+    }
+   },
+   "as": "p"
+  },
+  {
+   "on": "l[0]",
+   "call": "set_clip_path",
+   "args": [
+    {
+     "$ref": "p"
+    }
+   ]
+  }
+ ]
+}

@@ -305,12 +305,13 @@ Tick::Tick(const rc::Params& rc, Axes& axes, bool isX, bool major, const TickSwi
     gridline.setMarker("", &error);
     gridline.setInterpolationSteps(180);  // GRIDLINE_INTERPOLATION_STEPS
     const auto labelRgba = *colors::toRgba(labelcolor, std::nullopt, rc, nullptr);
+    labelrotation = sw.labelrotation.value_or(LabelRotation());
     for (Text* tickLabel : {&label1, &label2}) {
         tickLabel->font.size = labelsize;
         tickLabel->color = labelRgba;
         tickLabel->figure = &axes.figure;
         if (sw.labelfontfamily) tickLabel->font.family = *sw.labelfontfamily;
-        tickLabel->setRotation(sw.labelrotation ? *sw.labelrotation : 0.0);
+        tickLabel->setRotation(sw.labelrotation ? sw.labelrotation->angle : 0.0);
         if (sw.labelrotationMode) tickLabel->rotationMode = *sw.labelrotationMode;
     }
     label1.visible = sw.label1On;
@@ -389,6 +390,7 @@ void Tick::copyFrom(const Tick& first) {
     visible = first.visible, alpha = first.alpha, zorder = first.zorder;
     size_ = first.size_, width_ = first.width_, basePad_ = first.basePad_;
     tickdir_ = first.tickdir_;
+    labelrotation = first.labelrotation;
     label1.transform = first.label1.transform, label2.transform = first.label2.transform;
     if (text1Translate) placeLabels();  // (ThetaAxis._copy_tick_props: each tick's own transforms)
 }
@@ -415,8 +417,9 @@ void Tick::applyParams(const TickParams& p) {
         if (p.zorder) line->zorder = *p.zorder;
     }
     if (p.zorder) zorder = *p.zorder;
+    if (p.labelrotation) labelrotation = *p.labelrotation;
     for (Text* l : {&label1, &label2}) {
-        if (p.labelrotation) l->setRotation(*p.labelrotation);
+        if (p.labelrotation) l->setRotation(p.labelrotation->angle);
         if (p.labelsize) l->font.size = *p.labelsize;
         if (p.labelcolor) l->color = *colors::toRgba(*p.labelcolor, std::nullopt, rc_, nullptr);
         if (p.labelfontfamily) l->font.family = *p.labelfontfamily;
@@ -2037,7 +2040,7 @@ void Axes::updateLimits(Line2D& line) {
 Line2D& Axes::addLine(std::unique_ptr<Line2D> line, bool keepTransform) {
     line->axes = this;
     if (!keepTransform && !line->transformSet) line->transform = transData;  // _set_artist_props
-    clipToPatch(*line);  // set_clip_path(self.patch)
+    if (!line->clipPath) clipToPatch(*line);  // set_clip_path(self.patch)
     updateLimits(*line);
     line->inAutoscale = true;
     if (line->label.empty()) line->label = "_child" + std::to_string(children.size());
@@ -2048,7 +2051,7 @@ Line2D& Axes::addLine(std::unique_ptr<Line2D> line, bool keepTransform) {
 Text& Axes::addText(std::unique_ptr<Text> t) {
     // Axes.text: the patch clips it (a Rectangle clips by its box) when clipping is on, which it is
     // not unless asked for; _set_artist_props: the figure and transData
-    clipToPatch(*t);
+    if (!t->clipPath) clipToPatch(*t);
     t->figure = &figure;
     if (!t->transformSet) t->transform = transData;
     children.push_back(std::move(t));
@@ -2092,7 +2095,7 @@ void Axes::updateLimits(const Patch& p) {
 Patch& Axes::addPatch(std::unique_ptr<Patch> p) {
     if (!p->transformSet) p->transform = transData;  // _set_artist_props
     if (auto* r = dynamic_cast<Rectangle*>(p.get())) r->unitSteps = figure.unitRectangleSteps;
-    clipToPatch(*p);
+    if (!p->clipPath) clipToPatch(*p);
     updateLimits(*p);
     p->inAutoscale = true;
     if (p->label.empty()) p->label = "_child" + std::to_string(children.size());
@@ -2103,7 +2106,7 @@ Patch& Axes::addPatch(std::unique_ptr<Patch> p) {
 Artist& Axes::addOtherArtist(std::unique_ptr<Artist> a) {
     if (!a->transformSet) a->transform = transData;  // _set_artist_props
     if (auto* c = dynamic_cast<Collection*>(a.get())) c->figure = &figure, c->axes = this;
-    clipToPatch(*a);
+    if (!a->clipPath) clipToPatch(*a);
     children.push_back(std::move(a));
     return *children.back();
 }

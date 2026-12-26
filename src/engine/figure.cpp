@@ -255,6 +255,7 @@ void Figure::draw(Renderer& renderer) {
     for (auto& im : images) children.push_back(im.get());
     for (auto& l : legends) children.push_back(l.get());
     for (auto& f : subfigs) children.push_back(f.get());
+    children.erase(std::remove_if(children.begin(), children.end(), [](const Artist* a) { return a->animated; }), children.end());
     std::stable_sort(children.begin(), children.end(), [](const Artist* a, const Artist* b) { return a->zorder < b->zorder; });
     // ... and each Axes, then its child Axes, placed (apply_aspect with its locator) before anything is drawn
     for (auto& ax : axes) {
@@ -363,8 +364,14 @@ bool saveOptions(const Figure& figure, SaveOptions* o, std::string* error) {
     if (!(o->dpi > 0)) return *error = "rc savefig.dpi must be positive", false;
     for (const bool face : {true, false}) {
         const std::string key = face ? "savefig.facecolor" : "savefig.edgecolor";
-        const std::string color = rc.text(key);
-        if (color != "auto") (face ? o->facecolor : o->edgecolor) = colors::Spec(color);
+        const support::Json& value = rc.value(key);
+        if (value.isString()) {
+            if (value.asString() != "auto") (face ? o->facecolor : o->edgecolor) = colors::Spec(value.asString());
+        } else {  // (r, g, b) or (r, g, b, a)
+            std::vector<double> parts;
+            for (const support::Json& part : (value.isArray() ? value : value.members()[0].second).items()) parts.push_back(part.asNumber());
+            (face ? o->facecolor : o->edgecolor) = colors::Spec(parts);
+        }
     }
     o->transparent = rc.boolean("savefig.transparent");
     o->tight = rc.value("savefig.bbox").isString();  // 'tight', or None ('standard' is stored as None)

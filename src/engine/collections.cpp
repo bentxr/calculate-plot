@@ -331,6 +331,21 @@ void Collection::draw(Renderer& renderer) {
         a.antialiaseds = antialiaseds_;
         a.urls = urls;
         drawn.drawPathCollection(gc, a);  // the probe for the hatchcolors argument (no paths)
+        if (gapcolor_ && !drawPaths.empty() && !linestyles_.empty()) {
+            // _get_inverse_paths_linestyles: each path with the dashes of its gaps; one that is not a number for a solid line
+            PathCollectionArgs gaps = a;
+            gaps.facecolors = {colors::Rgba{0, 0, 0, 0}};
+            gaps.edgecolors.clear(), gaps.dashes.clear();
+            for (const auto& spec : *gapcolor_) gaps.edgecolors.push_back(*colors::toRgba(spec, alpha, rc_, nullptr));
+            for (std::size_t i = 0; i < drawPaths.size(); ++i) {
+                const Dashes& ls = linestyles_[i % linestyles_.size()];
+                const bool solidLine = !ls.second || ls.second->empty();
+                const double nan = std::numeric_limits<double>::quiet_NaN();
+                gaps.paths.push_back(solidLine ? Path::make({nan, nan}, {}, rc_) : drawPaths[i]);
+                gaps.dashes.push_back(solidLine ? ls : inverseDashes(ls.first, *ls.second));
+            }
+            drawn.drawPathCollection(gc, gaps);
+        }
         a.paths = drawPaths;
         drawn.drawPathCollection(gc, a);
     }

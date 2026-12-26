@@ -1856,14 +1856,18 @@ public:
                         return *error = where + ": labelsize must be a number or the name of a size", false;
                     }
                 } else if (key == "labelrotation") {
-                    // _set_labelrotation: a number ('default'); a mode or (mode, angle) only as 'default'
-                    if (readNumber(v, &n)) {
-                        p->labelrotation = n;
-                    } else if (v.isString() && v.asString() == "default") {
-                        p->labelrotation = 0.0;
-                    } else {
-                        return *error = where + ": labelrotation other than a number is not supported yet", false;
+                    // _set_labelrotation: an angle, a mode ('auto' or 'default'), or (mode, angle)
+                    const Json* pair = sequence(v);
+                    const Json& mode = pair && pair->size() == 2 ? (*pair)[0] : v;
+                    LabelRotation r;
+                    if (!readNumber(v, &r.angle)) {
+                        if (!mode.isString() || (pair && !readFinite((*pair)[1], &r.angle)))
+                            return *error = where + ": labelrotation must be an angle, a mode, or (mode, angle)", false;
+                        if (mode.asString() != "auto" && mode.asString() != "default")
+                            return *error = where + ": " + repr(mode) + " is not a valid value for labelrotation. Supported values are 'auto', 'default'", false;
+                        r.turned = mode.asString() == "auto";
                     }
+                    p->labelrotation = r;
                 } else if (key == "labelrotation_mode") {
                     if (v.isNull()) p->labelrotationMode = std::string("default");
                     else if (v.isString() && (v.asString() == "default" || v.asString() == "anchor" || v.asString() == "xtick" || v.asString() == "ytick"))
@@ -4533,7 +4537,7 @@ private:
                     ax.autoscaleViewNow(false);
                     if (option == "equal") {
                         ax.aspect = 1.0;  // set_aspect('equal', adjustable='datalim')
-                        if (!setAdjustable(ax, Json::string("datalim"), where, error)) return false;
+                        if (!setAdjustable({&ax}, Json::string("datalim"), where, error)) return false;
                     } else if (option == "scaled") {
                         equalBox();
                         autoscaleOn(false);
@@ -4915,9 +4919,8 @@ private:
             const Json* a = argument(call, 0, "adjustable");
             if (call.args.size() > 2) return *error = where + ": too many positional arguments", false;
             if (!a) return *error = where + ": missing 1 required positional argument: 'adjustable'", false;
-            if (const Json* share = argument(call, 1, "share"); share && share->isBool() && share->asBool())
-                return *error = where + ": share=True is not supported yet", false;
-            return setAdjustable(ax, *a, where, error);
+            const Json* share = argument(call, 1, "share");
+            return setAdjustable(share && truthy(*share) ? sharing(ax) : std::vector<Axes*>{&ax}, *a, where, error);
         }
         if (call.method == "set_aspect") {
             // set_aspect(aspect, adjustable=None, anchor=None, share=False)
@@ -4935,11 +4938,11 @@ private:
             } else {
                 return *error = where + ": could not convert that to float", false;
             }
-            if (const Json* share = argument(call, 3, "share"); share && share->isBool() && share->asBool())
-                return *error = where + ": share=True is not supported yet", false;
-            ax.aspect = aspect;
+            const Json* share = argument(call, 3, "share");
+            const std::vector<Axes*> all = share && truthy(*share) ? sharing(ax) : std::vector<Axes*>{&ax};
+            for (Axes* one : all) one->aspect = aspect;
             const Json* adj = argument(call, 1, "adjustable");
-            if (!setAdjustable(ax, adj && !adj->isNull() ? *adj : Json::string(ax.adjustable), where, error)) return false;
+            if (!setAdjustable(all, adj && !adj->isNull() ? *adj : Json::string(ax.adjustable), where, error)) return false;
             if (const Json* anc = argument(call, 2, "anchor"); anc && !anc->isNull()) {
                 if (!anchorOf(*anc, &ax.anchor, where, error)) return false;
             }
@@ -5295,6 +5298,14 @@ private:
         const Json *type = v.members()[0].second.find("dtype"), *data = v.members()[0].second.find("data");
         if (!type || !type->isString() || !data || (type->asString() != "float64" && type->asString() != "int64")) return nullptr;
         return sequence(*data);
+    }
+
+    // The items of a list, a tuple or an array of bool
+    static const Json* flagRows(const Json& v) {
+        if (const Json* s = sequence(v)) return s;
+        if (!v.isObject() || v.members().size() != 1 || v.members()[0].first != "$array") return nullptr;
+        const Json *type = v.members()[0].second.find("dtype"), *data = v.members()[0].second.find("data");
+        return type && type->isString() && type->asString() == "bool" && data ? sequence(*data) : nullptr;
     }
 
     // A one-dimensional list of numbers (ints and floats alike).
@@ -6389,6 +6400,8 @@ private:
                 return patchProperty(*t.bboxPatch, "facecolor", v, where, error);
             } else if (property == "path_effects") {
                 return effectsOf(v, &t.pathEffects, where, error);
+            } else if (property == "animated") {
+                t.animated = truthy(v);
             } else if (property == "fontproperties") {
                 return fontProperties(v, &t.font, name, where, error);
             } else if (auto* note = property == "anncoords" ? dynamic_cast<Annotation*>(&t) : nullptr) {
@@ -7145,6 +7158,10 @@ private:
                 else if (!color(v, &spec)) return *error = where + ": hatchcolor is not a colour", false;
                 p.setHatchcolor(spec);
             }
+        } else if (name == "edgegapcolor") {
+            colors::Spec c;
+            if (!v.isNull() && !color(v, &c)) return *error = where + ": edgegapcolor is not a colour", false;
+            p.setEdgegapcolor(v.isNull() ? std::nullopt : std::optional<colors::Spec>(c));
         } else if (name == "zorder") {
             if (v.isNull()) p.zorder = 1;  // set_zorder(None): the class's, Patch.zorder
             else if (!readFinite(v, &n)) return *error = where + ": zorder must be a finite number", false;
@@ -7205,7 +7222,7 @@ private:
             if (const Json* v = value(name); v && !patchSetter(p, name, *v, where, error)) return false;
         if (find("capstyle") && !value("capstyle")) p.capstyle = "butt";  // (None: not an arrow's own 'round')
         if (find("joinstyle") && !value("joinstyle")) p.joinstyle = "miter";
-        if (value("edgegapcolor")) return *error = where + ": unsupported keyword edgegapcolor", false;
+        if (const Json* v = value("edgegapcolor"); v && !patchProperty(p, "edgegapcolor", *v, where, error)) return false;
         for (const auto& [name, v] : kwargs) {
             if (std::find(std::begin(own), std::end(own), name) != std::end(own)) continue;
             if (!constructed(p, name, *v, where, error)) return false;
@@ -9021,7 +9038,7 @@ private:
         line->axes = &ax;
         const bool ownTransform = line->transformSet;
         if (!ownTransform) line->transform = ax.transData;
-        ax.clipToPatch(*line);
+        if (!line->clipPath) ax.clipToPatch(*line);
         if (line->label.empty()) line->label = "_child" + std::to_string(ax.children.size());
         ax.children.push_back(std::move(line));
         std::vector<std::array<double, 2>> points{xy1};
@@ -9731,7 +9748,7 @@ private:
                 if (!aspect) return *error = where + ": could not convert " + repr(*a) + " to float", false;
                 if (!std::isfinite(*aspect)) return *error = where + ": an aspect that is not finite is not supported yet", false;
                 for (Axes* t : twins)
-                    if (!setAdjustable(*t, Json::string("datalim"), where, error)) return false;
+                    if (!setAdjustable({t}, Json::string("datalim"), where, error)) return false;
             }
             for (Axes* t : twins) t->boxAspect = aspect;
             return true;
@@ -9826,13 +9843,21 @@ private:
         return true;
     }
 
-    bool setAdjustable(Axes& ax, const Json& a, const std::string& where, std::string* error) {
+    // The Axes that share an axis with this one, and itself
+    static std::vector<Axes*> sharing(Axes& ax) {
+        std::vector<Axes*> all{&ax};
+        for (const bool x : {true, false})
+            for (Axes* other : ax.shared(x).members)
+                if (std::find(all.begin(), all.end(), other) == all.end()) all.push_back(other);
+        return all;
+    }
+    bool setAdjustable(const std::vector<Axes*>& all, const Json& a, const std::string& where, std::string* error) {
         const std::string v = a.isString() ? a.asString() : "";
         if (v != "box" && v != "datalim")
             return *error = where + ": " + repr(a) + " is not a valid value for adjustable. Supported values are 'box', 'datalim'", false;
-        if (v == "datalim" && ax.polar)
+        if (v == "datalim" && std::any_of(all.begin(), all.end(), [](const Axes* ax) { return bool(ax->polar); }))
             return *error = where + ": Cannot set Axes adjustable to 'datalim' for Axes which override 'get_data_ratio'", false;
-        ax.adjustable = v;
+        for (Axes* ax : all) ax->adjustable = v;
         return true;
     }
 
@@ -11502,7 +11527,7 @@ private:
         if (!im->setData(data, error)) return *error = where + ": " + *error, false;
         if (!imageAlpha(*im, keyword(call, "alpha"), where, error)) return false;
         // clipped to the Axes patch (a rectangle: its box)
-        ax.clipToPatch(*im);
+        if (!im->clipPath) ax.clipToPatch(*im);
         // _scale_norm: vmin / vmax set the norm's limits (not with a norm object), then autoscale_None
         if (vmin || vmax) {
             if (normObject)
@@ -11760,8 +11785,8 @@ private:
             } else if (name == "label") {
                 if (!value.isString()) return *error = where + ": label must be a string", false;
                 c.label = value.asString();
-            } else if (name == "rasterized") {
-                c.rasterized = truthy(value);
+            } else if (name == "rasterized" || name == "animated") {
+                (name == "animated" ? c.animated : c.rasterized) = truthy(value);
             } else if (name == "colorizer") {
                 if (!value.isNull()) return *error = where + ": colorizer is not supported yet", false;
             } else {
@@ -12617,11 +12642,15 @@ private:
             } else if (name == "flip_barb") {
                 if (value.isBool()) {
                     o.flip = {value.asBool()};
-                } else if (const Json* seq = sequence(value)) {
+                } else if (const Json* seq = flagRows(value)) {
                     o.flip.clear();
-                    for (const Json& f : seq->items()) {
-                        if (!f.isBool()) return *error = where + ": flip_barb must be True, False or a list of them", false;
-                        o.flip.push_back(f.asBool());
+                    for (const Json& f : seq->items()) {  // (in rows too, as the arrows may be)
+                        const Json* row = sequence(f);
+                        for (std::size_t k = 0; k < (row ? row->size() : 1); ++k) {
+                            const Json& one = row ? (*row)[k] : f;
+                            if (!one.isBool()) return *error = where + ": flip_barb must be True, False or a list of them", false;
+                            o.flip.push_back(one.asBool());
+                        }
                     }
                 } else {
                     return *error = where + ": flip_barb must be True, False or a list of them", false;
@@ -13271,7 +13300,7 @@ private:
                 raw.dtype = im->data().dtype;
                 im->norm->autoscaleNone(colors::processValue(raw));
             }
-            ax.clipToPatch(*im);
+            if (!im->clipPath) ax.clipToPatch(*im);
             ret = &ax.addImage(std::move(im));
         }
         ret->stickyX = {xl, xr};
@@ -14705,6 +14734,8 @@ private:
                 else if (!numbers(value, &w)) return *error = where + ": bad linewidths", false;
                 if (!finiteWidths(w)) return *error = where + ": bad linewidths", false;
                 lc->setLinewidths(w);
+            } else if (name == "gapcolor") {
+                if (!collectionSetter(*lc, name, value, where, error)) return false;
             } else if (name == "alpha") {
                 if (value.isNull()) lc->setAlpha(std::nullopt);  // set_alpha(None)
                 else if (!readAlpha(value, &num)) return *error = where + ": alpha must be a number from 0 to 1", false;
@@ -14784,6 +14815,10 @@ private:
             colors::Spec c;
             if (!color(v, &c, {"auto"})) return *error = where + ": bad " + name, false;
             (name == "markerfacecolor" ? line.markerfacecolor : name == "markeredgecolor" ? line.markeredgecolor : line.markerfacecoloralt) = c;
+        } else if (name == "gapcolor") {
+            colors::Spec c;
+            if (!v.isNull() && !color(v, &c)) return *error = where + ": bad gapcolor", false;
+            line.gapcolor = v.isNull() ? std::nullopt : std::optional<colors::Spec>(c);
         } else if (name == "alpha") {
             if (v.isNull()) line.alpha.reset();
             else if (!readAlpha(v, &n)) return *error = where + ": alpha must be a number from 0 to 1", false;
@@ -15237,6 +15272,29 @@ private:
         return !readNumber(v, &n) || n != 0;
     }
 
+    // Artist.set_clip_path: a patch (a Rectangle clips by its box), or a path and its transform
+    bool takeClipPath(Artist& a, const Json& v, const std::string& where, std::string* error) {
+        const Json* pair = sequence(v);
+        const Json& given = pair && pair->size() == 2 ? (*pair)[0] : v;
+        const Json none, &by = pair && pair->size() == 2 ? (*pair)[1] : none;
+        if (given.isNull()) return a.clipPath.reset(), true;
+        if (const Path* path = pathNamed(given)) {
+            const auto t = transformNamed(by);
+            if (!t) return *error = where + ": a path needs its transform", false;
+            return a.clipPath = ClipPath{*path, t}, true;
+        }
+        const Patch* patch = by.isNull() ? patchNamed(given) : nullptr;
+        if (!patch) return *error = where + ": Invalid arguments to set_clip_path: give it a patch, or a path and its transform", false;
+        if (dynamic_cast<const Rectangle*>(patch)) {
+            a.clipBox = std::make_shared<transforms::TransformedBbox>(
+                std::make_shared<transforms::Bbox>(std::array<double, 4>{0, 0, 1, 1}), patch->fullTransform());
+            a.clipPath.reset();
+        } else {
+            a.clipPath = ClipPath{patch->path(), patch->fullTransform(), patch};
+        }
+        return true;
+    }
+
     // The properties every artist has (Artist.set_*): *taken false for a name that is not one of them
     bool commonProperty(Artist& a, const std::string& name, const Json& v, const std::string& where, bool* taken, std::string* error) {
         double n = 0;
@@ -15271,12 +15329,14 @@ private:
             return takeTransform(a, v, where, error);
         } else if (name == "path_effects") {
             return effectsOf(v, &a.pathEffects, where, error);
+        } else if (name == "clip_path" && !v.isNull()) {
+            return takeClipPath(a, v, where, error);
         } else if (name == "clip_box" || name == "clip_path" || name == "agg_filter") {
             if (!v.isNull()) return *error = where + ": " + name + " other than None is not supported yet", false;
             if (name == "clip_box") a.clipBox.reset();
             if (name == "clip_path") a.clipPath.reset();
         } else if (name == "animated") {
-            if (truthy(v)) return *error = where + ": animated artists are not supported yet", false;
+            a.animated = truthy(v);
         } else if (name == "picker" || name == "mouseover") {
             // (events only)
         } else {
@@ -15311,7 +15371,7 @@ private:
         if (v.isNull()) {
             if (name == "markerfacecolor" || name == "markeredgecolor") return lineProperty(line, name, rc_.value("lines." + name), where, error);
             if (name == "markerfacecoloralt") return lineProperty(line, name, Json::string("auto"), where, error);
-            if (name != "alpha" && name != "drawstyle" && name != "markevery") return *error = where + ": " + name + " cannot be None", false;
+            if (name != "alpha" && name != "drawstyle" && name != "markevery" && name != "gapcolor") return *error = where + ": " + name + " cannot be None", false;
         }
         return lineProperty(line, name, v, where, error);
     }
@@ -17004,6 +17064,10 @@ private:
             else if (!v.isNull() && !numbers(v, &widths)) return *error = where + ": bad linewidth", false;
             if (!v.isNull() && !finiteWidths(widths)) return *error = where + ": bad linewidth", false;
             c.setLinewidths(widths);
+        } else if (name == "gapcolor" && dynamic_cast<LineCollection*>(&c)) {
+            std::vector<colors::Spec> l;
+            if (!v.isNull() && !colorList(v, &l)) return *error = where + ": bad gapcolor", false;
+            c.setGapcolor(v.isNull() ? std::nullopt : std::optional<std::vector<colors::Spec>>(l));
         } else if (name == "linestyle") {
             // mlines._get_dash_patterns: one style, or a list of them; each a name or (offset, on-off sequence)
             std::vector<Collection::Dashes> patterns;
@@ -17698,11 +17762,14 @@ private:
         if (auto* patch = dynamic_cast<Patch*>(n.artist); patch && !patchCall(*patch, call, where, &taken, error)) return false;
         if (auto* c = dynamic_cast<Collection*>(n.artist); c && !collectionCall(*c, call, where, &taken, error)) return false;
         if (taken) return true;
+        if (m == "changed" && (dynamic_cast<ImageBase*>(n.artist) || dynamic_cast<Collection*>(n.artist)))  // (what follows it is told)
+            return noArguments(call, error) && (changed([&](const Artist* a, const colors::Norm*) { return a == n.artist; }, error) ||
+                                                (*error = where + ": " + *error, false));
         if (m.rfind("set_", 0) != 0) return *error = "unsupported call: " + where, false;
         // the setters of several values, by their parameters; the others take one value, by position
         static const std::map<std::string, std::vector<const char*>> several = {
             {"set_data", {"x", "y"}}, {"set_clim", {"vmin", "vmax"}}, {"set_bounds", {"left", "bottom", "width", "height"}},
-            {"set_sketch_params", {"scale", "length", "randomness"}}};
+            {"set_sketch_params", {"scale", "length", "randomness"}}, {"set_clip_path", {"path", "transform"}}};
         const auto names = several.find(m);
         const std::string name = m.substr(4);
         if (names == several.end() || (m == "set_data" && !dynamic_cast<Line2D*>(n.artist))) {
@@ -17714,7 +17781,7 @@ private:
         std::vector<Json> values;
         for (const char* parameter : names->second) {
             const Json* v = rawArgument(call, names->second, parameter);
-            if (!v && m != "set_clim" && m != "set_sketch_params") return *error = where + ": missing " + parameter, false;
+            if (!v && m != "set_clim" && m != "set_sketch_params" && !(m == "set_clip_path" && !values.empty())) return *error = where + ": missing " + parameter, false;
             if (m == "set_sketch_params" && !v && values.empty()) return artistProperty(n, name, Json(), where, error);
             values.push_back(v ? *v : Json());
         }

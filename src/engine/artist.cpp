@@ -50,6 +50,13 @@ std::pair<double, std::optional<std::vector<double>>> scaleDashes(
     return out;
 }
 
+std::pair<double, std::optional<std::vector<double>>> inverseDashes(double offset, const std::vector<double>& dashes) {
+    // the last gap goes to the start of the sequence, and the offset skips it
+    std::vector<double> gaps(dashes);
+    std::rotate(gaps.begin(), gaps.end() - 1, gaps.end());
+    return {offset + dashes.back(), gaps};
+}
+
 void Artist::setGcClip(GC& gc) const {
     if (clipOn) {
         if (clipBox) {
@@ -61,6 +68,12 @@ void Artist::setGcClip(GC& gc) const {
         if (clipPath && clipPath->patch) {
             gc.clippath = ClipPath{clipPath->patch->path(), clipPath->patch->fullTransform()};
             gc.clippath->identity = clipPath->identity;
+        }
+        // TransformedPath.get_transformed_path_and_affine: what is not affine is applied to the path here
+        // and what is composed is one matrix (get_affine)
+        if (gc.clippath && !gc.clippath->affine->isAffine2DBase()) {
+            if (!gc.clippath->affine->isAffine()) gc.clippath->path = transformPathNonAffine(gc.clippath->path, *gc.clippath->affine);
+            gc.clippath->affine = std::make_shared<transforms::Affine2D>(gc.clippath->affine->matrix());
         }
     } else {
         gc.cliprect.reset();
@@ -132,6 +145,11 @@ std::vector<double> Patch::hatchcolor() const {
     return std::vector<double>(c.begin(), c.end());
 }
 
+void Patch::setEdgegapcolor(const std::optional<colors::Spec>& color) {
+    gapcolor_.reset();
+    if (color) gapcolor_ = *colors::toRgba(*color, alpha, rc_, nullptr);
+}
+
 void Patch::setAlpha(std::optional<double> a, bool isInt) {
     alpha = a;
     alphaInt_ = a && isInt;
@@ -165,6 +183,7 @@ void Patch::updateFrom(const Patch& o) {
     faceAlphaInt_ = o.faceAlphaInt_;
     edgeAlphaInt_ = o.edgeAlphaInt_;
     faceNumpy_ = o.faceNumpy_;
+    gapcolor_ = o.gapcolor_;
     hatch_ = o.hatch_;  // and the hatch with its colour (not its line width)
     hatchNumpy_ = o.hatchNumpy_;
     hatchFollowsEdge_ = o.hatchFollowsEdge_;
@@ -222,10 +241,18 @@ void Patch::drawPaths(Renderer& renderer, const std::vector<DrawPathArgs>& args)
     }
     gc.faceAlphaInt = faceAlphaInt_;
     gc.faceNumpy = faceNumpy_;
-    if (const char* problem = lw > 0 ? gc.setDashes(dashes_.first, dashes_.second) : gc.setDashes(0, std::nullopt))
-        renderer.unsupported(problem);
     std::optional<PathEffectRenderer> effects;
     Renderer& drawn = throughEffects(pathEffects, renderer, effects);
+    // (_has_dashed_edge goes by the patch's own style, which update_from does not copy: a legend's handle has no gaps)
+    if (lw > 0 && gapcolor_ && linestyle_ != "solid" && dashes_.second && !dashes_.second->empty()) {  // the gaps of a dashed edge first
+        const auto [offset, gaps] = inverseDashes(dashes_.first, *dashes_.second);
+        gc.setForeground(std::vector<double>(gapcolor_->begin(), gapcolor_->end()));
+        if (const char* problem = gc.setDashes(offset, gaps)) renderer.unsupported(problem);
+        for (const auto& a : args) drawn.drawPath(gc, a.path, a.transform, a.face);
+        gc.setForeground(std::vector<double>(edgecolor_.begin(), edgecolor_.end()));
+    }
+    if (const char* problem = lw > 0 ? gc.setDashes(dashes_.first, dashes_.second) : gc.setDashes(0, std::nullopt))
+        renderer.unsupported(problem);
     for (const auto& a : args) drawn.drawPath(gc, a.path, a.transform, a.face);
     renderer.closeGroup("patch");
 }

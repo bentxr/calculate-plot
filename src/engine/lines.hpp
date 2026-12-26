@@ -97,6 +97,7 @@ public:
     void updateFrom(const Line2D& other);
 
     colors::Spec color;
+    std::optional<colors::Spec> gapcolor;  // set_gapcolor: the colour between the dashes
     // set_markevery: which points get markers (_mark_every_path)
     struct Markevery {
         enum class Kind { Slice, Along, Indices, Mask };

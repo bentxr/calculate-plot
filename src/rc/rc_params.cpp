@@ -66,6 +66,7 @@ bool readable(const std::string& key, Kind want, Kind got) {
     if (got == Kind::Null) return key == "mathtext.fallback" || key == "legend.framealpha";
     if (key == "xtick.minor.ndivs" || key == "ytick.minor.ndivs") return true;  // 'auto' or a number
     if (key == "axes.axisbelow") return true;                                    // 'line', True or False
+    if (key == "savefig.facecolor" || key == "savefig.edgecolor") return true;  // 'auto' or a colour, a tuple too
     if (key == "hist.bins") return true;                                         // a count, a rule by name, edges
     if (key.rfind("boxplot.", 0) == 0) return true;  // (boxplot passes them to plot and PathPatch, which check them)
     // (their validators give a name or a number, nothing else)

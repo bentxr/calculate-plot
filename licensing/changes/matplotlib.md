@@ -543,6 +543,10 @@ it comes from in its first lines. The changes, as a whole:
   keywords of the graphics context are checked there, not when drawing. A TickedStroke of more than a million ticks is refused.
 - **Legends and shadows** (src/engine/legend.*; engine.cpp shadowOf): legend.py's mode, handleheight and shadow as a dict, and the shadow
   dict of Axes.pie; pyplot.figure's num for the one figure that is kept, and pyplot.twinx / twiny of a given Axes.
+- **Gaps, clip paths and rotated tick labels** (src/engine/artist.*, lines.*, collections.*, axes.*, polar.*, engine.cpp takeClipPath):
+  lines._get_inverse_dash_pattern and the gap colours of Line2D, Patch and LineCollection; Artist.set_clip_path of a patch or of a path with
+  its transform, which adding the artist to an Axes leaves as it is; Tick._labelrotation with the mode 'auto' in ThetaTick and RadialTick;
+  share=True in Axes.set_aspect and set_adjustable. An animated artist is drawn as in a save, and left out where it is the figure's own.
 - **data=** (engine.cpp withData): __init__.py's _preprocess_data, _replacer and _label_from_arg with the arguments that each method of
   axes/_axes.py gives it, as one table, and axes/_base.py's own rule for plot; the columns are those of a dict.
 - **The colorbar as an object** (src/engine/colorbar.*; engine.cpp colorbarCall): colorbar.py's set_ticks, set_ticklabels, set_label,

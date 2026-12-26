@@ -26,6 +26,9 @@ std::pair<double, std::optional<std::vector<double>>> dashPattern(double offset,
 std::pair<double, std::optional<std::vector<double>>> scaleDashes(
     const std::pair<double, std::optional<std::vector<double>>>& pattern, double linewidth, const rc::Params& rc);
 
+// lines._get_inverse_dash_pattern: the dashes that fill the gaps of a pattern
+std::pair<double, std::optional<std::vector<double>>> inverseDashes(double offset, const std::vector<double>& dashes);
+
 class PathEffect;
 using PathEffects = std::vector<std::shared_ptr<const PathEffect>>;
 
@@ -47,6 +50,7 @@ public:
     std::optional<std::array<double, 3>> sketch;
     PathEffects pathEffects;  // set_path_effects
     double zorder = 0;
+    bool animated = false;  // set_animated: a save draws it all the same, but for one of the figure itself
     std::string label;
     // set_rasterized: drawn as an image by renderers that mix vector and raster output (SVG)
     bool rasterized = false;
@@ -145,6 +149,9 @@ public:
     // set_hatchcolor: a colour, 'edge' (the edge colour when drawn), or None for rcParams["hatch.color"]
     void setHatchcolor(const std::optional<colors::Spec>& color);
     std::vector<double> hatchcolor() const;  // get_hatchcolor()
+    // set_edgegapcolor: the colour of the gaps of a dashed edge, with the alpha of the moment (a later one does not
+    // change it); none: not filled
+    void setEdgegapcolor(const std::optional<colors::Spec>& color);
 
 protected:
     void applyEdgecolor();
@@ -163,6 +170,7 @@ protected:
     bool edgeDefault_ = false;
     std::optional<colors::Spec> originalEdgecolor_, originalFacecolor_;
     colors::Rgba edgecolor_{}, facecolor_{};
+    std::optional<colors::Rgba> gapcolor_;
     double linewidth_ = 0;
     std::string linestyle_ = "solid";
     std::pair<double, std::optional<std::vector<double>>> unscaledDashes_{0.0, std::nullopt}, dashes_{0.0, std::nullopt};
