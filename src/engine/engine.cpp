@@ -22,6 +22,7 @@
 #include "engine/image.hpp"
 #include "engine/inset.hpp"
 #include "engine/legend.hpp"
+#include "engine/patches.hpp"
 #include "engine/tight_layout.hpp"
 #include "engine/violin.hpp"
 #include "png/png.hpp"
@@ -217,7 +218,8 @@ public:
                 current_ = target;
                 return true;
             }
-            if (call.method == "Polygon") return polygon(call, error);
+            for (const char* shape : {"Polygon", "Circle", "Rectangle", "Arrow"})
+                if (call.method == shape) return patchesCall(call, "plt", error);
             if (call.method == "setp") return setp(call, error);
             if (call.method == "axes") {
                 // plt.axes(arg=None, **kwargs): add_subplot() without a rect, else add_axes(rect); of the keywords
@@ -271,6 +273,8 @@ public:
         }
         if (call.on == "colors") return colorsCall(call, error);
         if (call.on == "mtri") return triCall(call, error);
+        if (call.on == "mpatches") return patchesCall(call, "mpatches", error);
+        if (call.on == "mpath" || call.on == "mpath.Path") return pathCall(call, error);
         if (contourSets_.count(call.on) && call.method == "clabel") {
             const std::string where = call.on + "." + call.method;
             if (call.args.size() > 1) return *error = where + ": clabel() takes from 1 to 2 positional arguments but " + std::to_string(call.args.size() + 1) + " were given", false;
@@ -975,6 +979,7 @@ private:
         layoutKeywords_ = LayoutKeywords();
         for (const auto& [name, value] : call.kwargs)
             if (!figureKeyword(name, value, options, "plt.figure", error)) return false;
+        if (figure_ && !patches_.empty()) retired_.push_back(std::move(figure_));
         figure_ = std::make_unique<Figure>(rc_, options);
         if (!figure_->subplotpars.valid(error)) return *error = "plt.figure: " + *error, false;
         if (!figureLayout("plt.figure", error)) return false;
@@ -1114,6 +1119,7 @@ private:
         SubplotsArguments k;
         if (!subplotsArguments(call, "plt.subplots", &options, &k, error)) return false;
         const int nrows = k.nrows, ncols = k.ncols;
+        if (figure_ && !patches_.empty()) retired_.push_back(std::move(figure_));
         figure_ = std::make_unique<Figure>(rc_, options);
         if (!figure_->subplotpars.valid(error)) return *error = "plt.subplots: " + *error, false;
         if (!figureLayout("plt.subplots", error)) return false;
@@ -1449,6 +1455,7 @@ private:
             for (const auto& [name, value] : call.kwargs)
                 if (std::find(std::begin(own), std::end(own), name) == std::end(own) && !figureKeyword(name, value, options, where, error))
                     return false;
+            if (figure_ && !patches_.empty()) retired_.push_back(std::move(figure_));
             figure_ = std::make_unique<Figure>(rc_, options);
             if (!figure_->subplotpars.valid(error)) return *error = where + ": " + *error, false;
             if (!figureLayout(where, error)) return false;
@@ -2112,6 +2119,7 @@ private:
         if (call.method == "savefig") return savefig(call, error);
         if (figureSetters().count(call.method)) return figureProperty(call, error);
         if (call.method == "text") return figureText(call, error);
+        if (call.method == "add_artist") return addArtist(fig(), call, error);
         if (call.method == "figimage") return figimage(call, error);
         if (call.method == "legend") return legend(nullptr, call, error);
         if (call.method == "colorbar") return colorbar(call, error);
@@ -3747,6 +3755,7 @@ private:
         if (call.method == "hist2d") return hist2d(ax, call, error);
         if (call.method == "stairs") return stairs(ax, call, error);
         if (call.method == "add_patch") return addPatch(ax, call, error);
+        if (call.method == "add_artist") return addArtist(ax, call, error);
         if (call.method == "hist") return hist(ax, call, error);
         if (call.method == "imshow") return imshow(ax, call, error) && noteMappable(ax, call);
         if (call.method == "matshow") return matshow(ax, call, error) && noteMappable(ax, call);
@@ -5023,13 +5032,13 @@ private:
             double n = 0;
             if (key == "arrowstyle" || key == "connectionstyle") {
                 if (key == "connectionstyle" && j.isNull()) continue;  // (None: 'arc3')
-                if (!j.isString()) return *error = where + ": arrowprops' " + key + " must be a style name", false;
-                if (key == "arrowstyle" ? !ArrowStyle::make(j.asString(), {}, &arrow->arrowStyle, error)
-                                        : !ConnectionStyle::make(j.asString(), {}, &arrow->connectionStyle, error))
-                    return *error = where + ": " + *error, false;
+                if (key == "arrowstyle" ? !styleOf(j, {}, arrowStyles_, "arrowstyle", where, &arrow->arrowStyle, error)
+                                        : !styleOf(j, {}, connectionStyles_, "connectionstyle", where, &arrow->connectionStyle, error))
+                    return false;
             } else if (key == "patchA" || key == "patchB") {
-                if (!j.isNull()) return *error = where + ": arrowprops' " + key + " other than None is not supported yet", false;
+                if (key == "patchA" && !j.isNull()) return *error = where + ": arrowprops' patchA other than None is not supported yet", false;
                 if (key == "patchA") ap.patchAGiven = true;
+                else if (!arrowEnd(j, "arrowprops' patchB", where, &arrow->patchB, error)) return false;
             } else if (key == "shrinkA" || key == "shrinkB" || key == "mutation_scale" || key == "mutation_aspect") {
                 if (key == "mutation_aspect" && j.isNull()) continue;  // (get_mutation_aspect: 1)
                 if (!readFinite(j, &n)) return *error = where + ": arrowprops' " + key + " must be a finite number", false;
@@ -5322,7 +5331,7 @@ private:
         auto made = std::make_unique<Legend>(rc_, ax ? ax->figure : fig(), ax, handles, containers, labels, o, &problem);
         if (!problem.empty()) return *error = where + ": " + problem, false;
         if (ax && ax->legend) ax->detached.push_back(std::move(ax->legend));  // (it may be named)
-        if (ax) ax->legend = std::move(made);
+        if (ax) ax->legend = std::move(made), ax->legendAsChild = nullptr;
         else fig().legends.push_back(std::move(made));
         return true;
     }
@@ -5470,6 +5479,15 @@ private:
         } else if (name == "linestyle" || name == "ls") {
             // Patch.set_linestyle: a name of mlines._get_dash_pattern ('None', ' ' and '' draw no edge); None: solid
             static const char* const styles[] = {"-", "--", "-.", ":", "solid", "dashed", "dashdot", "dotted", "None", "none", " ", ""};
+            if (const Json* dashes = sequence(v); dashes && dashes->size() == 2) {  // (offset, onoff)
+                const Json* onoff = sequence((*dashes)[1]);
+                std::vector<double> lengths;
+                bool ok = readFinite((*dashes)[0], &n) && (onoff || (*dashes)[1].isNull());
+                for (std::size_t i = 0; ok && onoff && i < onoff->size(); ++i) lengths.push_back(0), ok = readFinite((*onoff)[i], &lengths.back());
+                if (!ok) return *error = where + ": bad linestyle", false;
+                p.setDashPattern(n, onoff ? std::optional<std::vector<double>>(lengths) : std::nullopt);
+                return true;
+            }
             if (v.isNull()) str = "solid";
             else if (!text(&str) || std::find_if(std::begin(styles), std::end(styles), [&](const char* s) { return str == s; }) == std::end(styles))
                 return *error = where + ": bad linestyle", false;
@@ -5547,11 +5565,14 @@ private:
         }
         for (const char* name : {"linestyle", "linewidth", "hatch"})
             if (const Json* v = value(name); v && !patchProperty(p, name, *v, where, error)) return false;
-        for (const char* name : {"antialiased", "capstyle", "joinstyle", "edgegapcolor"})
-            if (value(name)) return *error = where + ": unsupported keyword " + name, false;
+        for (const char* name : {"antialiased", "capstyle", "joinstyle"})
+            if (const Json* v = value(name); v && !patchSetter(p, name, *v, where, error)) return false;
+        if (find("capstyle") && !value("capstyle")) p.capstyle = "butt";  // (None: not an arrow's own 'round')
+        if (find("joinstyle") && !value("joinstyle")) p.joinstyle = "miter";
+        if (value("edgegapcolor")) return *error = where + ": unsupported keyword edgegapcolor", false;
         for (const auto& [name, v] : kwargs) {
             if (std::find(std::begin(own), std::end(own), name) != std::end(own)) continue;
-            if (!patchProperty(p, name, *v, where, error)) return false;
+            if (!constructed(p, name, *v, where, error)) return false;
         }
         return true;
     }
@@ -6747,6 +6768,7 @@ private:
         Path path;
         if (!stepPatchPath(values, edges, baseline, vertical, rc_, &path, error)) return *error = where + ": " + *error, false;
         auto patch = std::make_unique<StepPatch>(rc_, path);
+        patch->data = StepPatch::Data{values, edges, baseline, vertical};
         kwargs.emplace(kwargs.begin(), "fill", fillJson);  // (StepPatch(..., fill=fill, **kwargs))
         if (!patchConstructor(*patch, kwargs, where, error)) return false;
         Patch& added = ax.addPatch(std::move(patch));
@@ -6760,8 +6782,7 @@ private:
         ax.requestAutoscaleView(true, true);
         return true;
     }
-    bool polygon(const model::Call& call, std::string* error) {
-        const std::string where = "plt.Polygon";
+    bool polygon(const model::Call& call, const std::string& where, std::string* error) {
         if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
         const Json* xyValue = argument(call, 0, "xy");
         if (!xyValue) return *error = where + ": xy is required", false;
@@ -6780,12 +6801,7 @@ private:
         for (const auto& [name, v] : call.kwargs)
             if (name != "xy" && name != "closed") kwargs.emplace_back(name, &v);
         if (!patchConstructor(*poly, kwargs, where, error)) return false;
-        if (!call.as.empty()) {
-            named_[call.as[0]] = Named::of(poly.get(), nullptr);
-            patches_[call.as[0]] = std::move(poly);
-            addedPatches_.erase(call.as[0]);
-        }
-        return true;
+        return keepPatch(call, std::move(poly));
     }
 
 
@@ -7562,43 +7578,8 @@ private:
                 rest.emplace_back(name, value);
             }
         }
-        // _make_verts
-        const double hw = headWidth ? *headWidth : 3 * width;
-        const double hl = headLength ? *headLength : 1.5 * hw;
-        const double distance = std::hypot(dx, dy);
-        const double length = includesHead ? distance : distance + hl;
-        std::vector<std::array<double, 2>> left{{0.0, 0.0}, {-hl, -hw / 2}, {-hl * (1 - overhang), -width / 2}, {-length, -width / 2}, {-length, 0}};
-        if (!includesHead)
-            for (auto& p : left) p[0] += hl;
-        if (startsAtZero)
-            for (auto& p : left) p[0] += hl / 2;
-        std::vector<std::array<double, 2>> coords;
-        if (shape == "left") {
-            coords = left;
-        } else {
-            std::vector<std::array<double, 2>> right;
-            for (const auto& p : left) right.push_back({p[0], p[1] * -1});
-            if (shape == "right") {
-                coords = right;
-            } else if (shape == "full") {
-                coords.assign(left.begin(), left.end() - 1);
-                for (std::size_t k = right.size() - 1; k-- > 0;) coords.push_back(right[k]);
-            } else {
-                return *error = where + ": Got unknown shape: '" + shape + "'", false;
-            }
-        }
-        double cx = 0, sx = 1;
-        if (distance != 0) cx = dx / distance, sx = dy / distance;
-        // np.dot(coords, [[cx, sx], [-sx, cx]]) as BLAS's dgemm sums (fused, from +0.0), then the tip's position
-        std::vector<double> xy;
-        for (const auto& p : coords) {
-            const double u = std::fma(p[1], -sx, std::fma(p[0], cx, 0.0));
-            const double w = std::fma(p[1], cx, std::fma(p[0], sx, 0.0));
-            xy.push_back(u + (x + dx));
-            xy.push_back(w + (y + dy));
-        }
-        auto poly = std::make_unique<Polygon>(rc_, xy, true);
-        poly->setEdgeDefault(true);  // FancyArrow._edge_default
+        if (shape != "full" && shape != "left" && shape != "right") return *error = where + ": Got unknown shape: '" + shape + "'", false;
+        auto poly = std::make_unique<FancyArrow>(rc_, FancyArrow::Shape{x, y, dx, dy, width, overhang, headWidth, headLength, includesHead, startsAtZero, shape});
         for (const auto& [name, value] : rest)
             if (!patchProperty(*poly, name, *value, where, error)) return false;
         ax.addPatch(std::move(poly));
@@ -10921,18 +10902,10 @@ private:
     // autoscale is asked for)
     bool addPatch(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + ".add_patch";
-        const Json* p = argument(call, 0, "p");
-        const bool ref = p && p->isObject() && p->members()[0].first == "$ref";
-        const std::string name = ref ? p->members()[0].second.asString() : "";
-        if (ref && addedPatches_.count(name)) return *error = where + ": " + name + " is in an Axes already (not supported yet)", false;
-        const auto it = patches_.find(name);
-        if (!ref || it == patches_.end())
-            return *error = where + ": the patch must be one the figure file made (a {\"$ref\": name})", false;
-        for (auto& entry : named_)
-            if (entry.second.artist == it->second.get()) entry.second.axes = &ax;
-        ax.addPatch(std::move(it->second));
-        patches_.erase(it);
-        addedPatches_.insert(name);
+        std::unique_ptr<Patch> patch = takePatch(argument(call, 0, "p"), where, &ax, error);
+        if (!patch) return false;
+        placed(*patch, &ax, ax.figure);
+        ax.addPatch(std::move(patch));
         return true;
     }
 
@@ -12418,7 +12391,7 @@ private:
             Axes& ax = *n.axes;
             if (name == "title") return *out = Named::of(ax.title.get(), &ax), true;
             if (name == "patch") return *out = Named::of(ax.patch.get(), &ax), true;
-            if (name == "legend_") return *out = Named::of(ax.legend.get(), &ax), true;
+            if (name == "legend_") return *out = Named::of(ax.legendAsChild ? ax.legendAsChild : ax.legend.get(), &ax), true;
             if (name == "lines") return *out = listOf<Line2D>(ax.children, &ax), true;
             if (name == "patches") return *out = listOf<Patch>(ax.children, &ax), true;
             if (name == "collections") return *out = listOf<Collection>(ax.children, &ax), true;
@@ -12441,6 +12414,7 @@ private:
         if (n.kind == Kind::Figure) {
             if (name == "patch") return *out = Named::of(n.figure->patch.get(), nullptr), true;
             if (name == "texts") return *out = listOf<Text>(n.figure->texts, nullptr), true;
+            if (name == "artists") return *out = listOf<Artist>(n.figure->artists, nullptr), true;
             if (name == "legends") return *out = listOf<Legend>(n.figure->legends, nullptr), true;
             if (name == "images") return *out = listOf<ImageBase>(n.figure->images, nullptr), true;
             if (name == "axes") {
@@ -12544,7 +12518,7 @@ private:
     void forgetArtists() {
         named_.clear(), unscaled_.clear(), mappables_.clear(), pies_.clear(), contourSets_.clear(), quivers_.clear();
         currentImages_.clear(), colorbars_.clear(), marginals_.clear(), labelled_.clear();
-        for (const auto& [name, patch] : patches_)  // (made by plt.Polygon, in no figure yet)
+        for (const auto& [name, patch] : patches_)  // (in no figure yet)
             if (patch) named_[name] = Named::of(patch.get(), nullptr);
     }
 
@@ -12554,7 +12528,7 @@ private:
                                                     "eventplot", "triplot", "bar_label", "pie_label"};
         static const std::set<std::string> singles = {
             "axhline", "axvline", "axline", "axhspan", "axvspan", "scatter", "fill_between", "fill_betweenx", "hlines", "vlines",
-            "text", "annotate", "broken_barh", "ecdf", "stairs", "spy", "arrow", "add_patch", "imshow", "matshow", "pcolormesh",
+            "text", "annotate", "broken_barh", "ecdf", "stairs", "spy", "arrow", "add_patch", "add_artist", "imshow", "matshow", "pcolormesh",
             "pcolor", "pcolorfast", "tripcolor", "barbs"};
         static const std::set<std::string> containers = {"bar", "barh", "errorbar", "stem"};
         const std::string& m = call.method;
@@ -12769,6 +12743,9 @@ private:
             if (!ok) return *error = where + ": " + name + " must be made of finite numbers", false;
             if (shape) return wedge->set(cx, cy, radius, a, b, width), true;
         }
+        bool taken = false;
+        if (!shapeSetter(p, name, v, where, &taken, error)) return false;
+        if (taken) return true;
         return patchProperty(p, name, v, where, error);
     }
 
@@ -12785,6 +12762,616 @@ private:
         if (!colorizer(&unused, norm, nullptr, &v, &unused, false, where, &given, error)) return false;
         unscaled_.push_back(&a);
         return true;
+    }
+
+    // --- Patches made by their constructors ("mpatches": matplotlib.patches; "mpath": matplotlib.path) ------------
+
+    // A patch the figure file made, kept by its name until something takes it
+    bool keepPatch(const model::Call& call, std::unique_ptr<Patch> patch) {
+        if (call.as.empty()) return true;
+        std::unique_ptr<Patch>& kept = patches_[call.as[0]];
+        if (kept) unnamed_.push_back(std::move(kept));  // (a shadow or an arrow may still follow it)
+        named_[call.as[0]] = Named::of(patch.get(), nullptr);
+        kept = std::move(patch);
+        addedPatches_.erase(call.as[0]);
+        return true;
+    }
+
+    // The patch, among those of the figure file, a {"$ref": name} stands for
+    Patch* patchNamed(const Json& v) {
+        const std::string* name = referenceOf(v);
+        Named n;
+        std::string why;
+        return name && resolve(*name, &n, &why) ? dynamic_cast<Patch*>(n.artist) : nullptr;
+    }
+
+    // A transform by its name: ax.transData, ax.transAxes, fig.transFigure, fig.transSubfigure
+    transforms::TransformPtr transformNamed(const Json& v) {
+        const std::string* name = referenceOf(v);
+        const auto dot = name ? name->rfind('.') : std::string::npos;
+        Named n;
+        std::string why;
+        if (dot == std::string::npos || !resolve(name->substr(0, dot), &n, &why)) return nullptr;
+        const std::string attribute = name->substr(dot + 1);
+        if (n.kind == Named::Kind::Axes) return attribute == "transData" ? n.axes->transData : attribute == "transAxes" ? n.axes->transAxes : nullptr;
+        if (n.kind != Named::Kind::Figure) return nullptr;
+        if (attribute == "transFigure") return n.figure->root().transFigure;
+        return attribute == "transSubfigure" ? n.figure->transSubfigure : nullptr;
+    }
+
+    // The parameters of a style given as keywords: numbers or None
+    bool styleArguments(const Kw& kwargs, const std::string& where, StyleArgs* out, std::string* error) {
+        for (const auto& [name, v] : kwargs) {
+            double n = 0;
+            if (!v.isNull() && !readFinite(v, &n)) return *error = where + ": " + name + " must be a finite number or None", false;
+            (*out)[name] = v.isNull() ? std::nullopt : std::optional<double>(n);
+        }
+        return true;
+    }
+
+    // A box, arrow or connection style: its name with parameters, or one the figure file made
+    template <class Style>
+    bool styleOf(const Json& v, const Kw& kwargs, const std::map<std::string, Style>& made, const char* name, const std::string& where,
+                 Style* out, std::string* error) {
+        if (const std::string* reference = referenceOf(v)) {
+            const auto it = made.find(*reference);
+            if (it == made.end()) return *error = where + ": " + *reference + " is not a style the figure file made for " + name, false;
+            return *out = it->second, true;
+        }
+        if (!v.isString()) return *error = where + ": " + name + " must be a style name", false;
+        StyleArgs arguments;
+        return styleArguments(kwargs, where, &arguments, error) && (Style::make(v.asString(), arguments, out, error) || (*error = where + ": " + *error, false));
+    }
+
+    // patchA / patchB of an arrow
+    bool arrowEnd(const Json& v, const std::string& name, const std::string& where, bezier::Inside* out, std::string* error) {
+        if (v.isNull()) return *out = nullptr, true;
+        const Patch* patch = patchNamed(v);
+        if (!patch) return *error = where + ": " + name + " must be a patch the figure file named, or None", false;
+        *out = [patch](const bezier::Point& p) { return patch->containsPoint(p[0], p[1]); };
+        return true;
+    }
+
+    // A property of the shape of a patch, by its setter's name; *taken false when it is no such property of this patch
+    bool shapeSetter(Patch& p, const std::string& name, const Json& v, const std::string& where, bool* taken, std::string* error) {
+        *taken = true;
+        const auto number = [&](double* out) { return readFinite(v, out) || (*error = where + ": " + name + " must be a finite number", false); };
+        const auto pair = [&](double* x, double* y) {
+            const Json* seq = sequence(v);
+            return (seq && seq->size() == 2 && readFinite((*seq)[0], x) && readFinite((*seq)[1], y)) ||
+                   (*error = where + ": " + name + " must be two finite numbers", false);
+        };
+        const auto bounds = [&](double* x, double* y, double* w, double* h) {
+            const Json* seq = sequence(v);
+            return (seq && seq->size() == 4 && readFinite((*seq)[0], x) && readFinite((*seq)[1], y) && readFinite((*seq)[2], w) && readFinite((*seq)[3], h)) ||
+                   (*error = where + ": bounds must be four finite numbers", false);
+        };
+        if (name == "transform") {
+            const auto t = transformNamed(v);
+            if (!t) return *error = where + ": transform must be transData or transAxes of an Axes, or transFigure or transSubfigure of a figure ({\"$ref\": \"ax.transAxes\"})", false;
+            p.transform = t, p.transformSet = true;
+            return true;
+        }
+        if (auto* e = dynamic_cast<Ellipse*>(&p)) {
+            if (name == "center") return pair(&e->cx, &e->cy);
+            if (name == "width" || name == "height" || name == "angle") return number(name == "width" ? &e->width : name == "height" ? &e->height : &e->angle);
+            if (name == "radius" && e->isCircle) {
+                double r = 0;
+                return number(&r) && (e->width = e->height = 2 * r, true);
+            }
+        } else if (auto* a = dynamic_cast<Annulus*>(&p)) {
+            if (name == "center") return pair(&a->cx, &a->cy);
+            if (name == "angle" || name == "semimajor" || name == "semiminor") return number(name == "angle" ? &a->angle : name == "semimajor" ? &a->a : &a->b);
+            if (name == "radii") return radii(v, a, where, error);
+            if (name == "width") {
+                double w = 0;
+                if (!number(&w)) return false;
+                if (w > std::min(a->a, a->b)) return *error = where + ": Width of annulus must be less than or equal to semi-minor axis", false;
+                return a->width = w, true;
+            }
+        } else if (auto* box = dynamic_cast<FancyBboxPatch*>(&p)) {
+            if (name == "bounds") return bounds(&box->x, &box->y, &box->width, &box->height);
+            if (name == "boxstyle") return styleOf(v, {}, boxStyles_, "boxstyle", where, &box->boxStyle, error);
+            if (name == "mutation_aspect" && v.isNull()) return box->mutationAspect = 1, true;
+            double* const one = name == "x" ? &box->x : name == "y" ? &box->y : name == "width" ? &box->width : name == "height" ? &box->height
+                                : name == "mutation_scale" ? &box->mutationScale : name == "mutation_aspect" ? &box->mutationAspect : nullptr;
+            if (one) return number(one);
+        } else if (auto* arrow = dynamic_cast<FancyArrowPatch*>(&p)) {
+            if (name == "arrowstyle") return styleOf(v, {}, arrowStyles_, "arrowstyle", where, &arrow->arrowStyle, error);
+            if (name == "connectionstyle") return styleOf(v, {}, connectionStyles_, "connectionstyle", where, &arrow->connectionStyle, error);
+            if (name == "patchA" || name == "patchB") return arrowEnd(v, name, where, name == "patchA" ? &arrow->patchA : &arrow->patchB, error);
+            if (name == "mutation_aspect" && v.isNull()) return arrow->mutationAspect = 1, true;
+            if (name == "mutation_scale" || name == "mutation_aspect") return number(name == "mutation_scale" ? &arrow->mutationScale : &arrow->mutationAspect);
+            if (auto* connection = dynamic_cast<ConnectionPatch*>(&p); connection && name == "annotation_clip") {
+                connection->annotationClip = v.isNull() ? std::nullopt : std::optional<bool>(truthy(v));
+                return true;
+            }
+        } else if (auto* path = dynamic_cast<PathPatch*>(&p); path && name == "path") {
+            const Path* given = pathNamed(v);
+            if (!given) return *error = where + ": path must be a path the figure file made", false;
+            return path->setPath(*given), true;
+        }
+        *taken = false;
+        return true;
+    }
+
+    // Annulus.set_radii: one radius, or the semi-major and semi-minor axes
+    bool radii(const Json& v, Annulus* a, const std::string& where, std::string* error) {
+        const Json* seq = sequence(v);
+        double r = 0, s = 0;
+        const bool two = seq && seq->size() == 2 && readFinite((*seq)[0], &r) && readFinite((*seq)[1], &s);
+        if (!two && (seq || !readFinite(v, &r))) return *error = where + ": Parameter 'r' must be one or two floats.", false;
+        a->a = r, a->b = two ? s : r;
+        return true;
+    }
+
+    // The setters of patches that take several values or a style's parameters
+    bool patchCall(Patch& p, const model::Call& call, const std::string& where, bool* taken, std::string* error) {
+        const std::string& m = call.method;
+        *taken = true;
+        auto* arrow = dynamic_cast<FancyArrowPatch*>(&p);
+        const bool style = (m == "set_boxstyle" && dynamic_cast<FancyBboxPatch*>(&p)) || (arrow && (m == "set_arrowstyle" || m == "set_connectionstyle"));
+        if (style) {
+            const char* const name = m.c_str() + 4;
+            const Json* v = argument(call, 0, name);
+            if (call.args.size() > 1 || !v || v->isNull()) return *error = where + ": give it one style", false;
+            Kw parameters;
+            for (const auto& kw : call.kwargs)
+                if (kw.first != name) parameters.push_back(kw);
+            if (m == "set_boxstyle") return styleOf(*v, parameters, boxStyles_, name, where, &static_cast<FancyBboxPatch&>(p).boxStyle, error);
+            if (m == "set_arrowstyle") return styleOf(*v, parameters, arrowStyles_, name, where, &arrow->arrowStyle, error);
+            return styleOf(*v, parameters, connectionStyles_, name, where, &arrow->connectionStyle, error);
+        }
+        if (m == "set_positions" && arrow) {
+            if (!onlyNamed(call, {"posA", "posB"}, where, error)) return false;
+            auto ends = arrow->positions();
+            for (std::size_t i = 0; i < 2; ++i) {
+                const Json* v = argument(call, i, i ? "posB" : "posA");
+                if (!v) return *error = where + ": set_positions() takes posA and posB", false;
+                if (!v->isNull() && !readPair(*v, &ends[i])) return *error = where + ": posA and posB must be pairs of finite numbers, or None", false;
+            }
+            if (arrow->original) return *error = where + ": the arrow was made from a path: it has no ends to set", false;
+            return arrow->setPositions(ends[0], ends[1]), true;
+        }
+        if (m == "set_data") {
+            const auto number = [&](const char* name, double* out) {
+                const Json* v = keyword(call, name);
+                return !v || v->isNull() || readFinite(*v, out) || (*error = where + ": " + name + " must be a finite number", false);
+            };
+            if (auto* a = dynamic_cast<Arrow*>(&p)) {
+                static const std::vector<const char*> names = {"x", "y", "dx", "dy", "width"};
+                if (!onlyNamed(call, names, where, error)) return false;
+                double* const into[] = {&a->x, &a->y, &a->dx, &a->dy, &a->width};
+                for (std::size_t i = 0; i < 5; ++i)
+                    if (const Json* v = namedArgument(call, names, names[i]); v && !readFinite(*v, into[i]))
+                        return *error = where + ": " + names[i] + " must be a finite number", false;
+                return true;
+            }
+            if (auto* a = dynamic_cast<FancyArrow*>(&p)) {
+                if (!call.args.empty()) return *error = where + ": set_data() takes keywords only", false;
+                if (!onlyNamed(call, {"x", "y", "dx", "dy", "width", "head_width", "head_length"}, where, error)) return false;
+                FancyArrow::Shape s = a->shape();
+                double width = 0, length = 0;
+                if (!number("x", &s.x) || !number("y", &s.y) || !number("dx", &s.dx) || !number("dy", &s.dy) || !number("width", &s.width) ||
+                    !number("head_width", &width) || !number("head_length", &length))
+                    return false;
+                if (const Json* v = keyword(call, "head_width"); v && !v->isNull()) s.headWidth = width;
+                if (const Json* v = keyword(call, "head_length"); v && !v->isNull()) s.headLength = length;
+                return a->setShape(s), true;
+            }
+            if (auto* s = dynamic_cast<StepPatch*>(&p); s && s->data) {
+                static const std::vector<const char*> names = {"values", "edges", "baseline"};
+                if (!onlyNamed(call, names, where, error)) return false;
+                StepPatch::Data d = *s->data;
+                const Json *values = namedArgument(call, names, "values"), *edges = namedArgument(call, names, "edges"),
+                           *baseline = namedArgument(call, names, "baseline");
+                if (!values && !edges && !baseline) return *error = where + ": Must set *values*, *edges* or *baseline*.", false;
+                if (!stepData(values, edges, baseline, &d, where, error)) return false;
+                Path path;
+                if (!stepPatchPath(d.values, d.edges, d.baseline, d.vertical, rc_, &path, error)) return *error = where + ": " + *error, false;
+                s->data = d;
+                return s->setPath(std::move(path)), true;
+            }
+        }
+        *taken = false;
+        return true;
+    }
+
+    // What a StepPatch is made of; those that are null stay
+    bool stepData(const Json* values, const Json* edges, const Json* baseline, StepPatch::Data* d, const std::string& where, std::string* error) {
+        double one = 0;
+        if (values && (!sequence(*values) || (d->values.clear(), !numbers(*values, &d->values)))) return *error = where + ": values must be a list of numbers", false;
+        if (edges && (!sequence(*edges) || (d->edges.clear(), !numbers(*edges, &d->edges)))) return *error = where + ": edges must be a list of numbers", false;
+        if (!baseline) return true;
+        d->baseline = StepBaseline();
+        if (baseline->isNull()) d->baseline.kind = StepBaseline::None;
+        else if (readNumber(*baseline, &one)) d->baseline.values = {one};
+        else if (d->baseline.values.clear(), numbers(*baseline, &d->baseline.values)) d->baseline.kind = StepBaseline::Array;
+        else return *error = where + ": Invalid `baseline` specified", false;
+        if (d->baseline.kind == StepBaseline::Array && d->baseline.values.size() != d->values.size())
+            return *error = where + ": baseline must be a number or have as many values as there are steps", false;
+        return true;
+    }
+
+    static bool readPair(const Json& v, std::array<double, 2>* out) {
+        const Json* seq = sequence(v);
+        return seq && seq->size() == 2 && readFinite((*seq)[0], &(*out)[0]) && readFinite((*seq)[1], &(*out)[1]);
+    }
+
+    const Path* pathNamed(const Json& v) const {
+        const std::string* name = referenceOf(v);
+        const auto it = name ? paths_.find(*name) : paths_.end();
+        return it == paths_.end() ? nullptr : &it->second;
+    }
+
+    // mpath.Path(vertices, codes=None, closed=False) and the classmethods of Path that make a shape
+    bool pathCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const std::string& m = call.method;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        Path path;
+        if (call.on == "mpath") {
+            if (m != "Path") return *error = where + " is not supported yet", false;
+            static const std::vector<const char*> names = {"vertices", "codes"};
+            const Json *given = rawArgument(call, names, "vertices"), *codesJson = namedArgument(call, names, "codes");
+            if (!onlyNamed(call, {"vertices", "codes", "closed"}, where, error)) return false;
+            if (call.args.size() > 2) return *error = where + ": give closed by its name", false;
+            std::vector<double> v;
+            if (!given || !points(*given, &v)) return *error = where + ": vertices must be a list of (x, y) points", false;
+            std::vector<unsigned char> codes;
+            if (codesJson) {
+                const Json* seq = sequence(*codesJson);
+                if (!seq) return *error = where + ": codes must be a list of path codes", false;
+                for (const Json& c : seq->items()) {
+                    double n = 0;
+                    if (!readNumber(c, &n) || (n != 0 && n != 1 && n != 2 && n != 3 && n != 4 && n != 79))
+                        return *error = where + ": codes must be 0 (STOP), 1 (MOVETO), 2 (LINETO), 3 (CURVE3), 4 (CURVE4) or 79 (CLOSEPOLY)", false;
+                    codes.push_back(static_cast<unsigned char>(n));
+                }
+                if (codes.size() != v.size() / 2)
+                    return *error = where + ": 'codes' must be a 1D list or array with the same length of 'vertices'. Your vertices have shape (" +
+                                    std::to_string(v.size() / 2) + ", 2) but your codes have shape (" + std::to_string(codes.size()) + ",)", false;
+                if (codes[0] != MOVETO)
+                    return *error = where + ": The first element of 'code' must be equal to 'MOVETO' (1).  Your first code is " + std::to_string(int(codes[0])), false;
+            }
+            const Json* closed = keyword(call, "closed");
+            path = Path::make(std::move(v), std::move(codes), rc_, closed && truthy(*closed));
+        } else {
+            const auto number = [&](std::size_t i, const char* name, double* out, bool required) {
+                const Json* v = argument(call, i, name);
+                if (!v ? required : !readFinite(*v, out)) return *error = where + ": " + name + " must be a finite number", false;
+                return true;
+            };
+            const auto count = [&](std::size_t i, const char* name, std::optional<int>* out) {
+                const Json* v = argument(call, i, name);
+                double n = 0;
+                if (!v || v->isNull()) return true;
+                if (!v->isNumber() || !v->isInteger() || !readNumber(*v, &n) || n < 1 || n > 1e6) return *error = where + ": " + name + " must be a whole number from 1", false;
+                return *out = int(n), true;
+            };
+            std::optional<int> n;
+            double a = 0, b = 0;
+            if (m == "unit_circle" || m == "unit_circle_righthalf" || m == "unit_rectangle") {
+                if (!noArguments(call, error)) return false;
+                path = m == "unit_circle" ? shapes::circle(0, 0, 1, rc_) : m == "unit_rectangle" ? Path::unitRectangle(rc_) : shapes::circleRightHalf(rc_);
+            } else if (m == "unit_regular_polygon" || m == "unit_regular_asterisk" || m == "unit_regular_star") {
+                b = m == "unit_regular_star" ? 0.5 : 0;
+                if (!onlyNamed(call, m == "unit_regular_star" ? std::vector<const char*>{"numVertices", "innerCircle"} : std::vector<const char*>{"numVertices"}, where, error) ||
+                    !count(0, "numVertices", &n) || (m == "unit_regular_star" && !number(1, "innerCircle", &b, false)))
+                    return false;
+                if (!n) return *error = where + ": numVertices is required", false;
+                path = m == "unit_regular_polygon" ? shapes::regularPolygon(*n, rc_) : shapes::regularStar(*n, b, rc_);
+            } else if (m == "arc" || m == "wedge") {
+                if (!onlyNamed(call, {"theta1", "theta2", "n"}, where, error) || !number(0, "theta1", &a, true) || !number(1, "theta2", &b, true) || !count(2, "n", &n)) return false;
+                path = shapes::arc(a, b, n, m == "wedge", rc_);
+            } else if (m == "circle") {
+                std::array<double, 2> center{0, 0};
+                a = 1;
+                const Json* v = argument(call, 0, "center");
+                if (!onlyNamed(call, {"center", "radius"}, where, error) || !number(1, "radius", &a, false)) return false;
+                if (v && !readPair(*v, &center)) return *error = where + ": center must be two finite numbers", false;
+                path = shapes::circle(center[0], center[1], a, rc_);
+            } else if (m == "make_compound_path") {
+                if (!onlyNamed(call, std::vector<const char*>(call.args.size(), ""), where, error)) return false;
+                std::vector<Path> parts;
+                for (const Json& v : call.args) {
+                    const Path* p = pathNamed(v);
+                    if (!p) return *error = where + ": give it paths the figure file made", false;
+                    parts.push_back(*p);
+                }
+                if (parts.empty()) return *error = where + ": give it at least one path", false;
+                path = compoundPath(parts, rc_);
+            } else {
+                return *error = where + " is not supported yet", false;
+            }
+        }
+        if (!call.as.empty()) paths_[call.as[0]] = std::move(path);
+        return true;
+    }
+
+    // mpatches.<Class>(...): a patch, or a style of a box, an arrow or a connection
+    bool patchesCall(const model::Call& call, const std::string& module, std::string* error) {
+        const std::string& m = call.method;
+        const std::string where = module + "." + m;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (m == "Polygon") return polygon(call, where, error);
+        if (m == "BoxStyle" || m == "ArrowStyle" || m == "ConnectionStyle") {
+            if (call.args.size() != 1) return *error = where + ": give it a style name", false;
+            const auto make = [&](auto* made) {
+                typename std::remove_reference_t<decltype(*made)>::mapped_type style;
+                if (referenceOf(call.args[0])) return *error = where + ": give it a style name", false;
+                if (!styleOf(call.args[0], call.kwargs, *made, m.c_str(), where, &style, error)) return false;
+                if (!call.as.empty()) (*made)[call.as[0]] = style;
+                return true;
+            };
+            return m == "BoxStyle" ? make(&boxStyles_) : m == "ArrowStyle" ? make(&arrowStyles_) : make(&connectionStyles_);
+        }
+        // the parameters of each class: those it takes by position, how many of them it must have, and those by name only
+        struct Signature {
+            std::vector<const char*> positional;
+            std::size_t required;
+            std::vector<const char*> named;
+        };
+        static const std::map<std::string, Signature> classes = {
+            {"Patch", {{}, 0, {}}},
+            {"Shadow", {{"patch", "ox", "oy"}, 3, {"shade"}}},
+            {"Rectangle", {{"xy", "width", "height"}, 3, {"angle", "rotation_point"}}},
+            {"RegularPolygon", {{"xy", "numVertices"}, 2, {"radius", "orientation"}}},
+            {"CirclePolygon", {{"xy", "radius"}, 1, {"resolution"}}},
+            {"PathPatch", {{"path"}, 1, {}}},
+            {"StepPatch", {{"values", "edges"}, 2, {"orientation", "baseline"}}},
+            {"Wedge", {{"center", "r", "theta1", "theta2"}, 4, {"width"}}},
+            {"Arrow", {{"x", "y", "dx", "dy"}, 4, {"width"}}},
+            {"FancyArrow", {{"x", "y", "dx", "dy"}, 4, {"width", "length_includes_head", "head_width", "head_length", "shape", "overhang", "head_starts_at_zero"}}},
+            {"Ellipse", {{"xy", "width", "height"}, 3, {"angle"}}},
+            {"Circle", {{"xy", "radius"}, 1, {}}},
+            {"Arc", {{"xy", "width", "height"}, 3, {"angle", "theta1", "theta2"}}},
+            {"Annulus", {{"xy", "r", "width", "angle"}, 3, {}}},
+            {"FancyBboxPatch", {{"xy", "width", "height", "boxstyle"}, 3, {"mutation_scale", "mutation_aspect"}}},
+            {"FancyArrowPatch", {{"posA", "posB"}, 0, {"path", "arrowstyle", "connectionstyle", "patchA", "patchB", "shrinkA", "shrinkB", "mutation_scale", "mutation_aspect"}}},
+            {"ConnectionPatch", {{"xyA", "xyB", "coordsA", "coordsB"}, 3, {"axesA", "axesB", "arrowstyle", "connectionstyle", "patchA", "patchB", "shrinkA", "shrinkB", "mutation_scale", "mutation_aspect"}}}};
+        const auto found = classes.find(m);
+        if (found == classes.end()) return *error = where + " is not supported yet", false;
+        const Signature& signature = found->second;
+        if (call.args.size() > signature.positional.size())
+            return *error = where + ": takes " + std::to_string(signature.positional.size()) + " positional arguments but " + std::to_string(call.args.size()) + " were given", false;
+        std::map<std::string, const Json*> given;
+        for (std::size_t i = 0; i < call.args.size(); ++i) given[signature.positional[i]] = &call.args[i];
+        std::vector<std::pair<std::string, const Json*>> rest;
+        for (const auto& kw : call.kwargs) {
+            const auto is = [&](const char* n) { return kw.first == n; };
+            if (std::none_of(signature.positional.begin(), signature.positional.end(), is) && std::none_of(signature.named.begin(), signature.named.end(), is)) {
+                rest.emplace_back(kw.first, &kw.second);
+                continue;
+            }
+            if (!given.emplace(kw.first, &kw.second).second) return *error = where + ": got multiple values for argument '" + kw.first + "'", false;
+        }
+        for (std::size_t i = 0; i < signature.required; ++i)
+            if (!given.count(signature.positional[i])) return *error = where + ": missing required argument '" + signature.positional[i] + "'", false;
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() ? nullptr : it->second;
+        };
+        const auto number = [&](const char* name, double* out) {
+            const Json* v = get(name);
+            return !v || readFinite(*v, out) || (*error = where + ": " + name + " must be a finite number", false);
+        };
+        const auto pair = [&](const char* name, std::array<double, 2>* out) {
+            const Json* v = get(name);
+            return !v || readPair(*v, out) || (*error = where + ": " + name + " must be a pair of finite numbers", false);
+        };
+        const auto vertices = [&](const char* name, int* out) {
+            const Json* v = get(name);
+            double n = 0;
+            if (!v) return true;
+            if (!v->isNumber() || !v->isInteger() || !readNumber(*v, &n) || n < 1 || n > 1e6) return *error = where + ": " + name + " must be a whole number from 1", false;
+            return *out = int(n), true;
+        };
+        std::array<double, 2> xy{0, 0};
+        double w = 0, h = 0, angle = 0;
+        std::unique_ptr<Patch> patch;
+        if (m == "Patch") {
+            patch = std::make_unique<PlainPatch>(rc_);
+        } else if (m == "Shadow") {
+            const Patch* of = patchNamed(*get("patch"));
+            double shade = 0.7;
+            if (!of) return *error = where + ": patch must be a patch the figure file named", false;
+            if (!number("ox", &w) || !number("oy", &h) || !number("shade", &shade)) return false;
+            if (shade < 0 || shade > 1) return *error = where + ": shade must be between 0 and 1.", false;
+            patch = std::make_unique<Shadow>(rc_, *of, w, h, shade);
+            for (const auto& [name, v] : rest)
+                if (!constructed(*patch, name, *v, where, error)) return false;
+            return keepPatch(call, std::move(patch));
+        } else if (m == "Rectangle") {
+            if (!pair("xy", &xy) || !number("width", &w) || !number("height", &h) || !number("angle", &angle)) return false;
+            auto r = std::make_unique<Rectangle>(rc_, xy[0], xy[1], w, h, angle);
+            if (const Json* about = get("rotation_point")) {
+                std::array<double, 2> point{};
+                const bool tuple = about->isObject() && about->members()[0].first == "$tuple" && readPair(*about, &point);
+                if (!tuple && !(about->isString() && (about->asString() == "xy" || about->asString() == "center")))
+                    return *error = where + ": `rotation_point` must be one of {'xy', 'center', (number, number)}.", false;
+                if (tuple) r->about = point;
+                else r->aboutCenter = about->asString() == "center";
+            }
+            patch = std::move(r);
+        } else if (m == "RegularPolygon" || m == "CirclePolygon") {
+            int n = 20;
+            double radius = 5;
+            if (!pair("xy", &xy) || !vertices(m == "CirclePolygon" ? "resolution" : "numVertices", &n) || !number("radius", &radius) || !number("orientation", &angle)) return false;
+            patch = std::make_unique<RegularPolygon>(rc_, xy[0], xy[1], n, radius, angle);
+        } else if (m == "PathPatch") {
+            const Path* path = pathNamed(*get("path"));
+            if (!path) return *error = where + ": path must be a path the figure file made (mpath.Path)", false;
+            patch = std::make_unique<PathPatch>(rc_, *path);
+            patch->setEdgeDefault(true);
+        } else if (m == "StepPatch") {
+            StepPatch::Data d;
+            if (!stepData(get("values"), get("edges"), get("baseline"), &d, where, error)) return false;
+            if (const Json* o = get("orientation")) d.vertical = o->isString() && o->asString() == "vertical";
+            Path path;
+            if (!stepPatchPath(d.values, d.edges, d.baseline, d.vertical, rc_, &path, error)) return *error = where + ": " + *error, false;
+            auto s = std::make_unique<StepPatch>(rc_, std::move(path));
+            s->data = std::move(d);
+            patch = std::move(s);
+        } else if (m == "Wedge") {
+            double r = 0, theta1 = 0, theta2 = 0;
+            const Json* width = get("width");
+            if (width && width->isNull()) given.erase("width"), width = nullptr;
+            if (!pair("center", &xy) || !number("r", &r) || !number("theta1", &theta1) || !number("theta2", &theta2) || !number("width", &w)) return false;
+            patch = std::make_unique<Wedge>(rc_, xy[0], xy[1], r, theta1, theta2, width ? std::optional<double>(w) : std::nullopt);
+        } else if (m == "Arrow") {
+            double dx = 0, dy = 0;
+            w = 1;
+            if (!number("x", &xy[0]) || !number("y", &xy[1]) || !number("dx", &dx) || !number("dy", &dy) || !number("width", &w)) return false;
+            patch = std::make_unique<Arrow>(rc_, xy[0], xy[1], dx, dy, w);
+        } else if (m == "FancyArrow") {
+            FancyArrow::Shape s;
+            for (const char* name : {"head_width", "head_length"})
+                if (const Json* v = get(name); v && v->isNull()) given.erase(name);
+            if (!number("x", &s.x) || !number("y", &s.y) || !number("dx", &s.dx) || !number("dy", &s.dy) || !number("width", &s.width) || !number("overhang", &s.overhang) ||
+                !number("head_width", &w) || !number("head_length", &h))
+                return false;
+            if (get("head_width")) s.headWidth = w;
+            if (get("head_length")) s.headLength = h;
+            if (const Json* v = get("length_includes_head")) s.includesHead = truthy(*v);
+            if (const Json* v = get("head_starts_at_zero")) s.startsAtZero = truthy(*v);
+            if (const Json* v = get("shape")) {
+                if (!v->isString() || (v->asString() != "full" && v->asString() != "left" && v->asString() != "right"))
+                    return *error = where + ": Got unknown shape: " + repr(*v), false;
+                s.half = v->asString();
+            }
+            patch = std::make_unique<FancyArrow>(rc_, s);
+        } else if (m == "Circle") {
+            double radius = 5;
+            if (!pair("xy", &xy) || !number("radius", &radius)) return false;
+            patch = std::make_unique<Ellipse>(rc_, xy[0], xy[1], 2 * radius, 2 * radius, 0, true);
+        } else if (m == "Ellipse" || m == "Arc") {
+            double theta1 = 0, theta2 = 360;
+            if (!pair("xy", &xy) || !number("width", &w) || !number("height", &h) || !number("angle", &angle) || !number("theta1", &theta1) || !number("theta2", &theta2)) return false;
+            if (m == "Ellipse") {
+                patch = std::make_unique<Ellipse>(rc_, xy[0], xy[1], w, h, angle);
+            } else {
+                for (const auto& [name, v] : rest)
+                    if (name == "fill" && truthy(*v)) return *error = where + ": Arc objects cannot be filled", false;
+                static const Json no = Json::boolean(false);
+                rest.emplace_back("fill", &no);
+                patch = std::make_unique<Arc>(rc_, xy[0], xy[1], w, h, angle, theta1, theta2);
+            }
+        } else if (m == "Annulus") {
+            auto a = std::make_unique<Annulus>(rc_, 0, 0, 1, 1, 0, 0);
+            if (!pair("xy", &xy) || !radii(*get("r"), a.get(), where, error) || !number("width", &w) || !number("angle", &angle)) return false;
+            if (w > std::min(a->a, a->b)) return *error = where + ": Width of annulus must be less than or equal to semi-minor axis", false;
+            a->cx = xy[0], a->cy = xy[1], a->width = w, a->angle = angle;
+            patch = std::move(a);
+        } else if (m == "FancyBboxPatch") {
+            auto box = std::make_unique<FancyBboxPatch>(rc_);
+            if (!pair("xy", &xy) || !number("width", &w) || !number("height", &h)) return false;
+            box->setBounds(xy[0], xy[1], w, h);
+            if (!BoxStyle::make("round", {}, &box->boxStyle, error)) return false;
+            bool taken = false;
+            for (const char* name : {"boxstyle", "mutation_scale", "mutation_aspect"})
+                if (const Json* v = get(name); v && !shapeSetter(*box, name, *v, where, &taken, error)) return false;
+            patch = std::move(box);
+        } else {
+            std::unique_ptr<FancyArrowPatch> arrow;
+            if (m == "FancyArrowPatch") {
+                const auto valued = [&](const char* name) { return get(name) && !get(name)->isNull() ? get(name) : nullptr; };
+                const Json* path = valued("path");
+                std::array<double, 2> a{}, b{};
+                if ((valued("posA") != nullptr) != (valued("posB") != nullptr) || (path != nullptr) == (valued("posA") != nullptr))
+                    return *error = where + ": Either posA and posB, or path need to provided", false;
+                if (path && !pathNamed(*path)) return *error = where + ": path must be a path the figure file made (mpath.Path)", false;
+                if (!path && (!pair("posA", &a) || !pair("posB", &b))) return false;
+                arrow = std::make_unique<FancyArrowPatch>(rc_, a, b);
+                if (path) arrow->original = *pathNamed(*path);
+            } else {
+                ConnectionPatch::End ends[2];
+                for (std::size_t i = 0; i < 2; ++i) {
+                    if (!pair(i ? "xyB" : "xyA", &ends[i].xy)) return false;
+                    const Json* coords = get(i ? "coordsB" : "coordsA");
+                    if (i && (!coords || coords->isNull())) coords = get("coordsA");
+                    if (!coords->isString() || !ConnectionPatch::validCoords(coords->asString()))
+                        return *error = where + ": " + repr(*coords) + " is not a valid coordinate transformation", false;
+                    ends[i].coords = coords->asString();
+                    const Json* axes = get(i ? "axesB" : "axesA");
+                    if (axes && !axes->isNull() && !(ends[i].axes = axesOf(*axes))) return *error = where + ": axesA and axesB must be Axes of the figure", false;
+                }
+                arrow = std::make_unique<ConnectionPatch>(rc_, ends[0], ends[1]);
+            }
+            bool taken = false;
+            for (const char* name : {"arrowstyle", "connectionstyle", "patchA", "patchB", "mutation_scale", "mutation_aspect"}) {
+                const Json* v = get(name);
+                if (!v || (v->isNull() && std::string(name) == "connectionstyle" && m == "FancyArrowPatch")) continue;  // (None: 'arc3')
+                if (!shapeSetter(*arrow, name, *v, where, &taken, error)) return false;
+            }
+            if (!number("shrinkA", &arrow->shrinkA) || !number("shrinkB", &arrow->shrinkB)) return false;
+            patch = std::move(arrow);
+        }
+        if (!patchConstructor(*patch, rest, where, error)) return false;
+        return keepPatch(call, std::move(patch));
+    }
+
+    // A keyword a patch's __init__ leaves to the setters (Artist._internal_update)
+    bool constructed(Patch& p, const std::string& given, const Json& v, const std::string& where, std::string* error) {
+        const std::string name = fullName(given, patchAliases());
+        bool taken = false;
+        if (!commonProperty(p, name, v, where, &taken, error)) return false;
+        return taken || patchSetter(p, name, v, where, error);
+    }
+
+    // What a patch needs to know of where it was added
+    static void placed(Patch& p, Axes* ax, Figure& f) {
+        if (auto* arc = dynamic_cast<Arc*>(&p)) arc->box = ax ? transforms::BboxPtr(ax->bbox) : transforms::BboxPtr(f.bbox);
+        if (auto* r = dynamic_cast<Rectangle*>(&p)) r->unitSteps = f.root().unitRectangleSteps;
+        if (auto* c = dynamic_cast<ConnectionPatch*>(&p)) c->axes = ax, c->figure = &f;
+    }
+
+    // The patch an add_patch or add_artist call is given, no longer kept here; null (with the error) when it is none
+    std::unique_ptr<Patch> takePatch(const Json* v, const std::string& where, Axes* ax, std::string* error) {
+        const std::string* reference = v ? referenceOf(*v) : nullptr;
+        const std::string name = reference ? *reference : "";
+        if (addedPatches_.count(name)) return *error = where + ": " + name + " is in an Axes already (not supported yet)", nullptr;
+        const auto it = patches_.find(name);
+        if (it == patches_.end() || !it->second) return *error = where + ": the patch must be one the figure file made (a {\"$ref\": name})", nullptr;
+        for (auto& entry : named_)
+            if (entry.second.artist == it->second.get()) entry.second.axes = ax;
+        std::unique_ptr<Patch> patch = std::move(it->second);
+        patches_.erase(it);
+        addedPatches_.insert(name);
+        return patch;
+    }
+
+    // Axes.add_artist(a): a patch, with no change of the data limits; or the legend, which another legend() then leaves
+    bool addArtist(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".add_artist";
+        if (!onlyNamed(call, {"a"}, where, error)) return false;
+        const Json* a = argument(call, 0, "a");
+        Named n;
+        std::string why;
+        const std::string* reference = a ? referenceOf(*a) : nullptr;
+        if (reference && resolve(*reference, &n, &why) && n.artist && n.artist == ax.legend.get()) {
+            ax.legendAsChild = ax.legend.get();
+            ax.children.push_back(std::move(ax.legend));
+            return true;
+        }
+        std::unique_ptr<Patch> patch = takePatch(a, where, &ax, error);
+        if (!patch) return false;
+        placed(*patch, &ax, ax.figure);
+        ax.addArtist(std::move(patch));
+        return true;
+    }
+
+    // Figure.add_artist(artist, clip=False)
+    bool addArtist(Figure& f, const model::Call& call, std::string* error) {
+        const std::string where = call.on + ".add_artist";
+        if (!onlyNamed(call, {"artist", "clip"}, where, error)) return false;
+        if (const Json* clip = argument(call, 1, "clip"); clip && truthy(*clip)) return *error = where + ": clip=True is not supported yet", false;
+        std::unique_ptr<Patch> patch = takePatch(argument(call, 0, "artist"), where, nullptr, error);
+        if (!patch) return false;
+        placed(*patch, nullptr, f);
+        if (!patch->transformSet) patch->transform = f.transSubfigure, patch->transformSet = true;
+        f.artists.push_back(std::move(patch));
+        return call.as.empty() || nameValue(call.as, Named::of(f.artists.back().get(), nullptr), where, error);
     }
 
     // The properties of what maps values to colours (an image or a collection): cmap, clim, norm; *taken false for others
@@ -13097,13 +13684,14 @@ private:
             return true;
         };
         if (n.axes) {
+            if (n.axes->legendAsChild == n.artist) return *error = where + ": removing a legend that add_artist added is not supported yet", false;
             if (n.axes->legend.get() == n.artist) return n.axes->detached.push_back(std::move(n.axes->legend)), true;
             if (take(n.axes->children, n.axes->detached)) return true;
         }
         std::vector<Figure*> figures = {&gcf()};
         for (std::size_t i = 0; i < figures.size(); ++i) {
             Figure& f = *figures[i];
-            for (auto* of : {&f.texts, &f.legends, &f.images})
+            for (auto* of : {&f.texts, &f.artists, &f.legends, &f.images})
                 if (take(*of, f.detached)) {
                     for (Artist** label : {&f.suptitle, &f.supxlabel, &f.supylabel})
                         if (*label == n.artist) *label = nullptr;
@@ -13168,6 +13756,11 @@ private:
         }
         if (m == "autoscale" || m == "autoscale_None") return noArguments(call, error) && autoscaleColors(*n.artist, n.axes, m == "autoscale", where, error);
         if (m.rfind("set_", 0) != 0) return *error = "unsupported call: " + where, false;
+        if (auto* patch = dynamic_cast<Patch*>(n.artist)) {
+            bool taken = false;
+            if (!patchCall(*patch, call, where, &taken, error)) return false;
+            if (taken) return true;
+        }
         // the setters of several values, by their parameters; the others take one value, by position
         static const std::map<std::string, std::vector<const char*>> several = {
             {"set_data", {"x", "y"}}, {"set_clim", {"vmin", "vmax"}}, {"set_bounds", {"left", "bottom", "width", "height"}},
@@ -13267,6 +13860,8 @@ public:
         }
         if (!figure_) return true;
         for (const Axes* ax : figure_->allAxes())
+            if (ax->legendAsChild) return *error = "a legend that add_artist added is drawn twice unless legend() is called again: not supported yet", false;
+        for (const Axes* ax : figure_->allAxes())
             for (const auto& child : ax->children)
                 if (const auto* line = dynamic_cast<const Line2D*>(child.get()); line && !line->dataMatch())
                     return *error = "the x and y values set on a line must have as many points (" + std::to_string(line->xdata().size()) + " and " +
@@ -13282,8 +13877,14 @@ private:
     DrawOptions options_;  // what measuring texts needs before the drawing (tight_layout)
     std::unique_ptr<Figure> figure_;
     std::map<std::string, Axes*> axes_;
-    // The patches plt.Polygon made, by the names the figure file gave them, until add_patch takes them
-    std::map<std::string, std::unique_ptr<Polygon>> patches_;
+    // The patches made by their constructors, by the names the figure file gave them, until add_patch takes them
+    std::map<std::string, std::unique_ptr<Patch>> patches_;
+    std::vector<std::unique_ptr<Patch>> unnamed_;   // those whose name another took before they were added
+    std::vector<std::unique_ptr<Figure>> retired_;  // figures that were replaced: a kept shadow or arrow may follow their patches
+    std::map<std::string, Path> paths_;             // the paths mpath.Path calls made
+    std::map<std::string, BoxStyle> boxStyles_;
+    std::map<std::string, ArrowStyle> arrowStyles_;
+    std::map<std::string, ConnectionStyle> connectionStyles_;
     std::map<std::string, std::shared_ptr<colors::Norm>> norms_;  // the norms colors.* calls made
     std::map<std::string, std::shared_ptr<tri::Triangulation>> triangulations_;  // the mtri.Triangulation calls'
     std::map<std::string, ImageArray> arrays_;               // the arrays plt.imread gave, by name

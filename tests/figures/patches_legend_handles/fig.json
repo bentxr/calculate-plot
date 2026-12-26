@@ -1,0 +1,11 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"figsize": {"$tuple": [7, 3]}}, "as": ["fig", "axs"]},
+ {"on": "axs[0]", "call": "plot", "args": [[1, 2]], "as": "ln"},
+ {"on": "mpatches", "call": "Patch", "kwargs": {"color": "red", "label": "The red data"}, "as": "r"},
+ {"on": "mpatches", "call": "Patch", "kwargs": {"facecolor": "b", "edgecolor": "k", "hatch": "/", "label": "hatched", "alpha": 0.5}, "as": "h"},
+ {"on": "mpatches", "call": "Circle", "args": [{"$tuple": [0, 0]}, 1], "kwargs": {"fc": "g", "label": "circle"}, "as": "ci"},
+ {"on": "axs[0]", "call": "legend", "kwargs": {"handles": [{"$ref": "r"}, {"$ref": "h"}, {"$ref": "ci"}]}},
+ {"on": "axs[1]", "call": "plot", "args": [[1, 2]], "kwargs": {"label": "a"}, "as": "l1"},
+ {"on": "axs[1]", "call": "plot", "args": [[2, 1]], "kwargs": {"label": "b"}, "as": "l2"},
+ {"on": "axs[1]", "call": "legend", "kwargs": {"handles": {"$ref": "l1"}, "loc": "upper center"}, "as": "first"},
+ {"on": "axs[1]", "call": "add_artist", "args": [{"$ref": "first"}]},
+ {"on": "axs[1]", "call": "legend", "kwargs": {"handles": {"$ref": "l2"}, "loc": "lower center"}}]}

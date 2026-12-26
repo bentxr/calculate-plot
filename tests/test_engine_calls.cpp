@@ -1741,7 +1741,57 @@ TEST(StepCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
               "`len(values) = 2` and `len(edges) = 2`.");
     EXPECT_EQ(error("stairs", "[[1, 2]]", R"({"edges": [0, {"$float": "nan"}, 2]})"), "axs[0].stairs: Nan values in \"edges\" are disallowed");
     EXPECT_EQ(error("stairs", "[[1, 2]]", R"({"baseline": [0, 1, 2]})").find("axs[0].stairs: operands could not be broadcast"), 0u);
-    EXPECT_EQ(error("stairs", "[[1, 2]]", R"({"capstyle": "round"})"), "axs[0].stairs: unsupported keyword capstyle");
+    EXPECT_EQ(error("stairs", "[[1, 2]]", R"({"capstyle": "round"})"), "");
+    EXPECT_EQ(error("stairs", "[[1, 2]]", R"({"capstyle": "flat"})"), "axs[0].stairs: 'flat' is not a valid value for capstyle");
+}
+
+// The constructors of matplotlib.patches and matplotlib.path, add_patch and add_artist
+TEST(PatchCalls, SayWhatTheyCannotTake) {
+    const auto error = [](const std::string& calls) { return draw(kSubplots + calls).error; };
+    const auto made = [&](const std::string& name, const std::string& args, const std::string& kwargs = "{}") {
+        return error(R"({"on": "mpatches", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + R"(, "as": "p"}, {"on": "axs[0]", "call": "add_patch", "args": [{"$ref": "p"}]})");
+    };
+    EXPECT_EQ(made("Circle", "[[0, 0], 1]"), "");
+    EXPECT_EQ(made("Circle", "[[0, 0], 1, 2]"), "mpatches.Circle: takes 2 positional arguments but 3 were given");
+    EXPECT_EQ(made("Circle", "[[0, 0], 1]", R"({"radius": 2})"), "mpatches.Circle: got multiple values for argument 'radius'");
+    EXPECT_EQ(made("Circle", "[]"), "mpatches.Circle: missing required argument 'xy'");
+    EXPECT_EQ(made("Circle", "[[0, 0], \"a\"]"), "mpatches.Circle: radius must be a finite number");
+    EXPECT_EQ(made("Circle", "[[0, 0]]", R"({"colour": "r"})"), "mpatches.Circle: unsupported keyword colour");
+    EXPECT_EQ(made("Blob", "[]"), "mpatches.Blob is not supported yet");
+    EXPECT_EQ(made("Arc", "[[0, 0], 1, 1]", R"({"fill": true})"), "mpatches.Arc: Arc objects cannot be filled");
+    EXPECT_EQ(made("Annulus", "[[0, 0], [2, 1], 1.5]"), "mpatches.Annulus: Width of annulus must be less than or equal to semi-minor axis");
+    EXPECT_EQ(made("Rectangle", "[[0, 0], 1, 1]", R"({"rotation_point": [0, 1]})"), "mpatches.Rectangle: `rotation_point` must be one of {'xy', 'center', (number, number)}.");
+    EXPECT_EQ(made("FancyArrow", "[0, 0, 1, 1]", R"({"shape": "half"})"), "mpatches.FancyArrow: Got unknown shape: 'half'");
+    EXPECT_EQ(made("FancyBboxPatch", "[[0, 0], 1, 1, \"box\"]"), "mpatches.FancyBboxPatch: Unknown style: 'box'");
+    EXPECT_EQ(made("FancyArrowPatch", "[[0, 0]]"), "mpatches.FancyArrowPatch: Either posA and posB, or path need to provided");
+    EXPECT_EQ(made("ConnectionPatch", "[[0, 0], [1, 1], \"page\"]"), "mpatches.ConnectionPatch: 'page' is not a valid coordinate transformation");
+    EXPECT_EQ(made("PathPatch", "[[[0, 0], [1, 1]]]"), "mpatches.PathPatch: path must be a path the figure file made (mpath.Path)");
+    EXPECT_EQ(made("StepPatch", "[[1, 2], [0, 1, 2]]", R"({"baseline": [0]})"), "mpatches.StepPatch: baseline must be a number or have as many values as there are steps");
+    EXPECT_EQ(made("RegularPolygon", "[[0, 0], 0]"), "mpatches.RegularPolygon: numVertices must be a whole number from 1");
+    EXPECT_EQ(made("Patch", "[]"), "axs[0].add_patch: Derived must override");
+    EXPECT_EQ(made("Shadow", "[{\"$ref\": \"axs[0]\"}, 1, 1]"), "mpatches.Shadow: patch must be a patch the figure file named");
+    EXPECT_EQ(error(R"({"on": "mpath", "call": "Path", "args": [[[0, 0], [1, 1]], [2, 2]], "as": "q"})"),
+              "mpath.Path: The first element of 'code' must be equal to 'MOVETO' (1).  Your first code is 2");
+    EXPECT_EQ(error(R"({"on": "mpath", "call": "Path", "args": [[[0, 0], [1, 1]], [1, 9]], "as": "q"})").find("mpath.Path: codes must be 0 (STOP)"), 0u);
+    EXPECT_EQ(error(R"({"on": "mpath.Path", "call": "hatch", "args": ["/"], "as": "q"})"), "mpath.Path.hatch is not supported yet");
+    const std::string circle = R"({"on": "mpatches", "call": "Circle", "args": [[0, 0], 1], "as": "p"}, )";
+    EXPECT_EQ(error(circle + R"({"on": "fig", "call": "add_artist", "args": [{"$ref": "p"}]}, {"on": "axs[0]", "call": "add_artist", "args": [{"$ref": "p"}]})"),
+              "axs[0].add_artist: p is in an Axes already (not supported yet)");
+    EXPECT_EQ(error(circle + R"({"on": "p", "call": "set_transform", "args": [{"$ref": "axs[0].transLimits"}]})").find("p.set_transform: transform must be transData"), 0u);
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "plot", "args": [[1, 2]], "kwargs": {"label": "a"}}, {"on": "axs[0]", "call": "legend", "as": "l"}, {"on": "axs[0]", "call": "add_artist", "args": [{"$ref": "l"}]})"),
+              "a legend that add_artist added is drawn twice unless legend() is called again: not supported yet");
+}
+
+// What follows another patch (a shadow, an arrow's ends) still can when its name is taken again or its figure replaced
+TEST(PatchCalls, WhatFollowsAPatchKeepsIt) {
+    const std::string first = R"({"call": "subplots", "as": ["fig", "ax"]}, {"on": "mpatches", "call": "Circle", "args": [[0.5, 0.5], 0.2], "as": "p"}, )";
+    const std::string arrow = R"({"on": "mpatches", "call": "FancyArrowPatch", "args": [[0.5, 0.5], [1, 1]], "kwargs": {"patchA": {"$ref": "p"}}, "as": "a"}, )";
+    const std::string shadow = R"({"on": "mpatches", "call": "Shadow", "args": [{"$ref": "p"}, 2, 2], "as": "s"}, )";
+    const std::string again = R"({"on": "mpatches", "call": "Circle", "args": [[0, 0], 0.1], "as": "p"}, )";
+    const std::string add = R"({"on": "ax", "call": "add_patch", "args": [{"$ref": "a"}]}, {"on": "ax", "call": "add_patch", "args": [{"$ref": "s"}]})";
+    EXPECT_EQ(draw(first + arrow + shadow + again + add).error, "");
+    const std::string into = R"({"on": "ax", "call": "add_patch", "args": [{"$ref": "p"}]}, )";
+    EXPECT_EQ(draw(first + arrow + shadow + into + R"({"call": "subplots", "as": ["fig", "ax"]}, )" + add).error, "");
 }
 
 // Axes.stem(*args, linefmt, markerfmt, basefmt, bottom, label, orientation): no other keywords

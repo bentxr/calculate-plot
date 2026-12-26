@@ -8,6 +8,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace calculate_plot::rc { class Params; }
@@ -34,7 +35,8 @@ struct Path {
     // curves (n = 2 ** ceil(sweep / (pi/2)) of them)
     static Path arc(double theta1, double theta2, const rc::Params& rc);
     // the same arc's vertices and codes
-    static void arcData(double theta1, double theta2, std::vector<double>* vertices, std::vector<unsigned char>* codes);
+    static void arcData(double theta1, double theta2, std::vector<double>* vertices, std::vector<unsigned char>* codes,
+                        std::optional<int> segments = std::nullopt);
     // Path.unit_rectangle(): (0, 0), (1, 0), (1, 1), (0, 1), closed.
     static Path unitRectangle(const rc::Params& rc);
     // The same path made under other rcParams (its simplification settings are theirs).

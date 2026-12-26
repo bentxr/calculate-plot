@@ -550,6 +550,8 @@
     "src/engine/annotation.cpp",
     "src/engine/annotation.hpp",
     "src/engine/arrows.cpp",
+    "src/engine/patches.cpp",
+    "src/engine/patches.hpp",
     "src/engine/arrows.hpp",
     "src/engine/artist.cpp",
     "src/engine/artist.hpp",

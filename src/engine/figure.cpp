@@ -153,7 +153,7 @@ void Figure::clear() {
     }
     subfigs.clear();
     for (Axes* ax : figureAxes()) remove(*ax);
-    for (auto* gone : {&texts, &images, &legends}) {  // (the calls after this one may still name them)
+    for (auto* gone : {&texts, &artists, &images, &legends}) {  // (the calls after this one may still name them)
         for (auto& a : *gone) detached.push_back(std::move(a));
         gone->clear();
     }
@@ -245,22 +245,23 @@ Axes* Figure::addAxesBox(const std::array<double, 4>& points) {
 void Figure::draw(Renderer& renderer) {
     if (!visible) return;
     // _get_draw_artists: the children but the patch, sorted by zorder (stable)
-    std::vector<Artist*> artists;
-    for (auto& a : axes) artists.push_back(a.get());
-    for (auto& t : texts) artists.push_back(t.get());
-    for (auto& im : images) artists.push_back(im.get());
-    for (auto& l : legends) artists.push_back(l.get());
-    for (auto& f : subfigs) artists.push_back(f.get());
-    std::stable_sort(artists.begin(), artists.end(), [](const Artist* a, const Artist* b) { return a->zorder < b->zorder; });
+    std::vector<Artist*> children;
+    for (auto& a : artists) children.push_back(a.get());
+    for (auto& a : axes) children.push_back(a.get());
+    for (auto& t : texts) children.push_back(t.get());
+    for (auto& im : images) children.push_back(im.get());
+    for (auto& l : legends) children.push_back(l.get());
+    for (auto& f : subfigs) children.push_back(f.get());
+    std::stable_sort(children.begin(), children.end(), [](const Artist* a, const Artist* b) { return a->zorder < b->zorder; });
     // ... and each Axes, then its child Axes, placed (apply_aspect with its locator) before anything is drawn
     for (auto& ax : axes) {
         ax->applyAspect();
-        for (auto& child : ax->childAxes) child->applyAspect();
+        for (auto& inner : ax->childAxes) inner->applyAspect();
     }
     if (parent) {  // SubFigure.draw
         renderer.openGroup("subfigure", gid);
         patch->draw(renderer);
-        drawListCompositingImages(renderer, bbox, artists);
+        drawListCompositingImages(renderer, bbox, children);
         renderer.closeGroupAfterChildren("subfigure");
         return;
     }
@@ -279,7 +280,7 @@ void Figure::draw(Renderer& renderer) {
         }
     }
     patch->draw(renderer);
-    drawListCompositingImages(renderer, bbox, artists);
+    drawListCompositingImages(renderer, bbox, children);
     renderer.closeGroupAfterChildren("figure");
 }
 
@@ -315,6 +316,8 @@ transforms::Bbox Figure::tightbbox(Renderer& renderer) {
     // is not in the layout). get_tightbbox is a text's window extent (nothing clips it), a legend's box's.
     for (auto& t : texts)
         if (t->visible) bb.push_back(static_cast<Text&>(*t).windowExtent(renderer));
+    for (auto& a : artists)
+        if (a->visible && a->inLayout) bb.push_back(static_cast<Patch&>(*a).windowExtent());
     for (auto& l : legends)
         if (l->visible) bb.push_back(static_cast<Legend&>(*l).tightbbox(renderer));
     // a subfigure's, in pixels

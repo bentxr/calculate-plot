@@ -820,12 +820,29 @@ FancyArrowPatch::FancyArrowPatch(const rc::Params& rc, bezier::Point posA, bezie
     ArrowStyle::make("simple", {}, &arrowStyle, nullptr);
 }
 
+bool FancyArrowPatch::ends(bezier::Point* a, bezier::Point* b, std::string*) const {
+    const auto m = fullTransform();
+    *a = m->transform(posA_[0], posA_[1]), *b = m->transform(posB_[0], posB_[1]);
+    return true;
+}
+
 bool FancyArrowPatch::displayPaths(std::vector<Path>* paths, std::vector<bool>* fills, bool* list, std::string* error) const {
     // posA and posB through the transform, connected, then made into the arrow
-    const auto m = fullTransform();
-    const auto a = m->transform(posA_[0], posA_[1]), b = m->transform(posB_[0], posB_[1]);
     Path connection;
-    if (!connectionStyle(a, b, shrinkA * dpiCor_, shrinkB * dpiCor_, patchA, patchB, rc_, &connection, error)) return false;
+    bezier::Point a{}, b{};
+    if (original) {
+        const auto m = fullTransform();
+        connection = transformPathNonAffine(*original, *m);
+        std::vector<double> v = *connection.vertices;
+        const auto affine = m->matrix();
+        for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
+            const auto p = transforms::apply(affine, v[i], v[i + 1]);
+            v[i] = p[0], v[i + 1] = p[1];
+        }
+        connection.vertices = std::make_shared<std::vector<double>>(std::move(v));
+    } else if (!ends(&a, &b, error)) {
+        return false;
+    } else if (!connectionStyle(a, b, shrinkA * dpiCor_, shrinkB * dpiCor_, patchA, patchB, rc_, &connection, error)) return false;
     return arrowStyle(connection, mutationScale * dpiCor_, linewidth() * dpiCor_, mutationAspect, rc_, paths, fills, list, error);
 }
 

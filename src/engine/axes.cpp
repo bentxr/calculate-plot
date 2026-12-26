@@ -1585,6 +1585,7 @@ void Axes::clear() {
     for (auto& c : children) detached.push_back(std::move(c));
     children.clear();
     if (legend) detached.push_back(std::move(legend));
+    legendAsChild = nullptr;
     for (auto& c : childAxes) detached.push_back(std::move(c));
     childAxes.clear();
     for (ErrorbarContainer& c : containers) c.removed = true;  // (their places are what names them)
@@ -2567,6 +2568,10 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
         // Axes' box: fully clipped (_fully_clipped_to_axes)
         if (c->clipOn && c->clipPath && c->clipPath->patch == patch.get() && (!c->clipBox || c->clipBox->points() == bbox->points()))
             continue;
+        if (auto* l = dynamic_cast<Legend*>(c.get())) {  // (one that add_artist kept)
+            extra(l->tightbbox(renderer));
+            continue;
+        }
         // an inset indicator is clipped by the Axes' patch (add_artist): fully clipped
         if (dynamic_cast<const InsetIndicator*>(c.get())) continue;
         // (without a patch drawn: left out when the clip box is the Axes' box, _fully_clipped_to_axes)

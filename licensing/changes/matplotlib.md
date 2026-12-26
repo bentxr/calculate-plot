@@ -515,6 +515,10 @@ it comes from in its first lines. The changes, as a whole:
   setp, the setters of lines.py, text.py, patches.py, image.py, collections.py, colorizer.py and legend.py, the
   containers of container.py and legend.py's _parse_legend_args, translated to C++ as calls of a figure file on the
   results it named. An artist that was removed is kept by its Axes or figure (src/engine/axes.hpp, figure.hpp detached).
+- **Patches by constructor** (src/engine/patches.hpp and .cpp, engine.cpp patchesCall, pathCall, shapeSetter, patchCall;
+  annotation.cpp ConnectionPatch): patches.py's classes and path.py's unit shapes, arc, wedge, circle and
+  make_compound_path, translated to C++. An Arc too large for eight curves is drawn in parts, as there. Paths are made
+  anew at each use where Matplotlib caches them.
 - File names drop the leading underscore (e.g. src/_backend_agg.h is src/agg/backend_agg.h); includes follow.
 - RendererAgg's rasterizer takes Matplotlib's 32 768 blocks of cells on 64-bit targets and 4 096 on 32-bit ones
   (WebAssembly), which have no memory for more: a path that needs more is refused there with the same

@@ -178,6 +178,9 @@ private:
 class Rectangle : public Patch {
 public:
     Rectangle(const rc::Params& rc, double x0, double y0, double width, double height, double angle = 0.0);
+    // rotation_point: what it turns about: its corner ('xy'), its centre, or a point
+    bool aboutCenter = false;
+    std::optional<std::array<double, 2>> about;
     // Path.unit_rectangle(), the one path all rectangles share: its _interpolation_steps are what bar (100) and
     // axhspan / axvspan (180) set last on it in the figure (`unitSteps`; 1 when not set)
     Path path() const override {
@@ -225,6 +228,14 @@ class StepPatch : public Patch {
 public:
     StepPatch(const rc::Params& rc, Path path) : Patch(rc), path_(std::move(path)) {}
     Path path() const override { return path_; }
+    // (made by the constructor: what set_data changes)
+    struct Data {
+        std::vector<double> values, edges;
+        StepBaseline baseline;
+        bool vertical = true;
+    };
+    std::optional<Data> data;
+    void setPath(Path path) { path_ = std::move(path); }
 
 private:
     Path path_;
@@ -235,6 +246,7 @@ class PathPatch : public Patch {
 public:
     PathPatch(const rc::Params& rc, Path path) : Patch(rc), path_(std::move(path)) {}
     Path path() const override { return path_; }
+    void setPath(Path path) { path_ = std::move(path); }
 
 private:
     Path path_;

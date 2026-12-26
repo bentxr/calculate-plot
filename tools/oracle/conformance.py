@@ -28,6 +28,7 @@ import json
 import math
 import os
 import pathlib
+import re
 import resource
 import shutil
 import subprocess
@@ -57,7 +58,9 @@ def plain(v, names):
     import numpy as np
     from matplotlib.artist import Artist
     from matplotlib.container import Container
-    if id(v) in names and isinstance(v, (Artist, Container, list)):
+    from matplotlib.path import Path
+    from matplotlib.transforms import Transform
+    if id(v) in names and isinstance(v, (Artist, Container, list, Path, Transform)):
         return {"$ref": names[id(v)]}
     if isinstance(v, Container):
         raise NotRecorded("a container no recorded call made")
@@ -89,6 +92,11 @@ def plain(v, names):
     if id(v) in names:
         raise NotRecorded(f"an object as an argument ({type(v).__name__})")
     raise NotRecorded(f"an argument of type {type(v).__module__}.{type(v).__qualname__}")
+
+
+def columns(v):
+    import numpy as np
+    return list(v.T) if isinstance(v, np.ndarray) and v.ndim == 2 else v
 
 
 def rc_value(key, v):
@@ -138,12 +146,34 @@ class Recorder:
             self.calls.append({"on": "plt.rcParams", "call": "update", "args": [{"$dict": changed}], "kwargs": {}})
         self.rc = rc
 
-    def before(self, name, receiver, args, kwargs):
+    def name_paths(self, values):
+        """A call of mpath.Path for each path among the arguments of a call that has no name yet."""
+        from matplotlib.path import Path
+        for v in values:
+            if isinstance(v, (list, tuple)):
+                self.name_paths(v)
+            if not isinstance(v, Path) or id(v) in self.names:
+                continue
+            if v._interpolation_steps != 1:
+                raise NotRecorded("a path with interpolation steps")
+            args = [plain(v.vertices, self.names)] + ([] if v.codes is None else [plain(v.codes, self.names)])
+            self.calls.append({"on": "mpath", "call": "Path", "args": args, "kwargs": {}, "_as": self.name(v, "path")})
+
+    def name_transforms(self, owner, n):
+        for attribute in ("transData", "transAxes", "transFigure", "transSubfigure"):
+            t = getattr(owner, attribute, None)
+            if t is not None:
+                self.names.setdefault(id(t), f"{n}.{attribute}")
+                self.keep.append(t)
+
+    def before(self, name, receiver, args, kwargs, module=None):
         if self.problem:
             return None
         self.note_rc()
         call = {}
-        if receiver is not None:
+        if module is not None:
+            call["on"] = module
+        elif receiver is not None:
             on = self.names.get(id(receiver)) or self.part_of_a_named_object(receiver)
             if on is None:
                 self.fail(f"{type(receiver).__name__}.{name} on an object no recorded call made")
@@ -151,7 +181,11 @@ class Recorder:
             call["on"] = on
             self.use(on)
         call["call"] = name
+        if name in ("hist", "boxplot", "violinplot"):  # (they read an array by columns and a list by rows)
+            args = [columns(a) for a in args]
+            kwargs = {k: columns(v) for k, v in kwargs.items()}
         try:
+            self.name_paths([*args, *kwargs.values()])
             call["args"] = [plain(a, self.names) for a in args]
             call["kwargs"] = {k: plain(v, self.names) for k, v in kwargs.items()}
         except NotRecorded as e:
@@ -213,6 +247,10 @@ class Recorder:
     def after(self, call, result):
         if call is None:
             return
+        if call["call"].startswith("get_"):
+            call["_getter"] = True
+            if id(result) in self.names:  # (the object keeps the name it has)
+                return
         names = self.result_names(result)
         if names is not None:
             call["_as"] = names
@@ -238,14 +276,19 @@ class Recorder:
                     parts[i] = f"value{self.counter['value']}"
             return parts
         if isinstance(result, FigureBase):
-            return self.name(result, "fig")
+            n = self.name(result, "fig")
+            self.name_transforms(result, n)
+            return n
         if isinstance(result, Axes):
-            return self.name(result, "ax")
+            n = self.name(result, "ax")
+            self.name_transforms(result, n)
+            return n
         if isinstance(result, np.ndarray) and result.dtype == object and all(isinstance(a, Axes) for a in result.flat):
             n = self.name(result, "axs")
             for index in np.ndindex(result.shape):
                 self.names.setdefault(id(result[index]), f"{n}[{', '.join(map(str, index))}]")
                 self.keep.append(result[index])
+                self.name_transforms(result[index], self.names[id(result[index])])
             return n
         if isinstance(result, Artist):
             return self.name(result, "artist")
@@ -279,6 +322,9 @@ class Recorder:
             c = dict(c)
             names = c.pop("_as", None)
             flat = names if isinstance(names, list) else [names]
+            # a getter whose result no call uses is left out: were it to change the figure, the images would differ
+            if c.pop("_getter", False) and not any(n in self.used for n in flat):
+                continue
             if names is not None and any(n in self.used for n in flat):
                 c["as"] = names
             if not c["args"]:
@@ -308,6 +354,39 @@ def recorded(func, receiver_first):
     return wrapper
 
 
+def recorded_constructor(cls):
+    """cls.__init__ of a class of matplotlib.patches, recorded as a call on mpatches."""
+    func = cls.__init__
+
+    @functools.wraps(func)
+    def wrapper(self, *args, **kwargs):
+        rec = ACTIVE
+        if rec is None or getattr(_depth, "n", 0) or type(self).__module__ != "matplotlib.patches":
+            return func(self, *args, **kwargs)
+        _depth.n = 1
+        try:
+            call = rec.before(type(self).__name__, None, args, kwargs, "mpatches")
+            func(self, *args, **kwargs)
+            rec.after(call, self)
+        finally:
+            _depth.n = 0
+    return wrapper
+
+
+def recorded_assignment(name, prop):
+    """A property whose assignment to a named object is recorded as its set_ call, or stops the recording."""
+    def assign(self, value):
+        rec = ACTIVE
+        if rec is None or getattr(_depth, "n", 0) or id(self) not in rec.names or name == "stale":
+            return prop.fset(self, value)
+        setter = getattr(self, f"set_{name}", None)
+        if setter is not None:
+            return setter(value)
+        rec.fail(f"an assignment to {type(self).__name__}.{name}")
+        return prop.fset(self, value)
+    return property(prop.fget, assign, prop.fdel, prop.__doc__)
+
+
 def install_recorder():
     import inspect
     import matplotlib.pyplot as plt
@@ -327,11 +406,16 @@ def install_recorder():
         pending.extend(cls.__subclasses__())
     for cls in classes:
         for name, f in list(vars(cls).items()):
+            if type(f) is property and f.fset is not None and not name.startswith("_"):
+                setattr(cls, name, recorded_assignment(name, f))
             if name.startswith("_") or not inspect.isfunction(f) or getattr(f, "_calculate_plot_recorded", False):
                 continue
             if name in ("savefig", "draw", "draw_artist", "get_window_extent", "get_tightbbox", "stale_callback"):
                 continue
             setattr(cls, name, recorded(f, True))
+    for cls in vars(patches).values():
+        if inspect.isclass(cls) and issubclass(cls, patches.Patch) and "__init__" in vars(cls):
+            cls.__init__ = recorded_constructor(cls)
     del mcoll, image, legend, lines, patches, spines, text  # imported so that their classes are listed
 
 
@@ -342,6 +426,7 @@ class Plugin:
         self.out = out
         self.baselines = baselines
         self.results = {}
+        self.cases = set()
 
     def pytest_configure(self, config):
         from matplotlib.testing import decorators
@@ -395,6 +480,9 @@ class Plugin:
                         entry["why"] = str(e)
                     else:
                         case = plugin.out / "cases" / pathlib.Path(img.baseline_dir).name / baseline
+                        if case in plugin.cases:  # (several tests may share a baseline)
+                            case = case.with_name(f"{case.name}--{re.sub('[^A-Za-z0-9_]+', '-', node.split('::')[-1])}")
+                        plugin.cases.add(case)
                         case.mkdir(parents=True, exist_ok=True)
                         (case / "fig.json").write_text(json.dumps(model, ensure_ascii=False) + "\n")
                         entry["status"] = "recorded"
@@ -404,6 +492,10 @@ class Plugin:
                     entry["matplotlib"] = "equal"
                 except Exception as e:  # noqa: BLE001: matplotlib's own result against its baseline
                     entry["matplotlib"] = f"{type(e).__name__}: {str(e).splitlines()[0][:200]}"
+                drawn = plugin.out / entry["actual"]
+                if entry["status"] == "recorded" and drawn.exists():  # (the next test of this baseline draws over it)
+                    entry["actual"] = f"{entry['case']}/actual.{extension}"
+                    shutil.copyfile(drawn, plugin.out / entry["actual"])
             finally:
                 ACTIVE = rec
         decorators._ImageComparisonBase.compare = compare

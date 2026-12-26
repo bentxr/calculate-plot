@@ -16,6 +16,7 @@
 namespace calculate_plot::engine {
 
 class Axes;
+class Figure;
 
 // A coordinate system of an annotation: one name ('data', 'axes fraction', 'figure pixels', 'offset
 // points', ...), or one for x and one for y; or a box given at draw time (a callable returning a
@@ -67,6 +68,30 @@ private:
     ArrowProps arrowProps_;
     std::array<double, 2> arrowRelpos_{0.5, 0.5};
     std::unique_ptr<Rectangle> patchA_;
+};
+
+// patches.ConnectionPatch: an arrow between two points, each in a coordinate system of its own: 'data' of an Axes,
+// 'axes fraction', 'figure pixels'... (measured from the right or the top when negative), 'polar'.
+class ConnectionPatch : public FancyArrowPatch {
+public:
+    struct End {
+        std::array<double, 2> xy{};
+        std::string coords;
+        Axes* axes = nullptr;  // axesA / axesB; none: the Axes the patch is in
+    };
+    ConnectionPatch(const rc::Params& rc, End a, End b);
+    static bool validCoords(const std::string& coords);
+    void draw(Renderer& renderer) override;
+    std::optional<bool> annotationClip;
+    Axes* axes = nullptr;      // where it was added
+    Figure* figure = nullptr;
+
+protected:
+    bool ends(bezier::Point* a, bezier::Point* b, std::string* error) const override;
+
+private:
+    bool position(const End& end, bezier::Point* out, std::string* error) const;  // _get_xy
+    End a_, b_;
 };
 
 }  // namespace calculate_plot::engine

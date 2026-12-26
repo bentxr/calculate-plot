@@ -1,0 +1,10 @@
+{"version": 1, "calls": [{"call": "subplots", "kwargs": {"figsize": {"$tuple": [4, 4]}, "subplot_kw": {"$dict": {"projection": "polar"}}}, "as": ["fig", "ax"]},
+ {"on": "ax", "call": "plot", "args": [[0, 1, 2], [1, 2, 3]]},
+ {"on": "mpatches", "call": "ConnectionPatch", "args": [{"$tuple": [0.5, 1]}, {"$tuple": [2, 2]}, "polar", "data"], "kwargs": {"arrowstyle": "->"}, "as": "k"},
+ {"on": "ax", "call": "add_artist", "args": [{"$ref": "k"}]},
+ {"on": "mpatches", "call": "Rectangle", "args": [{"$tuple": [1, 1]}, 0.5, 1], "kwargs": {"fc": "C1"}, "as": "p"},
+ {"on": "ax", "call": "add_patch", "args": [{"$ref": "p"}]},
+ {"on": "mpatches", "call": "Circle", "args": [{"$tuple": [3, 2]}, 0.5], "kwargs": {"fc": "C2"}, "as": "p"},
+ {"on": "ax", "call": "add_patch", "args": [{"$ref": "p"}]},
+ {"on": "mpatches", "call": "Wedge", "args": [{"$tuple": [4, 2]}, 0.5, 0, 200], "kwargs": {"fc": "C3"}, "as": "p"},
+ {"on": "ax", "call": "add_patch", "args": [{"$ref": "p"}]}]}

@@ -1,0 +1,7 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 1], "kwargs": {"figsize": {"$tuple": [4, 3]}}, "as": ["fig", "axs"]},
+ {"on": "mpatches", "call": "Arc", "args": [{"$tuple": [0, -500000]}, 1000000, 1000000], "kwargs": {"theta1": 0, "theta2": 180, "lw": 2}, "as": "p"},
+ {"on": "axs", "call": "add_patch", "args": [{"$ref": "p"}]},
+ {"on": "mpatches", "call": "Arc", "args": [{"$tuple": [300000, 0]}, 600000, 900000], "kwargs": {"theta1": 100, "theta2": 260, "ec": "r"}, "as": "p"},
+ {"on": "axs", "call": "add_patch", "args": [{"$ref": "p"}]},
+ {"on": "axs", "call": "set_xlim", "args": [-1, 1]},
+ {"on": "axs", "call": "set_ylim", "args": [-1, 1]}]}

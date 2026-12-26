@@ -213,8 +213,9 @@ void Patch::drawPaths(Renderer& renderer, const std::vector<DrawPathArgs>& args)
 
 bool Patch::containsPoint(double x, double y) const {
     const double radius = edgecolor_[3] == 0 ? 0 : linewidth_;
-    const Path p = path();
-    const auto m = fullTransform()->matrix();
+    const auto full = fullTransform();
+    const Path p = transformPathNonAffine(path(), *full);
+    const auto m = full->matrix();
     agg::trans_affine trans(m.sx, m.shy, m.shx, m.sy, m.tx, m.ty);
     // the subpaths: split before each MOVETO but the first
     std::vector<std::size_t> starts{0};
@@ -278,6 +279,9 @@ Shadow::Shadow(const rc::Params& rc, const Patch& patch, double ox, double oy, d
     // update_from(patch): the Artist part (transform, visibility, clip) and the Patch part
     updateFrom(patch);
     transform = patch.transform;
+    transformSet = patch.transformSet;
+    label = patch.label;
+    sketch = patch.sketch;
     visible = patch.visible;
     clipOn = patch.clipOn;
     clipBox = patch.clipBox;
@@ -312,7 +316,9 @@ transforms::TransformPtr Rectangle::patchTransform() const {
     // correction is 1 outside of RectangleSelector).
     auto bbox = transforms::Bbox::fromExtents(x0, y0, x0 + width, y0 + height);
     const auto p = bbox->points();
-    const double rx = p[0], ry = p[1];
+    double rx = p[0], ry = p[1];
+    if (aboutCenter) rx = p[0] + (p[2] - p[0]) / 2., ry = p[1] + (p[3] - p[1]) / 2.;
+    if (about) rx = (*about)[0], ry = (*about)[1];
     auto rotation = std::make_shared<transforms::Affine2D>();
     rotation->translate(-rx, -ry);
     rotation->scale(1, 1.0);

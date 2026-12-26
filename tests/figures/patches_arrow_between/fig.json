@@ -1,0 +1,12 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [1, 1], "kwargs": {"figsize": {"$tuple": [5, 4]}}, "as": ["fig", "axs"]},
+ {"on": "mpatches", "call": "Circle", "args": [{"$tuple": [0.2, 0.2]}, 0.1], "kwargs": {"fc": "C1"}, "as": "c1"},
+ {"on": "axs", "call": "add_patch", "args": [{"$ref": "c1"}]},
+ {"on": "mpatches", "call": "Rectangle", "args": [{"$tuple": [0.6, 0.6]}, 0.2, 0.2], "kwargs": {"fc": "C2"}, "as": "r1"},
+ {"on": "axs", "call": "add_patch", "args": [{"$ref": "r1"}]},
+ {"on": "mpatches", "call": "FancyArrowPatch", "args": [{"$tuple": [0.2, 0.2]}, {"$tuple": [0.7, 0.7]}], "kwargs": {"patchA": {"$ref": "c1"}, "patchB": {"$ref": "r1"}, "shrinkA": 0, "shrinkB": 5, "arrowstyle": "->", "mutation_scale": 20}, "as": "p"},
+ {"on": "axs", "call": "add_artist", "args": [{"$ref": "p"}]},
+ {"on": "mpatches", "call": "FancyArrowPatch", "args": [{"$tuple": [0.2, 0.2]}, {"$tuple": [0.7, 0.7]}], "kwargs": {"connectionstyle": "arc3,rad=0.4", "arrowstyle": "wedge", "mutation_scale": 20}, "as": "w2"},
+ {"on": "axs", "call": "add_patch", "args": [{"$ref": "w2"}]},
+ {"on": "w2", "call": "set_patchA", "args": [{"$ref": "c1"}]},
+ {"on": "w2", "call": "set_patchB", "args": [{"$ref": "r1"}]},
+ {"on": "axs", "call": "annotate", "args": ["text", {"$tuple": [0.2, 0.2]}, {"$tuple": [0.2, 0.8]}], "kwargs": {"arrowprops": {"$dict": {"arrowstyle": "->", "patchB": {"$ref": "c1"}, "shrinkB": 2}}}}]}

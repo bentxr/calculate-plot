@@ -5,6 +5,7 @@
 #include "engine/annotation.hpp"
 
 #include "engine/axes.hpp"
+#include "support/raised.hpp"
 #include "engine/figure.hpp"
 
 #include <algorithm>
@@ -166,6 +167,57 @@ transforms::Bbox Annotation::windowExtent(Renderer& renderer) {
     const auto hi = [](double p, double q) { return std::max(p, q); };
     return transforms::Bbox({lo(std::min(a[0], a[2]), std::min(b[0], b[2])), lo(std::min(a[1], a[3]), std::min(b[1], b[3])),
                              hi(std::max(a[0], a[2]), std::max(b[0], b[2])), hi(std::max(a[1], a[3]), std::max(b[1], b[3]))});
+}
+
+ConnectionPatch::ConnectionPatch(const rc::Params& rc, End a, End b)
+    : FancyArrowPatch(rc, {0, 0}, {1, 1}), a_(std::move(a)), b_(std::move(b)) {
+    ArrowStyle::make("-", {}, &arrowStyle, nullptr);
+    shrinkA = shrinkB = 0;
+    mutationScale = 10;
+    clipOn = false;
+}
+
+bool ConnectionPatch::validCoords(const std::string& c) {
+    static const char* const names[] = {"data", "polar", "figure points", "figure pixels", "figure fraction", "subfigure pixels",
+                                        "subfigure fraction", "axes points", "axes pixels", "axes fraction"};
+    return std::find(std::begin(names), std::end(names), c) != std::end(names);
+}
+
+bool ConnectionPatch::position(const End& end, bezier::Point* out, std::string* error) const {
+    const Axes* ax = end.axes ? end.axes : axes;
+    double x = end.xy[0], y = end.xy[1];
+    std::string s = end.coords;
+    if (!figure || (!ax && (s == "data" || s == "polar" || s.rfind("axes", 0) == 0)))
+        return *error = "ConnectionPatch: a point in the coordinates of an Axes needs one (axesA, axesB)", false;
+    if (s == "figure points" || s == "axes points") {
+        x = x * figure->dpi / 72, y = y * figure->dpi / 72;
+        s = s == "axes points" ? "axes pixels" : "figure pixels";
+    }
+    if (s == "figure fraction") return *out = figure->root().transFigure->transform(x, y), true;
+    if (s == "subfigure fraction") return *out = figure->transSubfigure->transform(x, y), true;
+    if (s == "axes fraction") return *out = ax->transAxes->transform(x, y), true;
+    if (s == "data") return *out = ax->transData->transform(x, y), true;
+    if (s == "polar") return *out = ax->transData->transform(y * std::cos(x), y * std::sin(x)), true;
+    const auto box = s == "axes pixels" ? ax->bbox->points() : s == "figure pixels" ? figure->root().bbox->points() : figure->bbox->points();
+    *out = {x >= 0 ? box[0] + x : box[2] + x, y >= 0 ? box[1] + y : box[3] + y};
+    return true;
+}
+
+bool ConnectionPatch::ends(bezier::Point* a, bezier::Point* b, std::string* error) const {
+    return position(a_, a, error) && position(b_, b, error);
+}
+
+void ConnectionPatch::draw(Renderer& renderer) {
+    if (!visible) return;
+    for (const End* end : {&a_, &b_}) {  // _check_xy
+        if (annotationClip ? !*annotationClip : end->coords != "data") continue;
+        bezier::Point p{};
+        std::string error;
+        const Axes* ax = end->axes ? end->axes : axes;
+        if (!position(*end, &p, &error) || !ax) return support::noteRaised(error.empty() ? "ConnectionPatch: annotation_clip needs an Axes" : error);
+        if (!ax->containsPoint(p[0], p[1])) return;
+    }
+    FancyArrowPatch::draw(renderer);
 }
 
 }  // namespace calculate_plot::engine

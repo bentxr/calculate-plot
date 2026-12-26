@@ -22,7 +22,8 @@ Path Path::arc(double theta1, double theta2, const rc::Params& rc) {
     return make(std::move(v), std::move(codes), rc);
 }
 
-void Path::arcData(double theta1, double theta2, std::vector<double>* vertices, std::vector<unsigned char>* pathCodes) {
+void Path::arcData(double theta1, double theta2, std::vector<double>* vertices, std::vector<unsigned char>* pathCodes,
+                   std::optional<int> segments) {
     const double halfpi = M_PI * 0.5;
     double eta1 = theta1;
     const double nTurns = (theta2 - theta1) / 360;
@@ -32,7 +33,7 @@ void Path::arcData(double theta1, double theta2, std::vector<double>* vertices, 
     // np.deg2rad: x * (pi / 180)
     eta1 = eta1 * (M_PI / 180.0);
     eta2 = eta2 * (M_PI / 180.0);
-    const long long n = static_cast<long long>(std::pow(2.0, std::ceil((eta2 - eta1) / halfpi)));
+    const long long n = segments ? *segments : static_cast<long long>(std::pow(2.0, std::ceil((eta2 - eta1) / halfpi)));
     const double deta = (eta2 - eta1) / double(n);
     const double t = std::tan(0.5 * deta);
     const double alpha = std::sin(deta) * (std::sqrt(4.0 + 3.0 * t * t) - 1) / 3.0;

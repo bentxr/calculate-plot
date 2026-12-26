@@ -86,6 +86,7 @@ add_library(calculate-plot STATIC
     src/engine/violin.cpp
     src/engine/bezier.cpp
     src/engine/arrows.cpp
+    src/engine/patches.cpp
     src/engine/inset.cpp
     src/engine/image.cpp
     src/engine/colorbar.cpp

@@ -90,6 +90,8 @@ class FancyArrowPatch : public Patch {
 public:
     FancyArrowPatch(const rc::Params& rc, bezier::Point posA, bezier::Point posB);
     void setPositions(bezier::Point posA, bezier::Point posB) { posA_ = posA, posB_ = posB; }
+    std::array<bezier::Point, 2> positions() const { return {posA_, posB_}; }
+    std::optional<Path> original;  // path=: drawn in place of a connection from posA to posB
     // the path in display coordinates; matplotlib's error (raised when it is drawn) in error()
     Path path() const override;
     void draw(Renderer& renderer) override;
@@ -98,6 +100,10 @@ public:
     ArrowStyle arrowStyle;
     bezier::Inside patchA, patchB;  // whether a point is in patchA / patchB (none: no patch)
     double shrinkA = 2, shrinkB = 2, mutationScale = 1, mutationAspect = 1;
+
+protected:
+    // the two ends in display coordinates
+    virtual bool ends(bezier::Point* a, bezier::Point* b, std::string* error) const;
 
 private:
     bool displayPaths(std::vector<Path>* paths, std::vector<bool>* fills, bool* list, std::string* error) const;

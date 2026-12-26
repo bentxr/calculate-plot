@@ -107,6 +107,7 @@ public:
     std::vector<Axes*> axstack;  // (the root's: see allAxes)
     std::vector<std::unique_ptr<GridSpec>> gridspecs;  // kept alive for the axes' subplot specs
     std::vector<std::unique_ptr<Artist>> texts;         // figure texts (suptitle)
+    std::vector<std::unique_ptr<Artist>> artists;       // what fig.add_artist added (patches)
     std::vector<std::unique_ptr<Artist>> images;        // fig.figimage's FigureImages
     std::vector<std::unique_ptr<Artist>> legends;       // fig.legend's Legends
     std::vector<std::unique_ptr<Artist>> detached;      // artists that were removed: they may still be named
