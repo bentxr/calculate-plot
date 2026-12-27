@@ -527,6 +527,29 @@ std::vector<LayerRows> layerRows(std::string_view figureFile, const Canvas& canv
     return out;
 }
 
+std::optional<DataPoints> dataPoints(std::string_view figureFile, const Canvas& canvas, std::size_t call,
+                                     const std::vector<std::pair<double, double>>& points, const std::string& fontDirectory, std::string* error,
+                                     const std::vector<Table>* tables) {
+    const support::CLocale cLocale;
+    std::string why;
+    const auto figure = parsed(figureFile, tables, &why);
+    if (!figure) return *error = why, std::nullopt;
+    if (!(canvas.devicePixelRatio > 0) || canvas.devicePixelRatio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", std::nullopt;
+    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
+        return *error = "the canvas size must be positive and finite", std::nullopt;
+    std::vector<std::array<double, 2>> given;
+    for (const auto& p : points) given.push_back({p.first, p.second});
+    engine::DrawOptions options;
+    options.fontDirectory = fontDirectory;
+    const auto made = engine::dataPoints(*figure, canvas.devicePixelRatio, {canvas.width, canvas.height}, call, given, options);
+    *error = made.error;
+    if (!made.error.empty() || !made.found) return std::nullopt;
+    DataPoints out;
+    out.polar = made.polar;
+    for (const auto& p : made.at) out.at.emplace_back(p[0], p[1]);
+    return out;
+}
+
 std::vector<bool> inRegion(const std::vector<std::pair<double, double>>& corners, const std::vector<double>& x, const std::vector<double>& y) {
     return engine::pointsInRegion(corners, x, y);
 }

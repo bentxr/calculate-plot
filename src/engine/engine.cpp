@@ -18568,6 +18568,29 @@ PointerTexts pointerTexts(const model::Figure& model, double ratio, std::array<d
     return out;
 }
 
+DataPoints dataPoints(const model::Figure& model, double ratio, std::array<double, 2> size, std::size_t call,
+                      const std::vector<std::array<double, 2>>& points, const DrawOptions& options) {
+    DataPoints out;
+    out.error = runFigure(model, options, [&](Figure& figure, const Executor& executor) {
+        std::string error;
+        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);
+        if (!error.empty()) return error;
+        for (Axes* ax : figure.allAxes()) {
+            if (std::none_of(ax->children.begin(), ax->children.end(), [&](const auto& child) { return executor.madeBy(child.get()) == call; })) continue;
+            out.found = true;
+            out.polar = ax->polar != nullptr;
+            const auto inverse = ax->transData->inverted();
+            for (const auto& p : points) {
+                const auto e = eventPosition(figure, ratio, p[0], p[1]);
+                out.at.push_back(inverse->transform(e[0], e[1]));
+            }
+            break;
+        }
+        return std::string();
+    });
+    return out;
+}
+
 ContainedAt contained(const model::Figure& model, double ratio, std::array<double, 2> size, const std::vector<std::array<double, 2>>& points,
                       const DrawOptions& options) {
     ContainedAt out;

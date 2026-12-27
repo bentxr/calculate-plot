@@ -61,6 +61,16 @@ struct ContainedAt {
 ContainedAt contained(const model::Figure& figure, double ratio, std::array<double, 2> size, const std::vector<std::array<double, 2>>& points,
                       const DrawOptions& options);
 
+// Points of the canvas, as pointerTexts takes them, in the data of the Axes that a call (by number) draws in.
+struct DataPoints {
+    bool found = false;  // the call draws in one
+    bool polar = false;
+    std::vector<std::array<double, 2>> at;
+    std::string error;
+};
+DataPoints dataPoints(const model::Figure& figure, double ratio, std::array<double, 2> size, std::size_t call,
+                      const std::vector<std::array<double, 2>>& points, const DrawOptions& options);
+
 // Path(corners).contains_points: which points are inside; one that is not finite is not.
 std::vector<bool> pointsInRegion(const std::vector<std::pair<double, double>>& corners, const std::vector<double>& x, const std::vector<double>& y);
 

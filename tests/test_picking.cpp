@@ -328,3 +328,35 @@ TEST(Picking, TheRowsInARegion) {
     EXPECT_EQ(in[1].call, 3u);
     EXPECT_EQ(in[0].x.size(), 3u);
 }
+
+TEST(Picking, PointsOfTheCanvasInTheDataOfALayersAxes) {
+    const auto all = tables();
+    std::string error;
+    const auto of = [&](const std::string& figure, std::size_t call, double ratio = 1) {
+        auto got = cp::dataPoints(figure, cp::Canvas{500, 500, ratio}, call, {{0, 500}, {250, 100}}, kFonts, &error, &all);
+        EXPECT_EQ(error, "");
+        return got;
+    };
+    const std::string dots = call("scatter", column("x") + ", " + column("y"));
+    for (const double ratio : {1.0, 2.0}) {
+        const auto linear = of(figureOf(dots), 2, ratio);
+        ASSERT_TRUE(linear);
+        EXPECT_FALSE(linear->polar);
+        EXPECT_NEAR(linear->at[0].first, 0, 1e-12);
+        EXPECT_NEAR(linear->at[1].first, 5, 1e-12);
+        EXPECT_NEAR(linear->at[1].second, 8, 1e-12);
+    }
+    const std::string log = R"({"version": 1, "calls": [{"call": "figure", "as": "fig"}, {"on": "fig", "call": "add_axes", "args": [[0, 0, 1, 1]], "as": "ax"}, )" + dots +
+                            R"(, {"on": "ax", "call": "set_xscale", "args": ["log"]}, {"on": "ax", "call": "set_xlim", "args": [1, 100]}, {"on": "ax", "call": "set_ylim", "args": [10, 0]}]})";
+    const auto scaled = of(log, 2);
+    ASSERT_TRUE(scaled);
+    EXPECT_NEAR(scaled->at[0].first, 1, 1e-12);
+    EXPECT_NEAR(scaled->at[1].first, 10, 1e-11);
+    EXPECT_NEAR(scaled->at[1].second, 2, 1e-12);  // (upside down)
+    const std::string polar = R"({"version": 1, "calls": [{"call": "figure", "as": "fig"}, {"on": "fig", "call": "add_axes", "args": [[0, 0, 1, 1]], "kwargs": {"projection": "polar"}, "as": "ax"}, )" + dots + "]}";
+    ASSERT_TRUE(of(polar, 2));
+    EXPECT_TRUE(of(polar, 2)->polar);
+    EXPECT_FALSE(of(figureOf(dots), 1));  // it draws nothing
+    EXPECT_FALSE(cp::dataPoints(figureOf(dots), cp::Canvas{0, 500, 1}, 2, {}, kFonts, &error, &all));
+    EXPECT_EQ(error, "the canvas size must be positive and finite");
+}

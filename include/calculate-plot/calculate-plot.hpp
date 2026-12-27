@@ -157,6 +157,16 @@ struct LayerRows {
 std::vector<LayerRows> layerRows(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error,
                                  const std::vector<Table>& tables);
 
+// Points of the canvas (logical pixels from its top-left) in the data coordinates of the Axes that a call draws in, by the exact
+// inverse of its scales; of a polar one, the angle and the radius. Nothing when the call draws in none.
+struct DataPoints {
+    bool polar = false;
+    std::vector<std::pair<double, double>> at;
+};
+std::optional<DataPoints> dataPoints(std::string_view figureFile, const Canvas& canvas, std::size_t call,
+                                     const std::vector<std::pair<double, double>>& points, const std::string& fontDirectory, std::string* error,
+                                     const std::vector<Table>* tables = nullptr);
+
 // Which of the points are inside the region with those corners, which need not close it, by the rule of matplotlib's
 // Path.contains_points. A point that is not finite is in none.
 std::vector<bool> inRegion(const std::vector<std::pair<double, double>>& corners, const std::vector<double>& x, const std::vector<double>& y);
