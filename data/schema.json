@@ -23376,6 +23376,522 @@
    ]
   },
   {
+   "on": "inset_locator",
+   "call": "zoomed_inset_axes",
+   "parameters": [
+    {
+     "name": "parent_axes",
+     "positional": true,
+     "valid": "`~matplotlib.axes.Axes`",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "zoom",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "loc",
+     "positional": true,
+     "valid": "str, default: 'upper right'",
+     "kind": "other",
+     "default": "upper right"
+    },
+    {
+     "name": "bbox_to_anchor",
+     "positional": true,
+     "valid": "tuple or `~matplotlib.transforms.BboxBase`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "bbox_transform",
+     "positional": true,
+     "valid": "`~matplotlib.transforms.Transform`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "axes_class",
+     "positional": true,
+     "valid": "`~matplotlib.axes.Axes` type, default: `.HostAxes`",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "axes_kwargs",
+     "positional": true,
+     "valid": "dict, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "borderpad",
+     "positional": true,
+     "valid": "float, default: 0.5",
+     "kind": "number",
+     "default": 0.5
+    }
+   ]
+  },
+  {
+   "on": "inset_locator",
+   "call": "mark_inset",
+   "parameters": [
+    {
+     "name": "parent_axes",
+     "positional": true,
+     "valid": "`~matplotlib.axes.Axes`",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "inset_axes",
+     "positional": true,
+     "valid": "`~matplotlib.axes.Axes`",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "loc1",
+     "positional": true,
+     "valid": "{1, 2, 3, 4}",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "loc2",
+     "positional": true,
+     "valid": "{1, 2, 3, 4}",
+     "kind": "other",
+     "required": true
+    }
+   ],
+   "artist": "Patch",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or None",
+     "kind": "colour",
+     "aliases": [
+      "ec"
+     ]
+    },
+    {
+     "name": "edgegapcolor",
+     "valid": ":mpltype:`color` or None",
+     "kind": "colour"
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or None",
+     "kind": "colour",
+     "aliases": [
+      "fc"
+     ]
+    },
+    {
+     "name": "fill",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or 'edge' or None",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq)",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or None",
+     "kind": "number",
+     "aliases": [
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "parameters": [
+    {
+     "name": "position",
+     "positional": true,
+     "valid": "{\"left\", \"right\", \"bottom\", \"top\"}",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "size",
+     "positional": true,
+     "valid": ":mod:`~mpl_toolkits.axes_grid1.axes_size` or float or str",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "pad",
+     "positional": true,
+     "valid": ":mod:`~mpl_toolkits.axes_grid1.axes_size` or float or str",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "axes_class",
+     "positional": false,
+     "valid": "subclass type of `~.axes.Axes`, optional",
+     "kind": "other",
+     "default": null
+    }
+   ]
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredSizeBar",
+   "parameters": [
+    {
+     "name": "transform",
+     "positional": true,
+     "valid": "`~matplotlib.transforms.Transform`",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "size",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "label",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    },
+    {
+     "name": "loc",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    },
+    {
+     "name": "pad",
+     "positional": true,
+     "valid": "float, default: 0.1",
+     "kind": "number",
+     "default": 0.1
+    },
+    {
+     "name": "borderpad",
+     "positional": true,
+     "valid": "float, default: 0.1",
+     "kind": "number",
+     "default": 0.1
+    },
+    {
+     "name": "sep",
+     "positional": true,
+     "valid": "float, default: 2",
+     "kind": "number",
+     "default": 2
+    },
+    {
+     "name": "frameon",
+     "positional": true,
+     "valid": "bool, default: True",
+     "kind": "bool",
+     "default": true
+    },
+    {
+     "name": "size_vertical",
+     "positional": true,
+     "valid": "float, default: 0",
+     "kind": "number",
+     "default": 0
+    },
+    {
+     "name": "color",
+     "positional": true,
+     "valid": "str, default: 'black'",
+     "kind": "other",
+     "default": "black"
+    },
+    {
+     "name": "label_top",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "fontproperties",
+     "positional": true,
+     "valid": "`~matplotlib.font_manager.FontProperties`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "fill_bar",
+     "positional": true,
+     "valid": "bool, optional",
+     "kind": "bool",
+     "default": null
+    }
+   ]
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredDirectionArrows",
+   "parameters": [
+    {
+     "name": "transform",
+     "positional": true,
+     "valid": "`~matplotlib.transforms.Transform`",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "label_x",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    },
+    {
+     "name": "label_y",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    },
+    {
+     "name": "length",
+     "positional": true,
+     "valid": "float, default: 0.15",
+     "kind": "number",
+     "default": 0.15
+    },
+    {
+     "name": "fontsize",
+     "positional": true,
+     "valid": "float, default: 0.08",
+     "kind": "number",
+     "default": 0.08
+    },
+    {
+     "name": "loc",
+     "positional": true,
+     "valid": "str, default: 'upper left'",
+     "kind": "other",
+     "default": "upper left"
+    },
+    {
+     "name": "angle",
+     "positional": true,
+     "valid": "float, default: 0",
+     "kind": "number",
+     "default": 0
+    },
+    {
+     "name": "aspect_ratio",
+     "positional": true,
+     "valid": "float, default: 1",
+     "kind": "number",
+     "default": 1
+    },
+    {
+     "name": "pad",
+     "positional": true,
+     "valid": "float, default: 0.4",
+     "kind": "number",
+     "default": 0.4
+    },
+    {
+     "name": "borderpad",
+     "positional": true,
+     "valid": "float, default: 0.4",
+     "kind": "number",
+     "default": 0.4
+    },
+    {
+     "name": "frameon",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "color",
+     "positional": true,
+     "valid": "str, default: 'white'",
+     "kind": "other",
+     "default": "w"
+    },
+    {
+     "name": "alpha",
+     "positional": true,
+     "valid": "float, default: 1",
+     "kind": "number",
+     "default": 1
+    },
+    {
+     "name": "sep_x",
+     "positional": true,
+     "valid": "float, default: 0.01 and 0 respectively",
+     "kind": "number",
+     "default": 0.01
+    },
+    {
+     "name": "sep_y",
+     "positional": true,
+     "valid": "float, default: 0.01 and 0 respectively",
+     "kind": "number",
+     "default": 0
+    },
+    {
+     "name": "fontproperties",
+     "positional": true,
+     "valid": "`~matplotlib.font_manager.FontProperties`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "back_length",
+     "positional": true,
+     "valid": "float, default: 0.15",
+     "kind": "number",
+     "default": 0.15
+    },
+    {
+     "name": "head_width",
+     "positional": true,
+     "valid": "float, default: 10",
+     "kind": "number",
+     "default": 10
+    },
+    {
+     "name": "head_length",
+     "positional": true,
+     "valid": "float, default: 15",
+     "kind": "number",
+     "default": 15
+    },
+    {
+     "name": "tail_width",
+     "positional": true,
+     "valid": "float, default: 2",
+     "kind": "number",
+     "default": 2
+    },
+    {
+     "name": "text_props",
+     "positional": true,
+     "valid": "dict",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "arrow_props",
+     "positional": true,
+     "valid": "dict",
+     "kind": "other",
+     "default": null
+    }
+   ]
+  },
+  {
    "on": "axis",
    "call": "set_major_formatter",
    "parameters": [

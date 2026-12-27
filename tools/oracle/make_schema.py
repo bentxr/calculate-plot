@@ -22,6 +22,7 @@ from matplotlib import artist, axis, collections, contour, image, legend, lines,
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.projections.polar import PolarAxes  # noqa: E402
+from mpl_toolkits.axes_grid1 import anchored_artists, axes_divider, inset_locator  # noqa: E402
 from mpl_toolkits.mplot3d import Axes3D  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -190,6 +191,12 @@ CALLS = [
     ("mpatches", "FancyArrowPatch", patches.FancyArrowPatch.__init__, patches.Patch),
     ("offsetbox", "AnchoredText", offsetbox.AnchoredText.__init__, None),
     ("patheffects", "withStroke", patheffects.withStroke.__init__, None),
+    # of the toolkit axes_grid1: Axes put beside or inside others, and what tells a size or a direction
+    ("inset_locator", "zoomed_inset_axes", inset_locator.zoomed_inset_axes, None),
+    ("inset_locator", "mark_inset", inset_locator.mark_inset, patches.Patch),
+    ("divider", "append_axes", axes_divider.AxesDivider.append_axes, None),
+    ("anchored_artists", "AnchoredSizeBar", anchored_artists.AnchoredSizeBar.__init__, None),
+    ("anchored_artists", "AnchoredDirectionArrows", anchored_artists.AnchoredDirectionArrows.__init__, None),
     ("axis", "set_major_formatter", axis.Axis.set_major_formatter, None),
     ("axis", "set_minor_formatter", axis.Axis.set_minor_formatter, None),
     ("axis", "set_tick_params", axis.Axis.set_tick_params, None),

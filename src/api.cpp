@@ -68,6 +68,8 @@ const std::map<std::string, std::string>& leastArguments() {
         {"Rectangle", "[[0, 0], 1, 1]"}, {"Circle", "[[0, 0], 1]"}, {"Ellipse", "[[0, 0], 2, 1]"}, {"Arc", "[[0, 0], 2, 1]"}, {"Wedge", "[[0, 0], 1, 0, 90]"},
         {"RegularPolygon", "[[0, 0], 5]"}, {"Polygon", "[[[0, 0], [1, 0], [0, 1]]]"}, {"FancyBboxPatch", "[[0, 0], 1, 1]"}, {"FancyArrowPatch", "[[0, 0], [1, 1]]"},
         {"AnchoredText", "[\"a\", \"upper left\"]"},
+        {"zoomed_inset_axes", "[{\"$ref\": \"ax\"}, 0.5]"}, {"mark_inset", "[{\"$ref\": \"ax\"}, {\"$ref\": \"ins\"}, 1, 3]"}, {"append_axes", "[\"right\", 0.5]"},
+        {"AnchoredSizeBar", "[{\"$ref\": \"ax.transData\"}, 1, \"a\", \"lower left\"]"}, {"AnchoredDirectionArrows", "[{\"$ref\": \"ax.transAxes\"}, \"a\", \"b\"]"},
         {"colorbar", "[{\"$ref\": \"im\"}]"}, {"supxlabel", "[\"a\"]"}, {"supylabel", "[\"a\"]"}, {"clabel", "[{\"$ref\": \"cs\"}]"},
         {"quiverkey", "[{\"$ref\": \"q\"}, 0.5, 0.5, 1, \"a\"]"}, {"table", "[[[\"1\"]]]"}, {"set_aspect", "[\"equal\"]"}, {"set_box_aspect", "[1]"},
         {"set_facecolor", "[\"C1\"]"}, {"set_axisbelow", "[true]"}, {"set_xticks", "[[0, 1], [\"a\", \"b\"]]"}, {"set_yticks", "[[0, 1], [\"a\", \"b\"]]"},
@@ -89,7 +91,7 @@ std::string probe(const std::string& on, const std::string& call, const std::str
     if (!keyword.empty()) kwargs += (more.empty() ? "" : ", ") + ("\"" + keyword + "\": " + value);
     kwargs = "{" + kwargs + "}";
     std::string setup, receiver, used;
-    if (on.rfind("m", 0) == 0 || on == "offsetbox" || on == "patheffects") {  // what a module makes
+    if (on.rfind("m", 0) == 0 || on == "offsetbox" || on == "patheffects" || on == "anchored_artists") {  // what a module makes
         setup = R"({"call": "subplots", "as": ["fig", "ax"]}, )";
         receiver = "\"on\": \"" + on + "\", \"as\": \"made\", ";
         // and what puts it on the axes, where the engine reads the rest of it
@@ -107,7 +109,9 @@ std::string probe(const std::string& on, const std::string& call, const std::str
         if (call == "bar_label") setup += R"({"on": "ax", "call": "bar", "args": [[1, 2], [1, 2]], "as": "bars"}, )";
         // (indicate_inset_zoom shows an inset Axes the figure file names)
         if (call == "indicate_inset_zoom") setup += R"({"on": "ax", "call": "inset_axes", "args": [[0.5, 0.5, 0.4, 0.4]], "as": "ins"}, )";
-        receiver = on == "figure" ? R"("on": "fig", )" : on == "axes" || on == "polar" || on == "3d" ? R"("on": "ax", )" : R"("on": "ax.xaxis", )";
+        if (call == "mark_inset") setup += R"({"on": "ax", "call": "inset_axes", "args": [[0.5, 0.5, 0.4, 0.4]], "as": "ins"}, )";
+        if (on == "divider") setup += R"({"on": "axes_grid1", "call": "make_axes_locatable", "args": [{"$ref": "ax"}], "as": "divider"}, )";
+        receiver = on == "inset_locator" || on == "divider" ? "\"on\": \"" + on + "\", " : on == "figure" ? R"("on": "fig", )" : on == "axes" || on == "polar" || on == "3d" ? R"("on": "ax", )" : R"("on": "ax.xaxis", )";
     }
     return R"({"version": 1, "calls": [)" + setup + "{" + receiver + R"("call": ")" + call + R"(", "args": )" + args +
            R"(, "kwargs": )" + kwargs + "}" + used + "]}";
