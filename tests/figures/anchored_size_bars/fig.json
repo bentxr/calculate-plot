@@ -1,0 +1,257 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      5,
+      10,
+      2,
+      7,
+      12,
+      4,
+      9,
+      1,
+      6,
+      11,
+      3
+     ],
+     [
+      3,
+      8,
+      0,
+      5,
+      10,
+      2,
+      7,
+      12,
+      4,
+      9,
+      1,
+      6
+     ],
+     [
+      6,
+      11,
+      3,
+      8,
+      0,
+      5,
+      10,
+      2,
+      7,
+      12,
+      4,
+      9
+     ],
+     [
+      9,
+      1,
+      6,
+      11,
+      3,
+      8,
+      0,
+      5,
+      10,
+      2,
+      7,
+      12
+     ],
+     [
+      12,
+      4,
+      9,
+      1,
+      6,
+      11,
+      3,
+      8,
+      0,
+      5,
+      10,
+      2
+     ],
+     [
+      2,
+      7,
+      12,
+      4,
+      9,
+      1,
+      6,
+      11,
+      3,
+      8,
+      0,
+      5
+     ],
+     [
+      5,
+      10,
+      2,
+      7,
+      12,
+      4,
+      9,
+      1,
+      6,
+      11,
+      3,
+      8
+     ],
+     [
+      8,
+      0,
+      5,
+      10,
+      2,
+      7,
+      12,
+      4,
+      9,
+      1,
+      6,
+      11
+     ],
+     [
+      11,
+      3,
+      8,
+      0,
+      5,
+      10,
+      2,
+      7,
+      12,
+      4,
+      9,
+      1
+     ],
+     [
+      1,
+      6,
+      11,
+      3,
+      8,
+      0,
+      5,
+      10,
+      2,
+      7,
+      12,
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredSizeBar",
+   "args": [
+    {
+     "$ref": "ax.transData"
+    },
+    2,
+    "2 units",
+    "lower center"
+   ],
+   "kwargs": {
+    "pad": 0.1,
+    "borderpad": 0.5,
+    "sep": 5,
+    "frameon": false,
+    "color": "white"
+   },
+   "as": "a"
+  },
+  {
+   "on": "ax",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ]
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredSizeBar",
+   "args": [
+    {
+     "$ref": "ax.transData"
+    },
+    3,
+    "$3\\mu$m"
+   ],
+   "kwargs": {
+    "loc": 1,
+    "size_vertical": 0.4,
+    "label_top": true,
+    "fontproperties": {
+     "$dict": {
+      "size": 14,
+      "family": "serif"
+     }
+    }
+   },
+   "as": "b"
+  },
+  {
+   "on": "ax",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ]
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredSizeBar",
+   "args": [
+    {
+     "$ref": "ax.transData"
+    },
+    1.5,
+    ""
+   ],
+   "kwargs": {
+    "loc": "upper left",
+    "size_vertical": 0.3,
+    "fill_bar": false,
+    "color": "r",
+    "prop": {
+     "$dict": {
+      "size": 8
+     }
+    }
+   },
+   "as": "c"
+  },
+  {
+   "on": "ax",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "c"
+    }
+   ]
+  }
+ ]
+}

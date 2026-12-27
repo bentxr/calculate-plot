@@ -1,0 +1,107 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     6,
+     5
+    ]
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "as": "ax"
+  },
+  {
+   "on": "inset_locator",
+   "call": "inset_axes",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    2.0,
+    1.0
+   ],
+   "as": "a"
+  },
+  {
+   "on": "inset_locator",
+   "call": "inset_axes",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    "40%",
+    "30%"
+   ],
+   "kwargs": {
+    "loc": 3,
+    "borderpad": 1
+   },
+   "as": "b"
+  },
+  {
+   "on": "inset_locator",
+   "call": "inset_axes",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    1.0,
+    1.2
+   ],
+   "kwargs": {
+    "bbox_to_anchor": [
+     200,
+     250
+    ],
+    "loc": "lower left",
+    "borderpad": 0
+   },
+   "as": "c"
+  },
+  {
+   "on": "inset_locator",
+   "call": "inset_axes",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    "20%",
+    0.5
+   ],
+   "kwargs": {
+    "loc": "center right",
+    "borderpad": [
+     2,
+     1
+    ]
+   },
+   "as": "d"
+  },
+  {
+   "on": "a",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     3,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "d",
+   "call": "set_xticks",
+   "args": [
+    []
+   ]
+  }
+ ]
+}

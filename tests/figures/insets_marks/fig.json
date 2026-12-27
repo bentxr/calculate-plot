@@ -1,0 +1,120 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     0,
+     4,
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "inset_locator",
+   "call": "zoomed_inset_axes",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    2.5
+   ],
+   "kwargs": {
+    "loc": 4,
+    "borderpad": 2
+   },
+   "as": "axins"
+  },
+  {
+   "on": "axins",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     0,
+     4,
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "axins",
+   "call": "set_xlim",
+   "args": [
+    1.4,
+    0.8
+   ]
+  },
+  {
+   "on": "axins",
+   "call": "set_ylim",
+   "args": [
+    3,
+    4
+   ]
+  },
+  {
+   "on": "inset_locator",
+   "call": "mark_inset",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    {
+     "$ref": "axins"
+    }
+   ],
+   "kwargs": {
+    "loc1": 1,
+    "loc2": 3,
+    "color": "g",
+    "alpha": 0.4
+   },
+   "as": [
+    "pp",
+    "p1",
+    "p2"
+   ]
+  },
+  {
+   "on": "p1",
+   "call": "set_linestyle",
+   "args": [
+    "--"
+   ]
+  },
+  {
+   "on": "pp",
+   "call": "set_linewidth",
+   "args": [
+    2
+   ]
+  }
+ ]
+}

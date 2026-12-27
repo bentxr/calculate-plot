@@ -1,0 +1,102 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "as": "ax"
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredDirectionArrows",
+   "args": [
+    {
+     "$ref": "ax.transAxes"
+    },
+    "E",
+    "$N_2$"
+   ],
+   "kwargs": {
+    "loc": "lower right",
+    "color": "w",
+    "aspect_ratio": -1,
+    "sep_x": -0.05,
+    "sep_y": 0.02,
+    "text_props": {
+     "$dict": {
+      "ec": "r",
+      "fc": "b",
+      "alpha": 0.4
+     }
+    },
+    "arrow_props": {
+     "$dict": {
+      "ec": "g",
+      "fc": "y"
+     }
+    },
+    "angle": 20,
+    "head_width": 8,
+    "back_length": 0.3,
+    "frameon": true
+   },
+   "as": "a"
+  },
+  {
+   "on": "ax",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "a"
+    }
+   ]
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredDirectionArrows",
+   "args": [
+    {
+     "$ref": "ax.transAxes"
+    },
+    "a \\$",
+    "b",
+    0.3,
+    0.1,
+    "center",
+    0,
+    0.5
+   ],
+   "kwargs": {
+    "fontproperties": {
+     "$dict": {
+      "family": "monospace",
+      "weight": "bold"
+     }
+    },
+    "color": "k"
+   },
+   "as": "b"
+  },
+  {
+   "on": "ax",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "b"
+    }
+   ]
+  }
+ ]
+}

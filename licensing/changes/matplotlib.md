@@ -621,3 +621,6 @@ it comes from in its first lines. The changes, as a whole:
 - **Dividers** (src/engine/axes_divider.hpp, src/engine/axes_divider.cpp): mpl_toolkits/axes_grid1/axes_size.py and axes_divider.py (sizes,
   Divider, HBoxDivider, VBoxDivider, AxesDivider, make_axes_locatable) in C++. A size is a function that gives its relative and its absolute
   part, and a cell is kept as numbers in place of a partial function.
+- **Grids, insets and anchored artists** (src/engine/engine.cpp, src/engine/patches.hpp): mpl_toolkits/axes_grid1/axes_grid.py (Grid, ImageGrid),
+  inset_locator.py (inset_axes, zoomed_inset_axes, mark_inset with its BboxPatch and BboxConnector) and anchored_artists.py in C++, as calls on the
+  divider and on the boxes of offsetbox.py. The Axes of a grid are plain ones, and the marks are patches that ask for their path at each draw.

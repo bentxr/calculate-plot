@@ -15,6 +15,7 @@
 #include "support/log10.hpp"
 #include "engine/contour_set.hpp"
 #include "engine/table.hpp"
+#include "engine/text_path.hpp"
 #include "engine/spectral.hpp"
 #include "support/npy_complex.hpp"
 #include "support/blas_dot.hpp"
@@ -343,6 +344,8 @@ public:
         if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
         if (call.on == "offsetbox") return offsetboxCall(call, error);
         if (call.on == "axes_grid1" || call.on == "axes_divider") return axesGridCall(call, error);
+        if (call.on == "inset_locator") return insetLocatorCall(call, error);
+        if (call.on == "anchored_artists") return anchoredArtistsCall(call, error);
         if (call.on == "axes_size") return axesSizeCall(call, error);
         if (dividers_.count(call.on)) return dividerCall(call, error);
         if (grids_.count(call.on)) return gridCall(call, error);
@@ -19021,6 +19024,283 @@ private:
         current_ = of.axes->figure.addAxesBox(of.axes->originalPosition->points(), of.axes->kind());
         placeInCell(current_, of, cell);
         return axesProperties(*current_, rest, where, error) && nameResult(call, current_, error);
+    }
+
+    // inset_locator.inset_axes(parent_axes, width, height, loc='upper right', bbox_to_anchor=None, bbox_transform=None, axes_class=None,
+    // axes_kwargs=None, borderpad=0.5), zoomed_inset_axes(parent_axes, zoom, loc=...) and mark_inset(parent_axes, inset_axes, loc1, loc2, **kwargs)
+    bool insetLocatorCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (call.method == "mark_inset") return markInset(call, where, error);
+        const bool zoomed = call.method == "zoomed_inset_axes";
+        if (!zoomed && call.method != "inset_axes") return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const Constructor signature = zoomed ? Constructor{{"parent_axes", "zoom", "loc", "bbox_to_anchor", "bbox_transform", "axes_class", "axes_kwargs", "borderpad"}, 2, {}}
+                                             : Constructor{{"parent_axes", "width", "height", "loc", "bbox_to_anchor", "bbox_transform", "axes_class", "axes_kwargs", "borderpad"}, 3, {}};
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        const auto valued = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        Axes* parent = axesOf(*given["parent_axes"]);
+        if (!parent) return *error = where + ": parent_axes must name an Axes ({\"$ref\": name})", false;
+        if (valued("axes_class")) return *error = where + ": axes_class is not supported yet", false;
+        int code = 1;
+        double number = 0, zoom = 1;
+        if (const auto it = given.find("loc"); it != given.end()) {
+            const Json& at = *it->second;
+            code = at.isString() ? anchoredCode(at.asString()) : at.isNumber() && at.isInteger() && readNumber(at, &number) && number >= 1 && number <= 10 ? int(number) : 0;
+            if (code == 0) return *error = where + ": " + repr(at) + " is not a valid value for loc", false;
+        }
+        std::array<double, 2> pads{0.5, 0.5};
+        if (const auto it = given.find("borderpad"); it != given.end() && !readPair(*it->second, &pads)) {
+            if (!readFinite(*it->second, &pads[0])) return *error = where + ": borderpad must be a finite number or a pair of them", false;
+            pads[1] = pads[0];
+        }
+        std::optional<std::array<double, 4>> anchor;
+        transforms::TransformPtr within;
+        if (!boxAnchor(valued("bbox_to_anchor"), &anchor, where, error) || !boxAnchorTransform(valued("bbox_transform"), &within, where, error)) return false;
+        SizePtr width, height;
+        if (zoomed) {
+            if (!readFinite(*given["zoom"], &zoom)) return *error = where + ": zoom must be a finite number", false;
+        } else {
+            const SizePtr whole = scaledSize(1);  // (a percentage is of the box it is anchored to)
+            if (!dividerSize(*given["width"], whole, where, &width, error) || !dividerSize(*given["height"], whole, where, &height, error)) return false;
+            if (within && !anchor && (within == parent->transAxes || within == parent->figure.transFigure)) anchor = std::array<double, 4>{0, 0, 1, 1};
+            if (const Json* a = anchor ? valued("bbox_to_anchor") : nullptr; a && sequence(*a)->size() != 4 && (given["width"]->isString() || given["height"]->isString()))
+                return *error = where + ": Using relative units for width or height requires to provide a 4-tuple or a `Bbox` instance to `bbox_to_anchor.", false;
+        }
+        Kw kwargs;
+        if (!properties(valued("axes_kwargs"), "axes_kwargs", where, &kwargs, error)) return false;
+        AxesKeywords asked;
+        for (const auto& [name, value] : kwargs) asked.emplace_back(name, &value);
+        double fontsize = 0;
+        if (!boxFontsize(nullptr, &fontsize, where, error)) return false;
+        Figure& figure = parent->figure;
+        const std::array<double, 4> place = boundsOf(parent->position->points());
+        Axes* made = figure.addAxes(place[0], place[1], place[2], place[3]);
+        current_ = made;
+        if (!asked.empty() && !axesProperties(*made, asked, call.as.empty() ? "ax" : call.as[0], error)) return false;
+        made->dividerSpec = [] { return std::optional<SubplotSpec>(); };
+        // AnchoredLocatorBase.__call__: the box at its place in pixels, in fractions of the figure
+        made->dividerCell = [=, &figure]() -> std::array<double, 4> {
+            const double dpi = figure.dpi, size = fontsize * dpi / 72;
+            transforms::BboxPtr around = anchor ? transforms::BboxPtr(std::make_shared<transforms::Bbox>(std::array<double, 4>{(*anchor)[0], (*anchor)[1], (*anchor)[0] + (*anchor)[2], (*anchor)[1] + (*anchor)[3]}))
+                                                : transforms::BboxPtr(std::make_shared<transforms::Bbox>(parent->bbox->points()));
+            if (within) around = std::make_shared<transforms::TransformedBbox>(around, within);
+            const auto a = around->points();
+            double w = 0, h = 0;
+            if (zoomed) {
+                made->unstaleViewLim();
+                const auto x = made->xaxis->viewInterval(), y = made->yaxis->viewInterval();
+                const auto low = parent->transData->transform(x[0], y[0]), high = parent->transData->transform(x[1], y[1]);
+                w = std::abs((high[0] - low[0]) * zoom), h = std::abs((high[1] - low[1]) * zoom);
+            } else {
+                const DividerSize::Pair across = width->get(nullptr), up = height->get(nullptr);
+                w = (a[2] - a[0]) * across[0] + across[1] * dpi, h = (a[3] - a[1]) * up[0] + up[1] * dpi;
+            }
+            const auto placed = [&] { return anchoredBbox(code, transforms::Bbox({0, 0, w, h}), transforms::Bbox(a), pads[0] * size, pads[1] * size); };
+            // (get_window_extent: its size is measured where it was put, and it is put again with that)
+            const auto first = placed();
+            w = (first[0] + w) - first[0], h = (first[1] + h) - first[1];
+            const auto at = placed();
+            const auto inverse = figure.transSubfigure->inverted();
+            const auto low = inverse->transform(at[0], at[1]), high = inverse->transform(at[0] + w, at[1] + h);
+            return {low[0], low[1], high[0], high[1]};
+        };
+        return nameResult(call, made, error);
+    }
+
+    bool markInset(const model::Call& call, const std::string& where, std::string* error) {
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, {{"parent_axes", "inset_axes", "loc1", "loc2"}, 4, {}}, where, &given, &rest, error)) return false;
+        Axes *parent = axesOf(*given["parent_axes"]), *inset = axesOf(*given["inset_axes"]);
+        if (!parent || !inset) return *error = where + ": parent_axes and inset_axes must name Axes ({\"$ref\": name})", false;
+        if (call.as.size() > 1 && call.as.size() != 3) return *error = where + " returns three patches: name none or three", false;
+        if (call.as.size() == 1) return *error = where + " returns three patches: name none or three", false;
+        double corner[2] = {0, 0};
+        const char* const names[] = {"loc1", "loc2"};
+        for (std::size_t i = 0; i < 2; ++i)
+            if (const Json& v = *given[names[i]]; !v.isNumber() || !readNumber(v, &corner[i]) || (corner[i] != 1 && corner[i] != 2 && corner[i] != 3 && corner[i] != 4))
+                return *error = where + ": " + names[i] + " must be 1, 2, 3 or 4", false;
+        static const Json yes = Json::boolean(true), no = Json::boolean(false);
+        bool fill = false, coloured = false;
+        for (const auto& [name, v] : rest) {
+            if (name == "transform") return *error = where + ": transform should not be set", false;
+            fill = fill || name == "fill";
+            coloured = coloured || name == "fc" || name == "facecolor" || name == "color";
+        }
+        if (!fill) rest.emplace_back("fill", coloured ? &yes : &no);
+        // the inset's limits in the parent, in pixels: read now, and each time it is drawn
+        const auto marked = [parent, inset]() {
+            parent->unstaleViewLim();
+            const auto x = inset->xaxis->viewInterval(), y = inset->yaxis->viewInterval();
+            return transforms::TransformedBbox(std::make_shared<transforms::Bbox>(std::array<double, 4>{x[0], y[0], x[1], y[1]}), parent->transData).points();
+        };
+        inset->unstaleViewLim();
+        const auto cornerOf = [](const std::array<double, 4>& b, int loc) { return std::array<double, 2>{loc == 1 || loc == 4 ? b[2] : b[0], loc == 1 || loc == 2 ? b[3] : b[1]}; };
+        const auto joined = [marked, inset, cornerOf](int loc) {
+            const auto from = cornerOf(inset->bbox->points(), loc), to = cornerOf(marked(), loc);
+            return Path::make({from[0], from[1], to[0], to[1]}, {}, inset->figure.rc());
+        };
+        std::vector<std::unique_ptr<Patch>> made;
+        made.push_back(std::make_unique<FollowingPatch>(rc_, [marked, parent] {
+            const auto b = marked();
+            return Path::make({b[0], b[1], b[2], b[1], b[2], b[3], b[0], b[3], b[0], b[1]}, {1, 2, 2, 2, 79}, parent->figure.rc());
+        }));
+        for (const double loc : corner) made.push_back(std::make_unique<FollowingPatch>(rc_, [joined, loc] { return joined(int(loc)); }));
+        for (std::size_t i = 0; i < 3; ++i) {
+            made[i]->transform = std::make_shared<transforms::IdentityTransform>(), made[i]->transformSet = true;
+            if (!patchConstructor(*made[i], rest, where, error)) return false;
+            Axes& ax = i ? *inset : *parent;
+            Patch* patch = made[i].get();
+            placed(*patch, &ax, ax.figure);
+            ax.addPatch(std::move(made[i]));
+            if (i) patch->clipOn = false;
+            if (!call.as.empty()) named_[call.as[i]] = Named::of(patch, &ax);
+        }
+        return true;
+    }
+
+    // anchored_artists.<Class>(...): boxes of matplotlib.offsetbox with something in them, made by the calls that make those, each
+    // under the name of the attribute that has it (asb.size_bar, box.drawing_area)
+    bool anchoredArtistsCall(const model::Call& call, std::string* error) {
+        const std::string& m = call.method;
+        const std::string where = "anchored_artists." + m;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        static const std::map<std::string, Constructor> classes = {
+            {"AnchoredDrawingArea", {{"width", "height", "xdescent", "ydescent", "loc", "pad", "borderpad", "prop", "frameon"}, 5, {}}},
+            {"AnchoredAuxTransformBox", {{"transform", "loc", "pad", "borderpad", "prop", "frameon"}, 2, {}}},
+            {"AnchoredSizeBar", {{"transform", "size", "label", "loc", "pad", "borderpad", "sep", "frameon", "size_vertical", "color", "label_top", "fontproperties", "fill_bar"}, 4, {"prop"}}},
+            {"AnchoredDirectionArrows",
+             {{"transform", "label_x", "label_y", "length", "fontsize", "loc", "angle", "aspect_ratio", "pad", "borderpad", "frameon", "color", "alpha", "sep_x", "sep_y", "fontproperties",
+               "back_length", "head_width", "head_length", "tail_width", "text_props", "arrow_props"}, 3, {"prop"}}}};
+        const auto found = classes.find(m);
+        if (found == classes.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, found->second, where, &given, &rest, error)) return false;
+        const auto valued = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        const auto number = [&](const char* name, double* out) {
+            const auto it = given.find(name);
+            return it == given.end() || readFinite(*it->second, out) || (*error = where + ": " + name + " must be a finite number", false);
+        };
+        const std::string base = call.as.empty() ? "an anchored artist" : call.as[0];
+        const auto named = [&](const std::string& part) { return base + "." + part; };
+        const auto reference = [&](const std::string& part) { return Json::object({{"$ref", Json::string(named(part))}}); };
+        const auto make = [&](const char* module, const char* method, std::vector<Json> args, Kw kwargs, const std::string& as) {
+            model::Call c;
+            c.on = module, c.method = method, c.args = std::move(args), c.kwargs = std::move(kwargs), c.as = {as};
+            std::string why;
+            if (c.on == "offsetbox" ? offsetboxCall(c, &why) : patchesCall(c, "mpatches", &why)) return true;
+            const std::string inner = c.on + "." + c.method + ": ";
+            return *error = where + ": " + (why.compare(0, inner.size(), inner) == 0 ? why.substr(inner.size()) : why), false;
+        };
+        const auto put = [&](const std::string& box, const std::string& artist) {
+            auto* aux = dynamic_cast<AuxTransformBox*>(patches_.at(named(box)).get());
+            aux->add(*patches_.at(named(artist)));
+        };
+        // the box around it: what the class has of AnchoredOffsetbox's keywords, by its own defaults
+        const auto around = [&](const std::string& child, double pad, double borderpad, bool frame, const Json* loc, const Json* prop) {
+            Kw kwargs{{"child", reference(child)}, {"pad", valued("pad") ? *given["pad"] : Json::real(pad)}, {"borderpad", valued("borderpad") ? *given["borderpad"] : Json::real(borderpad)},
+                      {"frameon", given.count("frameon") ? *given["frameon"] : Json::boolean(frame)}};
+            if (prop) kwargs.emplace_back("prop", *prop);
+            for (const auto& [name, v] : rest) kwargs.emplace_back(name, *v);
+            return make("offsetbox", "AnchoredOffsetbox", {loc ? *loc : Json::string("upper left")}, kwargs, base);
+        };
+        for (const auto& [name, v] : rest)
+            if (name == "child") return *error = where + ": got multiple values for keyword argument 'child'", false;
+        if (m == "AnchoredDrawingArea")
+            return make("offsetbox", "DrawingArea", {*given["width"], *given["height"], *given["xdescent"], *given["ydescent"]}, {}, named("drawing_area")) &&
+                   around("drawing_area", 0.4, 0.5, true, given["loc"], nullptr);  // (prop is not passed on)
+        const transforms::TransformPtr t = transformNamed(*given["transform"]);
+        if (!t) return noTransform(where, "transform", error);
+        const auto auxBox = [&](const std::string& part, const transforms::TransformPtr& of) {
+            model::Call c;
+            c.as = {named(part)};
+            return keepArtist(c, std::make_unique<AuxTransformBox>(rc_, of));
+        };
+        if (m == "AnchoredAuxTransformBox") return auxBox("drawing_area", t) && around("drawing_area", 0.4, 0.5, true, given["loc"], valued("prop"));
+        const Json* font = valued("fontproperties") ? valued("fontproperties") : valued("prop");
+        if (m == "AnchoredSizeBar") {
+            double tall = 0;
+            if (!number("size_vertical", &tall)) return false;
+            const Json colour = given.count("color") ? *given["color"] : Json::string("black");
+            Kw text{{"color", colour}};
+            if (font) text.emplace_back("fontproperties", *font);
+            std::vector<std::pair<std::string, Json>> props(text.begin(), text.end());
+            if (!auxBox("size_bar", t) ||
+                !make("mpatches", "Rectangle", {Json::array({Json::integer(0), Json::integer(0)}), *given["size"], Json::real(tall)},
+                      {{"fill", valued("fill_bar") ? Json::boolean(truthy(*given["fill_bar"])) : Json::boolean(tall > 0)}, {"facecolor", colour}, {"edgecolor", colour}}, named("bar")))
+                return false;
+            put("size_bar", "bar");
+            if (!make("offsetbox", "TextArea", {*given["label"]}, {{"textprops", Json::object({{"$dict", Json::object(props)}})}}, named("txt_label"))) return false;
+            const bool top = valued("label_top") && truthy(*given["label_top"]);
+            return make("offsetbox", "VPacker", {}, {{"children", Json::array({reference(top ? "txt_label" : "size_bar"), reference(top ? "size_bar" : "txt_label")})}, {"align", Json::string("center")},
+                                                     {"pad", Json::integer(0)}, {"sep", given.count("sep") ? *given["sep"] : Json::integer(2)}}, named("_box")) &&
+                   around("_box", 0.1, 0.1, true, given["loc"], font);
+        }
+        // AnchoredDirectionArrows
+        double length = 0.15, size = 0.08, angle = 0, ratio = 1, apartX = 0.01, apartY = 0, back = 0.15;
+        if (!number("length", &length) || !number("fontsize", &size) || !number("angle", &angle) || !number("aspect_ratio", &ratio) || !number("sep_x", &apartX) || !number("sep_y", &apartY) ||
+            !number("back_length", &back))
+            return false;
+        Kw arrows, letters;
+        if (!properties(valued("arrow_props"), "arrow_props", where, &arrows, error) || !properties(valued("text_props"), "text_props", where, &letters, error)) return false;
+        for (Kw* props : {&arrows, &letters})
+            for (const char* name : {"color", "alpha"})
+                if (std::none_of(props->begin(), props->end(), [&](const auto& p) { return p.first == name; }))
+                    props->emplace_back(name, given.count(name) ? *given[name] : std::string(name) == "color" ? Json::string("w") : Json::integer(1));
+        const auto or_ = [&](const char* name, int otherwise) { return given.count(name) ? *given[name] : Json::integer(otherwise); };
+        auto turned = std::make_shared<transforms::Affine2D>();
+        turned->rotateDeg(angle);
+        const double lengthX = length, lengthY = length * ratio;
+        if (!auxBox("box", transforms::compose(t, turned)) ||
+            !make("mpatches", "ArrowStyle", {Json::string("Simple")}, {{"head_width", or_("head_width", 10)}, {"head_length", or_("head_length", 15)}, {"tail_width", or_("tail_width", 2)}}, named("arrowstyle")))
+            return false;
+        const auto point = [](double x, double y) { return Json::array({Json::real(x), Json::real(y)}); };
+        const std::pair<const char*, std::array<Json, 2>> both[] = {{"arrow_x", {point(0, back * lengthY), point(lengthX, back * lengthY)}}, {"arrow_y", {point(back * lengthX, 0), point(back * lengthX, lengthY)}}};
+        for (const auto& [name, ends] : both) {
+            Kw kwargs{{"arrowstyle", reference("arrowstyle")}, {"shrinkA", Json::real(0)}, {"shrinkB", Json::real(0)}};
+            kwargs.insert(kwargs.end(), arrows.begin(), arrows.end());
+            if (!make("mpatches", "FancyArrowPatch", {ends[0], ends[1]}, kwargs, named(name))) return false;
+            put("box", name);
+        }
+        Text look(rc_, 0, 0, "");
+        std::vector<std::pair<std::string, const Json*>> views;
+        if (font) views.emplace_back("fontproperties", font);
+        if (!textProperties(look, views, TextKeywords::Construct, where, error)) return false;
+        const std::pair<const char*, std::array<double, 2>> labels[] = {{"p_x", {lengthX + apartX, back * lengthY + apartY}}, {"p_y", {lengthX * back + apartX, lengthY * (1 - back) + apartY}}};
+        for (const auto& [name, at] : labels) {  // TextPath(at, label, size=fontsize, prop=fontproperties)
+            const char* const label = std::string(name) == "p_x" ? "label_x" : "label_y";
+            if (!given[label]->isString()) return *error = where + ": " + label + " must be a text", false;
+            std::string s = given[label]->asString();
+            const bool math = isMathText(s);
+            for (std::size_t i = 0; !math && (i = s.find("\\$", i)) != std::string::npos; ++i) s.erase(i, 1);
+            Path path;
+            std::string why;
+            if (rc_.boolean("text.usetex")) return *error = where + ": usetex is not supported", false;
+            const FontSpec spec{text::findFontsByProps(look.font, rc_), look.font.size, look.font};
+            if (!textPath(fonts(), s, spec, math, {}, options_.locale, rc_, &path, &why)) return *error = where + ": " + why, false;
+            transforms::Affine2D scaled;
+            scaled.scale(size / kTextPathScale).translate(at[0], at[1]);
+            std::vector<double> v = *path.vertices;
+            for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
+                const auto p = transforms::apply(scaled.matrix(), v[i], v[i + 1]);
+                v[i] = p[0], v[i + 1] = p[1];
+            }
+            Path placed = Path::make(std::move(v), path.codes ? *path.codes : std::vector<unsigned char>{}, rc_);
+            placed.shouldSimplify = false;  // (as a TextPath says)
+            paths_[named(name)] = std::move(placed);
+            if (!make("mpatches", "PathPatch", {reference(name)}, letters, named(name))) return false;
+            put("box", name);
+        }
+        return around("box", 0.4, 0.4, false, valued("loc"), nullptr);
     }
 
     // axes_grid1.Grid and ImageGrid: Axes in rows and columns, whose sizes a divider keeps in the proportions of their data

@@ -1029,6 +1029,75 @@ TEST(GridCalls, SayWhatTheyCannotTake) {
     EXPECT_NE(then(R"({"on": "grid.cbar_axes[0]", "call": "colorbar", "args": [1]})"), "");
 }
 
+// The insets of mpl_toolkits.axes_grid1.inset_locator and the marks of what they show
+TEST(InsetLocatorCalls, SayWhatTheyCannotTake) {
+    const auto after = [](const std::string& calls) {
+        return draw(R"({"call": "subplots", "args": [1, 2], "as": ["fig", "axs"]}, {"on": "axs[0]", "call": "plot", "args": [[1, 2]]}, )" + calls).error;
+    };
+    const auto inset = [&](const std::string& args, const std::string& kwargs = "{}", const char* call = "inset_axes") {
+        return after(R"({"on": "inset_locator", "call": ")" + std::string(call) + R"(", "args": [{"$ref": "axs[0]"}, )" + args + R"(], "kwargs": )" + kwargs + R"(, "as": "ins"})");
+    };
+    EXPECT_EQ(inset("1, 1"), "");
+    EXPECT_EQ(inset("\"30%\", 1, 10"), "");
+    EXPECT_EQ(inset("1").find("inset_locator.inset_axes: "), 0u);
+    EXPECT_EQ(inset("\"wide\", 1").find("inset_locator.inset_axes: a size must be"), 0u);
+    for (const char* loc : {"\"up\"", "0", "11", "1.0", "true", "null"}) EXPECT_NE(inset(std::string("1, 1, ") + loc).find("is not a valid value for loc"), std::string::npos) << loc;
+    EXPECT_EQ(inset("1, 1", R"({"borderpad": "a"})"), "inset_locator.inset_axes: borderpad must be a finite number or a pair of them");
+    EXPECT_EQ(inset("1, 1", R"({"bbox_to_anchor": [1, 1]})"), "");
+    EXPECT_NE(inset("\"40%\", 1", R"({"bbox_to_anchor": [1, 1]})").find("requires to provide a 4-tuple"), std::string::npos);
+    EXPECT_EQ(inset("\"40%\", \"30%\"", R"({"bbox_transform": {"$ref": "axs[0].transAxes"}})"), "");  // (all of it, with a warning in matplotlib)
+    EXPECT_EQ(inset("1, 1", R"({"axes_class": 1})"), "inset_locator.inset_axes: axes_class is not supported yet");
+    EXPECT_NE(inset("1, 1", R"({"axes_kwargs": 1})"), "");
+    EXPECT_NE(inset("1, 1", R"({"axes_kwargs": {"$dict": {"nothing": 1}}})"), "");
+    EXPECT_EQ(inset("1, 1", R"({"zoom": 1})"), "inset_locator.inset_axes: got an unexpected keyword argument 'zoom'");
+    EXPECT_EQ(inset("null", "{}", "zoomed_inset_axes"), "inset_locator.zoomed_inset_axes: zoom must be a finite number");
+    EXPECT_EQ(inset("1", "{}", "InsetPosition"), "inset_locator.InsetPosition is not supported yet");
+    EXPECT_EQ(after(R"({"on": "inset_locator", "call": "inset_axes", "args": [{"$ref": "fig"}, 1, 1]})"), "inset_locator.inset_axes: parent_axes must name an Axes ({\"$ref\": name})");
+    const auto mark = [&](const std::string& args, const std::string& kwargs = "{}", const std::string& as = "[\"a\", \"b\", \"c\"]") {
+        return after(R"({"on": "inset_locator", "call": "mark_inset", "args": [{"$ref": "axs[0]"}, )" + args + R"(], "kwargs": )" + kwargs + R"(, "as": )" + as + "}");
+    };
+    EXPECT_EQ(mark(R"({"$ref": "axs[1]"}, 1, 2)"), "");
+    EXPECT_EQ(mark(R"({"$ref": "fig"}, 1, 2)"), "inset_locator.mark_inset: parent_axes and inset_axes must name Axes ({\"$ref\": name})");
+    EXPECT_EQ(mark(R"({"$ref": "axs[1]"}, 1, 5)"), "inset_locator.mark_inset: loc2 must be 1, 2, 3 or 4");
+    EXPECT_EQ(mark(R"({"$ref": "axs[1]"}, 1, 2)", R"({"transform": null})"), "inset_locator.mark_inset: transform should not be set");
+    EXPECT_NE(mark(R"({"$ref": "axs[1]"}, 1, 2)", R"({"nothing": 1})"), "");
+    EXPECT_EQ(mark(R"({"$ref": "axs[1]"}, 1, 2)", "{}", "[\"a\"]"), "inset_locator.mark_inset returns three patches: name none or three");
+    // what they follow taken out of the figure: matplotlib draws the inset where it was
+    for (const char* gone : {"axs[0]", "axs[1]"})
+        EXPECT_EQ(after(R"({"on": "inset_locator", "call": "zoomed_inset_axes", "args": [{"$ref": "axs[0]"}, 1], "as": "ins"},
+                           {"on": "inset_locator", "call": "mark_inset", "args": [{"$ref": "axs[1]"}, {"$ref": "axs[0]"}, 1, 2]}, {"on": "fig", "call": "delaxes", "args": [{"$ref": ")" + std::string(gone) + R"("}]})"), "") << gone;
+}
+
+// The boxes with something in them of mpl_toolkits.axes_grid1.anchored_artists
+TEST(AnchoredArtistsCalls, SayWhatTheyCannotTake) {
+    const auto made = [](const std::string& kind, const std::string& args, const std::string& kwargs = "{}", const std::string& more = "") {
+        return draw(R"({"call": "subplots", "as": ["fig", "ax"]}, {"on": "anchored_artists", "call": ")" + kind + R"(", "args": [)" + args + R"(], "kwargs": )" + kwargs + R"(, "as": "a"})" + more).error;
+    };
+    const std::string data = R"({"$ref": "ax.transData"})", axes = R"({"$ref": "ax.transAxes"})", added = R"(, {"on": "ax", "call": "add_artist", "args": [{"$ref": "a"}]})";
+    EXPECT_EQ(made("AnchoredSizeBar", data + ", 0.1, \"m\", 1", "{}", added + R"(, {"on": "a.txt_label", "call": "set_visible", "args": [false]})"), "");
+    EXPECT_EQ(made("AnchoredSizeBar", "1, 0.1, \"m\", 1").find("anchored_artists.AnchoredSizeBar: "), 0u);
+    EXPECT_EQ(made("AnchoredSizeBar", data + ", \"long\", \"m\", 1").find("anchored_artists.AnchoredSizeBar: "), 0u);
+    EXPECT_EQ(made("AnchoredSizeBar", data + ", 1, \"m\", 11").find("anchored_artists.AnchoredSizeBar: 11 is not a valid value for loc"), 0u);
+    EXPECT_EQ(made("AnchoredSizeBar", data + ", 1, \"m\", 1", R"({"size_vertical": "a"})"), "anchored_artists.AnchoredSizeBar: size_vertical must be a finite number");
+    EXPECT_NE(made("AnchoredSizeBar", data + ", 1, \"m\", 1", R"({"color": "nothing"})"), "");
+    EXPECT_NE(made("AnchoredSizeBar", data + ", 1, \"m\", 1", R"({"fontproperties": 3})"), "");
+    EXPECT_EQ(made("AnchoredSizeBar", data + ", 1, \"m\", 1", R"({"child": null})"), "anchored_artists.AnchoredSizeBar: got multiple values for keyword argument 'child'");
+    EXPECT_NE(made("AnchoredSizeBar", data + ", 1, \"m\", 1", R"({"nothing": 1})"), "");
+    EXPECT_EQ(made("AnchoredDrawingArea", "40, 20, 0, 0, 1", R"({"prop": {"$dict": {"size": 5}}})", added), "");
+    EXPECT_EQ(made("AnchoredDrawingArea", "40, null, 0, 0, 1"), "anchored_artists.AnchoredDrawingArea: height must be a finite number");
+    EXPECT_NE(made("AnchoredAuxTransformBox", "null, 1"), "");
+    EXPECT_EQ(made("AnchoredDirectionArrows", axes + ", \"X\", \"Y\"", "{}", added), "");
+    EXPECT_EQ(made("AnchoredDirectionArrows", axes + ", \"\", \"\"", "{}", added), "");  // (no letters: empty paths)
+    EXPECT_EQ(made("AnchoredDirectionArrows", axes + ", 1, \"Y\""), "anchored_artists.AnchoredDirectionArrows: label_x must be a text");
+    EXPECT_NE(made("AnchoredDirectionArrows", axes + ", \"$\\\\nothing$\", \"Y\""), "");
+    EXPECT_EQ(made("AnchoredDirectionArrows", axes + ", \"X\", \"Y\"", R"({"angle": "a"})"), "anchored_artists.AnchoredDirectionArrows: angle must be a finite number");
+    EXPECT_NE(made("AnchoredDirectionArrows", axes + ", \"X\", \"Y\"", R"({"arrow_props": {"$dict": {"nothing": 1}}})"), "");
+    EXPECT_NE(made("AnchoredDirectionArrows", axes + ", \"X\", \"Y\"", R"({"head_width": "a"})"), "");
+    EXPECT_EQ(made("AnchoredEllipse", "1"), "anchored_artists.AnchoredEllipse is not supported yet");
+    // made twice under one name, the first in the Axes
+    EXPECT_EQ(made("AnchoredSizeBar", data + ", 0.1, \"m\", 1", "{}", added + R"(, {"on": "anchored_artists", "call": "AnchoredSizeBar", "args": [)" + data + R"(, 0.2, "n", 2], "as": "a"})" + added), "");
+}
+
 // The boxes of matplotlib.offsetbox
 TEST(OffsetboxCalls, SayWhatTheyCannotTake) {
     const auto on = [](const std::string& calls) {

@@ -1,0 +1,50 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "layout": "tight"
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "as": "ax"
+  },
+  {
+   "on": "inset_locator",
+   "call": "inset_axes",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    1.3,
+    0.9
+   ],
+   "kwargs": {
+    "axes_kwargs": {
+     "$dict": {
+      "facecolor": "lightyellow",
+      "xlim": [
+       0,
+       5
+      ],
+      "title": "in"
+     }
+    }
+   },
+   "as": "a"
+  },
+  {
+   "on": "ax",
+   "call": "set_xlabel",
+   "args": [
+    "x"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,105 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "loglog",
+   "args": [
+    [
+     1,
+     10,
+     100
+    ],
+    [
+     3,
+     50,
+     900
+    ]
+   ]
+  },
+  {
+   "on": "inset_locator",
+   "call": "zoomed_inset_axes",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    1.5
+   ],
+   "kwargs": {
+    "loc": 2,
+    "bbox_to_anchor": [
+     0.1,
+     0.5,
+     0.4,
+     0.4
+    ],
+    "bbox_transform": {
+     "$ref": "fig.transFigure"
+    }
+   },
+   "as": "axins"
+  },
+  {
+   "on": "axins",
+   "call": "loglog",
+   "args": [
+    [
+     1,
+     10,
+     100
+    ],
+    [
+     3,
+     50,
+     900
+    ]
+   ]
+  },
+  {
+   "on": "axins",
+   "call": "set_xlim",
+   "args": [
+    5,
+    20
+   ]
+  },
+  {
+   "on": "axins",
+   "call": "set_ylim",
+   "args": [
+    20,
+    90
+   ]
+  },
+  {
+   "on": "inset_locator",
+   "call": "mark_inset",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    {
+     "$ref": "axins"
+    },
+    1,
+    3
+   ],
+   "kwargs": {
+    "facecolor": "y",
+    "fill": false
+   }
+  }
+ ]
+}

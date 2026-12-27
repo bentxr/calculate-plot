@@ -7,6 +7,7 @@
 #include "engine/artist.hpp"
 
 #include <array>
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -28,6 +29,16 @@ class PlainPatch : public Patch {
 public:
     using Patch::Patch;
     Path path() const override;
+};
+
+// A patch whose path is asked for each time (inset_locator.BboxPatch and BboxConnector: they follow the boxes of two Axes)
+class FollowingPatch : public Patch {
+public:
+    FollowingPatch(const rc::Params& rc, std::function<Path()> shape) : Patch(rc), shape_(std::move(shape)) {}
+    Path path() const override { return shape_(); }
+
+private:
+    std::function<Path()> shape_;
 };
 
 // patches.RegularPolygon (and CirclePolygon: one of `resolution` corners)

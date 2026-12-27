@@ -1,0 +1,133 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "as": "ax"
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredDrawingArea",
+   "args": [
+    40,
+    20,
+    0,
+    0
+   ],
+   "kwargs": {
+    "loc": "upper right",
+    "pad": 0.0,
+    "frameon": false
+   },
+   "as": "ada"
+  },
+  {
+   "on": "mpatches",
+   "call": "Circle",
+   "args": [
+    [
+     10,
+     10
+    ],
+    10
+   ],
+   "as": "p1"
+  },
+  {
+   "on": "ada.drawing_area",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "p1"
+    }
+   ]
+  },
+  {
+   "on": "mpatches",
+   "call": "Circle",
+   "args": [
+    [
+     30,
+     10
+    ],
+    5
+   ],
+   "kwargs": {
+    "fc": "r"
+   },
+   "as": "p2"
+  },
+  {
+   "on": "ada.drawing_area",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "p2"
+    }
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "ada"
+    }
+   ]
+  },
+  {
+   "on": "anchored_artists",
+   "call": "AnchoredAuxTransformBox",
+   "args": [
+    {
+     "$ref": "ax.transData"
+    }
+   ],
+   "kwargs": {
+    "loc": "upper left"
+   },
+   "as": "box"
+  },
+  {
+   "on": "mpatches",
+   "call": "Ellipse",
+   "args": [
+    [
+     0,
+     0
+    ],
+    0.1,
+    0.4
+   ],
+   "kwargs": {
+    "angle": 45
+   },
+   "as": "el"
+  },
+  {
+   "on": "box.drawing_area",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "el"
+    }
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "add_artist",
+   "args": [
+    {
+     "$ref": "box"
+    }
+   ]
+  }
+ ]
+}

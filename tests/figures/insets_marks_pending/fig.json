@@ -1,0 +1,73 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    1,
+    2,
+    1
+   ],
+   "as": "ax"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    1,
+    2,
+    2
+   ],
+   "as": "b"
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     9
+    ],
+    [
+     0,
+     9
+    ]
+   ]
+  },
+  {
+   "on": "b",
+   "call": "plot",
+   "args": [
+    [
+     4,
+     6
+    ],
+    [
+     4,
+     5
+    ]
+   ]
+  },
+  {
+   "on": "inset_locator",
+   "call": "mark_inset",
+   "args": [
+    {
+     "$ref": "ax"
+    },
+    {
+     "$ref": "b"
+    },
+    1,
+    4
+   ]
+  }
+ ]
+}
