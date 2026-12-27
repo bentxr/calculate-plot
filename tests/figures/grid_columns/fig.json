@@ -1,0 +1,74 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     5,
+     5
+    ]
+   }
+  },
+  {
+   "on": "axes_grid1",
+   "call": "Grid",
+   "args": [
+    {
+     "$ref": "fig"
+    },
+    [
+     0.1,
+     0.1,
+     0.8,
+     0.8
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "kwargs": {
+    "direction": "column",
+    "share_all": true,
+    "label_mode": "1",
+    "aspect": true
+   },
+   "as": "grid"
+  },
+  {
+   "on": "grid[1]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     4
+    ],
+    [
+     0,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "grid",
+   "call": "set_axes_pad",
+   "args": [
+    [
+     0.2,
+     0.4
+    ]
+   ]
+  },
+  {
+   "on": "grid.axes_column[1][0]",
+   "call": "set_facecolor",
+   "args": [
+    "lightblue"
+   ]
+  }
+ ]
+}

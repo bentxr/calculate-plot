@@ -1,0 +1,134 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "layout": "tight"
+   }
+  },
+  {
+   "on": "axes_grid1",
+   "call": "ImageGrid",
+   "args": [
+    {
+     "$ref": "fig"
+    },
+    122
+   ],
+   "kwargs": {
+    "nrows_ncols": [
+     1,
+     2
+    ],
+    "cbar_mode": "each",
+    "label_mode": "keep"
+   },
+   "as": "grid"
+  },
+  {
+   "on": "grid[0]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      5
+     ],
+     [
+      3,
+      8
+     ],
+     [
+      6,
+      11
+     ],
+     [
+      9,
+      1
+     ],
+     [
+      12,
+      4
+     ],
+     [
+      2,
+      7
+     ]
+    ]
+   ],
+   "as": "im0"
+  },
+  {
+   "on": "grid[1]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      5
+     ],
+     [
+      3,
+      8
+     ],
+     [
+      6,
+      11
+     ],
+     [
+      9,
+      1
+     ],
+     [
+      12,
+      4
+     ]
+    ]
+   ],
+   "as": "im1"
+  },
+  {
+   "on": "grid",
+   "call": "get_divider",
+   "as": "d"
+  },
+  {
+   "on": "d",
+   "call": "set_anchor",
+   "args": [
+    "S"
+   ]
+  },
+  {
+   "on": "grid",
+   "call": "set_aspect",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    1,
+    2,
+    1
+   ],
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ]
+  }
+ ]
+}

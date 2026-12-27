@@ -1,0 +1,205 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "axes_grid1",
+   "call": "ImageGrid",
+   "args": [
+    {
+     "$ref": "fig"
+    },
+    121
+   ],
+   "kwargs": {
+    "nrows_ncols": [
+     2,
+     2
+    ],
+    "axes_pad": [
+     0.6,
+     0.5
+    ],
+    "cbar_mode": "each",
+    "cbar_location": "left",
+    "cbar_pad": 0.05,
+    "share_all": true,
+    "label_mode": "1"
+   },
+   "as": "grid"
+  },
+  {
+   "on": "grid[0]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      5,
+      10,
+      2
+     ],
+     [
+      3,
+      8,
+      0,
+      5
+     ],
+     [
+      6,
+      11,
+      3,
+      8
+     ],
+     [
+      9,
+      1,
+      6,
+      11
+     ]
+    ]
+   ],
+   "as": "im0"
+  },
+  {
+   "on": "grid.cbar_axes[0]",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "im0"
+    }
+   ]
+  },
+  {
+   "on": "grid[1]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      10,
+      7,
+      4
+     ],
+     [
+      6,
+      3,
+      0,
+      10
+     ],
+     [
+      12,
+      9,
+      6,
+      3
+     ],
+     [
+      5,
+      2,
+      12,
+      9
+     ]
+    ]
+   ],
+   "as": "im1"
+  },
+  {
+   "on": "grid.cbar_axes[1]",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "im1"
+    }
+   ]
+  },
+  {
+   "on": "grid[2]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      2,
+      4,
+      6
+     ],
+     [
+      9,
+      11,
+      0,
+      2
+     ],
+     [
+      5,
+      7,
+      9,
+      11
+     ],
+     [
+      1,
+      3,
+      5,
+      7
+     ]
+    ]
+   ],
+   "as": "im2"
+  },
+  {
+   "on": "grid.cbar_axes[2]",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "im2"
+    }
+   ]
+  },
+  {
+   "on": "grid[3]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      7,
+      1,
+      8
+     ],
+     [
+      12,
+      6,
+      0,
+      7
+     ],
+     [
+      11,
+      5,
+      12,
+      6
+     ],
+     [
+      10,
+      4,
+      11,
+      5
+     ]
+    ]
+   ],
+   "as": "im3"
+  },
+  {
+   "on": "grid.cbar_axes[3]",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "im3"
+    }
+   ]
+  }
+ ]
+}

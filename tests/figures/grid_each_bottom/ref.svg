@@ -1,0 +1,660 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="460.8pt" height="345.6pt" viewBox="0 0 460.8 345.6" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>calculate-plot</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 345.6 
+L 460.8 345.6 
+L 460.8 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 57.6 149.949818 
+L 117.163636 149.949818 
+L 117.163636 90.386182 
+L 57.6 90.386182 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#p6a55a545cb)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAFMAAABSCAYAAAAo7uilAAABMklEQVR4nO3ZoS7GARSH4YN/1G3ugGCqKYIifE2WRVWTXIPN5gJcgk0RvulM9F0KN/EU8z4X8AvvTjtb958XP4O9rQ7o3tftHt2bmdmsHvnmNl/8x4oJFRMqJlRMqJhQMaFiQsWEigkVEyomVEyomFAxoWJCxYSKCRUTWh7WZ3x0s7b/ldOba7o3M3N5eM43u0yomFAxoWJCxYSKCRUTKiZUTKiYUDGhYkLFhIoJFRMqJlRMqJhQMaFiQsv+6w4f1c+q3ed3ujcz83F0wje7TKiYUDGhYkLFhIoJFRMqJlRMqJhQMaFiQsWEigkVEyomVEyomFAxoWJCy194Vj19v9C9mZm7q2O+2WVCxYSKCRUTKiZUTKiYUDGhYkLFhIoJFRMqJlRMqJhQMaFiQsWEign9AlOkF7TjGGBkAAAAAElFTkSuQmCC" id="image36b4ef2848" transform="scale(1 -1) translate(0 -59.04)" x="57.6" y="-90.72" width="59.76" height="59.04"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="m8d4cb97ff0" d="M 0 0 
+L 0 3.5 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="65.045455" y="149.949818" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="102.272727" y="149.949818" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_3">
+      <defs>
+       <path id="m777255e130" d="M 0 0 
+L -3.5 0 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="97.831636" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_4">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="127.613455" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 57.6 149.949818 
+L 57.6 90.386182 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 117.163636 149.949818 
+L 117.163636 90.386182 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 57.6 149.949818 
+L 117.163636 149.949818 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 57.6 90.386182 
+L 117.163636 90.386182 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_7">
+    <path d="M 160.363636 149.949818 
+L 219.927273 149.949818 
+L 219.927273 90.386182 
+L 160.363636 90.386182 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#p7b2901fbb8)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAFIAAABSCAYAAADHLIObAAABN0lEQVR4nO3ZITKFYRiG4fc3gigb7ZxgxhoUI4o2oJ092IOxBk0hK8IRSJoNKKKiGjZxNfe1gGfmu+dr73J0df070OHTt5ybmZnH+1u+eflxQvd26No/VkikkEghkUIihUQKiRQSKSRSSKSQSCGRQiKFRAqJFBIpJFJIpJDI8vO5pjcbfQuZmdm+HPPNgy19dj9SKSRSSKSQSCGRQiKFRAqJFBIpJFJIpJBIIZFCIoVECokUEikkUkikkMju6m5DB/VRaWZm/fDKN8/fv+hePxIpJFJIpJBIIZFCIoVECokUEikkUkikkEghkUIihUQKiRQSKSRSSKSQyHK2XNBrlT4qzczcvJ3yzf3nPbrXj0QKiRQSKSRSSKSQSCGRQiKFRAqJFBIpJFJIpJBIIZFCIoVECokUEvkDQ4sdHgKkyDIAAAAASUVORK5CYII=" id="image5c8b304708" transform="scale(1 -1) translate(0 -59.04)" x="160.56" y="-90.72" width="59.04" height="59.04"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_3">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="167.809091" y="149.949818" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_4">
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="205.036364" y="149.949818" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_3">
+     <g id="line2d_7">
+      <g>
+       <use xlink:href="#m777255e130" x="160.363636" y="97.831636" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m777255e130" x="160.363636" y="127.613455" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_8">
+    <path d="M 160.363636 149.949818 
+L 160.363636 90.386182 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 219.927273 149.949818 
+L 219.927273 90.386182 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 160.363636 149.949818 
+L 219.927273 149.949818 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 160.363636 90.386182 
+L 219.927273 90.386182 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_12">
+    <path d="M 57.6 252.091636 
+L 117.163636 252.091636 
+L 117.163636 192.528 
+L 57.6 192.528 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#pd93d72dc9f)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAFMAAABTCAYAAADjsjsAAAABNUlEQVR4nO3bIUqEURhG4e8XMVhtYxJsAyKGSUZB7a5AXIHFHbg56zTdgQYnC46beJrnWcAbDrd93OXu7Hk/2PdmRfe+Lha6NzNztN7xzQO++I8VEyomVEyomFAxoWJCxYSKCRUTKiZUTKiYUDGhYkLFhIoJFRMqJlRM6PDj6ZSP6mPV4/kb3ZuZeTl555u9TKiYUDGhYkLFhIoJFRMqJlRMqJhQMaFiQsWEigkVEyomVEyomFAxoeV1e88/Ven7yu3qku7NzPxe+81eJlRMqJhQMaFiQsWEigkVEyomVEyomFAxoWJCxYSKCRUTKiZUTKiYUDGh5WZ54Ac1faz6vDqmezMzu/UP3+xlQsWEigkVEyomVEyomFAxoWJCxYSKCRUTKiZUTKiYUDGhYkLFhIoJFRP6A3eOF3IH98MBAAAAAElFTkSuQmCC" id="image78f213f994" transform="scale(1 -1) translate(0 -59.76)" x="57.6" y="-192.24" width="59.76" height="59.76"/>
+   </g>
+   <g id="matplotlib.axis_5">
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="65.045455" y="252.091636" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <!-- 0.0 -->
+      <g transform="translate(57.093892 266.689293) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-13" d="M 2034 4250 
+Q 1547 4250 1301 3770 
+Q 1056 3291 1056 2328 
+Q 1056 1369 1301 889 
+Q 1547 409 2034 409 
+Q 2525 409 2770 889 
+Q 3016 1369 3016 2328 
+Q 3016 3291 2770 3770 
+Q 2525 4250 2034 4250 
+z
+M 2034 4750 
+Q 2819 4750 3233 4129 
+Q 3647 3509 3647 2328 
+Q 3647 1150 3233 529 
+Q 2819 -91 2034 -91 
+Q 1250 -91 836 529 
+Q 422 1150 422 2328 
+Q 422 3509 836 4129 
+Q 1250 4750 2034 4750 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-11" d="M 684 794 
+L 1344 794 
+L 1344 0 
+L 684 0 
+L 684 794 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="102.272727" y="252.091636" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <!-- 2.5 -->
+      <g transform="translate(94.321165 266.689293) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-15" d="M 1228 531 
+L 3431 531 
+L 3431 0 
+L 469 0 
+L 469 531 
+Q 828 903 1448 1529 
+Q 2069 2156 2228 2338 
+Q 2531 2678 2651 2914 
+Q 2772 3150 2772 3378 
+Q 2772 3750 2511 3984 
+Q 2250 4219 1831 4219 
+Q 1534 4219 1204 4116 
+Q 875 4013 500 3803 
+L 500 4441 
+Q 881 4594 1212 4672 
+Q 1544 4750 1819 4750 
+Q 2544 4750 2975 4387 
+Q 3406 4025 3406 3419 
+Q 3406 3131 3298 2873 
+Q 3191 2616 2906 2266 
+Q 2828 2175 2409 1742 
+Q 1991 1309 1228 531 
+z
+" transform="scale(0.015625)"/>
+        <path id="DejaVuSans-18" d="M 691 4666 
+L 3169 4666 
+L 3169 4134 
+L 1269 4134 
+L 1269 2991 
+Q 1406 3038 1543 3061 
+Q 1681 3084 1819 3084 
+Q 2600 3084 3056 2656 
+Q 3513 2228 3513 1497 
+Q 3513 744 3044 326 
+Q 2575 -91 1722 -91 
+Q 1428 -91 1123 -41 
+Q 819 9 494 109 
+L 494 744 
+Q 775 591 1075 516 
+Q 1375 441 1709 441 
+Q 2250 441 2565 725 
+Q 2881 1009 2881 1497 
+Q 2881 1984 2565 2268 
+Q 2250 2553 1709 2553 
+Q 1456 2553 1204 2497 
+Q 953 2441 691 2322 
+L 691 4666 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-15"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-18" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_6">
+    <g id="ytick_5">
+     <g id="line2d_11">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="199.973455" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <!-- 0 -->
+      <g transform="translate(44.2375 203.772283) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="229.755273" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <!-- 2 -->
+      <g transform="translate(44.2375 233.554101) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_13">
+    <path d="M 57.6 252.091636 
+L 57.6 192.528 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 117.163636 252.091636 
+L 117.163636 192.528 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 57.6 252.091636 
+L 117.163636 252.091636 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 57.6 192.528 
+L 117.163636 192.528 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="patch_17">
+    <path d="M 160.363636 252.091636 
+L 219.927273 252.091636 
+L 219.927273 192.528 
+L 160.363636 192.528 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g clip-path="url(#p8fb6809ae1)">
+    <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAFIAAABTCAYAAAAMcFA+AAABL0lEQVR4nO3ZMS6EARRG0Tfyi0Q7M42wB5VZwBSS2YUVqO0CDYlGYk8qu9DQYBOnc88CvuLmdW91/77/Hej14SDnZmbm6e6Rb9683NK9I7r2jxUSKSRSSKSQSCGRQiKFRAqJFBIpJFJIpJBIIZFCIoVECokUEikkUkhk2Z1+0MHnzYruzcxcnRzzza/tD93rIpFCIoVECokUEikkUkikkEghkUIihUQKiRQSKSRSSKSQSCGRQiKFRBb9D9G/kJmZ67NLvjlv33Sui0QKiRQSKSRSSKSQSCGRQiKFRAqJFBIpJFJIpJBIIZFCIoVECokUEikksvDHEn4qzcwsF+d8c7v+pHtdJFJIpJBIIZFCIoVECokUEikkUkikkEghkUIihUQKiRQSKSRSSKSQSCGRPxFLE/IOqIVjAAAAAElFTkSuQmCC" id="imageeb5e2abd2e" transform="scale(1 -1) translate(0 -59.76)" x="160.56" y="-192.24" width="59.04" height="59.76"/>
+   </g>
+   <g id="matplotlib.axis_7">
+    <g id="xtick_7">
+     <g id="line2d_13">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="167.809091" y="252.091636" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="205.036364" y="252.091636" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_8">
+    <g id="ytick_7">
+     <g id="line2d_15">
+      <g>
+       <use xlink:href="#m777255e130" x="160.363636" y="199.973455" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m777255e130" x="160.363636" y="229.755273" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_18">
+    <path d="M 160.363636 252.091636 
+L 160.363636 192.528 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 219.927273 252.091636 
+L 219.927273 192.528 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 160.363636 252.091636 
+L 219.927273 252.091636 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 160.363636 192.528 
+L 219.927273 192.528 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_5">
+   <g id="patch_22">
+    <path d="M 57.6 156.528 
+L 117.163636 156.528 
+L 117.163636 153.549818 
+L 57.6 153.549818 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAFMAAAAECAYAAADyOQNPAAAApElEQVR4nO2QQQ7CQAwDJ3a2XfEu3sD/30HbDYcFhDj3WEsj21FOjrsepZaQSbRGZMLSwIZMSEOaSlE2pN5ZjAyqieGgHFTGN49kuqHM/DXfXobSX/9h3osy4KI0Oy7KRbhAhXIQLuyBND19kB40zdx00HNn0THxzqKd9Y+ujVUbNz3psdG10eP59g87PQ56DG4R9DBrJGs0xKXTdI15oq4xT9QLkqhKEMw1s9oAAAAASUVORK5CYII=" id="image1e624b63d3" transform="scale(1 -1) translate(0 -2.88)" x="57.6" y="-153.36" width="59.76" height="2.88"/>
+   <g id="matplotlib.axis_9">
+    <g id="xtick_9">
+     <g id="line2d_17">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="57.6" y="156.528" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <!-- 0 -->
+      <g transform="translate(54.41875 171.125656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_10">
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="111.74876" y="156.528" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <!-- 10 -->
+      <g transform="translate(105.38626 171.125656) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-14" d="M 794 531 
+L 1825 531 
+L 1825 4091 
+L 703 3866 
+L 703 4441 
+L 1819 4666 
+L 2450 4666 
+L 2450 531 
+L 3481 531 
+L 3481 0 
+L 794 0 
+L 794 531 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-14"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_10"/>
+   <g id="LineCollection_1"/>
+   <g id="patch_23">
+    <path d="M 57.6 156.528 
+L 57.6 155.038909 
+L 57.6 153.549818 
+L 117.163636 153.549818 
+L 117.163636 155.038909 
+L 117.163636 156.528 
+L 57.6 156.528 
+z
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_6">
+   <g id="patch_24">
+    <path d="M 160.363636 156.528 
+L 219.927273 156.528 
+L 219.927273 153.549818 
+L 160.363636 153.549818 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAFIAAAAECAYAAAAd+2hxAAAAqUlEQVR4nO2QO27FQAwDR6LWVpBz5Qy5/zGS/egV67wmrUsPQAzIkvYV32XRsBYQ8TYSHA0kKgThVDglbYdR2l4yqjlLULp6sC3eewlWsO3b/3LtS1BR116UAypQUSpMBV64Fh4LVyFfhBbSovkktGiaNJ8cmhw+SQ0OH5x/vpLeOb2TNji98+k/pHXSO2m/pI3dbZA2Oa1IM9LEhzWch1t4jryJ58ibeAHL40sG/4vD5AAAAABJRU5ErkJggg==" id="image953f2083b5" transform="scale(1 -1) translate(0 -2.88)" x="160.56" y="-153.36" width="59.04" height="2.88"/>
+   <g id="matplotlib.axis_11">
+    <g id="xtick_11">
+     <g id="line2d_19">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="160.363636" y="156.528" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <!-- 0 -->
+      <g transform="translate(157.182386 171.125656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_12">
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="210" y="156.528" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <!-- 10 -->
+      <g transform="translate(203.6375 171.125656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_12"/>
+   <g id="LineCollection_2"/>
+   <g id="patch_25">
+    <path d="M 160.363636 156.528 
+L 160.363636 155.038909 
+L 160.363636 153.549818 
+L 219.927273 153.549818 
+L 219.927273 155.038909 
+L 219.927273 156.528 
+L 160.363636 156.528 
+z
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_7">
+   <g id="patch_26">
+    <path d="M 57.6 258.669818 
+L 117.163636 258.669818 
+L 117.163636 255.691636 
+L 57.6 255.691636 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAFMAAAAECAYAAADyOQNPAAAApElEQVR4nO2QQQ7CQAwDJ3a2XfEu3sD/30HbDYcFhDj3WEsj21FOjrsepZaQSbRGZMLSwIZMSEOaSlE2pN5ZjAyqieGgHFTGN49kuqHM/DXfXobSX/9h3osy4KI0Oy7KRbhAhXIQLuyBND19kB40zdx00HNn0THxzqKd9Y+ujVUbNz3psdG10eP59g87PQ56DG4R9DBrJGs0xKXTdI15oq4xT9QLkqhKEMw1s9oAAAAASUVORK5CYII=" id="image1e624b63d3" transform="scale(1 -1) translate(0 -2.88)" x="57.6" y="-255.6" width="59.76" height="2.88"/>
+   <g id="matplotlib.axis_13">
+    <g id="xtick_13">
+     <g id="line2d_21">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="57.6" y="258.669818" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <!-- 0 -->
+      <g transform="translate(54.41875 273.267474) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_14">
+     <g id="line2d_22">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="111.74876" y="258.669818" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <!-- 10 -->
+      <g transform="translate(105.38626 273.267474) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_14"/>
+   <g id="LineCollection_3"/>
+   <g id="patch_27">
+    <path d="M 57.6 258.669818 
+L 57.6 257.180727 
+L 57.6 255.691636 
+L 117.163636 255.691636 
+L 117.163636 257.180727 
+L 117.163636 258.669818 
+L 57.6 258.669818 
+z
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_8">
+   <g id="patch_28">
+    <path d="M 160.363636 258.669818 
+L 219.927273 258.669818 
+L 219.927273 255.691636 
+L 160.363636 255.691636 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <image xlink:href="data:image/png;base64,
+iVBORw0KGgoAAAANSUhEUgAAAFIAAAAECAYAAAAd+2hxAAAAqUlEQVR4nO2QO27FQAwDR6LWVpBz5Qy5/zGS/egV67wmrUsPQAzIkvYV32XRsBYQ8TYSHA0kKgThVDglbYdR2l4yqjlLULp6sC3eewlWsO3b/3LtS1BR116UAypQUSpMBV64Fh4LVyFfhBbSovkktGiaNJ8cmhw+SQ0OH5x/vpLeOb2TNji98+k/pHXSO2m/pI3dbZA2Oa1IM9LEhzWch1t4jryJ58ibeAHL40sG/4vD5AAAAABJRU5ErkJggg==" id="image953f2083b5" transform="scale(1 -1) translate(0 -2.88)" x="160.56" y="-255.6" width="59.04" height="2.88"/>
+   <g id="matplotlib.axis_15">
+    <g id="xtick_15">
+     <g id="line2d_23">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="160.363636" y="258.669818" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <!-- 0 -->
+      <g transform="translate(157.182386 273.267474) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_16">
+     <g id="line2d_24">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="210" y="258.669818" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_12">
+      <!-- 10 -->
+      <g transform="translate(203.6375 273.267474) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(63.625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_16"/>
+   <g id="LineCollection_4"/>
+   <g id="patch_29">
+    <path d="M 160.363636 258.669818 
+L 160.363636 257.180727 
+L 160.363636 255.691636 
+L 219.927273 255.691636 
+L 219.927273 257.180727 
+L 219.927273 258.669818 
+L 160.363636 258.669818 
+z
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p6a55a545cb">
+   <rect x="57.6" y="90.386182" width="59.563636" height="59.563636"/>
+  </clipPath>
+  <clipPath id="p7b2901fbb8">
+   <rect x="160.363636" y="90.386182" width="59.563636" height="59.563636"/>
+  </clipPath>
+  <clipPath id="pd93d72dc9f">
+   <rect x="57.6" y="192.528" width="59.563636" height="59.563636"/>
+  </clipPath>
+  <clipPath id="p8fb6809ae1">
+   <rect x="160.363636" y="192.528" width="59.563636" height="59.563636"/>
+  </clipPath>
+ </defs>
+</svg>

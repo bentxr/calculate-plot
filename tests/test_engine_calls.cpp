@@ -996,6 +996,39 @@ TEST(DividerCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(on(placed + R"({"on": "h", "call": "set_vertical", "args": [[]]}, {"on": "axs[0]", "call": "set_axes_locator", "args": [null]})"), "");
 }
 
+// The grids of mpl_toolkits.axes_grid1 and the Axes they name
+TEST(GridCalls, SayWhatTheyCannotTake) {
+    const auto grid = [](const std::string& args, const std::string& kwargs = "{}", const std::string& more = "", const char* kind = "ImageGrid") {
+        return draw(R"({"call": "figure", "as": ["fig"]}, {"on": "axes_grid1", "call": ")" + std::string(kind) + R"(", "args": [{"$ref": "fig"}, )" + args + R"(], "kwargs": )" + kwargs + R"(, "as": "grid"})" + more).error;
+    };
+    EXPECT_EQ(grid("111, [1, 2]"), "");
+    EXPECT_EQ(grid("[1, 1, 1], [1, 2]", "{}", "", "Grid"), "");
+    EXPECT_EQ(grid("[1, 1], [1, 2]"), "axes_grid1.ImageGrid: Incorrect rect format");
+    EXPECT_NE(grid("[0, 0, 1, null], [1, 2]"), "");
+    EXPECT_NE(grid("\"a\", [1, 2]"), "");
+    for (const char* shape : {"[0, 2]", "[1]", "2", "[1.5, 2]", "[101, 1]", "[true, 1]"}) EXPECT_EQ(grid(std::string("111, ") + shape), "axes_grid1.ImageGrid: nrows_ncols must be two integers from 1 to 100") << shape;
+    EXPECT_EQ(grid("111, [100, 100]"), "axes_grid1.ImageGrid: more than 1000 Axes are not supported");
+    for (const char* count : {"0", "3", "-1"}) EXPECT_EQ(grid(std::string("111, [1, 2], ") + count), "axes_grid1.ImageGrid: n_axes must be positive and not larger than nrows*ncols") << count;
+    EXPECT_EQ(grid("111, [1, 2]", R"({"direction": "up"})"), "axes_grid1.ImageGrid: 'up' is not a valid value for direction");
+    EXPECT_EQ(grid("111, [1, 2]", R"({"label_mode": "foo"})"), "axes_grid1.ImageGrid: 'foo' is not a valid value for label_mode");
+    EXPECT_EQ(grid("111, [1, 2]", R"({"cbar_mode": "all"})"), "axes_grid1.ImageGrid: 'all' is not a valid value for cbar_mode");
+    EXPECT_EQ(grid("111, [1, 2]", R"({"axes_pad": [1, 2, 3]})"), "axes_grid1.ImageGrid: axes_pad must be a number or a pair of them");
+    EXPECT_EQ(grid("111, [1, 2]", R"({"cbar_mode": "each", "cbar_size": "wide"})").find("axes_grid1.ImageGrid: a size must be"), 0u);
+    EXPECT_EQ(grid("111, [1, 2]", R"({"share_x": true})"), "axes_grid1.ImageGrid: got an unexpected keyword argument 'share_x'");
+    EXPECT_EQ(grid("111, [1, 2]", R"({"axes_class": null})"), "axes_grid1.ImageGrid: axes_class is not supported yet");
+    // fewer Axes than the bars at the edge, or than the columns, need
+    EXPECT_EQ(grid("111, [3, 2], 2", R"({"cbar_mode": "edge"})"), "axes_grid1.ImageGrid: list index out of range");
+    // the calls of a grid and of its Axes
+    const auto then = [&](const std::string& call) { return grid("111, [1, 2]", R"({"cbar_mode": "single"})", ", " + call); };
+    EXPECT_EQ(then(R"({"on": "grid.axes_row[0][1]", "call": "plot", "args": [[1, 2]]}, {"on": "grid", "call": "set_label_mode", "args": ["all"]})"), "");
+    EXPECT_NE(then(R"({"on": "grid[2]", "call": "plot", "args": [[1, 2]]})"), "");
+    EXPECT_EQ(then(R"({"on": "grid", "call": "set_axes_pad", "args": [1]})"), "grid.set_axes_pad: axes_pad must be a pair of numbers");
+    EXPECT_EQ(then(R"({"on": "grid", "call": "set_label_mode", "args": ["foo"]})"), "grid.set_label_mode: 'foo' is not a valid value for mode; supported values are 'all', 'L', '1', 'keep'");
+    EXPECT_EQ(then(R"({"on": "grid", "call": "get_vsize_hsize"})"), "grid.get_vsize_hsize is not supported yet");
+    EXPECT_NE(then(R"({"on": "grid[0]", "call": "colorbar", "args": [1]})"), "");
+    EXPECT_NE(then(R"({"on": "grid.cbar_axes[0]", "call": "colorbar", "args": [1]})"), "");
+}
+
 // The boxes of matplotlib.offsetbox
 TEST(OffsetboxCalls, SayWhatTheyCannotTake) {
     const auto on = [](const std::string& calls) {

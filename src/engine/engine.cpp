@@ -345,6 +345,7 @@ public:
         if (call.on == "axes_grid1" || call.on == "axes_divider") return axesGridCall(call, error);
         if (call.on == "axes_size") return axesSizeCall(call, error);
         if (dividers_.count(call.on)) return dividerCall(call, error);
+        if (grids_.count(call.on)) return gridCall(call, error);
         if (call.on == "patheffects") return effectsCall(call, error);
         if (call.on == "sankey" || sankeys_.count(call.on)) return sankeyCall(call, error);
         if (transforms_.count(call.on)) return transformObjectCall(call, error);
@@ -2398,7 +2399,7 @@ private:
         axes_.clear();
         figureNames_.clear();
         subfigures_.clear();
-        gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear();
+        gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear(), grids_.clear(), barSides_.clear();
         current_ = nullptr;
         if (call.as.size() == 1) figureNames_.insert(call.as[0]);
         return true;
@@ -2580,7 +2581,7 @@ private:
         axes_.clear();
         figureNames_.clear();
         subfigures_.clear();
-        gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear();
+        gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear(), grids_.clear(), barSides_.clear();
         forgetArtists();
         current_ = made.back();  // (each add_subplot makes its Axes the current one)
         if (call.as.empty()) return true;
@@ -2952,7 +2953,7 @@ private:
             axes_.clear();
             figureNames_.clear();
             subfigures_.clear();
-            gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear();
+            gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear(), grids_.clear(), barSides_.clear();
             forgetArtists();
             axesArrays_.clear();
             current_ = nullptr;
@@ -3105,7 +3106,7 @@ private:
             axes_.clear();
             figureNames_.clear();
             subfigures_.clear();
-            gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear();
+            gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear(), grids_.clear(), barSides_.clear();
             current_ = nullptr;
         }
         return *figure_;
@@ -6952,6 +6953,13 @@ private:
             return placeAxes(ax, call, error);
         if (call.method == "set_prop_cycle") return setPropCycle(ax, call, error);
         if (call.method == "set_axes_locator") return setAxesLocator(ax, call, where, error);
+        if (const auto bar = barSides_.find(&ax); bar != barSides_.end() && call.method == "colorbar") {  // CbarAxesBase.colorbar(mappable, **kwargs)
+            model::Call c = call;
+            c.on = figureNames_.empty() ? std::string("plt") : *figureNames_.begin();
+            c.kwargs.emplace_back("cax", Json::object({{"$ref", Json::string(call.on)}}));
+            c.kwargs.emplace_back("location", Json::string(bar->second));
+            return colorbar(c, error);
+        }
         if (call.method == "clear" || call.method == "cla") {
             if (!noArguments(call, error)) return false;
             if (ax.polar || ax.secondary || ax.hasColorbar)
@@ -18906,6 +18914,7 @@ private:
             if (!call.as.empty()) dividers_[call.as[0]] = std::move(made);
             return true;
         }
+        if (call.on == "axes_grid1" && (call.method == "Grid" || call.method == "ImageGrid" || call.method == "AxesGrid")) return makeGrid(call, where, error);
         static const std::map<std::string, AxesDivider::Kind> kinds = {{"Divider", AxesDivider::Kind::Cells}, {"SubplotDivider", AxesDivider::Kind::Cells},
                                                                        {"HBoxDivider", AxesDivider::Kind::HBox}, {"VBoxDivider", AxesDivider::Kind::VBox}};
         const auto kind = kinds.find(call.method);
@@ -19012,6 +19021,282 @@ private:
         current_ = of.axes->figure.addAxesBox(of.axes->originalPosition->points(), of.axes->kind());
         placeInCell(current_, of, cell);
         return axesProperties(*current_, rest, where, error) && nameResult(call, current_, error);
+    }
+
+    // axes_grid1.Grid and ImageGrid: Axes in rows and columns, whose sizes a divider keeps in the proportions of their data
+    struct AxesTable {
+        Divided divided;
+        int rows = 0, columns = 0;
+        bool byRow = true;
+        std::vector<Axes*> all;
+        std::shared_ptr<std::array<double, 2>> pad;  // in inches
+        Axes* at(int row, int column) const {
+            const std::size_t i = std::size_t(byRow ? row * columns + column : column * rows + row);
+            return i < all.size() ? all[i] : nullptr;
+        }
+    };
+    std::map<std::string, AxesTable> grids_;
+    std::map<const Axes*, std::string> barSides_;  // of the Axes that a grid keeps for colour bars: the side they are on
+
+    // SimpleAxisArtist.toggle(ticklabels=on, label=on) of the bottom or the left axis
+    static void showLabels(Axis& axis, const std::string& side, bool on) {
+        TickParams p;
+        p.label1On = on;
+        axis.setTickParams("major", false, p);
+        if (on) axis.label.visible = true, axis.labelPosition = side;
+        else if (axis.labelPosition == side) axis.label.visible = false;
+    }
+    bool gridLabels(const AxesTable& grid, const std::string& mode, const std::string& where, std::string* error) {
+        if (mode != "all" && mode != "L" && mode != "1" && mode != "keep")
+            return *error = where + ": '" + mode + "' is not a valid value for mode; supported values are 'all', 'L', '1', 'keep'", false;
+        if (mode == "keep") return true;
+        for (int i = 0; i < grid.rows; ++i)
+            for (int j = 0, k = 0; j < grid.columns; ++j) {
+                Axes* ax = grid.at(i, j);
+                if (!ax) continue;
+                const int column = k++;  // (its place among those that the row has)
+                const bool last = i == grid.rows - 1;
+                showLabels(*ax->xaxis, "bottom", mode == "L" ? last : mode == "1" ? last && column == 0 : true);
+                showLabels(*ax->yaxis, "left", mode == "L" ? column == 0 : mode == "1" ? last && column == 0 : true);
+            }
+        return true;
+    }
+
+    // Grid(fig, rect, nrows_ncols, n_axes=None, direction='row', axes_pad=0.02, *, share_all=False, share_x=True, share_y=True,
+    // label_mode='L', axes_class=None, aspect=False); ImageGrid has no share_x and share_y, aspect=True, and cbar_mode=None,
+    // cbar_location='right', cbar_pad=None, cbar_size='5%', cbar_set_cax=True
+    bool makeGrid(const model::Call& call, const std::string& where, std::string* error) {
+        const bool images = call.method != "Grid";
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const std::vector<const char*> named = images ? std::vector<const char*>{"share_all", "aspect", "label_mode", "cbar_mode", "cbar_location", "cbar_pad", "cbar_size", "cbar_set_cax"}
+                                                      : std::vector<const char*>{"share_all", "share_x", "share_y", "label_mode", "aspect"};
+        if (!bind(call, {{"fig", "rect", "nrows_ncols", "n_axes", "direction", "axes_pad"}, 3, named}, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": " + (rest[0].first == "axes_class" ? "axes_class is not supported yet" : "got an unexpected keyword argument '" + rest[0].first + "'"), false;
+        const auto valued = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        const auto truth = [&](const char* name, bool* out) {
+            const Json* v = given.count(name) ? given[name] : nullptr;
+            if (v && !v->isBool()) return *error = where + ": " + name + " must be true or false", false;
+            return (v ? *out = v->asBool() : *out), true;
+        };
+        const auto choice = [&](const char* name, std::string* out, const std::vector<std::string>& of) {
+            const Json* v = valued(name);
+            if (!v) return true;
+            if (!v->isString() || std::find(of.begin(), of.end(), v->asString()) == of.end()) return *error = where + ": " + repr(*v) + " is not a valid value for " + name, false;
+            return *out = v->asString(), true;
+        };
+        Figure* figure = figureNamed(nameIn(*given["fig"]));
+        if (!figure) return *error = where + ": fig must name the figure ({\"$ref\": name})", false;
+        AxesTable grid;
+        const auto whole = [](const Json& v, int most) { return v.isNumber() && v.isInteger() && !v.isBool() && v.asNumber() >= 1 && v.asNumber() <= most; };
+        const Json* shape = sequence(*given["nrows_ncols"]);
+        if (!shape || shape->size() != 2 || !whole((*shape)[0], 100) || !whole((*shape)[1], 100)) return *error = where + ": nrows_ncols must be two integers from 1 to 100", false;
+        grid.rows = int((*shape)[0].asNumber()), grid.columns = int((*shape)[1].asNumber());
+        const int cells = grid.rows * grid.columns;
+        if (cells > 1000) return *error = where + ": more than 1000 Axes are not supported", false;
+        if (valued("n_axes") && !whole(*valued("n_axes"), cells)) return *error = where + ": n_axes must be positive and not larger than nrows*ncols", false;
+        const int count = valued("n_axes") ? int(valued("n_axes")->asNumber()) : cells;
+        std::string direction = "row", labels = "L", bars, side = "right";
+        grid.pad = std::make_shared<std::array<double, 2>>(std::array<double, 2>{0.02, 0.02});
+        double one = 0;
+        if (const Json* v = valued("axes_pad")) {
+            if (readFinite(*v, &one)) *grid.pad = {one, one};
+            else if (!readPair(*v, grid.pad.get())) return *error = where + ": axes_pad must be a number or a pair of them", false;
+        }
+        bool shareAll = false, shareX = true, shareY = true, aspect = images, setCax = true;
+        if (!choice("direction", &direction, {"column", "row"}) || !choice("label_mode", &labels, {"all", "L", "1", "keep"}) || !choice("cbar_mode", &bars, {"each", "single", "edge"}) ||
+            !choice("cbar_location", &side, {"left", "right", "bottom", "top"}) || !truth("share_all", &shareAll) || !truth("share_x", &shareX) || !truth("share_y", &shareY) ||
+            !truth("aspect", &aspect) || !truth("cbar_set_cax", &setCax))
+            return false;
+        grid.byRow = direction == "row";
+        if (!gridDivider(*given["rect"], figure, call, where, &grid.divided, error)) return false;
+        *grid.divided.aspect = aspect;
+        const std::array<double, 4> place = grid.divided.divider->position();
+        std::vector<Axes*> made(std::size_t(cells), nullptr);  // by row
+        const auto cellOf = [&](int i) { return grid.byRow ? std::array<int, 2>{i / grid.columns, i % grid.columns} : std::array<int, 2>{i % grid.rows, i / grid.rows}; };
+        for (int i = 0; i < count; ++i) {
+            const auto [row, column] = cellOf(i);
+            Axes* ax = figure->addAxes(place[0], place[1], place[2], place[3]);
+            Axes *x = shareAll ? made[0] : shareX ? made[std::size_t(column)] : nullptr, *y = shareAll ? made[0] : shareY ? made[std::size_t(row * grid.columns)] : nullptr;
+            if (x) ax->share(true, *x);
+            if (y) ax->share(false, *y);
+            made[std::size_t(row * grid.columns + column)] = ax;
+            grid.all.push_back(ax);
+        }
+        std::vector<Axes*> barAxes;
+        if (images) {
+            for (int i = 0; i < count; ++i) barAxes.push_back(figure->addAxes(place[0], place[1], place[2], place[3])), barSides_[barAxes.back()] = side;
+            if (!placeImages(grid, barAxes, bars, side, valued("cbar_pad"), given.count("cbar_size") ? given["cbar_size"] : nullptr, where, error)) return false;
+        } else {
+            placePlain(grid);
+        }
+        current_ = barAxes.empty() ? grid.all.back() : barAxes.back();
+        if (!gridLabels(grid, labels, where, error)) return false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (call.as.empty()) return true;
+        const std::string& name = call.as[0];
+        const auto numbered = [&](const std::string& list, std::size_t i) { return name + list + "[" + std::to_string(i) + "]"; };
+        for (std::size_t i = 0; i < grid.all.size(); ++i) {
+            const auto [row, column] = cellOf(int(i));
+            axes_[numbered("", i)] = axes_[numbered(".axes_all", i)] = grid.all[i];
+            axes_[numbered(".axes_row", std::size_t(row)) + "[" + std::to_string(column) + "]"] = axes_[numbered(".axes_column", std::size_t(column)) + "[" + std::to_string(row) + "]"] = grid.all[i];
+            if (images) axes_[numbered(".cbar_axes", i)] = barAxes[i];
+            if (images && setCax) axes_[numbered("", i) + ".cax"] = barAxes[bars == "single" ? 0 : bars == "edge" ? std::size_t(side == "left" || side == "right" ? row : column) : i];
+        }
+        for (int row = grid.rows; row-- > 0;)  // axes_llc: the lowest of the first column
+            if (Axes* ax = grid.at(row, 0)) {
+                axes_[name + ".axes_llc"] = ax;
+                break;
+            }
+        grids_[name] = std::move(grid);
+        return true;
+    }
+
+    // The place that the grid divides: a subplot's number, three numbers, cells of a grid, or a rectangle
+    bool gridDivider(const Json& rect, Figure* figure, const model::Call& call, const std::string& where, Divided* out, std::string* error) {
+        out->divider = std::make_shared<AxesDivider>(*figure, AxesDivider::Kind::Cells);
+        out->divider->keepsAspect = [set = out->aspect] { return set->value_or(false); };
+        const Json* items = sequence(rect);
+        if (items && items->size() == 4) {
+            out->cells = [] { return std::optional<SubplotSpec>(); };
+            return setDividerPosition(*out->divider, &rect, where, error);
+        }
+        if (items && items->size() != 3) return *error = where + ": Incorrect rect format", false;
+        model::Call place;
+        place.on = call.on, place.method = call.method;
+        if (items)
+            for (std::size_t i = 0; i < 3; ++i) place.args.push_back((*items)[i]);
+        else place.args = {rect};
+        std::optional<SubplotSpec> cells;
+        if (subplotSpecArgument(place, &cells, where, error)) {
+            if (!cells) return false;
+        } else {
+            int spec[4];
+            if (!subplotSpecOf(place, spec, error)) return false;
+            cells = figure->cellsOf(spec[0], spec[1], spec[2], spec[3]);
+        }
+        out->cells = [cells] { return cells; };
+        out->divider->position = [cells, figure] { return boundsOf(cells->position(figure->subplotpars)->points()); };
+        return true;
+    }
+
+    static SizePtr padSize(const AxesTable& grid, std::size_t which) {
+        return std::make_shared<DividerSize>(DividerSize{[pad = grid.pad, which](Renderer*) { return DividerSize::Pair{0, (*pad)[which]}; }});
+    }
+    static void placePlain(const AxesTable& grid) {  // Grid._init_locators
+        AxesDivider& divider = *grid.divided.divider;
+        for (int j = 0; j < grid.columns; ++j) {
+            if (j) divider.horizontal.push_back(padSize(grid, 0));
+            divider.horizontal.push_back(scaledSize(1));
+        }
+        for (int i = 0; i < grid.rows; ++i) {
+            if (i) divider.vertical.push_back(padSize(grid, 1));
+            divider.vertical.push_back(scaledSize(1));
+        }
+        for (int i = 0; i < grid.rows; ++i)
+            for (int j = 0; j < grid.columns; ++j)
+                if (Axes* ax = grid.at(i, j)) placeInCell(ax, grid.divided, divider.cell(2 * j, 2 * (grid.rows - 1 - i)));
+    }
+
+    // ImageGrid._init_locators: the sizes of the Axes and of the colour bars beside each, at the edge of all, or of the whole
+    bool placeImages(const AxesTable& grid, const std::vector<Axes*>& bars, const std::string& mode, const std::string& side, const Json* pad, const Json* size, const std::string& where, std::string* error) {
+        const bool upright = side == "left" || side == "right", before = side == "left" || side == "bottom";
+        AxesDivider& divider = *grid.divided.divider;
+        std::vector<SizePtr>&h = divider.horizontal, &v = divider.vertical;
+        const Json fivePercent = Json::string("5%"), padded = pad ? *pad : Json::real((*grid.pad)[upright ? 0 : 1]);
+        Axes& first = *grid.all[0];
+        Axes* lowest = nullptr;  // axes_llc
+        for (int i = grid.rows; i-- > 0 && !lowest;) lowest = grid.at(i, 0);
+        // a colour bar's size and its distance, of `of`, on the side it is on; where in the list the bar is
+        const auto addBar = [&](std::vector<SizePtr>& list, const SizePtr& of, int* at) {
+            SizePtr wide, away;
+            if (!dividerSize(size ? *size : fivePercent, of, where, &wide, error) || !dividerSize(padded, of, where, &away, error)) return false;
+            if (!before) list.push_back(away);
+            *at = int(list.size());
+            list.push_back(wide);
+            if (before) list.push_back(away);
+            return true;
+        };
+        const auto whole = [&] { return upright ? fractionOf(grid.rows, axesSize(*lowest, true, 1.0, nullptr)) : fractionOf(grid.columns, axesSize(*lowest, false, 1.0, nullptr)); };
+        int single = 0;
+        if (mode == "single" && before && !addBar(upright ? h : v, whole(), &single)) return false;
+        std::vector<int> across, up, barAcross, barUp;  // where each column and row is, from the bottom up, and the bars'
+        const auto sized = [&](Axes& ax, bool x) { return axesSize(ax, x, std::nullopt, &first); };
+        const auto list = [&](bool x) {
+            const int count = x ? grid.columns : grid.rows;
+            std::vector<Axes*> along;
+            for (int k = 0; k < count; ++k)
+                if (Axes* ax = x ? grid.at(0, k) : grid.at(k, 0)) along.push_back(ax);
+            if (!x) std::reverse(along.begin(), along.end());
+            std::vector<SizePtr>& to = x ? h : v;
+            for (std::size_t k = 0; k < along.size(); ++k) {
+                if (k) to.push_back(padSize(grid, x ? 0 : 1));
+                const SizePtr of = sized(*along[k], x);
+                const bool bar = upright == x && (mode == "each" || (mode == "edge" && int(k) == (before ? 0 : count - 1)));
+                int at = 0;
+                if (bar && before && !addBar(to, of, &at)) return false;
+                if (bar && before) (x ? barAcross : barUp).push_back(at);
+                (x ? across : up).push_back(int(to.size()));
+                to.push_back(of);
+                if (bar && !before && !addBar(to, of, &at)) return false;
+                if (bar && !before) (x ? barAcross : barUp).push_back(at);
+            }
+            return true;
+        };
+        if (!list(true) || !list(false)) return false;
+        if (mode == "single" && !before && !addBar(upright ? h : v, whole(), &single)) return false;
+        const auto put = [&](Axes* ax, const std::vector<int>& xs, int x, const std::vector<int>& ys, int y) {
+            if (x < 0 || y < 0 || std::size_t(x) >= xs.size() || std::size_t(y) >= ys.size()) return *error = where + ": list index out of range", false;
+            return placeInCell(ax, grid.divided, divider.cell(xs[std::size_t(x)], ys[std::size_t(y)])), true;
+        };
+        std::size_t i = 0;
+        for (Axes* bar : bars) bar->visible = mode == "each";
+        for (Axes* ax : grid.all) {
+            const int k = int(i), row = grid.byRow ? k / grid.columns : k % grid.rows, column = grid.byRow ? k % grid.columns : k / grid.rows, fromBottom = grid.rows - 1 - row;
+            if (!put(ax, across, column, up, fromBottom)) return false;
+            if (mode == "each" && !(upright ? put(bars[i], barAcross, column, up, fromBottom) : put(bars[i], across, column, barUp, fromBottom))) return false;
+            if (mode == "edge" && upright && column == (before ? 0 : grid.columns - 1) && !put(bars[std::size_t(row)], barAcross, 0, up, fromBottom)) return false;
+            if (mode == "edge" && !upright && row == (before ? grid.rows - 1 : 0) && !put(bars[std::size_t(column)], across, column, barUp, 0)) return false;
+            ++i;
+        }
+        if (mode == "edge") {
+            const std::size_t shown = std::size_t(upright ? grid.rows : grid.columns);
+            if (shown > bars.size()) return *error = where + ": list index out of range", false;
+            for (std::size_t k = 0; k < shown; ++k) bars[k]->visible = true;
+        } else if (mode == "single") {
+            placeInCell(bars[0], grid.divided, upright ? divider.cell(single, 0, {}, int(v.size())) : divider.cell(0, single, int(h.size())));
+            bars[0]->visible = true;
+        } else if (mode.empty()) {
+            for (Axes* bar : bars) bar->setActivePosition({1.0, 1.0, 1.0 + 0.001, 1.0 + 0.001});
+        }
+        return true;
+    }
+
+    // A grid's own calls
+    bool gridCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const AxesTable& grid = grids_.at(call.on);
+        if (call.method == "set_axes_pad") {
+            const Json* v = argument(call, 0, "axes_pad");
+            return onlyNamed(call, {"axes_pad"}, where, error) && ((v && readPair(*v, grid.pad.get())) || (*error = where + ": axes_pad must be a pair of numbers", false));
+        }
+        if (call.method == "set_aspect") {
+            const Json* v = argument(call, 0, "aspect");
+            return onlyNamed(call, {"aspect"}, where, error) && (v ? setDividerAspect(grid.divided, *v, where, error) : (*error = where + ": missing 1 required positional argument: 'aspect'", false));
+        }
+        if (call.method == "set_label_mode") {
+            const Json* v = argument(call, 0, "mode");
+            return onlyNamed(call, {"mode"}, where, error) && (v && v->isString() ? gridLabels(grid, v->asString(), where, error) : (*error = where + ": mode must be a text", false));
+        }
+        if (call.method == "get_divider") {
+            if (!noArguments(call, error)) return false;
+            if (call.as.size() == 1) dividers_[call.as[0]] = grid.divided;
+            return true;
+        }
+        return *error = where + " is not supported yet", false;
     }
 
     // new_locator(nx, ny, nx1=None, ny1=None); of an HBoxDivider (nx, nx1=None), of a VBoxDivider (ny, ny1=None)

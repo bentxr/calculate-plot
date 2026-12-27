@@ -1,0 +1,128 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "axes_grid1",
+   "call": "Grid",
+   "args": [
+    {
+     "$ref": "fig"
+    },
+    111,
+    [
+     2,
+     3
+    ]
+   ],
+   "kwargs": {
+    "n_axes": 5,
+    "axes_pad": [
+     0.3,
+     0.15
+    ],
+    "label_mode": "L"
+   },
+   "as": "grid"
+  },
+  {
+   "on": "grid[0]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "grid[1]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     1,
+     2,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "grid[2]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     2,
+     4,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "grid[3]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     6,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "grid[4]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     4,
+     8,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "grid.axes_row[1][0]",
+   "call": "set_xlabel",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "on": "grid.axes_llc",
+   "call": "set_ylabel",
+   "args": [
+    "y"
+   ]
+  }
+ ]
+}
