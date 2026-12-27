@@ -1,0 +1,11 @@
+{"version": 1, "calls": [
+  {"call": "figure", "kwargs": {"figsize": [5, 4]}, "as": ["fig"]},
+  {"on": "fig", "call": "add_subplot", "kwargs": {"axes_class": {"$ref": "axisartist.Axes"}, "xlim": [0, 1], "ylim": [0, 1]}, "as": "ax"},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 1.8], "as": "far"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["far", {"$ref": "far"}]},
+  {"on": "ax", "call": "new_floating_axis", "args": [1, 0.4], "as": "near"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["near", {"$ref": "near"}]},
+  {"on": "ax.axis[\"far\"]", "call": "toggle", "kwargs": {"all": false}},
+  {"on": "ax.axis[\"far\"].line", "call": "set_visible", "args": [true]},
+  {"on": "fig", "call": "savefig", "args": ["figure"], "kwargs": {"bbox_inches": "tight"}}
+]}

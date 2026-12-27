@@ -52,6 +52,12 @@ it comes from in its first lines. The changes, as a whole:
   (CreationDate as None). The engine's graphics contexts carry the identity of the clip box and clip path objects
   matplotlib would hold (src/engine/gc.hpp), which GraphicsContextPdf.delta compares; FigureCanvasPdf.print_pdf is
   src/engine/figure.cpp drawPdfTrace.
+- **PostScript and EPS** (src/ps): backend_ps.py's _nums_to_str, _font_to_ps_type3, RendererPS and
+  FigureCanvasPS._print_figure in C++, given the calls recorded for the PDF renderer (matplotlib makes the same ones). A clip
+  path's procedure is found again by the path's and the transform's values, where matplotlib compares their identities. The file
+  has no creation date unless one is given. A Type 42 font
+  (_serialize_type42, _generate_sfnts) holds a subset made by src/text/truetype_subset, not by fontTools. The AFM fonts, TeX
+  and the distillers are not ported.
 - **Ticks** (src/axes/ticker): ticker.py's scale_range, _Edge_integer, MaxNLocator (AutoLocator) and
   ScalarFormatter (offset, order of magnitude, format, labels and offset text, with the default rcParams) and
   transforms.py's _nonsingular, translated to C++ with Python's and NumPy's numeric semantics (floor division,

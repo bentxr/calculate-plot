@@ -78,7 +78,8 @@ std::string reprInt(long long x) { return std::to_string(x); }
 
 std::string pathOperations(const svg::PathData& path, const svg::Affine& transform,
                            std::optional<std::array<double, 4>> clip, bool simplify,
-                           const std::optional<std::array<double, 3>>& sketch, std::string* error) {
+                           const std::optional<std::array<double, 3>>& sketch, std::string* error,
+                           const char* closepoly) {
     agg::rect_d clipRect(0.0, 0.0, 0.0, 0.0);
     if (clip) clipRect = agg::rect_d((*clip)[0], (*clip)[1], (*clip)[2], (*clip)[3]);
     agg::trans_affine trans = toAgg(transform);
@@ -86,7 +87,7 @@ std::string pathOperations(const svg::PathData& path, const svg::Affine& transfo
     if (sketch) sk = SketchParams{(*sketch)[0], (*sketch)[1], (*sketch)[2]};
     mpl::PathIterator it(path.vertices, path.codes, path.simplify, path.threshold);
     std::string buffer;
-    static const std::array<std::string, 5> codes{"m", "l", "", "c", "h"};
+    const std::array<std::string, 5> codes{"m", "l", "", "c", closepoly};
     if (!convert_to_string(it, trans, clipRect, simplify, sk, 6, codes, true, buffer) && error && error->empty())
         *error = "Malformed path codes";
     return buffer;
@@ -906,9 +907,6 @@ std::vector<std::string> RendererPdf::pop() {
     return {"Q"};
 }
 
-namespace {
-
-// Path.iter_segments(transform, clip=..., simplify=False): the last vertex of each segment
 std::vector<std::array<double, 2>> segmentEnds(const svg::PathData& path, const svg::Affine& trans,
                                                std::optional<std::array<double, 4>> clip) {
     mpl::PathIterator it(path.vertices, path.codes, path.simplify, path.threshold);
@@ -928,6 +926,8 @@ std::vector<std::array<double, 2>> segmentEnds(const svg::PathData& path, const 
     }
     return ends;
 }
+
+namespace {
 
 svg::Affine translation(double x, double y) {
     svg::Affine t;
@@ -966,6 +966,72 @@ void RendererPdf::drawMarkers(DrawGc& gc, const svg::PathData& markerPath, const
     file_.output({"Q"});
 }
 
+std::size_t usesPerPath(const svg::RendererSVG::Collection& c) {
+    if (c.paths.empty() || (c.facecolors.empty() && c.edgecolors.empty())) return 0;
+    const std::size_t nPathIds = std::max(c.paths.size(), c.transforms.size());
+    const std::size_t n = std::max(nPathIds, c.offsets.size());
+    return (n + nPathIds - 1) / nPathIds;
+}
+
+std::vector<std::pair<svg::PathData, svg::Affine>> rawCollectionPaths(const svg::RendererSVG::Collection& c) {
+    const std::size_t nPaths = c.paths.size(), nTransforms = c.transforms.size();
+    std::vector<std::pair<svg::PathData, svg::Affine>> rawPaths;
+    for (std::size_t i = 0, n = std::max(nPaths, nTransforms); nPaths && i < n; ++i)
+        rawPaths.emplace_back(c.paths[i % nPaths], nTransforms ? svg::composeAffine(c.transforms[i % nTransforms], c.masterTransform)
+                                                               : c.masterTransform);
+    return rawPaths;
+}
+
+void iterCollection(const DrawGc& gc, const svg::RendererSVG::Collection& c, std::size_t nIds, std::string* error,
+                    const CollectionItem& draw) {
+    const std::size_t nOffsets = c.offsets.size();
+    const std::size_t n = std::max(nIds, nOffsets);
+    if (!((c.facecolors.empty() && c.edgecolors.empty() && c.hatchcolors.empty()) || nIds == 0)) {
+        DrawGc gc0 = gc;
+        if (c.edgecolors.empty()) gc0.state.linewidth = 0.0;
+        for (std::size_t i = 0; i < n && error->empty(); ++i) {
+            double xo = 0, yo = 0;
+            if (nOffsets) {
+                const auto p = svg::applyAffine(c.offsetTransform, c.offsets[i % nOffsets][0], c.offsets[i % nOffsets][1]);
+                xo = p[0], yo = p[1];
+            }
+            if (!(std::isfinite(xo) && std::isfinite(yo))) continue;
+            if (!c.edgecolors.empty()) {
+                if (!c.linewidths.empty()) gc0.state.linewidth = c.linewidths[i % c.linewidths.size()];
+                if (!c.linestyles.empty()) {
+                    const auto& ls = c.linestyles[i % c.linestyles.size()];
+                    // gc0.set_dashes(*ls): no value may be negative, and one must be positive
+                    bool positive = !ls.second || ls.second->empty();
+                    for (double d : ls.second ? *ls.second : std::vector<double>{}) {
+                        if (d < 0.0) *error = "All values in the dash list must be non-negative";
+                        positive = positive || d > 0.0;
+                    }
+                    if (error->empty() && !positive) *error = "At least one value in the dash list must be positive";
+                    if (!error->empty()) return;
+                    gc0.state.dashOffset = ls.first;
+                    gc0.state.dashes = ls.second;
+                }
+                const auto& ec = c.edgecolors[i % c.edgecolors.size()];
+                if (ec[3] == 0.0) {
+                    gc0.state.linewidth = 0;
+                } else {  // set_foreground(ec, isRGBA=True)
+                    gc0.state.rgb = gc0.state.forcedAlpha ? std::vector<double>{ec[0], ec[1], ec[2], gc0.state.alpha} : ec;
+                    gc0.rgbIsNone = false;
+                }
+            }
+            if (!c.hatchcolors.empty()) gc0.state.hatchColor = c.hatchcolors[i % c.hatchcolors.size()];
+            std::optional<std::vector<double>> fc;
+            if (!c.facecolors.empty()) {
+                const auto& f = c.facecolors[i % c.facecolors.size()];
+                if (!(f.size() == 4 && f[3] == 0)) fc = f;
+            }
+            if (!c.urls.empty()) gc0.url = c.urls[i % c.urls.size()];
+
+            draw(i % nIds, xo, yo, gc0, fc);
+        }
+    }
+}
+
 void RendererPdf::drawPathCollection(const DrawGc& gc, const svg::RendererSVG::Collection& c) {
     // The XObjects can be shared only if the presence of fill and stroke (and their alpha) is the same
     // for all the paths.
@@ -989,21 +1055,11 @@ void RendererPdf::drawPathCollection(const DrawGc& gc, const svg::RendererSVG::C
     }
     // Is it worth it? A path in line costs len_path * uses_per_path; an XObject len_path + 5 for its
     // definition and uses_per_path for the uses.
-    const std::size_t nPaths = c.paths.size(), nTransforms = c.transforms.size();
-    const std::size_t lenPath = nPaths ? c.paths[0].size() : 0;
-    std::size_t usesPerPath = 0;
-    if (nPaths && !(c.facecolors.empty() && c.edgecolors.empty())) {
-        const std::size_t nPathIds = std::max(nPaths, nTransforms);
-        const std::size_t n = std::max(nPathIds, c.offsets.size());
-        usesPerPath = (n + nPathIds - 1) / nPathIds;
-    }
-    const bool shouldDoOptimization = lenPath + usesPerPath + 5 < lenPath * usesPerPath;
+    const std::size_t lenPath = c.paths.empty() ? 0 : c.paths[0].size();
+    const std::size_t uses = usesPerPath(c);
+    const bool shouldDoOptimization = lenPath + uses + 5 < lenPath * uses;
 
-    // _iter_collection_raw_paths
-    std::vector<std::pair<svg::PathData, svg::Affine>> rawPaths;
-    for (std::size_t i = 0, n = std::max(nPaths, nTransforms); nPaths && i < n; ++i)
-        rawPaths.emplace_back(c.paths[i % nPaths], nTransforms ? svg::composeAffine(c.transforms[i % nTransforms], c.masterTransform)
-                                                               : c.masterTransform);
+    const auto rawPaths = rawCollectionPaths(c);
     const bool optimize = canDoOptimization && shouldDoOptimization;
     std::vector<std::string> pathCodes;
     std::vector<std::array<double, 4>> pathExtentsOf;
@@ -1018,67 +1074,24 @@ void RendererPdf::drawPathCollection(const DrawGc& gc, const svg::RendererSVG::C
         file_.output(push());
     }
 
-    // _iter_collection
-    const std::size_t nIds = rawPaths.size(), nOffsets = c.offsets.size();
-    const std::size_t n = std::max(nIds, nOffsets);
     const double canvasWidth = file_.width * 72, canvasHeight = file_.height * 72;
     double lastx = 0, lasty = 0;
-    if (!((c.facecolors.empty() && c.edgecolors.empty() && c.hatchcolors.empty()) || nIds == 0)) {
-        DrawGc gc0 = gc;
-        if (c.edgecolors.empty()) gc0.state.linewidth = 0.0;
-        for (std::size_t i = 0; i < n && error.empty(); ++i) {
-            double xo = 0, yo = 0;
-            if (nOffsets) {
-                const auto p = svg::applyAffine(c.offsetTransform, c.offsets[i % nOffsets][0], c.offsets[i % nOffsets][1]);
-                xo = p[0], yo = p[1];
-            }
-            if (!(std::isfinite(xo) && std::isfinite(yo))) continue;
-            if (!c.edgecolors.empty()) {
-                if (!c.linewidths.empty()) gc0.state.linewidth = c.linewidths[i % c.linewidths.size()];
-                if (!c.linestyles.empty()) {
-                    const auto& ls = c.linestyles[i % c.linestyles.size()];
-                    // gc0.set_dashes(*ls): no value may be negative, and one must be positive
-                    bool positive = !ls.second || ls.second->empty();
-                    for (double d : ls.second ? *ls.second : std::vector<double>{}) {
-                        if (d < 0.0) error = "All values in the dash list must be non-negative";
-                        positive = positive || d > 0.0;
-                    }
-                    if (error.empty() && !positive) error = "At least one value in the dash list must be positive";
-                    if (!error.empty()) return;
-                    gc0.state.dashOffset = ls.first;
-                    gc0.state.dashes = ls.second;
-                }
-                const auto& ec = c.edgecolors[i % c.edgecolors.size()];
-                if (ec[3] == 0.0) {
-                    gc0.state.linewidth = 0;
-                } else {  // set_foreground(ec, isRGBA=True)
-                    gc0.state.rgb = gc0.state.forcedAlpha ? std::vector<double>{ec[0], ec[1], ec[2], gc0.state.alpha} : ec;
-                    gc0.rgbIsNone = false;
-                }
-            }
-            if (!c.hatchcolors.empty()) gc0.state.hatchColor = c.hatchcolors[i % c.hatchcolors.size()];
-            std::optional<std::vector<double>> fc;
-            if (!c.facecolors.empty()) {
-                const auto& f = c.facecolors[i % c.facecolors.size()];
-                if (!(f.size() == 4 && f[3] == 0)) fc = f;
-            }
-            if (!c.urls.empty()) gc0.url = c.urls[i % c.urls.size()];
-
-            if (!optimize) {  // RendererBase.draw_path_collection: one draw_path each
-                svg::Affine t = rawPaths[i % nIds].second;
-                if (xo != 0 || yo != 0) t.tx += xo, t.ty += yo;  // transform.frozen().translate(xo, yo)
-                drawPath(gc0, rawPaths[i % nIds].first, t, fc);
-                continue;
-            }
-            // markers completely outside the page are left out (by their path's box at the offset)
-            const auto& b = pathExtentsOf[i % nIds];
-            if (b[2] + xo < 0 || b[0] + xo > canvasWidth || b[3] + yo < 0 || b[1] + yo > canvasHeight) continue;
-            checkGc(gc0, fc);  // (its fill colour and effective alphas are set again by each check)
-            file_.output({reprInt(1), reprInt(0), reprInt(0), reprInt(1), num(xo - lastx), num(yo - lasty), "cm",
-                          pathCodes[i % nIds], "Do"});
-            lastx = xo, lasty = yo;
+    iterCollection(gc, c, rawPaths.size(), &error,
+                   [&](std::size_t id, double xo, double yo, DrawGc& gc0, const std::optional<std::vector<double>>& fc) {
+        if (!optimize) {  // RendererBase.draw_path_collection: one draw_path each
+            svg::Affine t = rawPaths[id].second;
+            if (xo != 0 || yo != 0) t.tx += xo, t.ty += yo;  // transform.frozen().translate(xo, yo)
+            drawPath(gc0, rawPaths[id].first, t, fc);
+            return;
         }
-    }
+        // markers completely outside the page are left out (by their path's box at the offset)
+        const auto& b = pathExtentsOf[id];
+        if (b[2] + xo < 0 || b[0] + xo > canvasWidth || b[3] + yo < 0 || b[1] + yo > canvasHeight) return;
+        checkGc(gc0, fc);  // (its fill colour and effective alphas are set again by each check)
+        file_.output({reprInt(1), reprInt(0), reprInt(0), reprInt(1), num(xo - lastx), num(yo - lasty), "cm",
+                      pathCodes[id], "Do"});
+        lastx = xo, lasty = yo;
+    });
     if (optimize) file_.output(pop());
 }
 

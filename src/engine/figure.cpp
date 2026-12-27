@@ -615,7 +615,7 @@ void drawRasterized(Figure& figure, VectorRenderer& final, const std::vector<Art
 }
 
 std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::string& fontDirectory,
-                         const SvgMetadata& metadata, std::string* error) {
+                         const SvgMetadata& metadata, std::string* error, bool postscript) {
     SaveOptions o;
     if (!saveOptions(figure, &o, error)) return {};
     const Saving saving(figure, o);
@@ -625,7 +625,7 @@ std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::s
         const double dpi = figure.dpi;
         figure.setDpi(72);
         const auto inches = figure.bboxInches->points();
-        return PdfTraceRenderer(inches[2], inches[3], dpi, figure.rc(), locale, fontDirectory, metadata);
+        return PdfTraceRenderer(inches[2], inches[3], dpi, figure.rc(), locale, fontDirectory, metadata, postscript);
     };
     std::optional<AdjustedBbox> adjusted;
     std::array<double, 4> tightInches{};

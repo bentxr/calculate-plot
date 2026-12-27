@@ -161,7 +161,7 @@ std::vector<Json> Params::colorCycle() const {
 
 const std::vector<std::string>& Params::inertKeys() {
     // Animations, 3D axes, box plots, image.lut (read once, when matplotlib is imported), the keys and windows of the interactive
-    // backends, PGF and PostScript output, and the like.
+    // backends, PGF output, and the like.
     static const std::vector<std::string> keys = {
         "animation.bitrate", "animation.codec", "animation.convert_args", "animation.convert_path",
         "animation.embed_limit", "animation.ffmpeg_args", "animation.ffmpeg_path", "animation.frame_format",
@@ -173,7 +173,7 @@ const std::vector<std::string>& Params::inertKeys() {
         "keymap.copy", "keymap.forward", "keymap.fullscreen", "keymap.grid", "keymap.grid_minor", "keymap.help",
         "keymap.home", "keymap.pan", "keymap.quit", "keymap.quit_all", "keymap.save", "keymap.xscale",
         "keymap.yscale", "keymap.zoom", "macosx.window_mode", "pgf.preamble", "pgf.rcfonts", "pgf.texsystem",
-        "ps.distiller.res", "ps.papersize", "ps.useafm", "ps.usedistiller",
+        "ps.distiller.res",
         "savefig.directory", "savefig.format", "savefig.orientation", "text.hinting_factor", "text.latex.engine", "text.latex.preamble",
         "tk.window_focus", "toolbar", "webagg.address", "webagg.open_in_browser", "webagg.port",
         "webagg.port_retries"};

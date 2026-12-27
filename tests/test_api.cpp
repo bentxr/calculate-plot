@@ -72,6 +72,26 @@ TEST(Api, APdfIsTheReference) {
     EXPECT_NE(error, "");
 }
 
+TEST(Api, PostScriptIsTheReferenceWithoutItsDate) {
+    std::istringstream list(readFile(kFigures.parent_path() / "ps_hashes.txt"));
+    std::string name, eps, ps;
+    while (list >> name >> eps >> ps && name != "ps_landscape_a4") {}
+    const std::string figureFile = readFile(kFigures / "ps_landscape_a4" / "fig.json");
+    const auto dated = [](std::string file) {
+        const std::string creator = "%%Creator: calculate-plot\n";
+        const auto at = file.find(creator);
+        EXPECT_NE(at, std::string::npos);
+        return at == std::string::npos ? file : file.insert(at + creator.size(), "%%CreationDate: Thu Jan 01 00:00:00 1970\n");
+    };
+    std::string error = "x";
+    EXPECT_EQ(calculate_plot::support::sha256Hex(dated(cp::drawEps(figureFile, kFonts, &error))), eps);
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(calculate_plot::support::sha256Hex(dated(cp::drawPs(figureFile, kFonts, &error))), ps);
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(cp::drawPs("{", kFonts, &error), "");
+    EXPECT_NE(error, "");
+}
+
 TEST(Api, FontsMayComeAsBytes) {
     // the application holds the font files (as resources, say): drawing then needs no directory
     std::map<std::string, std::string> files;

@@ -23,7 +23,7 @@ namespace calculate_plot::pdf {
 
 CharacterTracker::Code CharacterTracker::trackGlyph(const std::string& file, const std::u32string& chars,
                                                     unsigned glyph) {
-    constexpr std::size_t kSubsetSize = 256;  // _FONT_MAX_GLYPH[3]
+    if (!fonts_.count(file)) files_.push_back(file);
     Font& font = fonts_[file];
     if (const auto known = font.forward.find({chars, glyph}); known != font.forward.end()) return known->second;
     const char32_t charcode = chars.empty() ? 0 : chars[0];
@@ -34,8 +34,8 @@ CharacterTracker::Code CharacterTracker::trackGlyph(const std::string& file, con
     Code code{0, unsigned(charcode)};
     // Glyphs of several characters always go to the later subsets, as characters outside the first block
     // do, and those whose code already stands for another glyph.
-    if (chars.size() > 1 || charcode >= kSubsetSize || taken()) {
-        if (subsets.size() == 1 || subsets.back().size() == kSubsetSize) subsets.emplace_back();
+    if (chars.size() > 1 || charcode >= subsetSize_ || taken()) {
+        if (subsets.size() == 1 || subsets.back().size() == subsetSize_) subsets.emplace_back();
         code = {int(subsets.size()) - 1, unsigned(subsets.back().size())};
     }
     subsets[std::size_t(code.subset)].emplace_back(code.charcode, glyph);

@@ -6,6 +6,7 @@
 #include "png/png.hpp"
 #include "render/replay.hpp"
 #include "render/pdf_replay.hpp"
+#include "render/ps_replay.hpp"
 #include "render/svg_replay.hpp"
 #include "support/embedded.hpp"
 #include "support/c_locale.hpp"
@@ -387,6 +388,36 @@ std::string drawPdf(std::string_view figureFile, const std::string& fontDirector
     if (!result.error.empty()) return *error = result.error, std::string();
     error->clear();
     return std::move(result.pdf);
+}
+
+namespace {
+
+std::string postscript(std::string_view figureFile, bool eps, const std::string& fontDirectory, std::string* error,
+                       const std::vector<Table>* tables) {
+    const support::CLocale cLocale;
+    std::string why;
+    const auto figure = parsed(figureFile, tables, &why);
+    if (!figure) return *error = why, std::string();
+    engine::DrawOptions options;
+    options.fontDirectory = fontDirectory;
+    const auto drawing = engine::drawPs(*figure, options);
+    if (!drawing.error.empty()) return *error = drawing.error, std::string();
+    ps::FileOptions page;
+    page.eps = eps, page.paper = drawing.paper, page.landscape = drawing.landscape, page.fonttype = drawing.fonttype;
+    auto result = render::replayPsTrace(drawing.trace, fontDirectory, page);
+    if (!result.error.empty()) return *error = result.error, std::string();
+    error->clear();
+    return std::move(result.ps);
+}
+
+}  // namespace
+
+std::string drawPs(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
+    return postscript(figureFile, false, fontDirectory, error, tables);
+}
+
+std::string drawEps(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
+    return postscript(figureFile, true, fontDirectory, error, tables);
 }
 
 std::string exportPython(std::string_view figureFile, std::string* error, const std::vector<Table>* tables) {

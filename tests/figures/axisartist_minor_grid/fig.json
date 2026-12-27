@@ -1,0 +1,9 @@
+{"version": 1, "calls": [
+  {"call": "figure", "kwargs": {"figsize": [6, 3]}, "as": ["fig"]},
+  {"on": "fig", "call": "add_subplot", "args": [1, 2, 1], "kwargs": {"axes_class": {"$ref": "axisartist.Axes"}}, "as": "a0"},
+  {"on": "a0", "call": "minorticks_on"},
+  {"on": "a0", "call": "grid", "args": [true], "kwargs": {"which": "both", "alpha": 0.5, "linewidth": 2}},
+  {"on": "fig", "call": "add_subplot", "args": [1, 2, 2], "kwargs": {"axes_class": {"$ref": "axisartist.Axes"}}, "as": "a1"},
+  {"on": "a1", "call": "minorticks_on"},
+  {"on": "a1", "call": "grid", "args": [true], "kwargs": {"which": "minor", "alpha": 0.5, "linewidth": 2}}
+]}

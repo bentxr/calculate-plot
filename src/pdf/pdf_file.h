@@ -8,6 +8,7 @@
 #include "svg/svg_renderer.h"  // PathData, Affine: the trace's paths and matrices
 
 #include <array>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -32,7 +33,8 @@ std::string reprDict(const Dict& items);
 // PdfFile.pathOperations: the path as PDF operators (convert_to_string, precision 6, postfix).
 std::string pathOperations(const svg::PathData& path, const svg::Affine& transform,
                            std::optional<std::array<double, 4>> clip, bool simplify,
-                           const std::optional<std::array<double, 3>>& sketch, std::string* error);
+                           const std::optional<std::array<double, 3>>& sketch, std::string* error,
+                           const char* closepoly = "h");
 // Path.get_extents(transform): x0, y0, x1, y1 (inf, inf, -inf, -inf for a null box)
 std::array<double, 4> pathExtents(const svg::PathData& path, const svg::Affine& transform);
 
@@ -204,6 +206,18 @@ struct DrawGc {
     std::optional<std::array<double, 3>> sketch;
     std::optional<std::string> url;
 };
+
+// Path.iter_segments(transform, clip=..., simplify=False): the last vertex of each segment
+std::vector<std::array<double, 2>> segmentEnds(const svg::PathData& path, const svg::Affine& trans,
+                                               std::optional<std::array<double, 4>> clip);
+// RendererBase._iter_collection_uses_per_path, _iter_collection_raw_paths and _iter_collection, which gives `draw` the
+// path's number, its offset, its graphics context and its fill colour for each item of the collection
+std::size_t usesPerPath(const svg::RendererSVG::Collection& c);
+std::vector<std::pair<svg::PathData, svg::Affine>> rawCollectionPaths(const svg::RendererSVG::Collection& c);
+using CollectionItem = std::function<void(std::size_t id, double xo, double yo, DrawGc& gc,
+                                          const std::optional<std::vector<double>>& face)>;
+void iterCollection(const DrawGc& gc, const svg::RendererSVG::Collection& c, std::size_t nIds, std::string* error,
+                    const CollectionItem& draw);
 
 class RendererPdf {
 public:

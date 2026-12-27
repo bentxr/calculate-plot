@@ -748,6 +748,8 @@
     "src/pdf/pdf_file.h",
     "src/pdf/pdf_fonts.cpp",
     "src/pdf/pdf_fonts.hpp",
+    "src/ps/ps_file.cpp",
+    "src/ps/ps_file.hpp",
     "src/render/replay.cpp",
     "src/render/resample.cpp",
     "src/render/resample.hpp",

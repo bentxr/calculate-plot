@@ -87,6 +87,8 @@ add_executable(calculate-plot-tests
     test_pynum.cpp
     test_replay.cpp
     test_pdf_replay.cpp
+    test_ps_fonts.cpp
+    test_grid_finder.cpp
     test_pillow_png.cpp
     test_set_hash.cpp
     licensing/compliance.cpp

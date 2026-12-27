@@ -63,6 +63,11 @@ std::string drawSvg(std::string_view figureFile, const std::string& fontDirector
 // Figure.savefig as a PDF: the file's bytes.
 std::string drawPdf(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 
+// Figure.savefig as a PostScript file, or an encapsulated one (EPS): the file's bytes. Partly transparent colours are opaque in
+// it, as PostScript has no transparency.
+std::string drawPs(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
+std::string drawEps(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
+
 // The figure as a plain Python script that draws it with matplotlib.
 std::string exportPython(std::string_view figureFile, std::string* error, const std::vector<Table>* tables = nullptr);
 

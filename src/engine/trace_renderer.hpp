@@ -141,7 +141,7 @@ private:
 class PdfTraceRenderer : public TraceRenderer {
 public:
     PdfTraceRenderer(double widthInches, double heightInches, double imageDpi, const rc::Params& rc,
-                     std::string locale, std::string fontDirectory, SvgMetadata metadata);
+                     std::string locale, std::string fontDirectory, SvgMetadata metadata, bool postscript = false);
 
     void drawPath(const GC& gc, const Path& path, const transforms::Matrix& affine,
                   const std::optional<std::vector<double>>& face) override;
@@ -168,6 +168,7 @@ private:
     int objectId(const std::shared_ptr<const void>& object);
 
     double imageDpi_;
+    bool postscript_;  // for a PostScript file, whose fonts ps.fonttype sets alone
     SvgMetadata metadata_;
     // GraphicsContextPdf.delta compares the clip box and the clip path by object: numbered in order of
     // first use, and kept alive so that no later object can take the address of one numbered before

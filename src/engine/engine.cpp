@@ -3797,6 +3797,7 @@ private:
             } else if (name == "orientation") {  // (PostScript's only)
                 if (!value.isString() || (value.asString() != "landscape" && value.asString() != "portrait"))
                     return *error = where + ": orientation must be 'landscape' or 'portrait'", false;
+                save.landscape = value.asString() == "landscape";
             } else if (name == "dpi") {
                 if (value.isNull()) continue;
                 double dpi = 0;
@@ -22428,11 +22429,38 @@ SvgDrawing drawSvg(const model::Figure& model, const DrawOptions& options) {
     return out;
 }
 
+namespace {
+
+// How a PostScript file sets the figure on its page: rcParams["ps.papersize"], and the save's orientation (matplotlib does not
+// read rcParams["savefig.orientation"])
+void pageSetup(const Figure& figure, PdfDrawing* out) {
+    out->paper = figure.rc().value("ps.papersize").asString();
+    out->fonttype = int(figure.rc().number("ps.fonttype"));
+    out->landscape = figure.saveCall && figure.saveCall->landscape;
+}
+
+}  // namespace
+
 PdfDrawing drawPdf(const model::Figure& model, const DrawOptions& options) {
     PdfDrawing out;
     out.error = runFigure(model, options, [&](Figure& figure) {
         std::string error;
         out.trace = drawPdfTrace(figure, options.locale, options.fontDirectory, kPdfMetadata, &error);
+        pageSetup(figure, &out);
+        return error;
+    });
+    return out;
+}
+
+PdfDrawing drawPs(const model::Figure& model, const DrawOptions& options) {
+    PdfDrawing out;
+    out.error = runFigure(model, options, [&](Figure& figure) -> std::string {
+        if (figure.rc().boolean("ps.useafm")) return "PostScript: ps.useafm (the printer's own fonts) is not supported";
+        if (figure.rc().value("ps.usedistiller").isString())
+            return "PostScript: ps.usedistiller is not supported: it runs another program on the file";
+        std::string error;
+        out.trace = drawPdfTrace(figure, options.locale, options.fontDirectory, kPdfMetadata, &error, true);
+        pageSetup(figure, &out);
         return error;
     });
     return out;

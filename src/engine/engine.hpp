@@ -141,6 +141,9 @@ SvgDrawing drawSvg(const model::Figure& figure, const DrawOptions& options);
 
 struct PdfDrawing {
     std::string trace;  // the draw calls, in the trace format of record.py's record_pdf
+    std::string paper;  // for a PostScript file: rcParams["ps.papersize"]
+    bool landscape = false;  // savefig's orientation
+    int fonttype = 3;        // and rcParams["ps.fonttype"]
     std::string error;
 };
 
@@ -150,5 +153,8 @@ inline const std::vector<std::pair<std::string, std::optional<std::string>>> kPd
 
 // Runs a figure file's calls and draws the figure as matplotlib's FigureCanvasPdf.print_pdf would.
 PdfDrawing drawPdf(const model::Figure& figure, const DrawOptions& options);
+
+// The same for a PostScript or EPS file (FigureCanvasPS.print_ps, print_eps): its renderer is given the same calls.
+PdfDrawing drawPs(const model::Figure& figure, const DrawOptions& options);
 
 }  // namespace calculate_plot::engine

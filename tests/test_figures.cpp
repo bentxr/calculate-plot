@@ -7,6 +7,7 @@
 #include "rc/rc_params.hpp"
 #include "render/replay.hpp"
 #include "render/pdf_replay.hpp"
+#include "render/ps_replay.hpp"
 #include "render/svg_replay.hpp"
 #include "support/json.hpp"
 #include "trace_compare.hpp"
@@ -16,6 +17,7 @@
 #include "support/sha256.hpp"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <cmath>
 #include <cstdlib>
@@ -151,8 +153,9 @@ TEST_P(Figures, SvgBytesEqualMatplotlibs) {
     EXPECT_TRUE(result.svg == readFile(figures() / GetParam() / "ref.svg")) << result.svg;
 }
 
-// The PDF file of every case has the SHA-256 of matplotlib's (tests/pdf_hashes.txt, by tools/oracle/make_figures.py).
-TEST_P(Figures, PdfFilesHashAsMatplotlibs) {
+// The PDF, EPS and PostScript files of every case have the SHA-256 of matplotlib's (tests/pdf_hashes.txt and ps_hashes.txt, by
+// tools/oracle/make_figures.py).
+TEST_P(Figures, PagesHashAsMatplotlibs) {
     if (allowedOffGlibc(GetParam(), "numbers-off-glibc") > 0) GTEST_SKIP() << "another C library";
     static const std::map<std::string, std::string> hashes = [] {
         std::map<std::string, std::string> out;
@@ -170,6 +173,24 @@ TEST_P(Figures, PdfFilesHashAsMatplotlibs) {
     const auto result = calculate_plot::render::replayPdfTrace(drawing.trace, drawOptions().fontDirectory);
     ASSERT_EQ(result.error, "");
     EXPECT_EQ(calculate_plot::support::sha256Hex(result.pdf), want->second);
+
+    // the EPS and PostScript files, from the same calls (tests/ps_hashes.txt: name, EPS, PostScript)
+    static const std::map<std::string, std::array<std::string, 2>> psHashes = [] {
+        std::map<std::string, std::array<std::string, 2>> out;
+        std::istringstream list(readFile(figures().parent_path() / "ps_hashes.txt"));
+        for (std::string name, eps, ps; list >> name >> eps >> ps;) out[name] = {eps, ps};
+        return out;
+    }();
+    const auto wantPs = psHashes.find(GetParam());
+    ASSERT_NE(wantPs, psHashes.end()) << "no recorded hashes of its PostScript";
+    for (const bool eps : {true, false}) {
+        calculate_plot::ps::FileOptions options;
+        options.eps = eps, options.paper = drawing.paper, options.landscape = drawing.landscape;
+        options.date = "Thu Jan 01 00:00:00 1970";
+        const auto file = calculate_plot::render::replayPsTrace(drawing.trace, drawOptions().fontDirectory, options);
+        ASSERT_EQ(file.error, "");
+        EXPECT_EQ(calculate_plot::support::sha256Hex(file.ps), wantPs->second[eps ? 0 : 1]) << (eps ? "EPS" : "PostScript");
+    }
 }
 
 // The PDF renderer's calls and the file's bytes, for the cases listed in tests/pdf_cases.txt: those
@@ -217,7 +238,7 @@ TEST(EveryRcParam, IsInAFigureOrInertOrRefused) {
     std::set<std::string> covered(Params::inertKeys().begin(), Params::inertKeys().end());
     covered.insert(Params::unsupportedKeys().begin(), Params::unsupportedKeys().end());
     // Honoured where no case can show it (the recorder sets svg.hashsalt itself), or with one value and refused by name with others:
-    covered.insert({"svg.hashsalt", "svg.image_inline", "pdf.fonttype", "ps.fonttype", "pdf.use14corefonts", "boxplot.bootstrap"});
+    covered.insert({"svg.hashsalt", "svg.image_inline", "pdf.fonttype", "ps.fonttype", "pdf.use14corefonts", "boxplot.bootstrap", "ps.useafm", "ps.usedistiller"});
     const auto defaults = calculate_plot::support::parseJson(readFile(fs::path(CALCULATE_PLOT_SOURCE_DIR) / "data/rcdefaults.json"), nullptr);
     ASSERT_TRUE(defaults.has_value());
     std::string missing;
@@ -266,6 +287,22 @@ TEST(PdfFigureRefusals, WhatIsNotWrittenYetIsNamed) {
               "PDF: pdf.fonttype and ps.fonttype other than 3 are not supported yet");
 }
 
+// What a PostScript file is refused for, by name; the PDF's own settings do not count.
+TEST(PsFigureRefusals, WhatIsNotWrittenYetIsNamed) {
+    const auto errorWith = [](const std::string& rc) {
+        std::string error;
+        const auto figure = calculate_plot::model::parseFigure(
+            R"({"version": 1, "rc": {)" + rc + R"(}, "calls": [{"call": "subplots", "as": ["fig", "ax"]}]})", &error);
+        return figure ? calculate_plot::engine::drawPs(*figure, drawOptions()).error : error;
+    };
+    EXPECT_EQ(errorWith(""), "");
+    EXPECT_EQ(errorWith(R"("pdf.fonttype": 42)"), "");
+    EXPECT_EQ(errorWith(R"("ps.fonttype": 42)"), "");
+    EXPECT_EQ(errorWith(R"("ps.useafm": true)"), "PostScript: ps.useafm (the printer's own fonts) is not supported");
+    EXPECT_EQ(errorWith(R"("ps.usedistiller": "ghostscript")"),
+              "PostScript: ps.usedistiller is not supported: it runs another program on the file");
+}
+
 INSTANTIATE_TEST_SUITE_P(Engine, PdfFigures, testing::ValuesIn(pdfCases()),
                          [](const testing::TestParamInfo<std::string>& param) { return param.param; });
 
@@ -308,6 +345,7 @@ std::set<std::string> keysRead(const std::vector<std::string>& names) {
         calculate_plot::engine::drawAgg(*figure, drawOptions());
         calculate_plot::engine::drawSvg(*figure, drawOptions());
         calculate_plot::engine::drawPdf(*figure, drawOptions());
+        calculate_plot::engine::drawPs(*figure, drawOptions());
     }
     Params::logReads(nullptr);
     return read;
@@ -348,5 +386,5 @@ TEST(RcParamsCoverage, EveryKeyIsReadOrListed) {
         EXPECT_FALSE(isInert && isUnsupported) << key;
         honoured += isRead && !isUnsupported;
     }
-    EXPECT_EQ(honoured, 275);  // with the 55 that change nothing and the 9 not supported yet: 339
+    EXPECT_EQ(honoured, 278);  // with the 52 that change nothing and the 9 not supported yet: 339
 }

@@ -802,9 +802,10 @@ std::string SvgTraceRenderer::trace() {
 // PdfTraceRenderer
 
 PdfTraceRenderer::PdfTraceRenderer(double widthInches, double heightInches, double imageDpi, const rc::Params& rc,
-                                   std::string locale, std::string fontDirectory, SvgMetadata metadata)
+                                   std::string locale, std::string fontDirectory, SvgMetadata metadata, bool postscript)
     : TraceRenderer(widthInches * 72.0, heightInches * 72.0, 72.0, rc, std::move(locale), std::move(fontDirectory)),
       imageDpi_(imageDpi),
+      postscript_(postscript),
       metadata_(std::move(metadata)) {
     events_.beginObject();
     events_.key("op").value("begin");
@@ -897,7 +898,7 @@ void PdfTraceRenderer::drawPathCollection(const GC& gc, const PathCollectionArgs
 void PdfTraceRenderer::drawText(const GC& gc, double x, double y, const std::string& s, const FontSpec& font,
                                 double angle, bool ismath, const TextOptions& mtext) {
     // (matplotlib sizes the subsets of a PDF's fonts by ps.fonttype)
-    if (rc_.number("pdf.fonttype") != 3 || rc_.number("ps.fonttype") != 3)
+    if (!postscript_ && (rc_.number("pdf.fonttype") != 3 || rc_.number("ps.fonttype") != 3))
         return unsupported("PDF: pdf.fonttype and ps.fonttype other than 3 are not supported yet");
     events_.beginObject();
     events_.key("op").value("draw_text");

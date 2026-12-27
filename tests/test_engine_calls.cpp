@@ -994,6 +994,14 @@ TEST(DividerCalls, SayWhatTheyCannotTake) {
     EXPECT_NE(on(placed + R"({"on": "h", "call": "set_vertical", "args": [[]]})"), "");
     EXPECT_NE(on(placed + R"({"on": "h", "call": "set_vertical", "args": [[{"$ref": "s"}]]})"), "");  // (nothing that may grow)
     EXPECT_EQ(on(placed + R"({"on": "h", "call": "set_vertical", "args": [[]]}, {"on": "axs[0]", "call": "set_axes_locator", "args": [null]})"), "");
+    EXPECT_NE(on(placed + R"({"on": "h", "call": "set_vertical", "args": [[{"$ref": "s"}, {"$ref": "s"}]]})").find("as many horizontal as vertical sizes"), std::string::npos);
+    // a cell that the lists no longer have, across or up
+    const std::string cells = R"({"on": "axes_size", "call": "Scaled", "args": [1], "as": "one"}, {"on": "axes_grid1", "call": "Divider", "args": [{"$ref": "fig"}, [0.1, 0.1, 0.8, 0.8],
+        [{"$ref": "one"}, {"$ref": "one"}], [{"$ref": "one"}, {"$ref": "one"}]], "as": "c"}, {"on": "c", "call": "new_locator", "args": [1, 1], "as": "l"},
+        {"on": "axs[0]", "call": "set_axes_locator", "args": [{"$ref": "l"}]})";
+    EXPECT_EQ(on(cells), "");
+    for (const char* list : {"set_horizontal", "set_vertical"})
+        EXPECT_NE(on(cells + R"(, {"on": "c", "call": ")" + list + R"(", "args": [[{"$ref": "one"}]]})").find("a divider's cell is outside its sizes"), std::string::npos) << list;
 }
 
 // The grids of mpl_toolkits.axes_grid1 and the Axes they name

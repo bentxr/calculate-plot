@@ -2,12 +2,13 @@
 """Regenerate the figure corpus: tests/figures/<case>/fig.json is a figure file (written by hand);
 this writes beside it fig.py (exported by calculate-plot's `cplot export-py`, so the exporter is
 tested too), then runs that script with matplotlib 3.11.2 and records trace.json, ref.png,
-svg-trace.json, ref.svg and the hash of the PDF file (tests/pdf_hashes.txt), as make_refs.py does for the renderer corpus.
+svg-trace.json, ref.svg and the hashes of the PDF file (tests/pdf_hashes.txt) and of the EPS and PostScript files
+(tests/ps_hashes.txt), as make_refs.py does for the renderer corpus.
 
   LC_ALL=C.UTF-8 MPL_IGNORE_SYSTEM_FONTS=1 tools/oracle/.venv/bin/python -I tools/oracle/make_figures.py \\
       build/native/cplot [case ...]
 
-With --pdf-hashes instead of the program, only tests/pdf_hashes.txt is written.
+With --pdf-hashes or --ps-hashes instead of the program, only that file is written.
 """
 import functools
 import hashlib
@@ -44,6 +45,9 @@ PDF_METADATA = {"Creator": "calculate-plot", "Producer": "calculate-plot", "Crea
 # The cases whose PDF is kept (pdf-trace.json, ref.pdf), and the SHA-256 of every case's PDF file
 PDF_CASES = FIGURES.parent / "pdf_cases.txt"
 PDF_HASHES = FIGURES.parent / "pdf_hashes.txt"
+# The SHA-256 of every case's EPS file and of its PostScript file, both dated the start of 1970
+PS_HASHES = FIGURES.parent / "ps_hashes.txt"
+os.environ["SOURCE_DATE_EPOCH"] = "0"  # (read by the PDF and PostScript writers alone; the PDF's metadata has no date)
 
 
 def run_script(path):
@@ -87,12 +91,22 @@ def pdf_hash(name):
     return name, hashlib.sha256(out.getvalue()).hexdigest()
 
 
-def write_pdf_hashes(names):
-    """Records the hashes of these cases (of all without names) in tests/pdf_hashes.txt."""
-    hashes = dict(line.split() for line in PDF_HASHES.read_text().splitlines()) if names and PDF_HASHES.exists() else {}
+def ps_hash(name):
+    """The SHA-256 of the EPS file and of the PostScript file matplotlib writes for a case, with a space between."""
+    digests = []
+    for kind in ("eps", "ps"):
+        out = io.BytesIO()
+        run_script(FIGURES / name / "fig.py").savefig(out, format=kind, metadata={"Creator": "calculate-plot"})
+        digests.append(hashlib.sha256(out.getvalue()).hexdigest())
+    return name, " ".join(digests)
+
+
+def write_hashes(path, function, names):
+    """Records the hashes of these cases (of all without names) in a file of tests/."""
+    hashes = dict(line.split(maxsplit=1) for line in path.read_text().splitlines()) if names and path.exists() else {}
     with multiprocessing.Pool(min(12, os.cpu_count())) as pool:
-        hashes.update(pool.imap_unordered(pdf_hash, names or [c.name for c in FIGURES.iterdir()], chunksize=4))
-    PDF_HASHES.write_text("".join(f"{name} {hashes[name]}\n" for name in sorted(hashes)))
+        hashes.update(pool.imap_unordered(function, names or [c.name for c in FIGURES.iterdir()], chunksize=4))
+    path.write_text("".join(f"{name} {hashes[name]}\n" for name in sorted(hashes)))
 
 
 def main(cplot, names):
@@ -125,11 +139,14 @@ def main(cplot, names):
             (case / "pdf-trace.json").write_text(json.dumps(pdf_trace, separators=(",", ":")) + "\n")
             (case / "ref.pdf").write_bytes(pdf)
         print(f"{case.name}: {len(trace['events'])} events, {rgba.shape[1]}x{rgba.shape[0]}")
-    write_pdf_hashes(names)
+    write_hashes(PDF_HASHES, pdf_hash, names)
+    write_hashes(PS_HASHES, ps_hash, names)
 
 
 if __name__ == "__main__":
     if sys.argv[1] == "--pdf-hashes":
-        write_pdf_hashes(sys.argv[2:])
+        write_hashes(PDF_HASHES, pdf_hash, sys.argv[2:])
+    elif sys.argv[1] == "--ps-hashes":
+        write_hashes(PS_HASHES, ps_hash, sys.argv[2:])
     else:
         main(sys.argv[1], sys.argv[2:])

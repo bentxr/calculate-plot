@@ -92,6 +92,7 @@ public:
         // the colours given; inside, none is 'auto', the figure's own
         std::optional<std::optional<colors::Spec>> facecolor, edgecolor;
         std::optional<bool> transparent;
+        bool landscape = false;  // orientation='landscape'
         bool tight = false;
         std::optional<double> pad;
         bool layoutPad = false;  // pad_inches='layout': the constrained layout's own pads
@@ -187,8 +188,9 @@ std::string drawScreenTrace(Figure& figure, double ratio, const std::string& loc
 // Figure.savefig as an SVG, into a trace (render/svg_replay writes the SVG): print_figure as above,
 // then FigureCanvasSVG.print_svg: the figure is drawn at 72 dpi, its images at the dpi of the save.
 // FigureCanvasPdf.print_pdf: the trace of record.py's record_pdf (paths so far).
+// `postscript`: for a PostScript file, whose fonts ps.fonttype sets alone.
 std::string drawPdfTrace(Figure& figure, const std::string& locale, const std::string& fontDirectory,
-                         const SvgMetadata& metadata, std::string* error);
+                         const SvgMetadata& metadata, std::string* error, bool postscript = false);
 std::string drawSvgTrace(Figure& figure, const std::string& locale, const std::string& fontDirectory,
                          const SvgMetadata& metadata,
                          const std::string& hashsalt, std::string* error);

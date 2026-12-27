@@ -181,6 +181,20 @@ TEST(Cli, DrawWritesMatplotlibsPdfBytes) {
     std::filesystem::remove(out);
 }
 
+TEST(Cli, DrawWritesPostScript) {
+    const std::string figure = fileText(figureFile("ps_landscape_a4/fig.json"));
+    for (const bool eps : {true, false}) {
+        const std::string out = tempFile(eps ? ".eps" : ".ps");
+        const Outcome r = cplot({"draw", figureFile("ps_landscape_a4/fig.json"), out, "--fonts", kFontDir});
+        ASSERT_EQ(r.status, 0) << r.err;
+        std::string error;
+        const std::string want = eps ? calculate_plot::drawEps(figure, kFontDir, &error) : calculate_plot::drawPs(figure, kFontDir, &error);
+        EXPECT_FALSE(want.empty()) << error;
+        EXPECT_TRUE(fileText(out) == want);
+        std::filesystem::remove(out);
+    }
+}
+
 TEST(Cli, ReplayPdfWritesMatplotlibsBytes) {
     const std::string out = tempFile(".pdf");
     const Outcome r = cplot({"replay-pdf", figureFile("pdf_text_basic/pdf-trace.json"), out, "--fonts", kFontDir});
@@ -201,15 +215,15 @@ TEST(Cli, DrawWritesTheDrawCalls) {
 }
 
 TEST(Cli, DrawRefusesAnotherKindOfFile) {
-    const Outcome r = cplot({"draw", figureFile("plot_line/fig.json"), tempFile(".eps"), "--fonts", kFontDir});
+    const Outcome r = cplot({"draw", figureFile("plot_line/fig.json"), tempFile(".gif"), "--fonts", kFontDir});
     EXPECT_EQ(r.status, 2);
-    EXPECT_NE(r.err.find(".png, .svg, .pdf or .json"), std::string::npos) << r.err;
+    EXPECT_NE(r.err.find(".png, .svg, .pdf, .eps, .ps or .json"), std::string::npos) << r.err;
 }
 
 TEST(Cli, DrawSaysWhatItCannotDraw) {
     const std::string in = tempFile(".json");
     std::ofstream(in) << R"({"version":1,"calls":[{"call":"subplots","as":["fig","ax"]},{"on":"ax","call":"plot_surface","args":[[1,2]]}]})";
-    for (const char* ending : {".png", ".svg", ".pdf", ".json"}) {
+    for (const char* ending : {".png", ".svg", ".pdf", ".eps", ".ps", ".json"}) {
         const std::string out = tempFile(ending);
         const Outcome r = cplot({"draw", in, out, "--fonts", kFontDir});
         EXPECT_EQ(r.status, 1);

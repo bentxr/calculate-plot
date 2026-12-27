@@ -7,6 +7,7 @@
 #include "png/png.hpp"
 #include "render/replay.hpp"
 #include "render/pdf_replay.hpp"
+#include "render/ps_replay.hpp"
 #include "render/svg_replay.hpp"
 
 #include <algorithm>
@@ -25,7 +26,7 @@ const char* const kUsage =
     "       cplot replay-svg SVG-TRACE.json OUT.svg --fonts DIR\n"
     "       cplot replay-pdf PDF-TRACE.json OUT.pdf --fonts DIR\n"
     "       cplot export-py FIGURE.json OUT.py [--table NAME=FILE]... [--inline]\n"
-    "       cplot draw FIGURE.json OUT.png|OUT.svg|OUT.pdf|OUT.json --fonts DIR [--table NAME=FILE]...\n";
+    "       cplot draw FIGURE.json OUT.png|OUT.svg|OUT.pdf|OUT.eps|OUT.ps|OUT.json --fonts DIR [--table NAME=FILE]...\n";
 
 const char* const kHelp =
     "cplot: draws figures from calculate-plot figure files.\n"
@@ -218,9 +219,9 @@ int draw(std::vector<std::string> args, std::ostream& err) {
     }
     const std::string& out = args[2];
     const bool png = endsWith(out, ".png"), svg = endsWith(out, ".svg"), pdf = endsWith(out, ".pdf"),
-               calls = endsWith(out, ".json");
-    if (!png && !svg && !pdf && !calls) {
-        err << "cplot: " << out << ": the output must end in .png, .svg, .pdf or .json\n";
+               eps = endsWith(out, ".eps"), ps = endsWith(out, ".ps"), calls = endsWith(out, ".json");
+    if (!png && !svg && !pdf && !eps && !ps && !calls) {
+        err << "cplot: " << out << ": the output must end in .png, .svg, .pdf, .eps, .ps or .json\n";
         return 2;
     }
     const auto text = readFile(args[1]);
@@ -248,6 +249,16 @@ int draw(std::vector<std::string> args, std::ostream& err) {
                 const auto result = render::replayPdfTrace(drawing.trace, args[4]);
                 error = result.error;
                 output = result.pdf;
+            }
+        } else if (eps || ps) {
+            const auto drawing = engine::drawPs(*figure, options);
+            error = drawing.error;
+            if (error.empty()) {
+                ps::FileOptions page;
+                page.eps = eps, page.paper = drawing.paper, page.landscape = drawing.landscape, page.fonttype = drawing.fonttype;
+                const auto result = render::replayPsTrace(drawing.trace, args[4], page);
+                error = result.error;
+                output = result.ps;
             }
         } else {
             const auto drawing = engine::drawAgg(*figure, options);
