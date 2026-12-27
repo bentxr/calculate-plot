@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.SubplotZero"
+    }
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax.axis[\"xzero\", \"yzero\"]",
+   "call": "set_visible",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "ax.axis[\"xzero\"]",
+   "call": "set_axisline_style",
+   "args": [
+    "-|>"
+   ]
+  },
+  {
+   "on": "ax.axis[\"yzero\"]",
+   "call": "set_axisline_style",
+   "args": [
+    "->"
+   ],
+   "kwargs": {
+    "size": 1.5
+   }
+  },
+  {
+   "on": "ax.axis[\"left\", \"right\", \"bottom\", \"top\"]",
+   "call": "set_visible",
+   "args": [
+    false
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     -0.5,
+     0,
+     1
+    ],
+    [
+     -1,
+     2,
+     1
+    ]
+   ]
+  }
+ ]
+}

@@ -79,6 +79,27 @@ bool isObjectReference(const std::string& s, std::string& name) {
             if (at == s.size()) at = std::string::npos;
             continue;
         }
+        if (s[at] == '[' && at >= 5 && s.compare(at - 5, 5, ".axis") == 0) {
+            // ax.axis['left'], ax.axis['left', 'top'], ax.axis[:] of axisartist
+            const auto close = s.find(']', at);
+            if (close == std::string::npos) return false;
+            const std::string inside = s.substr(at + 1, close - at - 1);
+            if (inside != ":") {
+                char open = 0;  // each name in its quotes, a comma between two
+                bool comma = true, any = false;
+                for (const char c : inside) {
+                    if (open && c == open) open = 0;
+                    else if (open && !(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '=' || c == ' ' || c == '-' || c == '.')) return false;
+                    else if (open) continue;
+                    else if (c == ',' && any && !comma) comma = true;
+                    else if ((c == '\'' || c == '"') && comma) open = c, comma = false, any = true;
+                    else if (c != ' ') return false;
+                }
+                if (open || comma) return false;
+            }
+            at = close + 1 == s.size() ? std::string::npos : close + 1;
+            continue;
+        }
         if (s[at] == '[') {  // an element of a list an attribute gives: ax.lines[0], ax.texts[-1]
             const auto close = s.find(']', at);
             if (close == std::string::npos) return false;
@@ -106,6 +127,20 @@ const std::set<std::string>& namedFunctions() {
 }
 
 namespace {
+
+// The classes that axes_class may name: {"$ref": "axisartist.Axes"}
+const std::set<std::string>& axesClasses() {
+    static const std::set<std::string> names = {"axisartist.Axes", "axisartist.Subplot", "axisartist.AxesZero", "axisartist.SubplotZero"};
+    return names;
+}
+
+bool mentionsAxesClass(const Json& v) {
+    if (v.isArray()) return std::any_of(v.items().begin(), v.items().end(), mentionsAxesClass);
+    if (!v.isObject()) return false;
+    return std::any_of(v.members().begin(), v.members().end(), [](const auto& m) {
+        return (m.first == "$ref" && m.second.isString() && axesClasses().count(m.second.asString())) || mentionsAxesClass(m.second);
+    });
+}
 
 // `known`: the names earlier calls gave their results, which {"$ref": name} may use
 bool validValue(const Json& v, const std::set<std::string>& known, std::string* error) {
@@ -191,6 +226,7 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
             std::string base;
             if (v.members().size() == 1 && name.isString() && isObjectReference(name.asString(), base) && known.count(base))
                 return true;
+            if (v.members().size() == 1 && name.isString() && axesClasses().count(name.asString())) return true;
             if (error) *error = "{\"$ref\": ...} must name the result of an earlier call (or an element of it), and nothing else";
             return false;
         }
@@ -453,7 +489,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
             if (!c.isObject()) return refuse("each call is an object");
             Call call;
             const Json* method = c.find("call");
-            const bool special = method && method->isString() && (method->asString() == "__call__" || method->asString() == "__getitem__");  // x(...) and x[key]
+            const bool special = method && method->isString() && (method->asString() == "__call__" || method->asString() == "__getitem__" || method->asString() == "__setitem__");  // x(...), x[key] and x[key] = value
             if (!method || !method->isString() || !(special || isIdentifier(method->asString())))
                 return refuse("a call needs a method name, a plain identifier: " +
                             (method && method->isString() ? method->asString() : std::string("(none)")));
@@ -484,6 +520,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
                     call.kwargs.emplace_back(key, value);
                 }
             }
+            if (call.method == "__setitem__" && (call.args.size() != 2 || !call.kwargs.empty() || c.find("as") || c.find("calls"))) return refuse("__setitem__ takes a key and a value, and gives nothing to name");
             if (const Json* as = c.find("as")) {
                 std::vector<std::string> names;
                 if (as->isString()) names.push_back(as->asString());
@@ -555,7 +592,7 @@ bool holds(const Json& v, const char* key) {
 bool usesCycler(const Json& v) { return holds(v, "$cycler"); }
 
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
-    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, linesModule = false, textModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, axesGridModule = false, axesDividerModule = false, insetModule = false, anchoredModule = false, parasiteModule = false, rgbModule = false, axesSizeModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, art3dModule = false, mplModule = false, datesModule = false;
+    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, linesModule = false, textModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, axesGridModule = false, axesDividerModule = false, insetModule = false, anchoredModule = false, parasiteModule = false, rgbModule = false, axisartistModule = false, axesSizeModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, art3dModule = false, mplModule = false, datesModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
     std::function<bool(const Json&)> mlabUsed = [&](const Json& v) {
         if (v.isArray()) {
@@ -598,6 +635,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         anchoredModule = anchoredModule || call.on == "anchored_artists";
         parasiteModule = parasiteModule || call.on == "parasite_axes";
         rgbModule = rgbModule || call.on == "axes_rgb";
+        for (const auto& kw : call.kwargs) axisartistModule = axisartistModule || mentionsAxesClass(kw.second);
         axesSizeModule = axesSizeModule || call.on == "axes_size";
         sankeyModule = sankeyModule || call.on == "sankey";
         pathModule = pathModule || call.on == "mpath" || call.on == "mpath.Path";
@@ -631,6 +669,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
                       std::string(numpy ? "import numpy as np\n" : "") +
                       std::string(axesGridModule ? "from mpl_toolkits import axes_grid1\n" : "") +
                       std::string(parasiteModule ? "from mpl_toolkits.axes_grid1 import parasite_axes\n" : "") +
+                      std::string(axisartistModule ? "from mpl_toolkits import axisartist\n" : "") +
                       std::string(rgbModule ? "from mpl_toolkits.axes_grid1 import axes_rgb\n" : "") +
                       std::string(anchoredModule ? "from mpl_toolkits.axes_grid1 import anchored_artists\n" : "") +
                       std::string(insetModule ? "from mpl_toolkits.axes_grid1 import inset_locator\n" : "") +
@@ -653,6 +692,7 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         out += "})\n";
     }
     const std::function<void(const Call&, const std::string&)> write = [&](const Call& call, const std::string& indent) {
+        if (call.method == "__setitem__") return void(out += indent + call.on + "[" + python(call.args[0]) + "] = " + python(call.args[1]) + "\n");
         std::string line = indent + (call.isBlock() ? "with " : "");
         for (std::size_t i = 0; i < call.as.size(); ++i) line += (i ? ", " : "") + call.as[i];
         if (!call.as.empty()) line += " = ";

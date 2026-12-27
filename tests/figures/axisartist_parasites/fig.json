@@ -1,0 +1,183 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    }
+   },
+   "as": "h"
+  },
+  {
+   "on": "fig",
+   "call": "subplots_adjust",
+   "kwargs": {
+    "right": 0.75
+   }
+  },
+  {
+   "on": "h",
+   "call": "twinx",
+   "as": "p1"
+  },
+  {
+   "on": "h",
+   "call": "twinx",
+   "as": "p2"
+  },
+  {
+   "on": "p2",
+   "call": "new_fixed_axis",
+   "kwargs": {
+    "loc": "right",
+    "offset": [
+     60,
+     0
+    ]
+   },
+   "as": "n"
+  },
+  {
+   "on": "p2.axis",
+   "call": "__setitem__",
+   "args": [
+    "right",
+    {
+     "$ref": "n"
+    }
+   ]
+  },
+  {
+   "on": "p1.axis[\"right\"]",
+   "call": "toggle",
+   "kwargs": {
+    "all": true
+   }
+  },
+  {
+   "on": "p2.axis[\"right\"]",
+   "call": "toggle",
+   "kwargs": {
+    "all": true
+   }
+  },
+  {
+   "on": "h",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "Density"
+   }
+  },
+  {
+   "on": "p1",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     3,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "Temperature"
+   }
+  },
+  {
+   "on": "p2",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     50,
+     30,
+     15
+    ]
+   ],
+   "kwargs": {
+    "label": "Velocity"
+   }
+  },
+  {
+   "on": "h",
+   "call": "set",
+   "kwargs": {
+    "xlim": [
+     0,
+     2
+    ],
+    "ylim": [
+     0,
+     2
+    ],
+    "xlabel": "Distance",
+    "ylabel": "Density"
+   }
+  },
+  {
+   "on": "p1",
+   "call": "set",
+   "kwargs": {
+    "ylim": [
+     0,
+     4
+    ],
+    "ylabel": "Temperature"
+   }
+  },
+  {
+   "on": "p2",
+   "call": "set",
+   "kwargs": {
+    "ylim": [
+     1,
+     65
+    ],
+    "ylabel": "Velocity"
+   }
+  },
+  {
+   "on": "h",
+   "call": "legend"
+  },
+  {
+   "on": "p1.axis[\"right\"].label",
+   "call": "set_color",
+   "args": [
+    "g"
+   ]
+  }
+ ]
+}

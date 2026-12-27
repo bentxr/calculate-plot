@@ -156,6 +156,8 @@ struct AxisScaleOptions {
     }
 };
 
+struct AxisLines;  // engine/axis_artist.hpp
+
 class Axis : public Artist {
 public:
     Axis(const rc::Params& rc, Axes& axes, bool isX);
@@ -295,7 +297,11 @@ public:
     // as its locations), else FixedFormatter
     bool setTickLabels(const std::vector<std::string>& labels, std::string* error, bool minor = false);
     std::vector<double> majorTickLocs();  // get_majorticklocs()
-    std::vector<double> minorTickLocs();  // get_minorticklocs()
+    std::vector<double> minorTickLocs(bool all = false);  // get_minorticklocs(); `all`: also those a major tick covers
+    // formatter.format_ticks(locs) of the major or the minor formatter (the angles of a polar Axes change the locations too)
+    std::vector<std::string> labelsAt(bool major, std::vector<double>* locs);
+    std::string offsetString() const;  // formatter.get_offset()
+    Tick& firstTick() { return *majorTicks(1)[0]; }
     void minorticksOn();
     void minorticksOff();
     axes::ScalarFormatter* scalarFormatter() const;  // the major formatter, if it is a ScalarFormatter
@@ -321,7 +327,6 @@ private:
     std::vector<Tick*> majorTicks(std::size_t count);
     std::vector<Tick*> minorTicks(std::size_t count);
     friend class Axes3DState;
-    std::string offsetString() const;
     bool builtInScalar() const;  // whether the major formatter is the scale's own ScalarFormatter
     Axes& axes_;
     std::shared_ptr<Axis*> self_ = std::make_shared<Axis*>(this);  // what the tickers know this axis by
@@ -544,6 +549,7 @@ public:
     Axes* parasiteTwin(TwinKind kind, const transforms::TransformPtr& aux);  // HostAxes.twinx / twiny / twin
     void removeParasite(Axes& parasite);
     void limitsChanged();                 // the host's xlim_changed and ylim_changed: ParasiteAxesBase._sync_lims
+    std::shared_ptr<AxisLines> axisLines;  // of an axisartist.Axes: the axes it draws in place of its own
     void showSide(const std::string& side, bool on);  // mpl_axes.SimpleAxisArtist.set_visible
     // secondary_xaxis / secondary_yaxis(location, functions): a child SecondaryAxis whose limits are the
     // parent's through the forward function, at `location` ('top' / 'bottom' or 'right' / 'left', or a

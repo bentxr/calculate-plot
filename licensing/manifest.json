@@ -688,6 +688,8 @@
     "src/engine/lines.hpp",
     "src/engine/axes_divider.cpp",
     "src/engine/axes_divider.hpp",
+    "src/engine/axis_artist.cpp",
+    "src/engine/axis_artist.hpp",
     "src/engine/offsetbox.cpp",
     "src/engine/offsetbox.hpp",
     "src/engine/path.cpp",

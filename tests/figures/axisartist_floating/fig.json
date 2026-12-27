@@ -1,0 +1,143 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "ylim": [
+     -1,
+     3
+    ],
+    "xlim": [
+     0,
+     10
+    ]
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "new_floating_axis",
+   "args": [
+    0,
+    1.5
+   ],
+   "as": "f"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "y=1.5",
+    {
+     "$ref": "f"
+    }
+   ]
+  },
+  {
+   "on": "ax.axis[\"y=1.5\"]",
+   "call": "toggle",
+   "kwargs": {
+    "all": false
+   }
+  },
+  {
+   "on": "ax.axis[\"y=1.5\"].label",
+   "call": "set_text",
+   "args": [
+    "here"
+   ]
+  },
+  {
+   "on": "ax.axis[\"y=1.5\"]",
+   "call": "toggle",
+   "kwargs": {
+    "ticks": true,
+    "label": true
+   }
+  },
+  {
+   "on": "ax",
+   "call": "new_floating_axis",
+   "args": [
+    1,
+    4
+   ],
+   "kwargs": {
+    "axis_direction": "left"
+   },
+   "as": "g"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "x4",
+    {
+     "$ref": "g"
+    }
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "new_fixed_axis",
+   "kwargs": {
+    "loc": "right",
+    "offset": [
+     40,
+     0
+    ]
+   },
+   "as": "h"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "right2",
+    {
+     "$ref": "h"
+    }
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "subplots_adjust",
+   "kwargs": {
+    "right": 0.8
+   }
+  },
+  {
+   "on": "ax",
+   "call": "new_floating_axis",
+   "args": [
+    0,
+    9
+   ],
+   "as": "gone"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "out",
+    {
+     "$ref": "gone"
+    }
+   ]
+  }
+ ]
+}

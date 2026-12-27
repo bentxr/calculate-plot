@@ -1,0 +1,149 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    121
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "xlim": [
+     -2,
+     5
+    ]
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax.axis[\"right\"]",
+   "call": "set_visible",
+   "args": [
+    false
+   ]
+  },
+  {
+   "on": "ax.axis[\"top\"]",
+   "call": "toggle",
+   "kwargs": {
+    "ticklabels": true,
+    "label": true
+   }
+  },
+  {
+   "on": "ax.axis[\"left\"].label",
+   "call": "set_text",
+   "args": [
+    "left"
+   ]
+  },
+  {
+   "on": "ax.axis[\"left\"].label",
+   "call": "set_color",
+   "args": [
+    "r"
+   ]
+  },
+  {
+   "on": "ax.axis[\"bottom\"].major_ticklabels",
+   "call": "set_rotation",
+   "args": [
+    30
+   ]
+  },
+  {
+   "on": "ax.axis[\"bottom\"].major_ticklabels",
+   "call": "set_color",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "on": "ax.axis[\"bottom\"].major_ticks",
+   "call": "set_ticksize",
+   "args": [
+    10
+   ]
+  },
+  {
+   "on": "ax.axis[\"bottom\"].major_ticks",
+   "call": "set_tick_direction",
+   "args": [
+    "in"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_xlabel",
+   "args": [
+    "shared"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    [
+     0.6,
+     0.2,
+     0.3,
+     0.6
+    ]
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    }
+   },
+   "as": "b"
+  },
+  {
+   "on": "b.axis[\"left\"]",
+   "call": "set_axis_direction",
+   "args": [
+    "right"
+   ]
+  },
+  {
+   "on": "b.axis[\"bottom\"]",
+   "call": "set_ticklabel_direction",
+   "args": [
+    "-"
+   ]
+  },
+  {
+   "on": "b.axis[\"left\"]",
+   "call": "set_label",
+   "args": [
+    "turned"
+   ]
+  },
+  {
+   "on": "b.axis[\"left\"]",
+   "call": "set_axislabel_direction",
+   "args": [
+    "+"
+   ]
+  },
+  {
+   "on": "b.axis[\"top\"]",
+   "call": "invert_ticklabel_direction"
+  },
+  {
+   "on": "b.axis[\"top\"].major_ticklabels",
+   "call": "set_visible",
+   "args": [
+    true
+   ]
+  }
+ ]
+}

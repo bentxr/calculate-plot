@@ -1,0 +1,61 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    }
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     3,
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_xlabel",
+   "args": [
+    "x"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_ylabel",
+   "args": [
+    "the y"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_title",
+   "args": [
+    "plain"
+   ]
+  }
+ ]
+}

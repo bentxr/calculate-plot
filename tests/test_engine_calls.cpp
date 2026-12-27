@@ -1108,7 +1108,7 @@ TEST(ParasiteCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(host("[0.1, 0.1, 0.5, 0.5]", R"({"figure": {"$ref": "fig"}})"), "");
     EXPECT_EQ(draw(R"({"on": "parasite_axes", "call": "host_axes", "args": [111], "as": "h"})").error.find("parasite_axes.host_axes: this") , std::string::npos);
     EXPECT_EQ(host("114").find("parasite_axes.host_subplot"), 0u);
-    EXPECT_EQ(host("111", R"({"axes_class": 1})"), "parasite_axes.host_subplot: axes_class is not supported yet");
+    EXPECT_EQ(host("111", R"({"axes_class": 1})"), "parasite_axes.host_subplot: axes_class must be one of axisartist's: Axes, Subplot, AxesZero or SubplotZero");
     EXPECT_EQ(host("111", R"({"figure": 1})"), "parasite_axes.host_subplot: figure must name the figure ({\"$ref\": name})");
     EXPECT_EQ(host("111", R"({"projection": "polar"})"), "parasite_axes.host_subplot: got an unexpected keyword argument 'projection'");
     EXPECT_EQ(then(R"({"on": "parasite_axes", "call": "HostAxes"})"), "parasite_axes.HostAxes is not supported yet");
@@ -1133,6 +1133,60 @@ TEST(RgbAxesCalls, SayWhatTheyCannotTake) {
     EXPECT_NE(after(R"({"on": "axes_rgb", "call": "RGBAxes", "args": [{"$ref": "fig"}, [0, 1]]})"), "");
     EXPECT_EQ(after(R"({"on": "axes_rgb", "call": "RGBAxes", "args": [{"$ref": "fig"}, 111], "kwargs": {"axes_class": null}})"), "axes_rgb.RGBAxes: axes_class is not supported yet");
     EXPECT_NE(after(R"({"on": "axes_rgb", "call": "RGBAxes", "args": [{"$ref": "fig"}, 111], "as": "rgb"}, {"on": "rgb", "call": "imshow_rgb", "args": [[[1]], [[1]], [[1]]]})"), "");
+}
+
+// The Axes of mpl_toolkits.axisartist and the axes they draw
+TEST(AxisArtistCalls, SayWhatTheyCannotTake) {
+    const auto made = [](const std::string& cls, const std::string& calls = "") {
+        return draw(R"({"call": "figure", "as": ["fig"]}, {"on": "fig", "call": "add_subplot", "args": [111], "kwargs": {"axes_class": )" + cls + R"(}, "as": "ax"})" + (calls.empty() ? "" : ", " + calls)).error;
+    };
+    const std::string lines = R"({"$ref": "axisartist.Axes"})", not_ = "axes_class must be one of axisartist's: Axes, Subplot, AxesZero or SubplotZero";
+    for (const char* cls : {"Axes", "Subplot", "AxesZero", "SubplotZero"}) EXPECT_EQ(made(R"({"$ref": "axisartist.)" + std::string(cls) + "\"}"), "") << cls;
+    EXPECT_EQ(made("null", R"({"on": "ax", "call": "plot", "args": [[1, 2]]})"), "");
+    EXPECT_EQ(made("1"), "fig.add_subplot: " + not_);
+    EXPECT_EQ(made(R"({"$ref": "fig"})"), "fig.add_subplot: " + not_);
+    // (refused as the file is read)
+    const auto read = [](const std::string& call) {
+        std::string why;
+        const auto figure = calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, )" + call + "]}", &why);
+        return figure ? std::string() : why;
+    };
+    EXPECT_NE(read(R"({"on": "fig", "call": "add_subplot", "kwargs": {"axes_class": {"$ref": "axisartist.HostAxes"}}})"), "");
+    EXPECT_NE(read(R"({"on": "ax.axis['left' 'top']", "call": "toggle"})"), "");
+    EXPECT_NE(read(R"({"on": "ax.axis['left\"]", "call": "toggle"})"), "");
+    EXPECT_NE(read(R"({"on": "ax.axis[]", "call": "toggle"})"), "");
+    EXPECT_NE(read(R"({"on": "ax.axis['a);b']", "call": "toggle"})"), "");
+    EXPECT_NE(read(R"({"on": "ax.axis", "call": "__setitem__", "args": ["a"]})").find("__setitem__ takes a key and a value"), std::string::npos);
+    EXPECT_NE(read(R"({"on": "ax.axis", "call": "__setitem__", "args": ["a", 1], "as": "b"})"), "");
+    EXPECT_NE(draw(R"({"call": "figure", "as": ["fig"]}, {"on": "fig", "call": "add_subplot", "kwargs": {"axes_class": {"$ref": "axisartist.Axes"}, "projection": "polar"}})").error, "");
+    const auto then = [&](const std::string& call) { return made(lines, call); };
+    // names of axes, one or several
+    EXPECT_EQ(then(R"({"on": "ax.axis[:]", "call": "toggle", "kwargs": {"all": false}})"), "");
+    EXPECT_NE(then(R"({"on": "ax.axis['middle']", "call": "toggle"})").find("KeyError: 'middle'"), std::string::npos);
+    EXPECT_NE(then(R"({"on": "ax.axis['left', 'none']", "call": "toggle"})").find("KeyError: 'none'"), std::string::npos);
+    EXPECT_NE(then(R"({"on": "ax.axis['left'].nothing", "call": "set_visible", "args": [true]})"), "");
+    EXPECT_EQ(then(R"({"on": "ax.axis['left', 'top'].major_ticks", "call": "set_ticksize", "args": [3]})"), "");
+    EXPECT_NE(draw(R"({"call": "subplots", "as": ["fig", "ax"]}, {"on": "ax.axis['left']", "call": "toggle"})").error, "");  // (an Axes of matplotlib's own)
+    // what they take
+    EXPECT_EQ(then(R"({"on": "ax.axis['left']", "call": "set_axis_direction", "args": ["up"]})"), "ax.axis['left'].set_axis_direction: give it 'left', 'right', 'top' or 'bottom'");
+    EXPECT_EQ(then(R"({"on": "ax.axis['left']", "call": "set_ticklabel_direction", "args": ["left"]})"), "ax.axis['left'].set_ticklabel_direction: give it '+' or '-'");
+    EXPECT_EQ(then(R"({"on": "ax.axis['left']", "call": "set_axisline_style", "args": ["->,size=2"]})"), "");
+    EXPECT_EQ(then(R"({"on": "ax.axis['left']", "call": "set_axisline_style", "args": ["=>"]})"), "ax.axis['left'].set_axisline_style: Unknown style: '=>'");
+    EXPECT_EQ(then(R"({"on": "ax.axis['left']", "call": "set_axisline_style", "args": ["->,size"]})"), "ax.axis['left'].set_axisline_style: Incorrect style argument: 'size'");
+    EXPECT_EQ(then(R"({"on": "ax.axis['left']", "call": "set_axisline_style", "args": ["->"], "kwargs": {"facecolor": "r"}})"), "ax.axis['left'].set_axisline_style: got an unexpected keyword argument 'facecolor'");
+    EXPECT_NE(then(R"({"on": "ax.axis['left'].major_ticks", "call": "set_tick_direction", "args": ["up"]})"), "");
+    EXPECT_NE(then(R"({"on": "ax.axis['left'].major_ticklabels", "call": "set_pad", "args": ["a"]})"), "");
+    EXPECT_NE(then(R"({"on": "ax.axis['left'].label", "call": "set_color", "args": ["nothing"]})"), "");
+    EXPECT_EQ(then(R"({"on": "ax.axis['left'].label", "call": "set_color", "args": ["auto"]})"), "");
+    EXPECT_EQ(then(R"({"on": "ax", "call": "new_fixed_axis", "args": ["middle"]})"), "ax.new_fixed_axis: loc must be 'left', 'right', 'top' or 'bottom'");
+    EXPECT_EQ(then(R"({"on": "ax", "call": "new_floating_axis", "args": [2, 0]})"), "ax.new_floating_axis: nth_coord must be 0 or 1");
+    EXPECT_EQ(then(R"({"on": "ax", "call": "new_floating_axis", "args": [0, null]})"), "ax.new_floating_axis: value must be a finite number");
+    EXPECT_EQ(then(R"({"on": "ax", "call": "clear"})"), "ax.clear: clearing an axisartist Axes is not supported yet");
+    // ax.axis["name"] = an axis
+    const std::string floating = R"({"on": "ax", "call": "new_floating_axis", "args": [0, 0.5], "as": "f"}, )";
+    EXPECT_EQ(then(floating + R"({"on": "ax.axis", "call": "__setitem__", "args": ["left", {"$ref": "f"}]}, {"on": "f.label", "call": "set_text", "args": ["a"]})"), "");
+    EXPECT_NE(then(R"({"on": "ax.axis", "call": "__setitem__", "args": ["a", {"$ref": "ax"}]})"), "");
+    EXPECT_NE(then(R"({"on": "ax", "call": "__setitem__", "args": ["a", 1]})"), "");
 }
 
 // The boxes of matplotlib.offsetbox

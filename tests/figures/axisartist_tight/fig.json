@@ -1,0 +1,79 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "layout": "tight"
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    121
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    }
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "set_ylabel",
+   "args": [
+    "y label"
+   ]
+  },
+  {
+   "on": "ax.axis[\"bottom\"].label",
+   "call": "set_pad",
+   "args": [
+    12
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_xlabel",
+   "args": [
+    "x label"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    122
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.SubplotZero"
+    }
+   },
+   "as": "b"
+  },
+  {
+   "on": "b.axis[\"xzero\"]",
+   "call": "set_visible",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "b.axis[\"bottom\"]",
+   "call": "set_axisline_style",
+   "args": [
+    "-|>,size=2"
+   ]
+  },
+  {
+   "on": "b",
+   "call": "minorticks_on"
+  }
+ ]
+}

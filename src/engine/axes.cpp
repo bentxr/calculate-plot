@@ -5,6 +5,8 @@
 
 #include "engine/axes.hpp"
 
+#include "engine/axis_artist.hpp"
+
 #include "agg/path_queries.h"
 #include "agg/path_text.h"
 #include "engine/annotation.hpp"
@@ -1425,7 +1427,7 @@ std::vector<double> Axis::majorTickLocs() {
     return locs;
 }
 
-std::vector<double> Axis::minorTickLocs() {
+std::vector<double> Axis::minorTickLocs(bool all) {
     // get_minorticklocs(): the minor locator's locations but those a major tick covers, within 1e-5 of this axis'
     // view through the scale's transform
     Axis& owner = tickerAxis();
@@ -1433,6 +1435,7 @@ std::vector<double> Axis::minorTickLocs() {
     const auto ownerView = owner.viewInterval();
     const auto view = viewInterval();
     const auto apart = [&](const std::vector<double>& minor) {
+        if (all) return minor;
         const std::vector<double> major = majorTickLocs();
         if (logScale())
             return axes::withoutMajorTicks(minor, major, view[0], view[1], scaleOptions_.base,
@@ -1529,20 +1532,12 @@ void refuseTooManyTicks(std::vector<double>* locs) {
 }
 }  // namespace
 
-std::vector<Tick*> Axis::updateTicks() {
-    // The locators and formatters read the limits, the tick space and the minpos of their own axis
-    // (the one this axis shares its tickers with); the ticks are then kept by this axis' limits.
+std::vector<std::string> Axis::labelsAt(bool major, std::vector<double>* locations) {
     Axis& owner = tickerAxis();
     const auto ownerView = owner.viewInterval();
-    const auto view = viewInterval();
-    const auto groupVisible = [](const TickSwitches& kw) {
-        return kw.tick1On || kw.tick2On || kw.label1On || kw.label2On || kw.gridOn;
-    };
-    std::vector<Tick*> ticks;
-    if (groupVisible(majorTickKw_)) {
-        std::vector<double> locs = majorTickLocs();
-        refuseTooManyTicks(&locs);
-        std::vector<std::string> labels;
+    std::vector<double>& locs = *locations;
+    std::vector<std::string> labels;
+    if (major) {
         const bool integerLocs = owner.fixedLocs ? owner.fixedIntegers
                                                  : owner.majorLocatorObject && std::holds_alternative<CategoryLocator>(owner.majorLocatorObject->kind);
         if (owner.majorFormatterObject) {
@@ -1581,7 +1576,7 @@ std::vector<Tick*> Axis::updateTicks() {
             owner.logitFormatter.setLocs(locs);
             for (double v : locs) labels.push_back(owner.logitFormatter(v));
         } else if (axes_.polar && isX_) {  // ThetaFormatter
-            thetaTicks(owner, &locs, &labels);
+            thetaTicks(owner, locations, &labels);
         } else {
             auto settings = owner.formatter.settings();  // (the shared one's: ticklabel_format)
             settings.unicodeMinus = rc_.boolean("axes.unicode_minus");
@@ -1590,6 +1585,48 @@ std::vector<Tick*> Axis::updateTicks() {
             formatter.setLocs(locs);
             for (double v : locs) labels.push_back(formatter(v));
         }
+        return labels;
+    }
+    // the minor formatter's labels: set_ticks' (tickd.get(x, '')), set_ticklabels' in order, or the scale's own
+    // (NullFormatter on a linear and on a symlog scale)
+    if (logScale()) logMinorFormatter.setLocs(ownerView[0], ownerView[1]);
+    if (scale_ == "logit") owner.logitMinorFormatter.setLocs(locs);
+    std::vector<std::string> given;
+    if (owner.minorFormatterObject) given = owner.minorFormatterObject->labels(locs, false, owner);
+    for (std::size_t i = 0; i < locs.size(); ++i) {
+        std::string text;
+        if (owner.minorFormatterObject) {
+            text = given[i];
+        } else if (owner.nullMinorFormatter) {
+        } else if (owner.minorDictLabels) {
+            for (const auto& [at, words] : *owner.minorDictLabels)
+                if (at == locs[i]) text = words;
+        } else if (owner.fixedMinorLabels) {
+            if (i < owner.fixedMinorLabels->size()) text = (*owner.fixedMinorLabels)[i];
+        } else if (logScale()) {
+            text = logMinorFormatter(locs[i]);
+        } else if (scale_ == "logit") {
+            text = owner.logitMinorFormatter(locs[i]);
+        }
+        labels.push_back(text);
+    }
+    return labels;
+}
+
+std::vector<Tick*> Axis::updateTicks() {
+    // The locators and formatters read the limits, the tick space and the minpos of their own axis
+    // (the one this axis shares its tickers with); the ticks are then kept by this axis' limits.
+    Axis& owner = tickerAxis();
+    owner.viewInterval();
+    const auto view = viewInterval();
+    const auto groupVisible = [](const TickSwitches& kw) {
+        return kw.tick1On || kw.tick2On || kw.label1On || kw.label2On || kw.gridOn;
+    };
+    std::vector<Tick*> ticks;
+    if (groupVisible(majorTickKw_)) {
+        std::vector<double> locs = majorTickLocs();
+        refuseTooManyTicks(&locs);
+        const std::vector<std::string> labels = labelsAt(true, &locs);
         const std::vector<Tick*> major = majorTicks(locs.size());
         for (std::size_t i = 0; i < locs.size(); ++i) {
             major[i]->updatePosition(locs[i]);
@@ -1600,30 +1637,11 @@ std::vector<Tick*> Axis::updateTicks() {
     if (groupVisible(minorTickKw_)) {
         std::vector<double> locs = minorTickLocs();
         refuseTooManyTicks(&locs);
-        // the minor formatter's labels: set_ticks' (tickd.get(x, '')), set_ticklabels' in order, or the scale's own
-        // (NullFormatter on a linear and on a symlog scale)
-        if (logScale()) logMinorFormatter.setLocs(ownerView[0], ownerView[1]);
-        if (scale_ == "logit") owner.logitMinorFormatter.setLocs(locs);
-        std::vector<std::string> given;
-        if (owner.minorFormatterObject) given = owner.minorFormatterObject->labels(locs, false, owner);
+        const std::vector<std::string> labels = labelsAt(false, &locs);
         const std::vector<Tick*> minor = minorTicks(locs.size());
         for (std::size_t i = 0; i < locs.size(); ++i) {
-            std::string text;
-            if (owner.minorFormatterObject) {
-                text = given[i];
-            } else if (owner.nullMinorFormatter) {
-            } else if (owner.minorDictLabels) {
-                for (const auto& [at, words] : *owner.minorDictLabels)
-                    if (at == locs[i]) text = words;
-            } else if (owner.fixedMinorLabels) {
-                if (i < owner.fixedMinorLabels->size()) text = (*owner.fixedMinorLabels)[i];
-            } else if (logScale()) {
-                text = logMinorFormatter(locs[i]);
-            } else if (scale_ == "logit") {
-                text = owner.logitMinorFormatter(locs[i]);
-            }
             minor[i]->updatePosition(locs[i]);
-            minor[i]->label1.text = minor[i]->label2.text = text;
+            minor[i]->label1.text = minor[i]->label2.text = labels[i];
             ticks.push_back(minor[i]);
         }
     }
@@ -2465,6 +2483,11 @@ Axes* Axes::addParasite(const transforms::TransformPtr& aux, ViewlimMode mode) {
     made->xaxis->visible = made->yaxis->visible = made->patch->visible = false;
     for (auto& s : made->spines) s->visible = false;
     for (Text* t : {made->title.get(), made->leftTitle.get(), made->rightTitle.get()}) t->visible = false;
+    if (axisLines) {  // (the class of the host's)
+        makeAxisLines(*made, false);
+        for (auto& [name, line] : made->axisLines->named) line->visible = false;
+        made->axisLines->grid->visible = false;
+    }
     parasites.push_back(std::move(made));
     return parasites.back().get();
 }
@@ -2485,6 +2508,10 @@ void Axes::limitsChanged() {
 }
 
 void Axes::showSide(const std::string& side, bool on) {
+    if (axisLines) {
+        axisLines->find(side)->visible = on;
+        return;
+    }
     const bool x = side == "bottom" || side == "top", second = side == "top" || side == "right";
     Axis& axis = x ? *xaxis : *yaxis;
     TickParams p;
@@ -2534,6 +2561,10 @@ void Axes::removeParasite(Axes& parasite) {
     for (const char* side : {"top", "right"}) {
         const bool x = std::string(side) == "top";
         if (parasite.sharedWith[x ? 0 : 1]) continue;
+        if (axisLines) {
+            axisLines->find(side)->toggle(std::nullopt, std::nullopt, false, false);
+            continue;
+        }
         TickParams p;
         p.label2On = false;
         Axis& axis = x ? *xaxis : *yaxis;
@@ -3031,6 +3062,9 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
     const auto extra = [&](const std::optional<transforms::Bbox>& b) {
         if (b && isFiniteBox(*b)) bb.push_back(*b);
     };
+    if (axisLines && axisLines->on)
+        for (const auto& [name, line] : axisLines->named)
+            if (line->visible && line->inLayout) extra(line->tightbbox(renderer));
     for (auto& c : children) {
         if (!c->visible || !c->inLayout) continue;
         if (c->in3d && dynamic_cast<Text*>(c.get())) continue;  // (Text3D.get_tightbbox: none)
@@ -3160,9 +3194,17 @@ void Axes::draw(Renderer& renderer) {
     applyAspect();
     // get_children without the patch: children, spines, axes, titles; sorted by zorder (stable)
     std::vector<Artist*> artists;
+    const auto addLines = [&](Axes& of) {  // axisartist.Axes.get_children: before the rest
+        if (!of.axisLines || !of.axisLines->on) return;
+        for (const auto& [name, line] : of.axisLines->named) artists.push_back(line);
+        if (of.axisLines->grid->visible) of.axisLines->updateGrid(of);
+        artists.push_back(of.axisLines->grid.get());
+    };
+    addLines(*this);
     for (auto& c : children) artists.push_back(c.get());
     for (const auto& p : parasites) {  // HostAxesBase.draw: get_children of each, after the host's own
         p->applyAspect();
+        addLines(*p);
         for (auto& c : p->children) artists.push_back(c.get());
         for (auto& s : p->spines) artists.push_back(s.get());
         for (auto& s : p->extraSpines) artists.push_back(s.get());

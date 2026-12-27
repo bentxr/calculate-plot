@@ -9,6 +9,7 @@
 #include "engine/arrows.hpp"
 #include "engine/axes.hpp"
 #include "engine/axes_divider.hpp"
+#include "engine/axis_artist.hpp"
 #include "engine/colorbar.hpp"
 #include "engine/contour_labels.hpp"
 #include "support/base64.hpp"
@@ -3510,6 +3511,20 @@ private:
     }
 
     // Figure.add_axes(rect): (left, bottom, width, height), finite, not negative in size; the new Axes is current
+    // axes_class={"$ref": "axisartist.Axes"}: matplotlib's own Axes (None), or one of axisartist's
+    enum class AxesClass { Plain, Lines, Zero };
+    bool axesClassOf(const Json* v, const std::string& where, AxesClass* out, std::string* error) {
+        *out = AxesClass::Plain;
+        if (!v || v->isNull()) return true;
+        const std::string* name = referenceOf(*v);
+        if (name && (*name == "axisartist.Axes" || *name == "axisartist.Subplot")) return *out = AxesClass::Lines, true;
+        if (name && (*name == "axisartist.AxesZero" || *name == "axisartist.SubplotZero")) return *out = AxesClass::Zero, true;
+        return *error = where + ": axes_class must be one of axisartist's: Axes, Subplot, AxesZero or SubplotZero", false;
+    }
+    static void becomes(Axes& ax, AxesClass of) {
+        if (of != AxesClass::Plain) makeAxisLines(ax, of == AxesClass::Zero);
+    }
+
     bool addAxes(const model::Call& call, const Json* rect, std::string* error) {
         const std::string where = (call.on.empty() ? "plt" : call.on) + "." + call.method + ": ";
         AxesKind projected = AxesKind::Rectilinear;
@@ -3526,8 +3541,12 @@ private:
         for (double v : r)
             if (!std::isfinite(v)) return *error = where + "all entries in rect must be finite not " + repr(*rect), false;
         if (r[2] < 0 || r[3] < 0) return *error = where + "Width and height specified must be non-negative", false;
+        AxesClass of = AxesClass::Plain;
+        if (!axesClassOf(keyword(call, "axes_class"), where.substr(0, where.size() - 2), &of, error)) return false;
+        if (of != AxesClass::Plain && projected != AxesKind::Rectilinear) return *error = where + "Cannot combine 'axes_class' and 'projection'", false;
         current_ = fig().addAxes(r[0], r[1], r[2], r[3], projected);
-        return axesProperties(*current_, axesKeywords(call, {"projection", "polar", "rect", "arg", "position"}), where.substr(0, where.size() - 2), error) &&
+        becomes(*current_, of);
+        return axesProperties(*current_, axesKeywords(call, {"projection", "polar", "rect", "arg", "position", "axes_class"}), where.substr(0, where.size() - 2), error) &&
                nameResult(call, current_, error);
     }
 
@@ -3595,16 +3614,21 @@ private:
         if (call.method == "add_subplot") {
             AxesKind projected = AxesKind::Rectilinear;
             if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where, &projected, error)) return false;
-            const AxesKeywords others = axesKeywords(call, {"projection", "polar"});
+            const AxesKeywords others = axesKeywords(call, {"projection", "polar", "axes_class"});
+            AxesClass of = AxesClass::Plain;
+            if (!axesClassOf(keyword(call, "axes_class"), where, &of, error)) return false;
+            if (of != AxesClass::Plain && projected != AxesKind::Rectilinear) return *error = where + ": Cannot combine 'axes_class' and 'projection'", false;
             std::optional<SubplotSpec> ss;
             if (subplotSpecArgument(call, &ss, where, error)) {  // add_subplot(gs[...])
                 if (!ss || !gridParamsValid(*ss->gridspec, where, error)) return false;
                 current_ = fig().addSubplot(*ss, projected);
+                becomes(*current_, of);
                 return axesProperties(*current_, others, where, error) && nameResult(call, current_, error);
             }
             int spec[4];
             if (!subplotSpecOf(call, spec, error)) return false;
             current_ = fig().addSubplot(spec[0], spec[1], spec[2], spec[3], projected);
+            becomes(*current_, of);
             return axesProperties(*current_, others, where, error) && nameResult(call, current_, error);
         }
         if (call.method == "gca") return noArguments(call, error) && nameResult(call, &gca(), error);
@@ -6967,6 +6991,7 @@ private:
             c.kwargs.emplace_back("location", Json::string(bar->second));
             return colorbar(c, error);
         }
+        if (ax.axisLines && (call.method == "clear" || call.method == "cla")) return *error = where + ": clearing an axisartist Axes is not supported yet", false;
         if ((call.method == "clear" || call.method == "cla") && (ax.host || !ax.parasites.empty())) return *error = where + ": clearing parasite Axes or their host is not supported yet", false;
         if (call.method == "clear" || call.method == "cla") {
             if (!noArguments(call, error)) return false;
@@ -7155,7 +7180,8 @@ private:
         if (call.method == "fill_between" || call.method == "fill_betweenx") return fillBetween(ax, call, error);
         if (call.method == "errorbar") return errorbar(ax, call, error);
         if (call.method == "legend") return legend(&ax, call, error);
-        if (call.method == "grid") return grid(ax, call, error);
+        if (call.method == "grid") return grid(ax, call, error) && (!ax.axisLines || !ax.axisLines->on || gridOfLines(ax, call, error));
+        if (ax.axisLines && (call.method == "new_fixed_axis" || call.method == "new_floating_axis" || call.method == "toggle_axisline")) return linesCall(ax, call, where, error);
         if (call.method == "tick_params") return tickParams(&ax, nullptr, call, error);
         if (call.method == "axhline" || call.method == "axvline") return axline(ax, call, error);
         if (call.method == "axline") return infiniteLine(ax, call, error);
@@ -17233,7 +17259,7 @@ private:
 
     // What a name of the figure file stands for besides an Axes or a figure
     struct Named {
-        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines, Sankey, Diagram, Colorbar };  // (Value: numbers, or None: nothing to call)
+        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines, Lines, Chain, Sankey, Diagram, Colorbar };  // (Value: numbers, or None: nothing to call)
         Kind kind = Kind::Value;
         Artist* artist = nullptr;
         Axes* axes = nullptr;  // the artist's or the container's
@@ -17330,6 +17356,11 @@ private:
                     if (!ax.containers[i].removed) all.push_back(containerOf(ax, i));
                 return *out = Named::list(all), true;
             }
+            if (name == "axis" && ax.axisLines) {
+                *out = Named();
+                out->kind = Kind::Lines, out->axes = &ax;
+                return true;
+            }
             if (name == "spines") {
                 *out = Named();
                 out->kind = Kind::Spines, out->axes = &ax;
@@ -17350,6 +17381,31 @@ private:
         }
         if (n.kind == Kind::Axis && name == "label") return *out = Named::of(&n.axis->label, n.axes), true;
         if (n.kind == Kind::Axis && name == "offsetText") return *out = Named::of(&n.axis->offsetText, n.axes), true;
+        if (n.kind == Kind::Lines) {
+            AxisArtist* line = n.axes->axisLines->find(name);
+            return line && (*out = Named::of(line, n.axes), true);
+        }
+        if (n.kind == Kind::Chain) {  // SimpleChainedObjects: that of each
+            Named all;
+            all.kind = Kind::Chain, all.axes = n.axes;
+            for (const Named& one : n.items) {
+                Named part;
+                if (!attributeOf(one, name, &part)) return false;
+                all.items.push_back(part);
+            }
+            return *out = all, true;
+        }
+        if (auto* line = n.kind == Kind::Artist ? dynamic_cast<AxisArtist*>(n.artist) : nullptr) {
+            Artist* part = name == "major_ticks"        ? static_cast<Artist*>(line->majorTicks.get())
+                           : name == "minor_ticks"      ? line->minorTicks.get()
+                           : name == "major_ticklabels" ? static_cast<Artist*>(line->majorTicklabels.get())
+                           : name == "minor_ticklabels" ? line->minorTicklabels.get()
+                           : name == "label"            ? line->axisLabel.get()
+                           : name == "offsetText"       ? static_cast<Artist*>(line->offsetText.get())
+                           : name == "line"             ? &line->line()
+                                                        : nullptr;
+            return part && (*out = Named::of(part, n.axes), true);
+        }
         if (n.kind == Kind::Spines && n.items.empty()) {
             for (const auto& spine : n.axes->spines)
                 if (spine->name == name) return *out = Named::of(spine.get(), n.axes), true;
@@ -17479,6 +17535,27 @@ private:
                 if (!attributeOf(*out, name, &attribute)) return *why = reference.substr(0, end) + "." + name + " is not supported yet", false;
                 *out = attribute;
                 end = next;
+                continue;
+            }
+            if (out->kind == Named::Kind::Lines) {  // axis['left'], axis['left', 'top'] or axis[:]
+                const std::size_t last = reference.find(']', end);
+                Named chain;
+                chain.kind = Named::Kind::Chain, chain.axes = out->axes;
+                if (reference.compare(end, 3, "[:]") == 0) {
+                    for (const auto& [name, line] : out->axes->axisLines->named) chain.items.push_back(Named::of(line, out->axes));
+                } else {
+                    for (std::size_t at = reference.find_first_of("'\"", end); at < last;) {
+                        const std::size_t stop = reference.find(reference[at], at + 1);
+                        const std::string name = reference.substr(at + 1, stop - at - 1);
+                        AxisArtist* line = out->axes->axisLines->find(name);
+                        if (!line) return *why = reference.substr(0, end) + ": KeyError: '" + name + "'", false;
+                        chain.items.push_back(Named::of(line, out->axes));
+                        at = reference.find_first_of("'\"", stop + 1);
+                    }
+                }
+                if (chain.items.size() == 1 && reference.compare(end, 3, "[:]") != 0) *out = Named(chain.items[0]);
+                else *out = chain;
+                end = last + 1;
                 continue;
             }
             if (out->kind == Named::Kind::Spines) {  // ['top'], [['top', 'right']] or [:]
@@ -17649,6 +17726,7 @@ private:
         if (m == "contour" || m == "contourf" || m == "tricontour" || m == "tricontourf") named_[name] = Named::of(contourSets_.at(name).first, &ax);
         else if (m == "quiver") named_[name] = Named::of(quivers_.at(name).first, &ax);
         else if (m == "hexbin") named_[name] = Named::of(mappables_.at(name).artist, &ax);
+        else if (m == "new_fixed_axis" || m == "new_floating_axis") named_[name] = Named::of(ax.axisLines->own.back().get(), &ax);
         return true;
     }
 
@@ -19315,6 +19393,153 @@ private:
         return around("box", 0.4, 0.4, false, valued("loc"), nullptr);
     }
 
+    // --- axisartist ------------------------------------------------------------------------------------------------
+
+    static bool sideOf(const Json* v, std::string* out) {
+        if (!v || !v->isString()) return false;
+        *out = v->asString();
+        return *out == "left" || *out == "right" || *out == "top" || *out == "bottom";
+    }
+
+    // ax.new_fixed_axis(loc, offset=None), new_floating_axis(nth_coord, value, axis_direction='bottom') and toggle_axisline(b=None)
+    bool linesCall(Axes& ax, const model::Call& call, const std::string& where, std::string* error) {
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const bool fixed = call.method == "new_fixed_axis";
+        if (call.method == "toggle_axisline") {
+            if (!bind(call, {{"b"}, 0, {}}, where, &given, &rest, error)) return false;
+            if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+            const Json* b = given.count("b") ? given["b"] : nullptr;
+            return toggleAxisline(ax, b && !b->isNull() ? truthy(*b) : !ax.axisLines->on), true;
+        }
+        if (!bind(call, fixed ? Constructor{{"loc", "offset"}, 1, {}} : Constructor{{"nth_coord", "value", "axis_direction"}, 2, {}}, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        std::string side = "bottom";
+        const char* const name = fixed ? "loc" : "axis_direction";
+        if (given.count(name) && !sideOf(given[name], &side)) return *error = where + ": " + name + " must be 'left', 'right', 'top' or 'bottom'", false;
+        AxisArtist* made = nullptr;
+        if (fixed) {
+            std::array<double, 2> offset{0, 0};
+            if (given.count("offset") && !given["offset"]->isNull() && !readPair(*given["offset"], &offset)) return *error = where + ": offset must be a pair of numbers", false;
+            made = newFixedAxis(ax, side, offset);
+        } else {
+            const Json& nth = *given["nth_coord"];
+            double value = 0;
+            if (!nth.isNumber() || (nth.asNumber() != 0 && nth.asNumber() != 1)) return *error = where + ": nth_coord must be 0 or 1", false;
+            if (!readFinite(*given["value"], &value)) return *error = where + ": value must be a finite number", false;
+            made = newFloatingAxis(ax, int(nth.asNumber()), value, side);
+        }
+        return made != nullptr;  // (named by its caller)
+    }
+
+    // axisartist.Axes.grid, after that of any Axes
+    bool gridOfLines(Axes& ax, const model::Call& call, std::string* error) {
+        AxisLines& lines = *ax.axisLines;
+        const Json* visible = argument(call, 0, "visible");
+        lines.gridWhich = "major", lines.gridAxis = "both";
+        if (const Json* v = keyword(call, "which")) lines.gridWhich = v->asString();
+        if (const Json* v = keyword(call, "axis")) lines.gridAxis = v->asString();
+        if (lines.gridWhich != "major" && lines.gridWhich != "minor" && lines.gridWhich != "both") return *error = call.on + ".grid: bad which", false;
+        lines.grid->visible = visible && !visible->isNull() ? truthy(*visible)
+                                                            : ax.xaxis->tickSwitches(false).gridOn || ax.xaxis->tickSwitches(true).gridOn || ax.yaxis->tickSwitches(false).gridOn || ax.yaxis->tickSwitches(true).gridOn;
+        for (const auto& [name, v] : call.kwargs)
+            if (name != "visible" && name != "which" && name != "axis" && !artistProperty(Named::of(lines.grid.get(), &ax), name, v, call.on + ".grid", error)) return false;
+        return true;
+    }
+
+    // The calls of an AxisArtist that other artists do not have
+    bool axisArtistCall(AxisArtist& line, const model::Call& call, const std::string& where, bool* taken, std::string* error) {
+        const std::string& m = call.method;
+        *taken = true;
+        if (m == "toggle") {
+            std::map<std::string, const Json*> given;
+            std::vector<std::pair<std::string, const Json*>> rest;
+            if (!bind(call, {{"all", "ticks", "ticklabels", "label"}, 0, {}}, where, &given, &rest, error)) return false;
+            if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+            const auto of = [&](const char* name) { return given.count(name) && !given[name]->isNull() ? std::optional<bool>(truthy(*given[name])) : std::nullopt; };
+            return line.toggle(of("all"), of("ticks"), of("ticklabels"), of("label")), true;
+        }
+        if (m == "invert_ticklabel_direction") return noArguments(call, error) && (line.invertTicklabelDirection(), true);
+        const Json* v = call.args.empty() ? call.kwargs.empty() ? nullptr : &call.kwargs[0].second : &call.args[0];
+        if (m == "set_axisline_style") {
+            AxisArtist::LineStyle style;
+            if (!v || !v->isString() || call.args.size() != 1) return *error = where + ": give it the name of a style, '->' or '-|>'", false;
+            std::vector<std::pair<std::string, Json>> options(call.kwargs.begin(), call.kwargs.end());
+            const std::string all = v->asString();
+            std::string name;
+            for (std::size_t at = 0; at <= all.size();) {  // "-|>,size=1.5"
+                const std::size_t comma = std::min(all.find(',', at), all.size());
+                std::string part = all.substr(at, comma - at);
+                part.erase(0, part.find_first_not_of(' ') == std::string::npos ? part.size() : part.find_first_not_of(' '));
+                while (!part.empty() && part.back() == ' ') part.pop_back();
+                if (at == 0) name = part;
+                else {
+                    const std::size_t equal = part.find('=');
+                    const auto number = equal == std::string::npos ? std::nullopt : support::pythonFloat(part.substr(equal + 1));
+                    if (!number) return *error = where + ": Incorrect style argument: " + repr(Json::string(part)), false;
+                    options.emplace_back(part.substr(0, equal), Json::real(*number));
+                }
+                at = comma + 1;
+            }
+            if (name != "->" && name != "-|>") return *error = where + ": Unknown style: " + repr(Json::string(name)), false;
+            style.filled = name == "-|>";
+            for (const auto& [key, value] : options) {
+                colors::Spec face;
+                if (key == "size") {
+                    if (!readFinite(value, &style.size)) return *error = where + ": size must be a finite number", false;
+                } else if (key == "facecolor" && style.filled) {
+                    if (value.isNull()) continue;
+                    if (!color(value, &face)) return *error = where + ": bad color " + repr(value), false;
+                    style.facecolor = face;
+                } else {
+                    return *error = where + ": got an unexpected keyword argument '" + key + "'", false;
+                }
+            }
+            return line.setAxislineStyle(style), true;
+        }
+        const bool direction = m == "set_ticklabel_direction" || m == "set_axislabel_direction";
+        if (m == "set_axis_direction" || direction || m == "set_label") {
+            if (!v || call.args.size() + call.kwargs.size() != 1) return *error = where + ": takes one argument", false;
+            if (m == "set_label") return artistProperty(Named::of(line.axisLabel.get(), &line.axes()), "text", *v, where, error);
+            std::string side;
+            if (!direction) return sideOf(v, &side) ? (line.setAxisDirection(side), true) : (*error = where + ": give it 'left', 'right', 'top' or 'bottom'", false);
+            if (!v->isString() || (v->asString() != "+" && v->asString() != "-")) return *error = where + ": give it '+' or '-'", false;
+            m == "set_ticklabel_direction" ? line.setTicklabelDirection(v->asString() == "+") : line.setAxislabelDirection(v->asString() == "+");
+            return true;
+        }
+        return *taken = false, true;
+    }
+
+    // The properties of its ticks and texts that other lines and texts do not have; a colour or a width set takes the place of the axis'
+    bool axisPartProperty(Artist& a, const std::string& name, const Json& v, const std::string& where, bool* taken, std::string* error) {
+        *taken = false;
+        if (auto* ticks = dynamic_cast<AxisTicks*>(&a)) {
+            if (name == "color") return v.isString() && v.asString() == "auto" ? (ticks->autoColor = *taken = true) : (ticks->autoColor = false, true);
+            if (name == "markeredgecolor") return ticks->autoEdge = false, true;
+            if (name == "markeredgewidth") return ticks->autoWidth = false, true;
+            if (name == "ticksize") return *taken = true, readFinite(v, &ticks->ticksize) || (*error = where + ": ticksize must be a finite number", false);
+            if (name == "tick_out") return ticks->direction = truthy(v) ? "out" : "in", *taken = true;
+            if (name == "tick_direction") {
+                *taken = true;
+                if (!v.isString() || (v.asString() != "in" && v.asString() != "out" && v.asString() != "inout")) return *error = where + ": " + repr(v) + " is not a valid value for direction; supported values are 'in', 'out', 'inout'", false;
+                return ticks->direction = v.asString(), true;
+            }
+            return true;
+        }
+        auto* text = dynamic_cast<AxisLabelText*>(&a);
+        if (!text) return true;
+        if (name == "color") return v.isString() && v.asString() == "auto" ? (text->autoColor = *taken = true) : (text->autoColor = false, true);
+        if (name == "pad") return *taken = true, readFinite(v, &text->pad) || (*error = where + ": pad must be a finite number", false);
+        if (name == "axis_direction" || name == "default_alignment" || name == "default_angle") {
+            std::string side;
+            *taken = true;
+            if (!sideOf(&v, &side)) return *error = where + ": " + name + " must be 'left', 'right', 'top' or 'bottom'", false;
+            name == "axis_direction" ? text->setAxisDirection(side) : name == "default_angle" ? text->setDefaultAngle(side) : text->setDefaultAlignment(side);
+        }
+        return true;
+    }
+
     // parasite_axes.host_subplot(*args, axes_class=Axes, figure=None, **kwargs) and host_axes, the same: an Axes that can have parasites
     bool hostCall(const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
@@ -19323,7 +19548,6 @@ private:
         c.kwargs.clear();
         std::string name = figureNames_.empty() ? std::string() : *figureNames_.begin();
         for (const auto& [key, v] : call.kwargs) {
-            if (key == "axes_class") return *error = where + ": axes_class is not supported yet", false;
             if (key == "projection" || key == "polar") return *error = where + ": got an unexpected keyword argument '" + key + "'", false;
             if (key != "figure") c.kwargs.emplace_back(key, v);
             else if (!v.isNull() && !figureNamed(name = nameIn(v))) return *error = where + ": figure must name the figure ({\"$ref\": name})", false;
@@ -21187,6 +21411,8 @@ private:
                 for (Text* label : {&tick->label1, &tick->label2})
                     if (!commonProperty(*label, name, v, where, &taken, error)) return false;
         }
+        if (!axisPartProperty(a, name, v, where, &taken, error)) return false;
+        if (taken) return true;
         if (!commonProperty(a, name, v, where, &taken, error)) return false;
         if (taken) return true;
         if (auto* line = dynamic_cast<Line2D*>(&a)) return lineSetter(*line, name, v, where, error);
@@ -21262,6 +21488,24 @@ private:
         using Kind = Named::Kind;
         if (n.kind == Kind::Axes) return axesCall(*n.axes, call, error);
         if (n.kind == Kind::Axis) return axisCall(*n.axis, call, error);
+        if (n.kind == Kind::Chain) {
+            for (const Named& one : n.items)
+                if (!artistCall(one, call, error)) return false;
+            return true;
+        }
+        if (n.kind == Kind::Lines) {  // ax.axis["name"] = artist, as a call
+            const std::string* of = m == "__setitem__" && call.args.size() == 2 && call.kwargs.empty() && call.args[0].isString() ? referenceOf(call.args[1]) : nullptr;
+            Named given;
+            std::string why;
+            auto* line = of && resolve(*of, &given, &why) ? dynamic_cast<AxisArtist*>(given.artist) : nullptr;
+            if (!line || &line->axes() != n.axes) return *error = where + ": give __setitem__ a name and an axis of this Axes that new_fixed_axis or new_floating_axis made", false;
+            return n.axes->axisLines->put(call.args[0].asString(), line), true;
+        }
+        if (auto* line = dynamic_cast<AxisArtist*>(n.artist)) {
+            bool taken = false;
+            if (!axisArtistCall(*line, call, where, &taken, error)) return false;
+            if (taken) return true;
+        }
         if (n.kind == Kind::Spines) {  // SpinesProxy: set and the set_ methods of each
             if (n.items.empty() || (m != "set" && m.rfind("set_", 0) != 0)) return *error = "unsupported call: " + where, false;
             for (const Named& spine : n.items)

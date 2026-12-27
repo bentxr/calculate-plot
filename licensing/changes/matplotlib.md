@@ -627,3 +627,6 @@ it comes from in its first lines. The changes, as a whole:
 - **Parasite Axes** (src/engine/axes.hpp, src/engine/axes.cpp, src/engine/engine.cpp): mpl_toolkits/axes_grid1/parasite_axes.py (HostAxes, ParasiteAxes,
   host_subplot), what mpl_axes.py's SimpleAxisArtist does for them, and axes_rgb.py (make_rgb_axes, RGBAxes without imshow_rgb) in C++. Any Axes can be
   a host in place of a class of its own, and the limits are passed on by a call where matplotlib has a callback.
+- **Axis artists** (src/engine/axis_artist.hpp, src/engine/axis_artist.cpp): mpl_toolkits/axisartist/axis_artist.py (Ticks, AxisLabel, TickLabels,
+  GridlinesCollection, AxisArtist), axislines.py (the helpers of straight axes, GridHelperRectlinear, Axes, AxesZero) and axisline_style.py in C++. What
+  copies its look from the axis has flags in place of the value "auto", and what the class Axes adds is a part that any Axes may have.
