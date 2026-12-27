@@ -18,6 +18,7 @@ endif()
 include(FetchContent)
 include(cmake/text-libraries.cmake)
 include(cmake/zlib.cmake)
+include(cmake/expat.cmake)
 include(cmake/qhull.cmake)
 include(cmake/agg.cmake)
 
@@ -158,6 +159,7 @@ add_library(calculate-plot STATIC
     src/support/pyparse.cpp
     src/support/pyliteral.cpp
     src/support/json.cpp
+    src/support/xml.cpp
     src/support/json_writer.cpp
     src/support/pyformat.cpp
     src/support/blas_dot.cpp
@@ -187,7 +189,7 @@ set_source_files_properties(src/agg/backend_agg.cpp src/render/replay.cpp src/re
 set_source_files_properties(src/support/npy_fft.cpp PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>")
 target_compile_definitions(calculate-plot PRIVATE CALCULATE_PLOT_VERSION="${PROJECT_VERSION}")
 target_compile_options(calculate-plot PRIVATE -fno-exceptions)
-target_link_libraries(calculate-plot PUBLIC calculate-plot-raqm calculate-plot-zlib calculate-plot-qhull calculate-plot-agg PRIVATE calculate-plot-warnings)
+target_link_libraries(calculate-plot PUBLIC calculate-plot-raqm calculate-plot-zlib calculate-plot-expat calculate-plot-qhull calculate-plot-agg PRIVATE calculate-plot-warnings)
 
 add_library(cplot-cli STATIC cli/cli.cpp)
 target_include_directories(cplot-cli PUBLIC ${PROJECT_SOURCE_DIR}/cli PRIVATE ${PROJECT_SOURCE_DIR}/src)

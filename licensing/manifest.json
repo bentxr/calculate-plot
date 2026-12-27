@@ -391,6 +391,36 @@
    "remarks": "Built unmodified from the release archive with its own Z_PREFIX option (renames every symbol with z_)."
   },
   {
+   "id": "expat",
+   "name": "Expat",
+   "version": "2.11.0",
+   "homepage": "https://libexpat.github.io",
+   "use": "runtime",
+   "licence": "MIT",
+   "licenceFiles": [
+    {
+     "path": "LICENSES/Expat.txt",
+     "upstream": "https://raw.githubusercontent.com/libexpat/libexpat/R_2_11_0/expat/COPYING",
+     "sha256": "31b15de82aa19a845156169a17a5488bf597e561b2c318d159ed583139b25e87"
+    }
+   ],
+   "fetch": [
+    {
+     "url": "https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.gz",
+     "sha256": "b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f"
+    }
+   ],
+   "vendored": [],
+   "derived": [],
+   "header": [],
+   "notices": [
+    "Copyright (c) 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper",
+    "Copyright (c) 2001-2025 Expat maintainers"
+   ],
+   "changes": null,
+   "remarks": "Built unmodified from the release archive, without DTDs and general entities (its own options)."
+  },
+  {
    "id": "pocketfft",
    "name": "pocketfft",
    "version": "33ae5dc",
