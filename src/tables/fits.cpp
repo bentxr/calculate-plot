@@ -25,13 +25,6 @@ struct Card {
     bool isText = false;  // written between quotes
 };
 
-// Text of a header or of a cell: ASCII by the standard, and what is not is read as other files' texts are
-std::string textOf(std::string_view bytes) {
-    if (isUtf8(bytes)) return std::string(bytes);
-    std::string storage;
-    return std::string(decoded(bytes, TextFormat::Encoding::Windows1252, &storage));
-}
-
 std::string_view withoutEnd(std::string_view s) {
     const std::size_t last = s.find_last_not_of(' ');
     return s.substr(0, last == std::string_view::npos ? 0 : last + 1);
@@ -153,6 +146,7 @@ struct FitsTable {
     std::string_view data;
     std::vector<Field> fields;
     std::size_t rows = 0, rowBytes = 0;
+    std::size_t number = 0;  // of its extension, from 1
     bool ascii = false;
 };
 
@@ -209,8 +203,10 @@ bool readFields(FitsTable* t, std::string* why) {
 // The tables of the file, with their data
 bool open(std::string_view bytes, std::vector<FitsTable>* out, std::string* why) {
     std::size_t at = 0;
+    std::size_t number = 0;
     for (bool first = true; at < bytes.size(); first = false) {
         FitsTable t;
+        t.number = number++;
         // (what follows the last one and is none is left)
         if (!first && bytes.substr(at, 8) != "XTENSION") break;
         if (!readHeader(bytes, &at, &t.header)) return *why = "this file is cut short: a header has no end", false;
@@ -461,6 +457,14 @@ std::optional<Table> readFitsTable(std::string_view bytes, std::size_t which, co
     if (!open(bytes, &tables, error)) return std::nullopt;
     if (which >= tables.size()) return *error = "the file has no such table", std::nullopt;
     return tableOf(tables[which], tables[which].rows, options, notes, error);
+}
+
+std::optional<Table> readFitsExtension(std::string_view bytes, std::size_t number, std::size_t most, const ReadOptions& options, std::vector<ImportNote>* notes, std::size_t* rows, std::string* error) {
+    std::vector<FitsTable> tables;
+    if (!open(bytes, &tables, error)) return std::nullopt;
+    for (const FitsTable& t : tables)
+        if (number == 0 || t.number == number) return *rows = t.rows, tableOf(t, std::min(t.rows, most), options, notes, error);
+    return *error = "the FITS file has no table " + std::to_string(number), std::nullopt;
 }
 
 }  // namespace calculate_plot::tables

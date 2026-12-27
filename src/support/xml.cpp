@@ -11,7 +11,7 @@ namespace calculate_plot::support {
 namespace {
 
 constexpr char kSeparator = '\n';                 // between a namespace and a name: in neither of them
-constexpr std::size_t kPart = std::size_t(1) << 24;  // bytes given at a time: Expat counts them in an int
+constexpr std::size_t kPart = std::size_t(1) << 22;  // bytes given at a time: Expat counts them in an int
 constexpr int kDeepest = 1000;                    // elements one within another
 
 std::string_view local(const char* name) {
@@ -53,7 +53,10 @@ void XMLCALL onText(void* user, const char* text, int size) {
     const Reading& r = *static_cast<Reading*>(user);
     if (!r.stopped && r.handler->text) r.handler->text(std::string_view(text, std::size_t(size)));
 }
-void XMLCALL onDocumentType(void* user, const char*, const char*, const char*, int) { static_cast<Reading*>(user)->refuse("it has a document type"); }
+void XMLCALL onDocumentType(void* user, const char*, const char*, const char*, int declares) {
+    Reading& r = *static_cast<Reading*>(user);
+    if (declares || !r.handler->documentType) r.refuse("it has a document type");
+}
 
 }  // namespace
 
@@ -83,10 +86,12 @@ bool readXml(std::string_view document, const XmlHandler& handler, std::string* 
     XML_SetCharacterDataHandler(parser.get(), onText);
     XML_SetStartDoctypeDeclHandler(parser.get(), onDocumentType);
     XML_Status status = XML_STATUS_OK;
+    const std::size_t size = document.size();
     do {
         const std::string_view part = document.substr(0, kPart);
         document.remove_prefix(part.size());
         status = XML_Parse(parser.get(), part.data(), int(part.size()), document.empty());
+        if (status == XML_STATUS_OK && handler.read && !handler.read(size - document.size())) return true;
     } while (status == XML_STATUS_OK && !document.empty());
     if (status == XML_STATUS_OK || (reading.stopped && !reading.refused)) return true;
     *error = "line " + std::to_string(XML_GetCurrentLineNumber64(parser.get())) + ": " + (reading.refused ? reading.refused : XML_ErrorString(XML_GetErrorCode(parser.get())));

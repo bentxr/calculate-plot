@@ -262,8 +262,8 @@ struct ReadOptions {
 // The same, with these choices; nothing when `progress` stopped it.
 std::optional<Table> readText(std::string_view bytes, const TextFormat& format, const ReadOptions& options, std::vector<ImportNote>* notes);
 
-// A table of a file that may hold several: a workbook (.xlsx), whose sheets are its tables, or a FITS file.
-// (A column of FITS whose cells hold several values is a column for each: mags[0], mags[1]... The rest of its header is in the
+// A table of a file that may hold several: a workbook (.xlsx), whose sheets are its tables, a FITS file or a VOTable.
+// (A column of the last two whose cells hold several values is a column for each: mags[0], mags[1]... The rest of its header is in the
 // table's parameters.)
 struct TableInFile {
     std::string name;

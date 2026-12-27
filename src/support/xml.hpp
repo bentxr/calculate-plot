@@ -1,6 +1,6 @@
 #pragma once
-// XML documents, read from the start to the end (with Expat). One with a document type is refused: no format read here needs
-// it, and entities can make a small document huge.
+// XML documents, read from the start to the end (with Expat). One whose document type declares anything is refused: no format
+// read here needs it, and entities can make a small document huge.
 
 #include <functional>
 #include <string>
@@ -26,9 +26,11 @@ struct XmlHandler {
     std::function<bool(std::string_view name, const XmlAttributes& attributes)> start;
     std::function<bool(std::string_view name)> end;
     std::function<void(std::string_view text)> text;
+    std::function<bool(std::size_t done)> read;  // now and then, with the bytes of the document read so far
+    bool documentType = false;  // one that declares nothing, but names a file that does (which is not read), is let through
 };
 
-// False, with the reason in *error, when `document` is not well-formed XML or has a document type.
+// False, with the reason in *error, when `document` is not well-formed XML or has a document type that is not let through.
 bool readXml(std::string_view document, const XmlHandler& handler, std::string* error);
 
 }  // namespace calculate_plot::support

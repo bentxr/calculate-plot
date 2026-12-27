@@ -123,6 +123,7 @@ add_library(calculate-plot STATIC
     src/tables/values.cpp
     src/tables/file_tables.cpp
     src/tables/fits.cpp
+    src/tables/votable.cpp
     src/tables/workbook.cpp
     src/tables/gzip.cpp
     src/tables/zip.cpp

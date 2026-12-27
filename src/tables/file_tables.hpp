@@ -17,6 +17,16 @@ std::optional<Table> readSheet(std::string_view bytes, std::size_t which, const 
 std::optional<std::vector<TableInFile>> tablesInFits(std::string_view bytes, std::size_t sampleRows, std::string* error);
 std::optional<Table> readFitsTable(std::string_view bytes, std::size_t which, const ReadOptions& options, std::vector<ImportNote>* notes, std::string* error);
 
+bool isVotable(std::string_view bytes);  // by how it begins
+std::optional<std::vector<TableInFile>> tablesInVotable(std::string_view bytes, std::size_t sampleRows, std::string* error);
+std::optional<Table> readVotable(std::string_view bytes, std::size_t which, const ReadOptions& options, std::vector<ImportNote>* notes, std::string* error);
+
+// The table of a FITS file in the extension of that number (from 1; 0: the first table), at most `most` rows of the *rows that it has
+std::optional<Table> readFitsExtension(std::string_view bytes, std::size_t number, std::size_t most, const ReadOptions& options, std::vector<ImportNote>* notes, std::size_t* rows, std::string* error);
+
+// Text that should be ASCII: what is not is read as other files' texts are
+std::string textOf(std::string_view bytes);
+
 // The column in the type that the caller wants, when there is a rule for it. *note is then about the values that are not of it;
 // `line` gives a row's number in the file.
 void chooseType(Column* column, ColumnType type, const std::function<std::size_t(std::size_t row)>& line, ImportNote* note);
