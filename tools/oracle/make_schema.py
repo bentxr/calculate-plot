@@ -18,7 +18,7 @@ import matplotlib
 
 matplotlib.use("agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib import artist, axis, collections, legend, lines, patches, text  # noqa: E402
+from matplotlib import artist, axis, collections, image, legend, lines, patches, text  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 
@@ -72,6 +72,38 @@ CALLS = [
     ("axes", "loglog", Axes.loglog, lines.Line2D),
     ("axes", "semilogx", Axes.semilogx, lines.Line2D),
     ("axes", "semilogy", Axes.semilogy, lines.Line2D),
+    ("axes", "ecdf", Axes.ecdf, lines.Line2D),
+    ("axes", "eventplot", Axes.eventplot, collections.LineCollection),
+    ("axes", "stackplot", Axes.stackplot, collections.FillBetweenPolyCollection),
+    ("axes", "grouped_bar", Axes.grouped_bar, patches.Rectangle),
+    ("axes", "broken_barh", Axes.broken_barh, collections.PolyCollection),
+    ("axes", "axline", Axes.axline, lines.Line2D),
+    ("axes", "arrow", Axes.arrow, patches.FancyArrow),
+    ("axes", "hist2d", Axes.hist2d, collections.QuadMesh),
+    ("axes", "hexbin", Axes.hexbin, collections.PolyCollection),
+    ("axes", "imshow", Axes.imshow, image.AxesImage),
+    ("axes", "matshow", Axes.matshow, image.AxesImage),
+    ("axes", "spy", Axes.spy, None),
+    ("axes", "pcolor", Axes.pcolor, collections.PolyQuadMesh),
+    ("axes", "pcolormesh", Axes.pcolormesh, collections.QuadMesh),
+    ("axes", "contour", Axes.contour, None),
+    ("axes", "contourf", Axes.contourf, None),
+    ("axes", "triplot", Axes.triplot, lines.Line2D),
+    ("axes", "tripcolor", Axes.tripcolor, collections.PolyCollection),
+    ("axes", "tricontour", Axes.tricontour, None),
+    ("axes", "tricontourf", Axes.tricontourf, None),
+    ("axes", "quiver", Axes.quiver, collections.PolyCollection),
+    ("axes", "barbs", Axes.barbs, collections.PolyCollection),
+    ("axes", "streamplot", Axes.streamplot, None),
+    ("axes", "acorr", Axes.acorr, lines.Line2D),
+    ("axes", "xcorr", Axes.xcorr, lines.Line2D),
+    ("axes", "psd", Axes.psd, lines.Line2D),
+    ("axes", "csd", Axes.csd, lines.Line2D),
+    ("axes", "cohere", Axes.cohere, lines.Line2D),
+    ("axes", "magnitude_spectrum", Axes.magnitude_spectrum, lines.Line2D),
+    ("axes", "angle_spectrum", Axes.angle_spectrum, lines.Line2D),
+    ("axes", "phase_spectrum", Axes.phase_spectrum, lines.Line2D),
+    ("axes", "specgram", Axes.specgram, image.AxesImage),
     ("axes", "tick_params", Axes.tick_params, None),
     ("axes", "twinx", Axes.twinx, None),
     ("axes", "twiny", Axes.twiny, None),
@@ -84,6 +116,51 @@ CALLS = [
     ("axis", "set_minor_formatter", axis.Axis.set_minor_formatter, None),
     ("axis", "set_tick_params", axis.Axis.set_tick_params, None),
 ]
+# What each call draws, argument by argument: what an editor fills with a column, an expression or typed values.
+# (name, what it is: "rows", a value for each row; "sample", values of any number; "samples", one or more of those, in a list;
+# "each", a value for each of the samples; "edges", one more than the rows; "matrix"; "pairs"; "point", two values; "one", a single value.) The names of *args are the docstring's. "?": may be left out; "<": may be left out, and those
+# after it then move to its place, as X and Y in contour([X, Y,] Z); "*": may be left out, and is one of the *args.
+XY = [("x", "rows"), ("y", "rows")]
+FIELD = [("X", "rows", "<"), ("Y", "rows", "<")]
+ROLES = {
+    "plot": XY, "loglog": XY, "semilogx": XY, "semilogy": XY, "step": XY, "fill": XY, "triplot": XY,
+    "scatter": XY + [("s", "rows", "?"), ("c", "rows", "?")],
+    "errorbar": XY + [("yerr", "rows", "?"), ("xerr", "rows", "?")],
+    "fill_between": [("x", "rows"), ("y1", "rows"), ("y2", "rows", "?"), ("where", "rows", "?")],
+    "fill_betweenx": [("y", "rows"), ("x1", "rows"), ("x2", "rows", "?"), ("where", "rows", "?")],
+    "bar": [("x", "rows"), ("height", "rows"), ("width", "rows", "?"), ("bottom", "rows", "?"), ("xerr", "rows", "?"), ("yerr", "rows", "?"),
+            ("tick_label", "rows", "?")],
+    "barh": [("y", "rows"), ("width", "rows"), ("height", "rows", "?"), ("left", "rows", "?"), ("xerr", "rows", "?"), ("yerr", "rows", "?"),
+             ("tick_label", "rows", "?")],
+    "grouped_bar": [("heights", "samples"), ("tick_labels", "rows", "?"), ("labels", "each", "?")],
+    "stem": [("locs", "rows", "<"), ("heads", "rows")],
+    "stairs": [("values", "rows"), ("edges", "edges", "?")],
+    "pie": [("x", "rows"), ("explode", "rows", "?"), ("labels", "rows", "?")],
+    "hlines": [("y", "rows"), ("xmin", "rows"), ("xmax", "rows")],
+    "vlines": [("x", "rows"), ("ymin", "rows"), ("ymax", "rows")],
+    "stackplot": [("x", "rows"), ("y", "samples")],
+    "eventplot": [("positions", "samples")],
+    "broken_barh": [("xranges", "pairs"), ("yrange", "point")],
+    "hist": [("x", "samples"), ("weights", "rows", "?")],
+    "ecdf": [("x", "sample"), ("weights", "rows", "?")],
+    "boxplot": [("x", "samples"), ("tick_labels", "each", "?")],
+    "violinplot": [("dataset", "samples")],
+    "hist2d": XY + [("weights", "rows", "?")],
+    "hexbin": XY + [("C", "rows", "?")],
+    "imshow": [("X", "matrix")], "matshow": [("Z", "matrix")], "spy": [("Z", "matrix")],
+    "pcolor": FIELD + [("C", "matrix")], "pcolormesh": FIELD + [("C", "matrix")],
+    "contour": FIELD + [("Z", "matrix")], "contourf": FIELD + [("Z", "matrix")],
+    "tripcolor": XY + [("c", "rows")], "tricontour": XY + [("z", "rows")], "tricontourf": XY + [("z", "rows")],
+    "quiver": FIELD + [("U", "rows"), ("V", "rows"), ("C", "rows", "*")],
+    "barbs": FIELD + [("U", "rows"), ("V", "rows"), ("C", "rows", "*")],
+    "streamplot": XY + [("u", "matrix"), ("v", "matrix")],
+    "acorr": [("x", "sample")], "psd": [("x", "sample")], "specgram": [("x", "sample")], "magnitude_spectrum": [("x", "sample")],
+    "angle_spectrum": [("x", "sample")], "phase_spectrum": [("x", "sample")], "xcorr": XY, "csd": XY, "cohere": XY,
+    "axhline": [("y", "one")], "axvline": [("x", "one")],
+    "axhspan": [("ymin", "one"), ("ymax", "one")], "axvspan": [("xmin", "one"), ("xmax", "one")],
+    "axline": [("xy1", "point"), ("xy2", "point")],
+    "text": [("x", "one"), ("y", "one"), ("s", "one")], "arrow": [("x", "one"), ("y", "one"), ("dx", "one"), ("dy", "one")],
+}
 # Properties no editor can set from a figure file (objects, callbacks, internal state)
 HIDDEN = {"agg_filter", "animated", "clip_box", "clip_path", "figure", "gid", "in_layout", "mouseover", "path_effects",
           "picker", "pickradius", "rasterized", "sketch_params", "snap", "transform", "url", "data", "xdata", "ydata",
@@ -154,6 +231,30 @@ def parameters(function):
     return out
 
 
+def roles(name, function):
+    signature = list(inspect.signature(function).parameters.values())[1:]
+    names = [p.name for p in signature]
+    var = any(p.kind is p.VAR_POSITIONAL for p in signature)
+    out = []
+    for at, (role, shape, *left) in enumerate(ROLES[name]):
+        entry = {"name": role, "shape": shape}
+        known = signature[names.index(role)] if role in names else None
+        # by its place: *args, or a parameter that may be given so; the others by name
+        if known is not None or not var or "?" in left:
+            assert known is not None or any(p.kind is p.VAR_KEYWORD for p in signature), (name, role)
+            entry["keyword"] = True
+        if (known is None and var and "?" not in left) or (known is not None and known.kind is known.POSITIONAL_OR_KEYWORD):
+            place = at if known is None else names.index(role)
+            assert place == at, (name, role)
+            entry["position"] = place
+        if not left:
+            entry["required"] = True
+        if "<" in left:
+            entry["leading"] = True
+        out.append(entry)
+    return out
+
+
 def properties(cls):
     ins = artist.ArtistInspector(cls)
     aliases = ins.aliasd
@@ -173,6 +274,8 @@ def main():
     calls = []
     for on, name, function, cls in CALLS:
         entry = {"on": on, "call": name, "parameters": parameters(function)}
+        if on == "axes" and name in ROLES:
+            entry["roles"] = roles(name, function)
         if cls is not None:
             entry["artist"] = cls.__name__
             own = {p["name"] for p in entry["parameters"]}
@@ -189,6 +292,7 @@ def main():
     }
     (ROOT / "data" / "schema.json").write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n")
     n = sum(len(c["parameters"]) + len(c.get("properties", [])) for c in calls)
+    assert set(ROLES) <= {c["call"] for c in calls if "roles" in c}
     print(len(calls), "calls,", n, "parameters and properties")
 
 

@@ -223,7 +223,8 @@ it comes from in its first lines. The changes, as a whole:
   Legends: the location as a code or a pair of coordinates (set_loc), and the shadow (patches.py's
   Shadow behind the frame, the frame's alpha of 1 when the keyword asks for a shadow).
   The schema of the calls (data/schema.json): the signatures of the calls and the setters, aliases and
-  documented valid values of the artists (ArtistInspector), as data written by tools/oracle/make_schema.py.
+  documented valid values of the artists (ArtistInspector), as data written by tools/oracle/make_schema.py;
+  and the roles of the data that each drawing call takes (positions, shapes), told from the same signatures.
   Bars: Axes.bar and barh (_parse_bar_color_args, the broadcasting, align, the error bars through
   errorbar), BarContainer and its legend entry (update_from_first_child), the sticky edges of
   autoscale_view.

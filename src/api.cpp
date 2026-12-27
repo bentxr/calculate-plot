@@ -16,6 +16,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <tuple>
 
 namespace calculate_plot {
 
@@ -60,13 +61,10 @@ const std::map<std::string, std::string>& leastArguments() {
 
 // A figure file that makes the call, with `keyword` set to `value` (JSON) when there is one
 std::string probe(const std::string& on, const std::string& call, const std::string& keyword, const std::string& value,
-                  const std::string& givenArgs = std::string()) {
-    std::string args = "[]";
-    const auto it = leastArguments().find(call);
-    if (it != leastArguments().end()) args = it->second;
-    if (call == "text") args = on == "figure" ? "[0.5, 0.5, \"a\"]" : "[0, 0, \"a\"]";
-    if (!givenArgs.empty()) args = givenArgs;
-    std::string kwargs = keyword.empty() ? "{}" : "{\"" + keyword + "\": " + value + "}";
+                  const std::string& args, const std::string& more = std::string()) {
+    std::string kwargs = more;
+    if (!keyword.empty()) kwargs += (more.empty() ? "" : ", ") + ("\"" + keyword + "\": " + value);
+    kwargs = "{" + kwargs + "}";
     std::string setup, receiver;
     if (on != "plt") {
         setup = R"({"call": "subplots", "as": ["fig", "ax"]}, )";
@@ -82,12 +80,11 @@ std::string probe(const std::string& on, const std::string& call, const std::str
 
 // The probe's arguments with a date for every number: whether the call's data take dates. (The calls
 // without numbers in their least arguments are given some.)
-std::string withDates(const std::string& call) {
+std::string withDates(const std::string& call, const std::string& needed) {
     static const std::map<std::string, std::string> given = {
         {"axhline", "[0]"}, {"axvline", "[0]"}, {"set_xlim", "[0, 1]"}, {"set_ylim", "[0, 1]"}};
-    std::string args = "[]";
-    if (const auto it = given.find(call); it != given.end()) args = it->second;
-    else if (const auto least = leastArguments().find(call); least != leastArguments().end()) args = least->second;
+    const auto it = given.find(call);
+    const std::string args = it != given.end() ? it->second : needed;
     const auto parsed = support::parseJson(args, nullptr);
     if (!parsed) return {};
     bool any = false;
@@ -119,7 +116,9 @@ std::string sample(const Json& entry) {
         {"edgecolor", "\"C1\""},    {"facecolor", "\"C1\""},         {"title", "\"a\""},
         {"hatch_linewidth", "2.0"},   {"num", "1"},                      {"width_ratios", "[1]"},
         {"height_ratios", "[1]"},     {"language", "\"en\""},          {"left", "0.25"},
-        {"fontfeatures", "[\"-liga\"]"},
+        {"fontfeatures", "[\"-liga\"]"}, {"cmap", "\"magma\""},          {"norm", "\"symlog\""},
+        {"NFFT", "8"},                {"pad_to", "16"},                  {"noverlap", "2"},
+        {"extent", "[0, 4, 0, 4]"},
         {"right", "0.75"},            {"bottom", "0.25"},                {"top", "0.75"},
         {"bins", "4"},                {"range", "[0, 3]"},               {"weights", "[1, 2, 1]"},
         {"label", "\"a\""},          {"xytext", "[1, 1]"},              {"textcoords", "\"offset points\""},
@@ -136,6 +135,67 @@ std::string sample(const Json& entry) {
     if (k == "text") return "\"a\"";
     if (name == "marker") return "\"o\"";
     return {};
+}
+
+// Values for a role of a call (data/schema.json: "roles"), of a column's type: as the shape asks, of twelve rows
+std::string roleValue(const std::string& shape, const std::string& type, std::size_t which, bool increasing) {
+    const auto one = [&](std::size_t k) -> std::string {
+        if (type == "text") return "\"C" + std::to_string(k) + "\"";  // (a colour too)
+        if (type == "boolean") return k % 2 ? "true" : "false";
+        if (type == "time") return R"({"$datetime": "2020-01-)" + std::to_string(k + 10) + "\"}";
+        return std::to_string(k + 1);
+    };
+    // (not in one order, so that the points of a triangulation are on no line)
+    const auto list = [&](std::size_t count, std::size_t mixed) {
+        std::string out;
+        for (std::size_t k = 0; k < count; ++k) out += (k ? ", " : "") + one(mixed ? k ^ mixed : k);
+        return "[" + out + "]";
+    };
+    constexpr std::size_t kRows = 12;
+    const std::string rows = list(kRows, increasing ? 0 : which % 3);
+    if (shape == "one") return one(1);
+    if (shape == "each") return list(1, 0);
+    if (shape == "point") return list(2, 0);
+    if (shape == "edges") return list(kRows + 1, 0);
+    if (shape == "pairs") return "[" + list(2, 0) + ", " + list(2, 0) + "]";
+    if (shape == "samples") return "[" + rows + "]";
+    if (shape == "matrix") {
+        std::string out;
+        for (std::size_t k = 0; k < kRows; ++k) out += (k ? ", " : "") + list(kRows, k % 4);
+        return R"({"$array": {"dtype": ")" + std::string(type == "boolean" ? "bool" : "float64") + R"(", "data": [)" + out + "]}}";
+    }
+    return rows;
+}
+
+struct Arguments {
+    std::string args, kwargs;
+};
+
+// The arguments of a call from its roles: those it needs, and `role`, when there is one, of a column's `type`. Without the
+// roles that lead (X and Y of a contour) unless `role` is one of them.
+Arguments roleArguments(const std::string& call, const Json& roles, const std::string& role, const std::string& type) {
+    bool field = false, leading = false;
+    for (const Json& r : roles.items()) {
+        field = field || r.find("shape")->asString() == "matrix";
+        leading = leading || (r.find("leading") && r.find("name")->asString() == role);
+    }
+    Arguments out;
+    std::size_t which = 0;
+    const auto add = [](std::string* to, const std::string& what) { *to += (to->empty() ? "" : ", ") + what; };
+    for (const Json& r : roles.items()) {
+        const std::string name = r.find("name")->asString();
+        const bool asked = name == role;
+        const std::string value = roleValue(r.find("shape")->asString(), asked ? type : "number", which++, field);
+        if (r.find("required") || (r.find("leading") && leading) || (asked && !r.find("keyword"))) {
+            if (r.find("position")) add(&out.args, value);
+            else add(&out.kwargs, "\"" + name + "\": " + value);
+        } else if (asked) {
+            add(&out.kwargs, "\"" + name + "\": " + value);
+        }
+    }
+    out.args = "[" + out.args + "]";
+    if (call == "cohere") add(&out.kwargs, "\"NFFT\": 4");  // (which has to be less than the rows)
+    return out;
 }
 
 }  // namespace
@@ -161,11 +221,36 @@ std::string schema(const std::string& fontDirectory) {
     for (const Json& call : doc->find("calls")->items()) {
         const std::string on = call.find("on")->asString(), name = call.find("call")->asString();
         w.beginObject();
-        const std::string dated = withDates(name);
-        const Json takes = dated.empty() ? Json::boolean(false) : outcome(probe(on, name, "", "", dated));
+        const Json* roles = call.find("roles");
+        const Arguments needed = roles ? roleArguments(name, *roles, "", "number") : Arguments{};
+        std::string args = "[]", kwargs;
+        if (name == "text") args = on == "figure" ? "[0.5, 0.5, \"a\"]" : "[0, 0, \"a\"]";
+        else if (const auto it = leastArguments().find(name); it != leastArguments().end()) args = it->second;
+        else if (roles) std::tie(args, kwargs) = std::tie(needed.args, needed.kwargs);
+        const std::string dated = withDates(name, args);
+        const Json takes = dated.empty() ? Json::boolean(false) : outcome(probe(on, name, "", "", dated, kwargs));
         w.key("dates");
         write(w, Json::boolean(takes.isBool() && takes.asBool()));
         for (const auto& [k, v] : call.members()) {
+            if (k == "roles") {
+                w.key(k).beginArray();
+                for (const Json& role : v.items()) {
+                    w.beginObject();
+                    for (const auto& [ek, ev] : role.members()) {
+                        w.key(ek);
+                        write(w, ev);
+                    }
+                    w.key("takes").beginArray();
+                    for (const char* type : {"number", "text", "time", "boolean"}) {
+                        const Arguments given = roleArguments(name, v, role.find("name")->asString(), type);
+                        const Json taken = outcome(probe(on, name, "", "", given.args, given.kwargs));
+                        if (taken.isBool() && taken.asBool()) w.value(type);
+                    }
+                    w.endArray().endObject();
+                }
+                w.endArray();
+                continue;
+            }
             if (k != "parameters" && k != "properties") {
                 w.key(k);
                 write(w, v);
@@ -183,8 +268,8 @@ std::string schema(const std::string& fontDirectory) {
                     value = one.text();
                 }
                 Json supported;
-                if (k == "parameters" && entry.find("required")) supported = outcome(probe(on, name, "", ""));
-                else if (!value.empty()) supported = outcome(probe(on, name, keyword, value));
+                if (k == "parameters" && entry.find("required")) supported = outcome(probe(on, name, "", "", args, kwargs));
+                else if (!value.empty()) supported = outcome(probe(on, name, keyword, value, args, keyword == "NFFT" ? std::string() : kwargs));
                 w.beginObject();
                 for (const auto& [ek, ev] : entry.members()) {
                     w.key(ek);
