@@ -120,6 +120,7 @@ add_library(calculate-plot STATIC
     src/tables/script.cpp
     src/tables/statistics.cpp
     src/tables/fit.cpp
+    src/tables/match.cpp
     src/tables/subsets.cpp
     src/tables/table.cpp
     src/tables/text_file.cpp

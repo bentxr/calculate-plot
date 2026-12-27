@@ -363,6 +363,52 @@ struct PolynomialFit {
     bool poorlyConditioned = false;    // NumPy warns of it: the places are too few or too close for this degree
 };
 
+// The rows of several tables one after another, in a new table without a name. Columns go together by their names, or by their
+// places when `byPlace` (with the first table's names); a table without one has missing rows there. Whole numbers and real ones make
+// a column of real ones, conditions and numbers one of numbers, and any other mixture one of texts. `origin`, when not empty, names
+// a column more, with the name of the table of each row. *otherUnits are the columns whose units are not the same in all. Nothing,
+// with the reason in *error, when there is no table or a name is taken.
+std::optional<Table> concatenate(const std::vector<Table>& tables, bool byPlace, const std::string& origin, std::vector<std::string>* otherUnits, std::string* error);
+
+// When a row of a table and one of another match
+struct Matching {
+    enum class By {
+        Values,    // the columns hold the same values. (What is missing and NaN are equal to nothing.)
+        Distance,  // the distance between the two points of 1 to 4 coordinates is not more than the tolerance
+        Sky,       // the angle between the two directions, whose right ascension and declination are in degrees, is not more
+    } by = By::Values;
+    std::vector<std::string> first, second;  // the columns, as many of each table
+    // In the coordinates' unit, or in seconds of arc: one for all, or one for each coordinate, and then the distance counts in tolerances
+    std::vector<double> tolerance;
+    // Columns with the error of each row, in the same unit, or "": a pair is then also not farther apart than the sum of its two errors
+    std::string firstError, secondError;
+
+    enum class Pairs { All, NearestOfFirst, NearestOfSecond, Mutual } pairs = Pairs::All;  // for each row of the first its nearest one, of the second, or both
+    enum class Rows { Matched, AllOfFirst, AllOfSecond, AllOfBoth, OthersOfFirst, OthersOfSecond } rows = Rows::Matched;
+
+    std::function<bool(double done)> progress;  // false stops it
+};
+// Which rows match, in the order of the first's, then of the second's
+struct Match {
+    struct Pair {
+        std::size_t first, second;
+        double distance;  // 0 between equal values
+    };
+    std::vector<Pair> pairs;
+};
+// Nothing, with the reason in *error, or with "" there when `progress` stopped it.
+std::optional<Match> matchRows(const Table& first, const Table& second, const Matching& how, std::string* error);
+// The table of the pairs, with the columns of both (with _1 and _2 where both have the name), and of those rows without one that are
+// asked for; how far apart they are, "separation", when that was what counted; and, when a row is in several pairs, "group": a number
+// for each set of rows that pairs join.
+std::optional<Table> matched(const Table& first, const Table& second, const Matching& how, std::string* error);
+
+// The rows of a table that match others of it (`second`, `secondError`, `pairs` and `rows` say nothing here), alone or through others: each group has a
+// number, from 1. Which rows the table keeps: all, with "group" and "group_size", missing for those alone; without all but the first
+// of each group; only those alone; only those in groups, with the two columns.
+enum class Repeated { Mark, KeepFirst, OnlyAlone, OnlyGroups };
+std::optional<Table> matchedWithin(const Table& table, const Matching& how, Repeated keep, std::string* error);
+
 // What an expression over `table` may name, to complete what is being typed: the columns and the subsets, then the rest.
 struct ExpressionName {
     enum class Kind { Column, Subset, Function, Constant } kind = Kind::Column;

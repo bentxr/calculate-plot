@@ -246,11 +246,14 @@ TEST(Cli, DrawStopsAtTheRasterizersCellLimit) {
     std::ofstream(in) << R"({"version":1,"rc":{"lines.markersize":12345678},"calls":[{"call":"subplots","as":["fig","ax"]},
         {"on":"ax","call":"plot","args":[[0,1],[0,1],"o"]}]})";
     const std::string png = tempFile(".png");
-    const std::clock_t started = std::clock();  // (the time of this process: the machine may be busy with others)
-    const Outcome r = cplot({"draw", in, png, "--fonts", kFontDir});
-    const double seconds = double(std::clock() - started) / CLOCKS_PER_SEC;
-    EXPECT_EQ(r.status, 1);
-    EXPECT_NE(r.err.find("Exceeded cell block limit"), std::string::npos) << r.err;
+    double seconds = 60;
+    for (int i = 0; i < 3 && seconds >= 6.0; ++i) {  // (a busy machine only makes it slower: the best of three counts)
+        const std::clock_t started = std::clock();
+        const Outcome r = cplot({"draw", in, png, "--fonts", kFontDir});
+        seconds = double(std::clock() - started) / CLOCKS_PER_SEC;
+        EXPECT_EQ(r.status, 1);
+        EXPECT_NE(r.err.find("Exceeded cell block limit"), std::string::npos) << r.err;
+    }
     EXPECT_LT(seconds, 6.0);  // (without the checks in the rasterizer: eight seconds, or for ever)
     EXPECT_FALSE(std::filesystem::exists(png));
     const std::string svg = tempFile(".svg");

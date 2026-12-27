@@ -50,6 +50,7 @@ add_executable(calculate-plot-tests
     test_parquet.cpp
     test_feather.cpp
     test_fit.cpp
+    test_match.cpp
     test_workbook.cpp
     test_xml.cpp
     test_gzip.cpp
