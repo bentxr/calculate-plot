@@ -181,7 +181,7 @@ private:
             whole.xys.insert(whole.xys.end(), sub.xys.begin(), sub.xys.end());
             whole.codes.insert(whole.codes.end(), sub.codes.begin(), sub.codes.end());
         }
-        if (!splitPath(whole, vertex, at, lw, o_.inlineSpacing, &rotation, &broken)) return false;
+        if (!splitPath(whole, vertex, at, lw, o_.inlineSpacing, &rotation, &broken, error)) return false;
         if (!addLabel(at[0], at[1], rotation, levels_[nearest], nearest, error)) return false;
         if (o_.inlineLabels) cs_.paths[indices_[nearest]] = compoundPath({broken}, rc_);
         return true;
@@ -219,8 +219,12 @@ private:
         if (c.empty()) return false;
         for (int k = 0; k < 2; ++k) {
             double lo = c[0][std::size_t(k)], hi = lo;
-            for (const XY& p : c) lo = std::min(lo, p[std::size_t(k)]), hi = std::max(hi, p[std::size_t(k)]);
-            if (hi - lo > 1.2 * lw) return true;  // np.ptp
+            bool nan = false;  // (np.ptp: one that is not a number makes the whole not one)
+            for (const XY& p : c) {
+                const double v = p[std::size_t(k)];
+                nan = nan || std::isnan(v), lo = std::min(lo, v), hi = std::max(hi, v);
+            }
+            if (!nan && hi - lo > 1.2 * lw) return true;
         }
         return false;
     }
@@ -292,7 +296,7 @@ private:
 
     // _split_path_and_get_label_rotation: the label's angle on the screen, and the component broken around it
     bool splitPath(const Component& path, std::size_t idx, const XY& screen, double lw, double spacing, double* angleOut,
-                   Component* out) {
+                   Component* out, std::string* error) {
         std::vector<XY> xys = path.xys;
         std::vector<unsigned char> codes = path.codes;
         const transforms::TransformPtr inverse = cs_.transform->inverted();
@@ -334,6 +338,7 @@ private:
         std::vector<double> positions(cpl.size());
         std::iota(positions.begin(), positions.end(), 0.0);
         const auto at = support::npInterp(target, cpl, positions, -1.0, -1.0);
+        if (std::isnan(at[0]) || std::isnan(at[1])) return *error = "cannot convert float NaN to integer", false;
         const long i0 = long(std::floor(at[0])), i1 = long(std::ceil(at[1]));
         const auto x01 = support::npInterp(target, cpl, cx), y01 = support::npInterp(target, cpl, cy);
         const long n = long(cc.size());
@@ -412,7 +417,7 @@ private:
                 std::size_t idx = 0;
                 if (!locateLabel(screen, lw, &x, &y, &idx, error)) return false;
                 Component broken;
-                if (!splitPath(sub, idx, {x, y}, lw, o_.inlineSpacing, &rotation, &broken)) return false;
+                if (!splitPath(sub, idx, {x, y}, lw, o_.inlineSpacing, &rotation, &broken, error)) return false;
                 if (!addLabel(x, y, rotation, levels_[nth], nth, error)) return false;
                 if (o_.inlineLabels) additions.push_back(broken);
             }
@@ -437,7 +442,7 @@ private:
 }  // namespace
 
 bool clabel(ContourSet& cs, Axes& ax, Renderer& renderer, const ClabelOptions& options, std::string* error) {
-    ax.unstaleViewLim();  // (the set's tight autoscaling, which matplotlib does when the set is made)
+    // (an autoscale that waits goes on waiting: transData is read as it is)
     ++cs.clabels;
     if (options.colors) cs.labelColorsGiven = true;
     Labeler labeler(cs, ax, renderer, options);
@@ -445,7 +450,6 @@ bool clabel(ContourSet& cs, Axes& ax, Renderer& renderer, const ClabelOptions& o
 }
 
 bool addLabelNear(ContourSet& cs, Axes& ax, Renderer& renderer, const ClabelOptions& options, std::string* error) {
-    ax.unstaleViewLim();
     Labeler labeler(cs, ax, renderer, options);
     return labeler.run(error);
 }

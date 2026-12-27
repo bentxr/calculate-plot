@@ -846,7 +846,14 @@ void QuadMesh::draw(Renderer& renderer) {
     std::vector<std::array<double, 2>> coords = coordinates_;
     transforms::Matrix master = transform->matrix();
     if (!transform->isAffine()) {
-        for (auto& p : coords) p = transform->transform(p[0], p[1]);
+        const auto masks = [&](const Axis& axis) { return maskedCoordinates && (axis.logScale() || axis.scale() == "logit"); };
+        const bool masked[2] = {axes && masks(*axes->xaxis), axes && masks(*axes->yaxis)};
+        for (auto& p : coords) {
+            auto q = transform->transformNonAffine(p[0], p[1]);
+            for (std::size_t d = 0; d < 2; ++d)
+                if (masked[d] && std::isfinite(p[d]) && !std::isfinite(q[d])) q[d] = 1.0;
+            p = transforms::apply(master, q[0], q[1]);
+        }
         master = transforms::Matrix{};
     }
     GC gc = renderer.newGc();

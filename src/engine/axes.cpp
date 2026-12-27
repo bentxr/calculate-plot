@@ -198,15 +198,12 @@ transforms::Bbox Spine::windowExtent() {
         for (const auto& q : bezierEnds(moved)) v.push_back(q[0]), v.push_back(q[1]);
     }
     const auto through = [&](double x, double y) { return arc_ ? std::array<double, 2>{x, y} : t->transform(x, y); };
-    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    std::vector<transforms::Bbox> points;
     for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
         const auto q = through(v[i], v[i + 1]);
-        if (i == 0 || q[0] < x0) x0 = q[0];
-        if (i == 0 || q[0] > x1) x1 = q[0];
-        if (i == 0 || q[1] < y0) y0 = q[1];
-        if (i == 0 || q[1] > y1) y1 = q[1];
+        points.push_back(transforms::Bbox({q[0], q[1], q[0], q[1]}));
     }
-    const transforms::Bbox bb({x0, y0, x1, y1});
+    const transforms::Bbox bb = unionOf(points);
     if (!axis || !axis->visible) return bb;
     std::vector<transforms::Bbox> boxes{bb};
     const std::vector<Tick*> drawn = axis->updateTicks();
@@ -453,7 +450,7 @@ void TickParams::mergeInto(TickSwitches* kw) const {
     if (width) kw->width = width;
     if (pad) kw->pad = pad;
     if (zorder) kw->zorder = zorder;
-    if (labelsize) kw->labelsize = labelsize;
+    if (labelsize) kw->labelsize = labelsize, kw->labelsizeName = labelsizeName;
     if (labelrotation) kw->labelrotation = labelrotation;
     if (tickdir) kw->tickdir = tickdir;
     if (labelrotationMode) kw->labelrotationMode = labelrotationMode;
@@ -1157,7 +1154,8 @@ double Axis::tickSpace() const {
     const auto ll = t->transform(0, 0), ul = t->transform(0, 1), lr = t->transform(1, 0);
     const double length = (isX_ ? lr[0] - ll[0] : ul[1] - ll[1]) * 72;
     // _get_tick_label_size: the major ticks' labelsize keyword, else rcParams[xtick.labelsize]
-    const double labelsize = majorTickKw_.labelsize ? *majorTickKw_.labelsize : fontSizeOf(rc_, isX_ ? "xtick.labelsize" : "ytick.labelsize");
+    const auto named = majorTickKw_.labelsizeName ? text::fontSize(*majorTickKw_.labelsizeName, rc_) : std::nullopt;
+    const double labelsize = named ? std::max(*named, 1.0) : majorTickKw_.labelsize ? *majorTickKw_.labelsize : fontSizeOf(rc_, isX_ ? "xtick.labelsize" : "ytick.labelsize");
     const double size = labelsize * (isX_ ? 3 : 2);
     // (the locators take int() of it: axes::tickSpaceCount)
     if (size > 0) return std::floor(length / size);
@@ -1519,6 +1517,15 @@ axes::ScalarFormatter* Axis::scalarFormatter() const {
     return builtInScalar() ? &owner.formatter : nullptr;
 }
 
+namespace {
+// Each tick is an object of some 50 kB, and matplotlib runs out of time or memory with them just the same
+void refuseTooManyTicks(std::vector<double>* locs) {
+    if (locs->size() <= 20000) return;
+    support::noteRaised("an axis with more than 20000 ticks is not supported");
+    locs->clear();
+}
+}  // namespace
+
 std::vector<Tick*> Axis::updateTicks() {
     // The locators and formatters read the limits, the tick space and the minpos of their own axis
     // (the one this axis shares its tickers with); the ticks are then kept by this axis' limits.
@@ -1531,6 +1538,7 @@ std::vector<Tick*> Axis::updateTicks() {
     std::vector<Tick*> ticks;
     if (groupVisible(majorTickKw_)) {
         std::vector<double> locs = majorTickLocs();
+        refuseTooManyTicks(&locs);
         std::vector<std::string> labels;
         const bool integerLocs = owner.fixedLocs ? owner.fixedIntegers
                                                  : owner.majorLocatorObject && std::holds_alternative<CategoryLocator>(owner.majorLocatorObject->kind);
@@ -1587,7 +1595,8 @@ std::vector<Tick*> Axis::updateTicks() {
         }
     }
     if (groupVisible(minorTickKw_)) {
-        const std::vector<double> locs = minorTickLocs();
+        std::vector<double> locs = minorTickLocs();
+        refuseTooManyTicks(&locs);
         // the minor formatter's labels: set_ticks' (tickd.get(x, '')), set_ticklabels' in order, or the scale's own
         // (NullFormatter on a linear and on a symlog scale)
         if (logScale()) logMinorFormatter.setLocs(ownerView[0], ownerView[1]);
@@ -2263,10 +2272,19 @@ void Axes::requestAutoscaleView(bool x, bool y) {
 }
 
 void Axes::unitsChanged(bool onX) {
+    // set_default_intervals reads the view limits of an Axes without data limits yet, which brings a pending
+    // autoscale up to date: before the units reach it (Axis.set_units) and once more after (Axis.update_units)
+    const auto defaultIntervals = [&] {
+        const auto d = dataLim->points();
+        const double inf = std::numeric_limits<double>::infinity();
+        if (d[onX ? 0 : 1] == inf && d[onX ? 2 : 3] == -inf) unstaleViewLim();
+    };
     for (Axes* ax : shared_[onX ? 0 : 1]->members) {
+        if (ax == this) defaultIntervals();
         ax->relim(false);
         ax->requestAutoscaleView(onX, !onX);
     }
+    defaultIntervals();
 }
 
 void Axes::unstaleViewLim() {

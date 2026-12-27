@@ -180,7 +180,7 @@ void Norm::centeredAutoscale(const MaskedArray& a) {
     // vcenter taking that dtype; then vmin = vcenter - abs(halfrange) and vmax = vcenter + abs(halfrange) (still
     // NumPy scalars of that dtype) through the setters
     const auto mn = maskedMin(a, false), mx = maskedMin(a, true);
-    if (!mn || !mx) return;
+    if (!mn || !mx) return setVmin(0.0), setVmax(0.0);  // (np.ma.masked: its data is 0.0, whatever the centre)
     const DType t = a.dtype;
     const double c = store(t, *spec_.vcenter);
     const double low = store(t, c - *mn), high = store(t, *mx - c);
@@ -211,12 +211,9 @@ void Norm::autoscaleNone(const MaskedArray& a) {
             domain.mask = {false};
         }
     }
-    if (!vmin_) {
-        if (auto m = maskedMin(domain, false)) setVmin(*m);
-    }
-    if (!vmax_) {
-        if (auto m = maskedMin(domain, true)) setVmax(*m);
-    }
+    // (all masked: the least and the greatest are np.ma.masked, whose data is 0.0)
+    if (!vmin_) setVmin(maskedMin(domain, false).value_or(0.0));
+    if (!vmax_) setVmax(maskedMin(domain, true).value_or(0.0));
     if (spec_.kind == "TwoSlopeNorm" && vmin_ && vmax_) {
         const double c = *spec_.vcenter;
         if (*vmin_ >= c) vmin_ = c - (*vmax_ - c);

@@ -288,6 +288,9 @@ public:
     // get_paths: the four corners of each cell, row by row
     std::vector<Path> cellPaths() const;
     std::pair<int, int> valuesShape() const { return gouraud_ ? std::make_pair(rows_, cols_) : std::make_pair(rows_ - 1, cols_ - 1); }
+    // the coordinates are a masked array (pcolormesh's X and Y): where a log or a logit scale has no place for one,
+    // NumPy masks it and leaves 1.0 under the mask, and matplotlib draws what is under it
+    bool maskedCoordinates = false;
 
 private:
     int rows_, cols_;

@@ -81,6 +81,7 @@ struct TickSwitches {
     std::optional<PathEffects> gridPathEffects;
     // What set_tick_params has set (Tick.__init__'s keywords; unset: the rcParams)
     std::optional<double> size, width, pad, zorder, labelsize;
+    std::optional<std::string> labelsizeName;  // where it was given as one ('large'): of the font.size at each use
     std::optional<LabelRotation> labelrotation;
     std::optional<std::string> tickdir, labelrotationMode;
     std::optional<colors::Spec> color, labelcolor;
@@ -91,6 +92,7 @@ struct TickSwitches {
 struct TickParams {
     std::optional<bool> tick1On, tick2On, label1On, label2On, gridOn;
     std::optional<double> size, width, pad, zorder, labelsize;
+    std::optional<std::string> labelsizeName;  // where it was given as one ('large'): of the font.size at each use
     std::optional<LabelRotation> labelrotation;
     std::optional<std::string> tickdir, labelrotationMode;
     std::optional<colors::Spec> color, labelcolor;

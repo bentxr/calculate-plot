@@ -1,0 +1,1 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [2, 1], "kwargs": {"sharey": "col"}, "as": ["fig", "axs"]}, {"on": "axs[0]", "call": "hlines", "args": [[1.976099009566724], -4.234890206313636, -1.702]}, {"on": "axs[1]", "call": "barh", "args": [["two"], [4.234]]}]}

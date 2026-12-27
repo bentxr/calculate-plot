@@ -3260,6 +3260,30 @@ TEST(ClabelCalls, EquallyStraightBlocksAreRefused) {
               "cs.clabel: contour labels where blocks of the contour are equally straight are not supported yet");
 }
 
+// Each tick is an object: a million of them (minor ticks between majors that are close together) take all the memory
+TEST(Engine, MoreTicksThanFitInMemoryAreRefused) {
+    const std::string far = kSubplots + R"({"on": "axs[0]", "call": "plot", "args": [[0, 1e5], [0, 1]]}, {"on": "axs[0]", "call": "set_xticks", "args": [[1, 2, 3]]})";
+    EXPECT_EQ(draw(far + R"(, {"on": "axs[0]", "call": "minorticks_on"})").error, "an axis with more than 20000 ticks is not supported");
+    EXPECT_EQ(draw(far).error, "");
+}
+
+// A long contour with a part that a logit scale has no place for: its length is not a number, which matplotlib raises on
+TEST(Engine, ClabelOfAContourPartlyOutsideItsScale) {
+    std::string x = "[", z = "[";
+    for (int j = 0; j < 5; ++j) {
+        z += j ? ",[" : "[";
+        for (int i = 0; i < 300; ++i) {
+            if (j == 0) x += (i ? "," : "") + std::to_string(8.0 * i / 299);
+            z += (i ? "," : "") + std::to_string(j - 2 + 1.9 * std::sin(i * 0.02));
+        }
+        z += "]";
+    }
+    EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "plot", "args": [[0, 8], [0.02, 0.97]]}, {"on": "axs[0]", "call": "set_yscale", "args": ["logit"]},
+                     {"on": "axs[0]", "call": "contour", "args": [)" + x + "], [-0.2, 0.1, 0.4, 0.7, 1.2], " + z + R"(]], "kwargs": {"levels": [0.2]}, "as": "cs"},
+                     {"on": "cs", "call": "clabel"})").error,
+              "cs.clabel: cannot convert float NaN to integer");
+}
+
 // hexbin raises what matplotlib raises, and refuses what is not ported
 class HexbinRefusals : public testing::TestWithParam<Refusal> {};
 

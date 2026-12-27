@@ -105,17 +105,20 @@ std::array<double, 4> BboxBase::bounds() const {
 double BboxBase::width() const { return points()[2] - points()[0]; }
 
 Bbox unionOf(const std::vector<Bbox>& boxes) {
-    double x0 = 0, x1 = 0, y0 = 0, y1 = 0;
-    for (std::size_t i = 0; i < boxes.size(); ++i) {
-        const auto p = boxes[i].points();
-        const double xmin = std::min(p[0], p[2]), xmax = std::max(p[0], p[2]);
-        const double ymin = std::min(p[1], p[3]), ymax = std::max(p[1], p[3]);
-        if (i == 0 || xmin < x0) x0 = xmin;
-        if (i == 0 || xmax > x1) x1 = xmax;
-        if (i == 0 || ymin < y0) y0 = ymin;
-        if (i == 0 || ymax > y1) y1 = ymax;
+    if (boxes.empty()) return Bbox({0, 0, 0, 0});
+    // np.min and np.max: a NaN among the values is the result
+    const auto least = [](double a, double b) { return std::isnan(a) || a < b ? a : b; };
+    const auto greatest = [](double a, double b) { return std::isnan(a) || a > b ? a : b; };
+    auto out = boxes.front().points();
+    for (const Bbox& box : boxes) {
+        const auto p = box.points();
+        for (const std::size_t c : {std::size_t(0), std::size_t(2)})
+            for (const std::size_t d : {std::size_t(0), std::size_t(1)}) {
+                out[d] = least(out[d], p[c + d]);
+                out[d + 2] = greatest(out[d + 2], p[c + d]);
+            }
     }
-    return Bbox({x0, y0, x1, y1});
+    return Bbox(out);
 }
 double BboxBase::height() const { return points()[3] - points()[1]; }
 

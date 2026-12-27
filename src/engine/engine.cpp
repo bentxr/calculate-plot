@@ -1861,12 +1861,13 @@ public:
                     p->tickdir = v.asString();
                 } else if (key == "labelsize") {
                     if (readNumber(v, &n)) {
-                        p->labelsize = n < 1.0 ? 1.0 : n;  // (FontProperties.set_size)
+                        p->labelsize = n < 1.0 ? 1.0 : n, p->labelsizeName.reset();  // (FontProperties.set_size)
                     } else if (v.isString()) {
                         const auto parsed = support::pythonFloat(v.asString());
                         const auto size = parsed ? parsed : text::fontSize(v.asString(), rc_);
                         if (!size) return *error = where + ": labelsize is not a font size: " + v.asString(), false;
                         p->labelsize = *size < 1.0 ? 1.0 : *size;
+                        p->labelsizeName = parsed ? std::nullopt : std::optional<std::string>(v.asString());
                     } else {
                         return *error = where + ": labelsize must be a number or the name of a size", false;
                     }
@@ -13715,6 +13716,7 @@ private:
             antialiased = a->asBool();
         }
         auto mesh = std::make_unique<QuadMesh>(rc_, rows, cols, coords, shading == "gouraud", antialiased);
+        mesh->maskedCoordinates = call.args.size() == 3;  // (cbook.safe_masked_invalid)
         mesh->snap = rc_.boolean("pcolormesh.snap");
         // the colours: C mapped (2-D), or RGB(A) itself; masked where not finite
         if (C.channels == 0) {
@@ -17554,6 +17556,7 @@ private:
         } else if (name == "gapcolor" && dynamic_cast<LineCollection*>(&c)) {
             std::vector<colors::Spec> l;
             if (!v.isNull() && !colorList(v, &l)) return *error = where + ": bad gapcolor", false;
+            if (v.isString() && colors::isNone(l[0])) l.clear();  // (to_rgba_array: no colour at all; of a list, a transparent one)
             c.setGapcolor(v.isNull() ? std::nullopt : std::optional<std::vector<colors::Spec>>(l));
         } else if (name == "linestyle") {
             // mlines._get_dash_patterns: one style, or a list of them; each a name or (offset, on-off sequence)

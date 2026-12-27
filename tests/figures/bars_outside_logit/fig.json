@@ -1,0 +1,1 @@
+{"version": 1, "calls": [{"call": "subplots", "args": [2, 1], "as": ["fig", "axs"]}, {"on": "axs[1]", "call": "set_xscale", "args": ["logit"]}, {"on": "axs[1]", "call": "bar", "args": [[1, 2], [5, 0]], "kwargs": {"tick_label": ["p", "q"]}}, {"on": "axs[1]", "call": "set_xlabel", "args": ["50%"]}]}

@@ -326,6 +326,8 @@ transforms::Bbox Figure::tightbbox(Renderer& renderer) {
         if (t->visible && t->inLayout) bb.push_back(static_cast<Text&>(*t).windowExtent(renderer));
     for (auto& a : artists)
         if (a->visible && a->inLayout) {
+            if (auto* t = dynamic_cast<Text*>(a.get())) bb.push_back(t->windowExtent(renderer));
+            if (auto* l = dynamic_cast<Line2D*>(a.get())) bb.push_back(l->windowExtent(renderer.dpi()));
             if (auto* p = dynamic_cast<Patch*>(a.get())) bb.push_back(p->windowExtent());
             if (auto* o = dynamic_cast<OffsetBox*>(a.get())) bb.push_back(o->windowExtent(renderer));
             if (auto* o = dynamic_cast<AnnotationBbox*>(a.get())) bb.push_back(o->windowExtent(renderer));
