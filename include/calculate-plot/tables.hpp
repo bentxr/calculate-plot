@@ -254,11 +254,29 @@ struct ReadOptions {
         bool skip = false;               // leave the column out
     };
     std::vector<ColumnChoice> columns;  // in the file's order; those after the last are read by their values
+    std::optional<bool> header;         // of a workbook's sheet: whether its first row has the names; nothing: when it is all texts
     // Called every few thousand rows with the part done, from 0 to 1; false stops the reading.
     std::function<bool(double done)> progress;
 };
 // The same, with these choices; nothing when `progress` stopped it.
 std::optional<Table> readText(std::string_view bytes, const TextFormat& format, const ReadOptions& options, std::vector<ImportNote>* notes);
+
+// A table of a file that may hold several: a workbook (.xlsx), whose sheets are its tables.
+struct TableInFile {
+    std::string name;
+    bool hidden = false;  // the workbook does not show the sheet
+    bool header = false;  // the first row was taken for the names
+    Table sample;         // its first 200 rows, as they would be read by themselves
+    bool more = false;    // it has others
+};
+// Whether tablesIn and readTableIn are for these bytes, by how they begin (a project file is not one of theirs)
+bool holdsTables(std::string_view bytes);
+// What such a file holds, in its order, or nothing, with the reason in *error. (Of the options, only the header is used.)
+std::optional<std::vector<TableInFile>> tablesIn(std::string_view bytes, const ReadOptions& options, std::string* error);
+// One of them, by its place there. A cell's type is the file's own: a text that looks like a number stays a text. A cell with
+// an error is missing; columns and rows without any value are left out. Notes tell the rows by their numbers in the
+// sheet. Nothing with the reason in *error, or with "" there when `progress` stopped it.
+std::optional<Table> readTableIn(std::string_view bytes, std::size_t which, const ReadOptions& options, std::vector<ImportNote>* notes, std::string* error);
 
 // The table as a CSV file: the names, then a row on each line, with commas; a field that holds a comma, a quote or a line break
 // is quoted (RFC 4180). Reals are written with the fewest digits that give them back, times as ISO 8601, conditions as True
