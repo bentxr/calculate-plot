@@ -251,6 +251,9 @@ std::string renameTable(std::string_view figureFile, const std::string& table, c
 std::string removeTable(std::string_view figureFile, const std::string& table, std::string* error);
 // The values that a reference stands for, {"$column": ...}, {"$expr": ...} or {"$grid": ...}, as a figure file would write them.
 std::string tableValues(std::string_view reference, const std::vector<Table>& tables, std::string* error);
+// The figure with those values in the place of every reference: the same figure, which needs no tables. One without references
+// comes back as it is.
+std::string withTableValues(std::string_view figureFile, const std::vector<Table>& tables, std::string* error);
 // The same for the columns of `table`, as it is before the change: those that its calls name, in expressions and conditions
 // too; under another name; without the calls that name one.
 std::vector<std::string> figureColumns(std::string_view figureFile, const Table& table, std::string* error);

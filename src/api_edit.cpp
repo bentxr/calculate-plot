@@ -567,6 +567,15 @@ std::string tableValues(std::string_view reference, const std::vector<Table>& ta
     return support::toJsonText(*value);
 }
 
+std::string withTableValues(std::string_view figureFile, const std::vector<Table>& tables, std::string* error) {
+    const support::CLocale cLocale;
+    error->clear();
+    auto d = open(figureFile, error);
+    bool any = false;
+    if (!d || !model::resolveTables(&d->calls, tables, &any, error)) return std::string();
+    return any ? close(*d, d->calls, error) : std::string(figureFile);
+}
+
 std::vector<std::string> figureColumns(std::string_view figureFile, const Table& table, std::string* error) {
     const support::CLocale cLocale;
     std::vector<std::string> columns;

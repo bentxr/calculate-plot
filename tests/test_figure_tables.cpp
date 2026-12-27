@@ -5,7 +5,9 @@
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cmath>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -51,6 +53,13 @@ void expectSame(const std::string& referring, const std::string& written) {
     EXPECT_EQ(error, "");
     EXPECT_TRUE(cp::drawSvg(referring, kFonts, &error, &tables()) == cp::drawSvg(written, kFonts, &error)) << referring;
     EXPECT_EQ(cp::exportPython(referring, &error, &tables()), cp::exportPython(written, &error));
+    // and with its values written in by the library
+    const std::string values = cp::withTableValues(referring, tables(), &error);
+    ASSERT_EQ(error, "") << referring;
+    EXPECT_EQ(values.find("\"table\""), std::string::npos) << values;
+    EXPECT_TRUE(png == cp::drawPng(values, kFonts, &error)) << values;
+    EXPECT_TRUE(cp::drawSvg(values, kFonts, &error) == cp::drawSvg(written, kFonts, &error)) << values;
+    EXPECT_EQ(cp::exportPython(values, &error), cp::exportPython(written, &error));
 }
 
 std::string refusal(const std::string& call, const std::vector<cp::Table>* given = &tables()) { return cp::checkFigure(figure(call), kFonts, given); }
@@ -194,4 +203,54 @@ TEST(FigureTables, EditsKeepTheReferences) {
     EXPECT_EQ(cp::pointerTexts(file, canvas, {{300, 200}}, kFonts, &error, &tables()).size(), 1u);
     EXPECT_EQ(cp::drawCanvas(file, canvas, kFonts, &error, &tables()).width, 640);
     EXPECT_EQ(cp::axesNames(file, kFonts, &error, &tables()), std::vector<std::string>{"ax"});
+}
+
+TEST(FigureTables, WithTheirValuesWrittenIn) {
+    std::string error = "old";
+    // a file without references comes back byte for byte, spaces and all
+    const std::string plain = "{ \"version\": 1,\n  \"calls\": [ {\"call\": \"plot\", \"args\": [[1, 2.50, 3]]} ] }\n";
+    EXPECT_EQ(cp::withTableValues(plain, tables(), &error), plain);
+    EXPECT_EQ(error, "");
+    // two tables, infinities, a block and a hidden call: no reference is left
+    const std::string other = R"({"$expr": {"table": "other", "expression": "(x - 1) ** -1.0"}})";
+    const std::string file = R"({"version": 1, "calls": [{"call": "rc_context", "args": [{"$dict": {"lines.linewidth": 3}}], "calls": [
+        {"call": "plot", "args": [)" + column("ra", kBright) + ", " + other + R"(]}]},
+        {"call": "plot", "hidden": true, "args": [)" + column("ra") + R"(]}, {"call": "title", "args": [)" + std::string("\"a \\\"table\\\" of 1.50\"") + "]}]}";
+    const std::string values = cp::withTableValues(file, tables(), &error);
+    ASSERT_EQ(error, "");
+    EXPECT_NE(values.find(R"([[2.5,4.5],[{"$float":"inf"},1.0]])"), std::string::npos) << values;
+    EXPECT_NE(values.find(R"([[1.5,2.5,3.5,4.5]])"), std::string::npos) << values;
+    EXPECT_NE(values.find("a \\\"table\\\" of 1.50"), std::string::npos) << values;
+    EXPECT_TRUE(cp::figureTables(values, &error).empty());
+    EXPECT_TRUE(cp::drawPng(file, kFonts, &error, &tables()) == cp::drawPng(values, kFonts, &error));
+    // what is not there is refused as when it is drawn
+    EXPECT_EQ(cp::withTableValues(figure(R"("call": "plot", "args": [)" + column("dec") + "]"), tables(), &error), "");
+    EXPECT_EQ(error, "plot: table 'stars' has no column 'dec'");
+    EXPECT_EQ(cp::withTableValues(figure(R"("call": "plot", "args": [)" + column("ra") + "]"), {}, &error), "");
+    EXPECT_EQ(error, "plot: there is no table 'stars'");
+    EXPECT_EQ(cp::withTableValues("{", tables(), &error), "");
+    EXPECT_NE(error, "");
+}
+
+TEST(FigureTables, AMillionRowsAreWrittenInSoon) {
+    cp::Table many;
+    many.name = "many";
+    for (const char* name : {"a", "b"}) {
+        cp::Column c(cp::ColumnType::Real);
+        for (int i = 0; i < 1000000; ++i) c.appendReal((i * 7919LL % 1000003) / 7.0);
+        std::string error;
+        ASSERT_TRUE(many.addColumn(name, c, &error)) << error;
+    }
+    const std::string file = figure(R"("call": "plot", "args": [{"$column": {"table": "many", "column": "a"}}, {"$column": {"table": "many", "column": "b"}}])");
+    std::string error;
+    const auto started = std::chrono::steady_clock::now();
+    const std::string values = cp::withTableValues(file, {many}, &error);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    EXPECT_EQ(error, "");
+    EXPECT_GT(values.size(), 20000000u);
+#ifdef __OPTIMIZE__
+    EXPECT_LT(seconds, sizeof(void*) > 4 ? 2 : 10);
+#endif
+    RecordProperty("milliseconds", int(seconds * 1000));
+    std::cout << "a million rows of two columns: " << seconds << " s\n";
 }

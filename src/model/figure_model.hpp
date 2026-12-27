@@ -60,6 +60,8 @@ const std::set<std::string>& callModules();
 // The same for one value, which must be one that a figure file may hold (isValue).
 bool isValue(const support::Json& value, std::string* error);
 bool resolveTables(support::Json* value, const std::vector<Table>& tables, std::string* error);
+// The same for the calls of a figure file, each as its JSON, those in blocks and the hidden ones too; *any: there was a reference.
+bool resolveTables(std::vector<support::Json>* calls, const std::vector<Table>& tables, bool* any, std::string* error);
 
 // The table that a call's data refer to first, and how many points, markers, bars or cells it draws of it, one for each row of the
 // reference's subset or each cell of its grid; and, of each row that has one, which. Nothing for a call that draws no one

@@ -301,6 +301,16 @@ std::optional<TableRow> rowOf(const Call& call, const std::vector<Table>& tables
 
 bool resolveTables(Json* value, const std::vector<Table>& tables, std::string* error) { return Resolver(&tables).replace(value, error); }
 
+bool resolveTables(std::vector<Json>* calls, const std::vector<Table>& tables, bool* any, std::string* error) {
+    Resolver resolver(&tables);
+    std::string why;
+    *any = false;
+    const auto replace = [&](Json* v, std::string* refused) { return *any = true, resolver.replace(v, refused); };
+    for (Json& call : *calls)
+        if (!replaceReferences(&call, replace, &why)) return *error = call.find("call")->asString() + ": " + why, false;
+    return true;
+}
+
 bool resolveTables(Figure* figure, const std::vector<Table>* tables, std::string* error) {
     Resolver resolver(tables);
     return replaceInCalls(&figure->calls, [&](Json* v, std::string* why) { return resolver.replace(v, why); }, error);
