@@ -181,6 +181,11 @@ std::string removeColumn(std::string_view figureFile, const Table& table, const 
 std::vector<std::string> axesNames(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 // matplotlib's bundled style sheets by name (without "default", the defaults themselves).
 std::vector<std::string> styleNames();
+// matplotlib's settings (rcParams) that change what is drawn, in alphabetical order, each with its default as JSON text; those
+// that a figure sets itself, over its style; and the figure with one set to a value, or without it (empty).
+std::vector<std::pair<std::string, std::string>> rcDefaults();
+std::vector<std::pair<std::string, std::string>> figureRc(std::string_view figureFile, std::string* error);
+std::string setRc(std::string_view figureFile, const std::string& key, const std::string& value, std::string* error);
 // The names of the colour maps, and so many colours of one from its first to its last, 0xAARRGGBB; none if there is no such map.
 std::vector<std::string> colormapNames();
 std::vector<std::uint32_t> colormapColours(const std::string& name, int count);

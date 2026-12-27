@@ -448,3 +448,47 @@ TEST(Colormaps, TheirNamesAndColours) {
     EXPECT_EQ(cp::colormapColours("gray", 3), (std::vector<std::uint32_t>{0xff000000, 0xff808080, 0xffffffff}));
     EXPECT_EQ(cp::colormapColours("no such one", 3), std::vector<std::uint32_t>());
 }
+
+TEST(EditSettings, AFigureSetsMatplotlibsSettings) {
+    const auto all = cp::rcDefaults();
+    const auto of = [&](const std::string& key) {
+        for (const auto& [k, v] : all)
+            if (k == key) return v;
+        return std::string("none");
+    };
+    EXPECT_GT(all.size(), 150u);
+    EXPECT_EQ(of("lines.linewidth"), "1.5");
+    EXPECT_EQ(of("axes.facecolor"), "\"white\"");
+    EXPECT_EQ(of("backend"), "none");  // (which draws nothing)
+    const std::string file = R"({"version": 1, "style": "ggplot", "calls": [{"call": "subplots", "as": ["fig", "ax"]}]})";
+    std::string error;
+    const std::string wide = cp::setRc(file, "lines.linewidth", "3", &error);
+    EXPECT_EQ(wide, R"({"version":1,"style":"ggplot","rc":{"lines.linewidth":3},"calls":[{"call":"subplots","as":["fig","ax"]}]})") << error;
+    const std::string both = cp::setRc(cp::setRc(wide, "axes.facecolor", "\"0.9\"", &error), "lines.linewidth", "2.0", &error);
+    EXPECT_EQ(cp::figureRc(both, &error), (std::vector<std::pair<std::string, std::string>>{{"lines.linewidth", "2.0"}, {"axes.facecolor", "\"0.9\""}}));
+    EXPECT_EQ(cp::setRc(wide, "lines.linewidth", "", &error).find("\"rc\""), std::string::npos);
+    EXPECT_EQ(cp::setRc(file, "lines.linewidth", "\"wide\"", &error), "");
+    EXPECT_NE(error, "");
+    EXPECT_EQ(cp::setRc(file, "lines.nothing", "1", &error), "");
+    EXPECT_NE(error, "");
+}
+
+// Every default can be set to itself
+TEST(EditSettings, EveryDefaultIsTaken) {
+    const std::string file = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}]})";
+    for (const auto& [key, value] : cp::rcDefaults()) {
+        std::string error;
+        cp::setRc(file, key, value, &error);
+        EXPECT_EQ(error, "") << key << " " << value;
+    }
+}
+
+TEST(EditNames, ShapesAreMadeByMatplotlibsModules) {
+    std::string error;
+    std::string figure = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}]})";
+    figure = cp::appendCall(figure, R"({"on": "mpatches", "call": "Circle", "args": [[0.5, 0.5], 0.2], "as": "circle"})", &error);
+    figure = cp::appendCall(figure, R"({"on": "ax", "call": "add_patch", "args": [{"$ref": "circle"}]})", &error);
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(outline(figure), "subplots=fig=ax mpatches.Circle=circle ax.add_patch");
+    EXPECT_EQ(outline(cp::removeLayer(figure, 1, &error)), "subplots=fig=ax");
+}

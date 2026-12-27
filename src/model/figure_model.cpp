@@ -394,6 +394,11 @@ void dropHidden(std::vector<Call>* calls, std::set<std::string>* gone) {
 
 }  // namespace
 
+const std::set<std::string>& callModules() {
+    static const std::set<std::string> all = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey"};
+    return all;
+}
+
 std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     support::JsonError jsonError;
     const auto doc = support::parseJson(json, &jsonError);
@@ -427,7 +432,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     // "mpatches" (matplotlib.patches), "mpath" and "mpath.Path" (matplotlib.path), "mcoll"
     // (matplotlib.collections), "mlines" (matplotlib.lines), "mtext" (matplotlib.text), "mticker" (matplotlib.ticker), and no result takes their names
     static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
-    std::set<std::string> known = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey"};
+    std::set<std::string> known = callModules();
     std::string why;
     const std::function<bool(const Json&, std::vector<Call>*)> read = [&](const Json& list, std::vector<Call>* out) {
         const auto refuse = [&](const std::string& message) { return why = message, false; };

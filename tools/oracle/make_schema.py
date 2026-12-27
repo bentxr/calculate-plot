@@ -18,7 +18,7 @@ import matplotlib
 
 matplotlib.use("agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib import artist, axis, collections, contour, image, legend, lines, patches, quiver, table, text  # noqa: E402
+from matplotlib import artist, axis, collections, contour, image, legend, lines, offsetbox, patches, patheffects, quiver, table, text  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.projections.polar import PolarAxes  # noqa: E402
@@ -149,6 +149,18 @@ CALLS = [
     ("polar", "set_rmax", PolarAxes.set_rmax, None),
     ("polar", "set_rorigin", PolarAxes.set_rorigin, None),
     ("polar", "set_rlabel_position", PolarAxes.set_rlabel_position, None),
+    # what is made apart, and then put on the axes: shapes, a text in a corner, the outline of a text or a line
+    ("mpatches", "Rectangle", patches.Rectangle.__init__, patches.Patch),
+    ("mpatches", "Circle", patches.Circle.__init__, patches.Patch),
+    ("mpatches", "Ellipse", patches.Ellipse.__init__, patches.Patch),
+    ("mpatches", "Arc", patches.Arc.__init__, patches.Patch),
+    ("mpatches", "Wedge", patches.Wedge.__init__, patches.Patch),
+    ("mpatches", "RegularPolygon", patches.RegularPolygon.__init__, patches.Patch),
+    ("mpatches", "Polygon", patches.Polygon.__init__, patches.Patch),
+    ("mpatches", "FancyBboxPatch", patches.FancyBboxPatch.__init__, patches.Patch),
+    ("mpatches", "FancyArrowPatch", patches.FancyArrowPatch.__init__, patches.Patch),
+    ("offsetbox", "AnchoredText", offsetbox.AnchoredText.__init__, None),
+    ("patheffects", "withStroke", patheffects.withStroke.__init__, None),
     ("axis", "set_major_formatter", axis.Axis.set_major_formatter, None),
     ("axis", "set_minor_formatter", axis.Axis.set_minor_formatter, None),
     ("axis", "set_tick_params", axis.Axis.set_tick_params, None),
@@ -167,6 +179,10 @@ HANDED_ON = {
     "barbs": lambda: documented(Axes.barbs, "X", "Y", "U", "V", "C", "data", "barbs") + mapped(),
     "hist2d": lambda: mapped(),
     "matshow": lambda: [{**p, "positional": False} for p in parameters(Axes.imshow) if p["name"] not in ("X", "aspect", "origin", "data")],
+    "withStroke": lambda: [{"name": "linewidth", "positional": False, "valid": "float", "kind": "number"},
+                           {"name": "foreground", "positional": False, "valid": ":mpltype:`color`", "kind": "colour"},
+                           {"name": "alpha", "positional": False, "valid": "float", "kind": "number"}],
+    "AnchoredText": lambda: [{"name": "frameon", "positional": False, "valid": "bool", "default": True, "kind": "bool"}],
     "locator_params": lambda: [{"name": "nbins", "positional": False, "valid": "int", "kind": "integer"}],
 }
 # What each call draws, argument by argument: what an editor fills with a column, an expression or typed values.

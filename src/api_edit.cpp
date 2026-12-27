@@ -50,7 +50,8 @@ std::string close(const Document& d, const std::vector<Json>& calls, std::string
     const std::string text = support::toJsonText(Json::object(std::move(members)));
     std::string why;
     if (!model::parseFigure(text, &why)) return *error = why, std::string();
-    std::set<std::string> named = {"colors", "mtri", "plt"};  // (the modules calls may be on)
+    std::set<std::string> named = model::callModules();
+    named.insert("plt");
     // the names a call uses that no earlier one gives, the calls of a with block in their order; then its own names
     const std::function<std::string(const Json&)> unknown = [&](const Json& call) {
         std::vector<std::string> used;
@@ -576,6 +577,57 @@ std::string renameColumn(std::string_view figureFile, const Table& table, const 
 std::string removeColumn(std::string_view figureFile, const Table& table, const std::string& column, std::string* error) {
     const support::CLocale cLocale;
     return withoutReferences(figureFile, toColumn(table, column), error);
+}
+
+std::vector<std::pair<std::string, std::string>> rcDefaults() {
+    const support::CLocale cLocale;
+    std::vector<std::pair<std::string, std::string>> out;
+    const rc::Params params = rc::Params::defaults();
+    const auto among = [](const std::vector<std::string>& keys, const std::string& key) { return std::binary_search(keys.begin(), keys.end(), key); };
+    for (const std::string& key : params.keys())
+        if (key[0] != '_' && !among(rc::Params::inertKeys(), key) && !among(rc::Params::unsupportedKeys(), key)) out.emplace_back(key, support::toJsonText(params.value(key)));
+    return out;
+}
+
+std::vector<std::pair<std::string, std::string>> figureRc(std::string_view figureFile, std::string* error) {
+    const support::CLocale cLocale;
+    std::vector<std::pair<std::string, std::string>> out;
+    const auto d = open(figureFile, error);
+    if (!d) return out;
+    error->clear();
+    if (const Json* rc = d->root.find("rc"))
+        for (const auto& [key, value] : rc->members()) out.emplace_back(key, support::toJsonText(value));
+    return out;
+}
+
+std::string setRc(std::string_view figureFile, const std::string& key, const std::string& value, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = open(figureFile, error);
+    if (!d) return std::string();
+    std::vector<std::pair<std::string, Json>> settings;
+    if (const Json* rc = d->root.find("rc")) settings = rc->members();
+    const auto at = std::find_if(settings.begin(), settings.end(), [&](const auto& s) { return s.first == key; });
+    if (value.empty()) {
+        if (at != settings.end()) settings.erase(at);
+    } else {
+        const auto v = parseValue(value, error);
+        if (!v) return std::string();
+        rc::Params probe = rc::Params::defaults();
+        std::string why;
+        if (!probe.set(key, *v, &why)) return *error = key + ": " + why, std::string();
+        if (at != settings.end()) at->second = *v;
+        else settings.emplace_back(key, *v);
+    }
+    // after the version and the style, before the calls
+    std::vector<std::pair<std::string, Json>> members;
+    for (const auto& m : d->root.members()) {
+        if (m.first == "rc") continue;
+        if (m.first == "calls" && !settings.empty()) members.emplace_back("rc", Json::object(settings));
+        members.push_back(m);
+    }
+    Document changed;
+    changed.root = Json::object(std::move(members));
+    return close(changed, d->calls, error);
 }
 
 std::vector<std::string> styleNames() {

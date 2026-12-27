@@ -54,6 +54,8 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error);
 // name of one, or an expression). A table whose rows are the cells of a grid gives a matrix, {"$grid": {"table": name, "x": name,
 // "y": name, "z": name}}, NaN where no row is, and the positions of its columns or rows, with "axis": "x" or "y" in the place of z. False and why when one is not there or cannot be computed.
 bool resolveTables(Figure* figure, const std::vector<Table>* tables, std::string* error);
+// The modules of matplotlib that calls may be on: "mpatches", "offsetbox" ...
+const std::set<std::string>& callModules();
 // The same for one value, which must be one that a figure file may hold (isValue).
 bool isValue(const support::Json& value, std::string* error);
 bool resolveTables(support::Json* value, const std::vector<Table>& tables, std::string* error);

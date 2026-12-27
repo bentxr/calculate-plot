@@ -54,6 +54,9 @@ const std::map<std::string, std::string>& leastArguments() {
         {"set_xlabel", "[\"a\"]"},      {"set_ylabel", "[\"a\"]"},      {"set_xlim", "[]"},
         {"set_ylim", "[]"},           {"set_xscale", "[\"log\"]"},    {"set_yscale", "[\"log\"]"},
         {"add_axes", "[[0.1, 0.1, 0.8, 0.8]]"}, {"suptitle", "[\"a\"]"},  {"inset_axes", "[[0.5, 0.5, 0.4, 0.4]]"}, {"indicate_inset", "[[0, 0, 0.5, 0.5]]"}, {"indicate_inset_zoom", "[{\"$ref\": \"ins\"}]"}, {"secondary_xaxis", "[\"top\"]"}, {"secondary_yaxis", "[\"right\"]"},
+        {"Rectangle", "[[0, 0], 1, 1]"}, {"Circle", "[[0, 0], 1]"}, {"Ellipse", "[[0, 0], 2, 1]"}, {"Arc", "[[0, 0], 2, 1]"}, {"Wedge", "[[0, 0], 1, 0, 90]"},
+        {"RegularPolygon", "[[0, 0], 5]"}, {"Polygon", "[[[0, 0], [1, 0], [0, 1]]]"}, {"FancyBboxPatch", "[[0, 0], 1, 1]"}, {"FancyArrowPatch", "[[0, 0], [1, 1]]"},
+        {"AnchoredText", "[\"a\", \"upper left\"]"},
         {"colorbar", "[{\"$ref\": \"im\"}]"}, {"supxlabel", "[\"a\"]"}, {"supylabel", "[\"a\"]"}, {"clabel", "[{\"$ref\": \"cs\"}]"},
         {"quiverkey", "[{\"$ref\": \"q\"}, 0.5, 0.5, 1, \"a\"]"}, {"table", "[[[\"1\"]]]"}, {"set_aspect", "[\"equal\"]"}, {"set_box_aspect", "[1]"},
         {"set_facecolor", "[\"C1\"]"}, {"set_axisbelow", "[true]"}, {"set_xticks", "[[0, 1], [\"a\", \"b\"]]"}, {"set_yticks", "[[0, 1], [\"a\", \"b\"]]"},
@@ -70,8 +73,14 @@ std::string probe(const std::string& on, const std::string& call, const std::str
     std::string kwargs = more;
     if (!keyword.empty()) kwargs += (more.empty() ? "" : ", ") + ("\"" + keyword + "\": " + value);
     kwargs = "{" + kwargs + "}";
-    std::string setup, receiver;
-    if (on != "plt") {
+    std::string setup, receiver, used;
+    if (on.rfind("m", 0) == 0 || on == "offsetbox" || on == "patheffects") {  // what a module makes
+        setup = R"({"call": "subplots", "as": ["fig", "ax"]}, )";
+        receiver = "\"on\": \"" + on + "\", \"as\": \"made\", ";
+        // and what puts it on the axes, where the engine reads the rest of it
+        used = on == "patheffects" ? R"(, {"on": "ax", "call": "plot", "args": [[1, 2]], "kwargs": {"path_effects": [{"$ref": "made"}]}})"
+                                   : std::string(R"(, {"on": "ax", "call": ")") + (on == "mpatches" ? "add_patch" : "add_artist") + R"(", "args": [{"$ref": "made"}]})";
+    } else if (on != "plt") {
         setup = R"({"call": "subplots", "as": ["fig", "ax"])" + std::string(on == "polar" ? R"(, "kwargs": {"subplot_kw": {"$dict": {"projection": "polar"}}})" : "") + "}, ";
         // what is made from a layer the figure file names
         const std::string grid = R"([[[0, 1, 2], [1, 3, 1], [0, 1, 0]]])";
@@ -85,7 +94,7 @@ std::string probe(const std::string& on, const std::string& call, const std::str
         receiver = on == "figure" ? R"("on": "fig", )" : on == "axes" || on == "polar" ? R"("on": "ax", )" : R"("on": "ax.xaxis", )";
     }
     return R"({"version": 1, "calls": [)" + setup + "{" + receiver + R"("call": ")" + call + R"(", "args": )" + args +
-           R"(, "kwargs": )" + kwargs + "}]}";
+           R"(, "kwargs": )" + kwargs + "}" + used + "]}";
 }
 
 // The probe's arguments with a date for every number: whether the call's data take dates. (The calls
