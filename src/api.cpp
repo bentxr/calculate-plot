@@ -457,7 +457,8 @@ Image DrawnFigure::image(std::string* error) {
 std::string DrawnFigure::navigate(const Gesture& gesture, std::string* error) const {
     const support::CLocale cLocale;
     engine::NavigationGesture g;
-    g.zoom = gesture.tool == Gesture::Tool::Zoom;
+    g.zoom = gesture.tool == Gesture::Tool::Zoom, g.free = gesture.tool == Gesture::Tool::Free;
+    for (const auto& p : gesture.between) g.between.push_back({p.first, p.second});
     g.button = gesture.button;
     g.key = gesture.key;
     g.fromX = gesture.fromX, g.fromY = gesture.fromY, g.toX = gesture.toX, g.toY = gesture.toY;
@@ -480,7 +481,13 @@ std::string DrawnFigure::navigate(const Gesture& gesture, std::string* error) co
         for (const model::Call& call : result.calls) {
             w.beginObject().key("on").value(call.on).key("call").value(call.method).key("args").beginArray();
             for (const Json& a : call.args) a.isNull() ? (void)w.null() : (void)w.value(a.asNumber());
-            w.endArray().endObject();
+            w.endArray();
+            if (!call.kwargs.empty()) {
+                w.key("kwargs").beginObject();
+                for (const auto& [name, v] : call.kwargs) write(w.key(name), v);
+                w.endObject();
+            }
+            w.endObject();
         }
         w.endArray();
     }

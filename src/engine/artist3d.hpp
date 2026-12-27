@@ -70,6 +70,7 @@ private:
         const std::vector<double>& ordered(const std::vector<double>& now, const std::vector<std::size_t>& order);
     };
     Ordered sizes_, widths_;
+    bool projected_ = false;
     std::vector<std::size_t> order_;  // _z_markers_idx
     std::vector<double> depths_;      // _vzs
     double scale_ = 0;                // _data_scale
@@ -95,6 +96,7 @@ public:
     void shade(const Artist& artist, std::vector<colors::Rgba>* faceColors, std::vector<colors::Rgba>* edgeColors) const override;
     Points3D faces;
     Depth depth;  // zsort
+    bool closed = true;
     bool withCodes = false;  // the last vertex of each closes it (_codes3d)
 
 private:

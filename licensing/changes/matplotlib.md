@@ -513,6 +513,10 @@ it comes from in its first lines. The changes, as a whole:
   text: _mouse_event_to_message, FigureCanvasBase.inaxes, format_coord and the formatters' format_data_short
   (ScalarFormatter with cbook._g_sig_digits, LogFormatter, LogitFormatter; AutoDateFormatter, NullFormatter,
   FixedFormatter and FuncFormatter through __call__ without a position) in src/engine/axes.cpp.
+- **The mouse on 3D axes** (src/engine/navigation3d.cpp): Axes3D's _on_move (the four styles of rotation, with _arcball and
+  _Quaternion), drag_pan, _set_view_from_bbox and _set_lims_from_transformed, translated to C++ for one drag from press to
+  release; what it leaves is returned as view_init / set_xlim / set_ylim / set_zlim calls of the figure file. The pointer's text:
+  format_coord with _calc_coord and _get_camera_loc.
 - **Regions of a table's rows** (src/tables/polygon.hpp): src/_path.h's point_in_path_impl for one point and one closed
   polygon of finite corners, without the path's codes, curves and transform, translated to one loop over its sides.
 - **rcParams between calls** (src/engine/engine.cpp rcCall): __init__.py's rc() with its aliases, rcdefaults,

@@ -53,19 +53,25 @@ Matrix4 dot(const Matrix4& a, const Matrix4& b) {
 }
 
 Matrix4 inverse(const Matrix4& given) {
-    // LAPACK's dgesv: the two triangles with the largest pivots, then each column of the identity through them, where the divisions by
-    // the diagonal are products with its reciprocals
+    // LAPACK's dgesv as OpenBLAS does it: the two triangles column by column, each number less the sum of its products (above the
+    // diagonal, from the last), with the largest pivots; then each column of the identity through them. The divisions by the diagonal
+    // are products with its reciprocals.
     Matrix4 m = given, out{};
     for (std::size_t i = 0; i < 4; ++i) out[i][i] = 1;
     for (std::size_t c = 0; c < 4; ++c) {
+        for (std::size_t r = 0; r < 4; ++r) {
+            double sum = 0;
+            if (r < c)
+                for (std::size_t k = r; k-- > 0;) sum += m[r][k] * m[k][c];
+            else
+                for (std::size_t k = 0; k < c; ++k) sum += m[r][k] * m[k][c];
+            m[r][c] -= sum;
+        }
         std::size_t pivot = c;
         for (std::size_t r = c + 1; r < 4; ++r)
             if (std::abs(m[r][c]) > std::abs(m[pivot][c])) pivot = r;
         std::swap(m[c], m[pivot]), std::swap(out[c], out[pivot]);
-        for (std::size_t r = c + 1; r < 4; ++r) {
-            m[r][c] /= m[c][c];
-            for (std::size_t k = c + 1; k < 4; ++k) m[r][k] -= m[r][c] * m[c][k];
-        }
+        for (std::size_t r = c + 1; r < 4; ++r) m[r][c] *= 1 / m[c][c];
     }
     for (std::size_t k = 0; k < 4; ++k) {
         for (std::size_t c = 0; c < 4; ++c)

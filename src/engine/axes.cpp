@@ -297,7 +297,7 @@ Tick::Tick(const rc::Params& rc, Axes& axes, bool isX, bool major, const TickSwi
     if (sw.gridPathEffects) gridline.pathEffects = *sw.gridPathEffects;
     // Axis.set_clip_path(axes.patch) reaches the grid lines (copied to every tick): a clip box (a polar Axes' wedge
     // clips by its path)
-    axes.clipToPatch(gridline);
+    if (axes.clipsGrid) axes.clipToPatch(gridline);
     gridline.visible = sw.gridOn;
     gridline.setLinestyle(gridLinestyle, &error);
     gridline.setLinewidth(gridLinewidth);
@@ -1195,7 +1195,7 @@ std::optional<std::string> brace(const std::string& fmt, double v) {
 
 }  // namespace
 
-std::optional<std::string> Axis::formatDataShort(double value) const {
+std::optional<std::string> Axis::formatDataShort(double value, const Axes* shownIn) const {
     const Axis& owner = tickerAxis();
     if (owner.nullMajorFormatter || owner.fixedLabels) return std::string();  // (both say '' without a position)
     if (owner.majorFormatterObject && !owner.scalarFormatter() && !std::holds_alternative<axes::LogFormatterSciNotation>(owner.majorFormatterObject->kind) &&
@@ -1228,7 +1228,7 @@ std::optional<std::string> Axis::formatDataShort(double value) const {
         return rest ? std::optional<std::string>("1-" + *rest) : std::nullopt;
     }
     // ScalarFormatter: as many digits as one pixel of the formatter's axis tells apart
-    const Axes& on = owner.axes_;
+    const Axes& on = shownIn ? *shownIn : owner.axes_;
     const auto& t = isX_ ? on.xaxisTransform : on.yaxisTransform;
     const auto inverse = t->inverted();
     const auto screen = isX_ ? t->transform(value, 0.0) : t->transform(0.0, value);
@@ -1415,7 +1415,7 @@ std::vector<double> Axis::majorTickLocs() {
         thetaTicks(owner, &locs, nullptr);
     } else {
         locator.tickSpace = owner.tickSpace();
-        locator.ofThreeD = axes_.limitMargin.has_value();
+        locator.ofThreeD = axes_.ofThreeD;
         locator.roundNumbers = rc_.text("axes.autolimit_mode") == "round_numbers";
         locs = locator.tickValues(ownerView[0], ownerView[1]);
     }
@@ -1628,7 +1628,7 @@ std::vector<Tick*> Axis::updateTicks() {
     if (ticks.empty()) return {};
     double low = view[0], high = view[1];
     if (low > high) std::swap(low, high);
-    if (axes_.limitMargin.value_or(0) > 0) {  // (a 3D Axes with axes3d.automargin: 1 / 48 * 23 / 24)
+    if (axes_.limitMargin() > 0) {  // (a 3D Axes with axes3d.automargin: 1 / 48 * 23 / 24)
         const double inside = (high - low) * 0.019965277777777776;
         high -= inside, low += inside;
     }
@@ -2221,7 +2221,7 @@ void Axes::relim(bool visibleOnly) {
     }
 }
 
-Collection& Axes::addCollection(std::unique_ptr<Collection> c, bool autolim) {
+Collection& Axes::addCollection(std::unique_ptr<Collection> c, bool autolim, bool autoscale) {
     if (c->label.empty()) c->label = "_child" + std::to_string(children.size());
     c->figure = &figure;
     c->axes = this;
@@ -2238,7 +2238,7 @@ Collection& Axes::addCollection(std::unique_ptr<Collection> c, bool autolim) {
     unstaleViewLim();
     updateLimits(ref);
     ref.inAutoscale = true;
-    requestAutoscaleView(true, true);
+    if (autoscale) requestAutoscaleView(true, true);
     return ref;
 }
 
@@ -2314,7 +2314,7 @@ void Axes::unstaleViewLim() {
 }
 
 void Axes::autoscaleView(bool scalex, bool scaley) {
-    if (limitMargin) return scalex ? autoscaleHeld() : void();
+    if (ofThreeD) return scalex ? autoscaleHeld() : void();
     const auto handle = [&](bool scale, Axis& axis, bool isX, double margin) {
         if (!(scale && axis.autoscaleOn)) return;
         const std::vector<Axes*>& siblings = shared_[isX ? 0 : 1]->members;

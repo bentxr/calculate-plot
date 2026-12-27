@@ -430,6 +430,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             handle->setOffsets(at);
             handle->updateFrom(*pc);
             if (pc->in3d) handle->groupName = pc->groupName;  // (type(orig_handle))
+            if (dynamic_cast<Markers3D*>(pc->in3d.get())) handle->in3d = std::make_shared<Markers3D>(std::vector<proj3d::Vec3>{}, false, 1.0);
             handle->figure = &figure;
             handle->clipBox.reset();
             handle->clipPath.reset();

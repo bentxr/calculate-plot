@@ -66,6 +66,7 @@ const std::vector<double>& Markers3D::Ordered::ordered(const std::vector<double>
 
 double Markers3D::project(Artist& artist, Axes3DState& axes) {
     Collection& c = static_cast<Collection&>(artist);
+    projected_ = true;
     const std::vector<Vec3> shown = axes.inFront(points, clipToLimits);
     // from the farthest, and those that are not seen before all; of two as far, the last one first
     order_.resize(shown.size());
@@ -103,6 +104,12 @@ void Markers3D::shadeOne(const Artist& artist, std::vector<colors::Rgba>* colors
     std::vector<colors::Rgba>& all = *colors;
     std::optional<double> alpha = artist.alpha;
     std::vector<double> alphas;
+    if (!projected_ && all.size() > 1) all.pop_back();  // (_z_markers_idx, slice(-1) at first: that of the legend stays so)
+    if (!projected_) {
+        if (alpha)
+            for (colors::Rgba& one : all) one[3] = *alpha;
+        return;
+    }
     if (shaded && !(depths_.empty() || all.empty())) {
         // _zalpha: the farther, the more transparent
         double nearest = std::numeric_limits<double>::infinity();
@@ -228,7 +235,7 @@ double Faces3D::project(Artist& artist, Axes3DState& axes) {
             c.paths.push_back(Path::make(std::move(v), std::move(codes), artist.rc()));
         }
     } else {
-        static_cast<PolyCollection&>(artist).setVerts(sorted);
+        static_cast<PolyCollection&>(artist).setVerts(sorted, closed);
     }
     if (sortPlace) return axes.projected({0, 0, *sortPlace})[2];
     return nearest(shown, masked);

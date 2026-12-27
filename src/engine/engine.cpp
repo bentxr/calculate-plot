@@ -4288,6 +4288,7 @@ private:
         if (m == "bar") return threeBar(ax, call, error);
         if (m == "bar3d") return threeBoxes(ax, call, error);
         if (m == "voxels") return threeVoxels(ax, call, error);
+        if (m == "clear" || m == "cla") return axesCallOn(ax, call, error);
         if (m == "clabel") return call.as.empty() ? true : (*error = where + " returns nothing to name", false);  // (it does nothing)
         if (m == "plot_wireframe") return threeWireframe(ax, call, error);
         if (m == "plot_trisurf") return threeTrisurf(ax, call, error);
@@ -4315,7 +4316,7 @@ private:
         std::size_t n = 1;
         for (std::size_t i = 0; i < N; ++i) {
             if (!given[i]) (*out)[i] = {0};
-            else if (!anyNumbers(*given[i], &(*out)[i])) return *error = where + ": x, y and z must be numbers or lists of numbers", false;
+            else if (!threeNumbers(*given[i], &(*out)[i])) return *error = where + ": x, y and z must be numbers or lists of numbers", false;
             if ((*out)[i].size() != 1) n = (*out)[i].size();
         }
         for (auto& v : *out) {
@@ -4802,7 +4803,8 @@ private:
                 limits[k].assign(n, false);
                 const Json* v = given[limitNames[axis][k]];
                 if (!v) continue;
-                const Json* seq = sequence(*v);
+                const Json* data = arrayData(*v);
+                const Json* seq = sequence(data ? *data : *v);
                 if (seq && seq->size() != n && seq->size() != 1) return *error = where + ": " + limitNames[axis][k] + " must be True, False or one of them for each point", false;
                 for (std::size_t i = 0; i < n; ++i) limits[k][i] = truthy(seq ? (*seq)[seq->size() == 1 ? 0 : i] : *v);
             }
@@ -4885,12 +4887,9 @@ private:
         const auto from = transforms::apply(back, 0, 0), to = transforms::apply(back, size, size);
         const double part = ((to[0] - from[0]) + (to[1] - from[1])) / 2;
         Axes3DState& three = *ax.three;
-        const proj3d::View kept = three.view;
-        three.view.elev = three.view.azim = three.view.roll = 0;
-        const proj3d::Matrix4 m = three.project();
-        three.view = kept;
-        three.project();
-        return proj3d::inverse(m)[1][0] * part * 1.8660254037844388;
+        proj3d::View level = three.view;
+        level.elev = level.azim = level.roll = 0;
+        return proj3d::inverse(three.projectionOf(level).matrix)[1][0] * part * 1.8660254037844388;
     }
 
     // X, Y and Z of a surface, broadcast together: the places by rows. Z must have two dimensions
@@ -5158,19 +5157,25 @@ private:
         return ax.three->autoscale(points, had), true;
     }
 
-    // The numbers of an array or of lists, one after another, and its first dimension
+    // The numbers of an array or of lists of any depth, one after another
+    static bool deepNumbers(const Json& v, std::vector<double>* out, std::size_t deep = 0) {
+        double one = 0;
+        if (v.isBool() || readNumber(v, &one)) return out->push_back(v.isBool() ? double(v.asBool()) : one), true;
+        const Json* data = arrayData(v);
+        const Json* seq = deep < 32 ? sequence(data ? *data : v) : nullptr;
+        if (!seq) return false;
+        for (const Json& item : seq->items())
+            if (!deepNumbers(item, out, deep + 1)) return false;
+        return true;
+    }
+
+    // The same, and the first dimension
     bool threeNumbers(const Json& v, std::vector<double>* out, std::size_t* rows = nullptr) {
         const Json* data = arrayData(v);
         const Json* seq = sequence(data ? *data : v);
         if (rows) *rows = seq ? seq->size() : 1;
         if (!seq || seq->size() == 0 || !sequence((*seq)[0])) return anyNumbers(v, out);
-        ImageArray a;
-        std::string ignored;
-        if (!arrayOf(v, &a, &ignored)) return false;
-        *out = a.data;
-        for (std::size_t i = 0; i < a.mask.size() && i < out->size(); ++i)
-            if (a.mask[i]) (*out)[i] = std::numeric_limits<double>::quiet_NaN();
-        return true;
+        return out->clear(), deepNumbers(v, out);
     }
 
     // Axes3D.contour(X, Y, Z, *args, extend3d=False, stride=5, zdir='z', offset=None, axlim_clip=False, **kwargs), contourf, and
@@ -5416,6 +5421,7 @@ private:
         const Json* colour = given["color"];
         if (!colour || colour->isNull()) specs = {ax.nextPatchColor()};
         else if (!colorList(*colour, &specs)) return *error = where + ": bad color", false;
+        if (colour && colour->isString() && colors::isNone(specs[0])) specs.clear();  // (to_rgba_array('none') has no rows)
         std::vector<colors::Rgba> all, each;
         for (const colors::Spec& one : specs) {
             const auto rgba = colors::toRgba(one, std::nullopt, rc_, error);
@@ -5621,11 +5627,16 @@ private:
         const std::string zdir = !zdirJson ? "z" : zdirJson->isString() ? zdirJson->asString() : "";
         if (zdir != "x" && zdir != "y" && zdir != "z" && zdir != "-x" && zdir != "-y" && zdir != "-z") return *error = where + ": zdir must be 'x', 'y', 'z', '-x', '-y' or '-z'", false;
         std::vector<double> zs{0};
-        if (zsJson && !anyNumbers(*zsJson, &zs)) return *error = where + ": zs must be a number or a list of numbers", false;
+        std::size_t rows = 1;
+        if (zsJson && !threeNumbers(*zsJson, &zs, &rows)) return *error = where + ": zs must be a number or a list of numbers", false;
         const bool lines = c.groupName == "LineCollection", polygons = c.groupName == "PolyCollection";
+        // (of lines, a row of heights for each, one for each of its points)
+        const std::size_t deep = lines && rows > 0 && zs.size() > rows && zs.size() % rows == 0 ? zs.size() / rows : 0;
+        for (std::size_t i = 0; deep && i < c.paths.size(); ++i)
+            if (c.paths[i].size() != deep) return *error = where + ": a row of zs must have one height for each point of its line", false;
         if (!lines && !polygons) return *error = where + ": a " + c.groupName + " of the plane is not supported yet", false;
-        if (zsJson && !readNumberOrNull(*zsJson) && lines && zs.size() != c.paths.size()) return *error = where + ": Number of z-coordinates does not match paths.", false;
-        if (zs.size() != 1 && zs.size() != c.paths.size()) return *error = where + ": zs must be one height, or one for each polygon", false;
+        if (zsJson && !readNumberOrNull(*zsJson) && lines && (deep ? rows : zs.size()) != c.paths.size()) return *error = where + ": Number of z-coordinates does not match paths.", false;
+        if (!deep && zs.size() != 1 && zs.size() != c.paths.size()) return *error = where + ": zs must be one height, or one for each polygon", false;
         Points3D places;
         for (std::size_t i = 0; i < c.paths.size(); ++i) {
             const Path& path = c.paths[i];
@@ -5635,7 +5646,7 @@ private:
                     return *error = where + ": curves and several parts in one path are not supported yet", false;
                 const double x = (*path.vertices)[2 * k], y = (*path.vertices)[2 * k + 1];
                 if (!std::isfinite(x) || !std::isfinite(y)) return *error = where + ": vertices that are not finite are not supported yet", false;
-                places.back().push_back(juggled(x, y, zs[zs.size() == 1 ? 0 : i], zdir));
+                places.back().push_back(juggled(x, y, zs[deep ? i * deep + k : zs.size() == 1 ? 0 : i], zdir));
             }
         }
         if (lines) {
@@ -5754,8 +5765,8 @@ private:
         }
         if (limits) {
             const auto v = holder.xaxis->viewInterval();
-            if (*holder.limitMargin > 0) {
-                const auto wide = holder.widenedLimits(*holder.xaxis, v[0], v[1], *holder.limitMargin);
+            if (holder.limitMargin() > 0) {
+                const auto wide = holder.widenedLimits(*holder.xaxis, v[0], v[1], holder.limitMargin());
                 holder.xaxis->setLim(wide.first, wide.second, std::nullopt);
             }
             if (name == "set_xlim") {
@@ -6940,7 +6951,8 @@ private:
             if (!noArguments(call, error)) return false;
             if (ax.polar || ax.secondary || ax.hasColorbar)
                 return *error = where + ": clearing a polar, secondary or colorbar Axes is not supported yet", false;
-            ax.clear();
+            if (ax.three) ax.three->clearAll();
+            else ax.clear();
             currentImages_.erase(&ax);
             return true;
         }
@@ -7492,6 +7504,7 @@ private:
 
     // A colour or a list of colours (to_rgba_array's inputs that are colour specifications).
     bool colorList(const Json& v, std::vector<colors::Spec>* out) {
+        if (const Json* data = arrayData(v)) return colorList(*data, out);
         out->clear();
         colors::Spec one;
         if (color(v, &one)) {
@@ -7730,7 +7743,9 @@ private:
         if (zorder) collection->zorder = *zorder;
         collection->label = label;
         // Classic mode only: margins to allow for the finite size of the symbols
-        if (classic && !xs.empty()) {
+        if (classic && !xs.empty() && ax.three) {
+            for (std::size_t i = 0; i < 2; ++i) ax.three->holder(i).xmargin = std::max(ax.three->holder(i).xmargin, 0.05);
+        } else if (classic && !xs.empty()) {
             if (ax.xmargin < 0.05) ax.xmargin = 0.05, ax.requestAutoscaleView(true, false);
             if (ax.ymargin < 0.05) ax.ymargin = 0.05, ax.requestAutoscaleView(false, true);
         }
@@ -9255,6 +9270,9 @@ private:
             else p.label = str;
         } else if (name == "path_effects") {
             return effectsOf(v, &p.pathEffects, where, error);
+        } else if (name == "antialiased" || name == "aa") {
+            if (v.isNull()) p.antialiased = p.rc().boolean("patch.antialiased");
+            else if (!truth(&p.antialiased)) return *error = where + ": antialiased must be True or False", false;
         } else if (name == "hatch_linewidth") {
             if (!readFinite(v, &n)) return *error = where + ": hatch_linewidth must be a finite number", false;
             p.setHatchLinewidth(n, v.isNumber() && v.isInteger());
@@ -14414,6 +14432,8 @@ private:
         ax.addCollection(std::move(cs), false);
         ax.updateDatalim({mins, maxs});
         ax.autoscaleViewNow(true);  // autoscale_view(tight=True), at once
+        if (ax.three)
+            for (std::size_t i = 0; i < 3; ++i) ax.three->holder(i).tight = true;
         if (call.method == "contour" || call.method == "contourf") ax.requestAutoscaleView(true, true);  // (not tricontour)
         return true;
     }
@@ -17531,6 +17551,20 @@ private:
             for (std::size_t i = children; i < ax.children.size(); ++i) out.push_back(Named::of(ax.children[i].get(), &ax));
             return out;
         };
+        if (ax.three) {
+            static const std::set<std::string> ofSolids = {"scatter3D", "text3D", "text2D", "quiver", "quiver3D", "plot_surface", "plot_wireframe", "plot_trisurf", "bar3d", "add_collection3d"};
+            if (ofSolids.count(m)) return axesCall(ax, c, error) && nameValue(call.as, Named::of(ax.children.back().get(), &ax), where, error);
+            if (m == "plot3D") return axesCall(ax, c, error) && nameValue(call.as, Named::list(added()), where, error);
+            if (m == "set_zlabel") return axesCall(ax, c, error) && nameValue(call.as, Named::of(&ax.three->axis(2).label, &ax), where, error);
+            if (m == "errorbar") {  // (the bars, the caps, and a list that stays empty)
+                if (!axesCall(ax, c, error)) return false;
+                const ErrorbarContainer& made = ax.containers.back();
+                std::vector<Named> bars, caps;
+                for (auto* one : made.barlinecols) bars.push_back(Named::of(one, &ax));
+                for (auto* one : made.caplines) caps.push_back(Named::of(one, &ax));
+                return nameValue(call.as, Named::list({Named::list(bars), Named::list(caps), Named::list({})}), where, error);
+            }
+        }
         if (lists.count(m)) return axesCall(ax, c, error) && nameValue(call.as, Named::list(added()), where, error);
         if (singles.count(m)) return axesCall(ax, c, error) && nameValue(call.as, Named::of(ax.children.back().get(), &ax), where, error);
         if (containers.count(m)) return axesCall(ax, c, error) && nameValue(call.as, containerOf(ax, ax.containers.size() - 1), where, error);
@@ -19355,10 +19389,12 @@ private:
         const std::string where = call.on + ".add_collection";
         if (!onlyNamed(call, {"collection", "autolim"}, where, error)) return false;
         const Json* autolim = argument(call, 1, "autolim");
-        if (autolim && !autolim->isBool()) return *error = where + ": autolim must be True or False", false;
+        // ("_datalim_only", which the 3D axes and matplotlib's own tests use: the data limits grow, the view stays)
+        const bool only = autolim && autolim->isString() && autolim->asString() == "_datalim_only";
+        if (autolim && !autolim->isBool() && !only) return *error = where + ": autolim must be True or False", false;
         std::unique_ptr<Collection> c = takeArtist<Collection>(argument(call, 0, "collection"), where, &ax, error);
         if (!c) return false;
-        ax.addCollection(std::move(c), !autolim || autolim->asBool());
+        ax.addCollection(std::move(c), !autolim || only || autolim->asBool(), !only);
         return true;
     }
 
@@ -19922,7 +19958,7 @@ private:
         if (!lines && call.method != "Poly3DCollection") return *error = where + " is not supported yet", false;
         std::map<std::string, const Json*> given;
         Rest rest;
-        const Constructor signature = lines ? Constructor{{"lines", "axlim_clip"}, 1, {}} : Constructor{{"verts"}, 1, {"zsort", "shade", "lightsource", "axlim_clip"}};
+        const Constructor signature = lines ? Constructor{{"lines", "axlim_clip"}, 1, {}} : Constructor{{"verts"}, 1, {"zsort", "shade", "lightsource", "axlim_clip", "closed"}};
         if (!bind(call, signature, where, &given, &rest, error)) return false;
         Points3D points;
         if (!solidLists(*given[lines ? "lines" : "verts"], &points)) return *error = where + ": " + (lines ? "lines" : "verts") + " must be a list of (N, 3) array-like", false;
@@ -19930,6 +19966,7 @@ private:
         std::unique_ptr<Collection> c;
         if (lines) c = segments3d(std::move(points), clip, rest, where, error);
         else c = faces3d(std::move(points), {given["zsort"], given["shade"], given["lightsource"], false}, clip, rest, where, error);
+        if (c && !lines && given["closed"]) static_cast<Faces3D&>(*c->in3d).closed = truthy(*given["closed"]);
         return c && keepArtist(call, std::move(c));
     }
 
@@ -20002,6 +20039,8 @@ private:
         }
         if (shaded && taken.empty()) return *error = where + ": You must provide facecolors, edgecolors, or both for shade to work.", nullptr;
         c->alphaOfFaces = true;
+        for (const auto& [name, value] : rest)  // (facecolors='none' of the constructor: the edges are then drawn, unless they are given)
+            if (name == "facecolors" && value->isString() && colors::isNone(value->asString())) c->setFacecolor({ColorArg::None, {}}), c->setEdgecolor(ColorArg());
         if (!collectionKeywords(*c, rest, taken, where, error)) return nullptr;
         using Depth = Faces3D::Depth;
         c->in3d = std::make_shared<Faces3D>(std::move(faces), sort == "min" ? Depth::Min : sort == "max" ? Depth::Max : Depth::Average);
@@ -20637,7 +20676,16 @@ NavigationResult Drawn::navigate(const NavigationGesture& gesture) const {
             call.on = executor.nameOf(change.axes);
             if (call.on.empty()) return std::string("the Axes under the pointer has no name in the figure file");
             call.method = !change.method.empty() ? change.method : change.x ? "set_xlim" : "set_ylim";
-            if (!change.method.empty()) call.args.push_back(support::Json::real(*change.lo));
+            if (change.method == "view_init") {
+                const proj3d::View& view = change.axes->three->view;
+                const char* const names[] = {"elev", "azim", "roll"};
+                for (std::size_t i = 0; i < 3; ++i) call.kwargs.emplace_back(names[i], support::Json::real(change.view[i]));
+                if (view.vertical != 2) call.kwargs.emplace_back("vertical_axis", support::Json::string(std::string(1, "xyz"[view.vertical])));
+                if (change.axes->three->sharesView()) call.kwargs.emplace_back("share", support::Json::boolean(true));
+            } else if (!change.method.empty()) {
+                call.args.push_back(support::Json::real(*change.lo));
+                if (change.hi) call.args.push_back(support::Json::real(*change.hi));
+            }
             else
                 for (const auto& v : {change.lo, change.hi}) call.args.push_back(v ? support::Json::real(*v) : support::Json());
             out.calls.push_back(std::move(call));

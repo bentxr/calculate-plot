@@ -122,14 +122,20 @@ Image drawCanvas(std::string_view figureFile, const Canvas& canvas, const std::s
 // press point; Zoom: the rectangle from the press to the release, in with the left button, out with the right.
 // Keys as matplotlib names them: "x" or "y" keep the gesture to one direction, "control" keeps the aspect (pan)
 // and "shift" snaps a pan to an axis; others are no key.
+// Free: a drag without a tool, which 3D axes answer: the left button turns the box as rcParams["axes3d.mouserotationstyle"]
+// says ("control" snaps the angles to steps), the middle one moves the data and the right one zooms.
 struct Gesture {
-    enum class Tool { Pan, Zoom } tool = Tool::Pan;
-    int button = 1;   // 1 left, 3 right (2 does nothing, as in the toolbar)
+    enum class Tool { Pan, Zoom, Free } tool = Tool::Pan;
+    int button = 1;   // 1 left, 2 middle (does nothing with the toolbar's tools), 3 right
     std::string key;  // "", "x", "y", "control", "shift"
     double fromX = 0, fromY = 0, toX = 0, toY = 0;
+    // The places between the two that the pointer was told of, in order: how the box of 3D axes turns depends on the way there
+    // (all of it but the last place, from the press on). Nothing else reads them.
+    std::vector<std::pair<double, double>> between = {};
 };
 
-// The figure file after the gesture: the view each moved Axes is left with, as set_xlim / set_ylim calls at the end
+// The figure file after the gesture: the view each moved Axes is left with, as set_xlim / set_ylim calls (of 3D
+// axes also set_zlim, and view_init when it turned) at the end
 // of its calls (by the names the file gives the Axes). The same file when the toolbar would do nothing (a press
 // outside every Axes, a zoom of less than 5 pixels, the middle button).
 std::string navigate(std::string_view figureFile, const Canvas& canvas, const Gesture& gesture, const std::string& fontDirectory,
@@ -137,7 +143,7 @@ std::string navigate(std::string_view figureFile, const Canvas& canvas, const Ge
 
 // What matplotlib's toolbar shows for the pointer at each point (logical pixels from the canvas' top-left): the
 // coordinates under it as the Axes' format_coord writes them ("(x, y) = (1.25, 3.0)", the twins of an Axes
-// joined by " | "), "" outside every Axes. Each call draws the figure once, so ask for several points at a time.
+// joined by " | "; of 3D axes, the place on the nearest plane behind the data), "" outside every Axes. Each call draws the figure once, so ask for several points at a time.
 std::vector<std::string> pointerTexts(std::string_view figureFile, const Canvas& canvas, const std::vector<std::pair<double, double>>& points,
                                       const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 

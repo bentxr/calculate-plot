@@ -20,7 +20,8 @@ meet only within the test's tolerance).
 
 The baseline images are not in the wheel: --baselines names lib/matplotlib/tests/baseline_images of
 matplotlib 3.11.2's source distribution, linked into the venv's matplotlib/tests as baseline_images
-(matplotlib.tests does not load without them).
+(matplotlib.tests does not load without them). The tests of mpl_toolkits.mplot3d are the modules test_axes3d and test_art3d, whose
+baselines are lib/mpl_toolkits/mplot3d/tests/baseline_images: a run of their own.
 Results: build/conformance/results.json and a summary on standard output.
 """
 import argparse
@@ -376,6 +377,9 @@ class Recorder:
         if name in ("QuadMesh", "FillBetweenPolyCollection"):
             args = [kept(a) for a in args]
             kwargs = {k: kept(v) if k in ("coordinates", "t", "f1", "f2") else v for k, v in kwargs.items()}
+        if getattr(receiver, "name", None) == "3d":  # (some of its methods take arrays only)
+            args = [kept(a) for a in args]
+            kwargs = {k: kept(v) for k, v in kwargs.items()}
         if name == "streamplot":
             args = [kept(a) for a in args]
             kwargs = {k: kept(v) if k in ("x", "y", "u", "v", "linewidth", "color") else v for k, v in kwargs.items()}
@@ -452,6 +456,8 @@ class Recorder:
             paths = {"xaxis": owner.xaxis, "yaxis": owner.yaxis, "xaxis.label": owner.xaxis.label, "yaxis.label": owner.yaxis.label,
                      "xaxis.offsetText": owner.xaxis.offsetText, "yaxis.offsetText": owner.yaxis.offsetText,
                      **{f"spines.{k}": s for k, s in owner.spines.items()}, "title": owner.title, "patch": owner.patch, "legend_": owner.legend_}
+            if owner.name == "3d":
+                paths.update({"zaxis": owner.zaxis, "zaxis.label": owner.zaxis.label, "zaxis.offsetText": owner.zaxis.offsetText})
             for kind in ("lines", "patches", "collections", "images", "texts"):
                 paths.update({f"{kind}[{i}]": a for i, a in enumerate(getattr(owner, kind))})
         elif isinstance(owner, FigureBase):
@@ -656,7 +662,7 @@ def recorded(func, receiver_first, name=None):
 
 MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker",
            "matplotlib.patheffects": "patheffects", "matplotlib.offsetbox": "offsetbox", "matplotlib.colorbar": "mpl.colorbar",
-           "matplotlib.colorizer": "mpl.cm", "matplotlib.lines": "mlines", "matplotlib.text": "mtext"}
+           "matplotlib.colorizer": "mpl.cm", "matplotlib.lines": "mlines", "matplotlib.text": "mtext", "mpl_toolkits.mplot3d.art3d": "art3d"}
 
 
 MODULE_NAMES = {*MODULES.values(), "colors", "mtri", "mpath", "mtransforms", "mdates", "sankey"}
@@ -676,6 +682,23 @@ def recorded_constructor(cls):
             call = rec.before(type(self).__name__.lstrip("_"), None, args, kwargs, MODULES[type(self).__module__])
             func(self, *args, **kwargs)
             rec.after(call, self)
+        finally:
+            _depth.n = 0
+    return wrapper
+
+
+def recorded_module_function(func, module):
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        rec = ACTIVE
+        if rec is None or getattr(_depth, "n", 0):
+            return func(*args, **kwargs)
+        _depth.n = 1
+        try:
+            call = rec.before(func.__name__, None, args, kwargs, module)
+            result = func(*args, **kwargs)
+            rec.after(call, result, args[0] if args else None)
+            return result
         finally:
             _depth.n = 0
     return wrapper
@@ -739,6 +762,10 @@ def install_recorder():
         spines, text, ticker
     from matplotlib.axes import Axes
     from matplotlib.colorbar import Colorbar
+    from mpl_toolkits.mplot3d import art3d
+    for name in ("pathpatch_2d_to_3d", "patch_2d_to_3d", "line_2d_to_3d", "text_2d_to_3d", "line_collection_2d_to_3d", "poly_collection_2d_to_3d",
+                 "patch_collection_2d_to_3d"):
+        setattr(art3d, name, recorded_module_function(getattr(art3d, name), "art3d"))
     for name, f in list(vars(plt).items()):
         if not name.startswith("_") and inspect.isfunction(f) and f.__module__ == "matplotlib.pyplot" \
                 and name not in ("show", "savefig", "close", "switch_backend", "isinteractive", "ion", "ioff",
@@ -761,8 +788,8 @@ def install_recorder():
                 continue
             if name in ("savefig", "draw", "draw_artist", "get_window_extent", "get_tightbbox", "stale_callback"):
                 continue
-            setattr(cls, name, recorded(f, True, name if name == "get_axes" else None))
-    for cls in [*vars(patches).values(), *vars(mcoll).values()]:
+            setattr(cls, name, recorded(f, True, name if name in ("get_axes", "text2D") else None))
+    for cls in [*vars(patches).values(), *vars(mcoll).values(), art3d.Line3DCollection, art3d.Poly3DCollection]:
         if inspect.isclass(cls) and issubclass(cls, (patches.Patch, mcoll.Collection)) and "__init__" in vars(cls):
             cls.__init__ = recorded_constructor(cls)
     for cls in list(vars(offsetbox).values()):
@@ -948,16 +975,22 @@ def remove_text_calls(rec, fig):
             raise NotRecorded("remove_text on child axes")
         rec.use(name)
         calls.append({"on": name, "call": "set_title", "args": [""]})
-        for which in ("xaxis", "yaxis"):
+        for which in ("xaxis", "yaxis", *(("zaxis",) if ax.name == "3d" else ())):
             for major in ("major", "minor"):
                 calls.append({"on": f"{name}.{which}", "call": f"set_{major}_formatter", "args": [{"$new": "NullFormatter"}]})
     return calls
 
 
-def phase1(module, out, baselines):
-    import pytest
+def tests_of(module):
+    """The directory of a test module: matplotlib's, or mplot3d's."""
     import matplotlib
     tests = pathlib.Path(matplotlib.__file__).parent / "tests"
+    return tests if (tests / f"{module}.py").exists() else tests.parents[1] / "mpl_toolkits" / "mplot3d" / "tests"
+
+
+def phase1(module, out, baselines):
+    import pytest
+    tests = tests_of(module)
     plugin = Plugin(out, baselines)
     pytest.main([str(tests / f"{module}.py"), "-q", "-p", "no:cacheprovider", "-W", "ignore",
                  "--rootdir", str(out), "-o", "addopts="], plugins=[plugin])
@@ -1043,7 +1076,7 @@ def main():
         return
     import matplotlib
     assert matplotlib.__version__ == "3.11.2", matplotlib.__version__
-    tests = pathlib.Path(matplotlib.__file__).parent / "tests"
+    tests = tests_of(a.modules[0] if a.modules else "test_axes")
     link = tests / "baseline_images"  # matplotlib.tests refuses to load without its test data
     if link.is_symlink() and not link.exists():
         link.unlink()  # (made for a source distribution that has moved)

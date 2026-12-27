@@ -180,7 +180,7 @@ public:
     std::optional<int> minorDivisions() const;    // rcParams["xtick.minor.ndivs"]; unset for 'auto'
     // The major formatter's format_data_short(value): the pointer's coordinate as the toolbar shows it; nothing
     // where matplotlib raises (ValueError, OverflowError) or for a formatter not ported.
-    std::optional<std::string> formatDataShort(double value) const;
+    std::optional<std::string> formatDataShort(double value, const Axes* shownIn = nullptr) const;  // `shownIn`: whose pixels say how many digits
     // Axis._get_ticklabel_bboxes: the window extents of the visible first and second labels.
     std::pair<std::vector<transforms::Bbox>, std::vector<transforms::Bbox>> ticklabelBboxes(
         const std::vector<Tick*>& ticks, Renderer& renderer);
@@ -362,7 +362,9 @@ public:
     AxesKind kind() const { return polar ? AxesKind::Polar : three ? AxesKind::ThreeD : AxesKind::Rectilinear; }
     std::unique_ptr<Axes3DState> three;    // an Axes3D's own state (projection='3d')
     // of an Axes that holds an axis of a 3D one: what the limits given to it add at each end, of their length (those of the data add 1/48)
-    std::optional<double> limitMargin;
+    bool ofThreeD = false;
+    bool clipsGrid = true;  // the grid lines of the ticks stay within the patch
+    double limitMargin() const { return ofThreeD && patch->rc().boolean("axes3d.automargin") ? 1.0 / 48 : 0; }  // (as it is when it is asked)
     std::unique_ptr<PolarAxesState> polar;  // a PolarAxes' own state; none for a rectilinear Axes
     // get_xaxis_transform(which) / get_yaxis_transform(which): 'tick1', 'tick2' or 'grid'
     transforms::TransformPtr axisTransform(bool x, const std::string& which);
@@ -413,7 +415,7 @@ public:
     colors::Spec nextLineColor() { return nextColor(&cycleIndex_); }
     // Axes.add_collection(autolim=True): a pending autoscale runs first, then the data limits grow
     // by the collection's and an autoscale is requested.
-    Collection& addCollection(std::unique_ptr<Collection> collection, bool autolim = true);
+    Collection& addCollection(std::unique_ptr<Collection> collection, bool autolim = true, bool autoscale = true);
     // vlines / hlines: add_collection(autolim=False), then the corners of the collection's data box
     // (nanmin / nanmax) grow the data limits and an autoscale is requested.
     Collection& addLinesCollection(std::unique_ptr<Collection> collection);

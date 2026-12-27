@@ -6,6 +6,7 @@
 #include "engine/artist3d.hpp"
 #include "engine/axes.hpp"
 #include "engine/figure.hpp"
+#include "support/python_sort.hpp"
 #include "support/raised.hpp"
 
 #include <algorithm>
@@ -49,21 +50,25 @@ Axes3DState::Axes3DState(Axes& owner) : owner_(owner) {
     for (std::size_t i = 0; i < 3; ++i) {
         Part& p = parts_[i];
         p.axes = std::make_unique<Axes>(rc, owner.figure, owner.position, std::nullopt);
+        p.axes->clipsGrid = i < 2;  // (Axes.clear gives the patch to the x and y axis alone)
+        p.axes->xaxis->resetTicks();
         p.axes->bbox = owner.bbox;
         p.axes->transAxes = owner.transAxes;
         p.line = std::make_unique<Line2D>(rc, std::vector<double>{0, 0}, std::vector<double>{0, 0});
-        p.line->setLinewidth(rc.number("axes.linewidth"));
-        p.line->color = colors::Spec(rc.text("axes.edgecolor"));
+        const bool classic = rc.boolean("_internal.classic_mode");  // (which has lines of its own)
+        p.line->setLinewidth(classic ? 0.75 : rc.number("axes.linewidth"));
+        p.line->color = classic ? colors::Spec(std::string("black")) : colors::Spec(rc.text("axes.edgecolor"));
         p.line->antialiased = true;
         p.line->transform = owner.transData;
         p.pane = std::make_unique<Polygon>(rc, std::vector<double>{0, 0, 0, 1}, false);
         p.pane->transform = owner.transData;
         p.gridlines = std::make_unique<LineCollection>(rc, std::vector<std::vector<std::array<double, 2>>>());
         p.gridlines->transform = owner.transData;
-        p.gridlines->setEdgecolor(ColorArg::of(colors::specOf(rc.value("grid.color"))));
-        p.gridlines->setLinewidths({rc.number("grid.linewidth")});
-        p.gridlines->setLinestyles({rc.text("grid.linestyle")});
-        p.tickWidth = {rc.number(tickParams(i, "major.width")), rc.number(tickParams(i, "minor.width"))};
+        p.gridlines->setEdgecolor(ColorArg::of(classic ? colors::Spec(std::vector<double>{0.9, 0.9, 0.9, 1}) : colors::specOf(rc.value("grid.color"))));
+        p.gridlines->setLinewidths({classic ? 1.0 : rc.number("grid.linewidth")});
+        p.gridlines->setLinestyles({classic ? std::string("-") : rc.text("grid.linestyle")});
+        if (classic) p.tickWidth = {rc.number("lines.linewidth"), rc.number("lines.linewidth")};
+        else p.tickWidth = {rc.number(tickParams(i, "major.width")), rc.number(tickParams(i, "minor.width"))};
         p.gridlines->groupName = "Line3DCollection";
         std::string error;
         setPaneColor(i, colors::toRgba(colors::specOf(rc.value(std::string("axes3d.") + kNames[i] + "axis.panecolor")), std::nullopt, rc, &error).value_or(colors::Rgba{}));
@@ -117,7 +122,7 @@ void Axes3DState::setAspect(const std::string& aspect, const std::vector<std::si
     // set_xlim3d(low, high, auto=True), with what the limits given to it add
     const auto limits = [&](std::size_t i, double low, double high) {
         Axes& a = holder(i);
-        if (*a.limitMargin > 0) std::tie(low, high) = a.widenedLimits(axis(i), low, high, *a.limitMargin);
+        if (a.limitMargin() > 0) std::tie(low, high) = a.widenedLimits(axis(i), low, high, a.limitMargin());
         axis(i).setLim(low, high, true);
     };
     if (aspect == "auto") {
@@ -154,6 +159,18 @@ void Axes3DState::marginsOfXY(Axes& z) {
     z.xmargin = holder(0).xmargin;
 }
 
+void Axes3DState::clearAll() {
+    const auto pane = owner_.viewLim->points();
+    owner_.clear();
+    owner_.axisOn = false;
+    for (Axis* a : {owner_.xaxis.get(), owner_.yaxis.get()}) a->autoscaleOn = false;
+    owner_.viewLim->setPoints(pane);  // (set_xlim(0, 1) is of the data here)
+    for (std::size_t i = 0; i < 3; ++i) holder(i).clear();
+    leastOfLines_ = std::numeric_limits<double>::infinity();
+    axisOn = true;
+    clear();
+}
+
 void Axes3DState::clear() {
     const rc::Params& rc = owner_.rc();
     const double margin = 0.05 * 10 / 11;
@@ -161,13 +178,13 @@ void Axes3DState::clear() {
         Axes& a = holder(i);
         a.xmargin = i == 0 ? rc.number("axes.xmargin") : i == 1 ? rc.number("axes.ymargin") : std::isinf(view.focalLength) ? rc.number("axes.zmargin") : 0;
         a.dataLim->setPoints(i < 2 ? std::array<double, 4>{margin, 0, 1 - margin, 1} : std::array<double, 4>{0, 0, 1, 1});
-        a.limitMargin = rc.boolean("axes3d.automargin") ? 1.0 / 48 : 0;
+        a.ofThreeD = true;
         a.autoscaleView(true, false);
     }
     drawGrid = rc.boolean("axes3d.grid");
 }
 
-const proj3d::Matrix4& Axes3DState::project() {
+proj3d::Projection Axes3DState::projectionOf(const proj3d::View& seen) {
     std::array<double, 6> limits{};
     for (std::size_t i = 0; i < 3; ++i) {
         const auto v = axis(i).viewInterval();
@@ -175,9 +192,13 @@ const proj3d::Matrix4& Axes3DState::project() {
     }
     for (std::size_t i = 0; i < 6; i += 2)
         if (!std::isfinite(limits[i + 1] - limits[i])) support::noteRaised("Axis limits cannot be NaN or Inf");
-    for (const double side : view.boxAspect)
+    for (const double side : seen.boxAspect)
         if (side == 0) support::noteRaised("Singular matrix");  // (np.linalg.inv of it)
-    projection = proj3d::projection(view, limits);
+    return proj3d::projection(seen, limits);
+}
+
+const proj3d::Matrix4& Axes3DState::project() {
+    projection = projectionOf(view);
     projected_ = true;
     return projection.matrix;
 }
@@ -265,6 +286,11 @@ void Axes3DState::autoscaleApart(const std::array<std::vector<double>, 3>& data,
     }
 }
 
+std::array<double, 3> Axes3DState::paneLocations() {
+    const Corners c = corners();
+    return {c.highs[0] ? c.maxs[0] : c.mins[0], c.highs[1] ? c.maxs[1] : c.mins[1], c.highs[2] ? c.maxs[2] : c.mins[2]};
+}
+
 Vec3 Axes3DState::projected(const Vec3& at) const { return proj3d::transform({at}, projection.matrix)[0]; }
 
 void Axes3DState::lineAdded(const std::vector<double>& x, const std::vector<double>& y) {
@@ -273,18 +299,18 @@ void Axes3DState::lineAdded(const std::vector<double>& x, const std::vector<doub
 }
 
 void Axes3DState::projectArtists() {
-    std::vector<std::pair<double, Artist*>> deep;
+    std::vector<Artist*> deep;
+    std::vector<double> depths;
     for (auto& child : owner_.children) {
         if (!child->in3d || !child->visible) continue;
         const double depth = child->in3d->project(*child, *this);
-        if (dynamic_cast<Collection*>(child.get()) || dynamic_cast<Patch*>(child.get())) deep.emplace_back(depth, child.get());
+        if (dynamic_cast<Collection*>(child.get()) || dynamic_cast<Patch*>(child.get())) deep.push_back(child.get()), depths.push_back(depth);
     }
     if (!computedZorder) return;
     double collections = 0;
     for (std::size_t i = 0; i < 3; ++i) collections = std::max(collections, axis(i).zorder + 1);
     double patches = collections;
-    std::stable_sort(deep.begin(), deep.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-    for (auto& [depth, artist] : deep) artist->zorder = dynamic_cast<Collection*>(artist) ? collections++ : patches++;
+    for (const std::size_t i : support::pythonSorted(depths, true)) deep[i]->zorder = dynamic_cast<Collection*>(deep[i]) ? collections++ : patches++;
 }
 
 Vec3 Axes3DState::bound(std::size_t end) {

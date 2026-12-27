@@ -10,6 +10,7 @@
 #include "engine/axes.hpp"
 #include "engine/figure.hpp"
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -19,18 +20,21 @@ namespace calculate_plot::engine {
 // A toolbar gesture in logical pixels from the canvas' top-left (Qt's widget coordinates).
 struct NavigationGesture {
     bool zoom = false;  // the zoom-to-rectangle tool; else pan
-    int button = 1;     // MouseButton: 1 left, 3 right
+    bool free = false;  // no tool: what the mouse does on 3D axes alone
+    int button = 1;     // MouseButton: 1 left, 2 middle, 3 right
     std::string key;    // event.key
     double fromX = 0, fromY = 0, toX = 0, toY = 0;
+    std::vector<std::array<double, 2>> between;  // where the pointer was told to be on its way (3D axes only)
 };
 
 // What the toolbar sets on one Axes: set_xlim / set_ylim with these bounds (nullopt: None, the old bound stays);
-// on a polar Axes `method` set_rlabel_position or set_rmax with `lo`.
+// on a polar Axes `method` set_rlabel_position or set_rmax with `lo`; on 3D axes set_zlim too, or view_init with `view`.
 struct LimitChange {
     Axes* axes = nullptr;
     bool x = true;
     std::optional<double> lo, hi;
     std::string method;
+    std::array<double, 3> view{};  // elev, azim, roll
 };
 
 // The limits the gesture sets, in the order the toolbar sets them, on a figure drawn on a canvas at `ratio`

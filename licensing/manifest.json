@@ -680,6 +680,8 @@
     "src/engine/inset.hpp",
     "src/engine/navigation.cpp",
     "src/engine/navigation.hpp",
+    "src/engine/navigation3d.cpp",
+    "src/engine/navigation3d.hpp",
     "src/engine/legend.cpp",
     "src/engine/legend.hpp",
     "src/engine/lines.cpp",

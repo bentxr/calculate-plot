@@ -34,6 +34,7 @@ public:
 
     Axis& axis(std::size_t which);              // 0, 1, 2: x, y, z
     Axes& holder(std::size_t which) { return *parts_[which].axes; }
+    void clearAll();                            // Axes3D.clear
     void clear();                               // the end of Axes3D.clear
     void setBoxAspect(const std::optional<proj3d::Vec3>& aspect, double zoom);
     // set_aspect: the axes of `equal` with one length for one unit, by the box's sides or (datalim) by the limits
@@ -41,10 +42,12 @@ public:
     // view_init, of all that share the view too when `shared`; the group that sharing makes
     void setView(double elev, double azim, double roll, int vertical, bool shared);
     void shareView(Axes3DState& other);
+    bool sharesView() const { return viewers_ && viewers_->size() > 1; }
     Axes3DState* viewOf = nullptr;
     void marginsOfXY(Axes& z);  // z's empty data as that of x and y (_set_axis_scale)
     std::array<std::optional<std::array<double, 2>>, 3> restore;  // _auto_aspect_restore_limits: what 'auto' goes back to
     // get_proj, kept in `projection` for what is drawn
+    proj3d::Projection projectionOf(const proj3d::View& seen);  // (with these limits; get_proj)
     const proj3d::Matrix4& project();
     // the points of the data on the pane with their depth, through the scales (_scale_proj_transform_vectors)
     std::vector<proj3d::Vec3> onPane(const std::vector<proj3d::Vec3>& data);
@@ -54,6 +57,7 @@ public:
     std::vector<proj3d::Vec3> inFront(const std::vector<proj3d::Vec3>& data, bool clip);
     bool drawable(const proj3d::Vec3& at);  // not _scale_invalid_mask
     bool inView(const proj3d::Vec3& at);    // not _viewlim_mask
+    std::array<double, 3> paneLocations();  // where the plane drawn across each axis is, as the scales give it (active_pane)
     static double textAngle(double degrees);  // _norm_text_angle
     // auto_scale_xyz: the limits grow to these points; `had`: the Axes had data before
     void autoscale(const std::vector<proj3d::Vec3>& data, bool had);

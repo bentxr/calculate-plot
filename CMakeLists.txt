@@ -81,6 +81,7 @@ add_library(calculate-plot STATIC
     src/engine/gc.cpp
     src/engine/gridspec.cpp
     src/engine/navigation.cpp
+    src/engine/navigation3d.cpp
     src/engine/picking.cpp
     src/engine/hatch.cpp
     src/engine/legend.cpp

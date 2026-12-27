@@ -9,6 +9,8 @@ add_executable(calculate-plot-tests
     test_api.cpp
     test_edit.cpp
     test_navigation.cpp
+    test_navigation3d.cpp
+    test_python_sort.cpp
     test_picking.cpp
     test_base64.cpp
     test_cli.cpp

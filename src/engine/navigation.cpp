@@ -3,6 +3,7 @@
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #include "engine/navigation.hpp"
+#include "engine/navigation3d.hpp"
 #include "support/histogram.hpp"
 #include "support/log10.hpp"
 #include "support/pyformat.hpp"
@@ -102,10 +103,29 @@ double scaled(const Axis& axis, bool x, double v, bool inverse) {
     return x ? p[0] : p[1];
 }
 
+// What a gesture leaves 3D axes with
+void add(std::vector<LimitChange>& out, Axes* ax, const Navigation3D& done) {
+    static const char* const names[] = {"set_xlim", "set_ylim", "set_zlim"};
+    if (const auto view = done.angles()) out.push_back({ax, true, std::nullopt, std::nullopt, "view_init", *view});
+    for (std::size_t i = 0; i < 3; ++i)
+        if (const auto& v = done.limits()[i]) out.push_back({ax, true, (*v)[0], (*v)[1], names[i], {}});
+}
+
+// `way`: the points of the drag after the press, in device pixels
 std::vector<LimitChange> pan(const std::vector<Axes*>& axes, double ex, double ey, double tx, double ty,
-                             const NavigationGesture& g) {
+                             const std::vector<std::array<double, 2>>& way, const NavigationGesture& g) {
     std::vector<LimitChange> out;
     for (Axes* ax : axes) {
+        if (ax->three) {  // (either button)
+            Navigation3D drag(*ax);
+            std::array<double, 2> at{ex, ey};
+            for (const auto& to : way) {
+                drag.pan(at[0], at[1], std::trunc(to[0]), std::trunc(to[1]), g.key);
+                at = {std::trunc(to[0]), std::trunc(to[1])};
+            }
+            add(out, ax, drag);
+            continue;
+        }
         if (ax->polar) {
             // PolarAxes.start_pan / drag_pan: the radial labels dragged round by the left button pressed within
             // pi / 45 of their angle; the outer radius scaled by the right button; nothing else
@@ -123,11 +143,11 @@ std::vector<LimitChange> pan(const std::vector<Axes*>& axes, double ex, double e
             const auto now = inverse->transform(tx, ty);
             if (mode == "drag_r_labels") {
                 const double dt = (start[0] - now[0]) * (180.0 / M_PI);  // np.rad2deg(startt - t)
-                out.push_back({ax, true, p.rlabelPosition() - dt, std::nullopt, "set_rlabel_position"});
+                out.push_back({ax, true, p.rlabelPosition() - dt, std::nullopt, "set_rlabel_position", {}});
             } else if (mode == "zoom") {
                 const auto v = ax->viewLim->points();
                 const double scale = now[1] / start[1];
-                out.push_back({ax, false, std::max(v[1], v[3]) / scale, std::nullopt, "set_rmax"});  // p.rmax / scale
+                out.push_back({ax, false, std::max(v[1], v[3]) / scale, std::nullopt, "set_rmax", {}});  // p.rmax / scale
             }
             continue;
         }
@@ -156,8 +176,8 @@ std::vector<LimitChange> pan(const std::vector<Axes*>& axes, double ex, double e
         const Points back = transformedBox(*trans, result);
         const auto valid = [&](int i) { return std::isfinite(back[std::size_t(i)]); };
         const auto value = [&](int i) { return valid(i) ? std::optional<double>(result[std::size_t(i)]) : std::nullopt; };
-        out.push_back({ax, true, value(0), value(2), {}});
-        out.push_back({ax, false, value(1), value(3), {}});
+        out.push_back({ax, true, value(0), value(2), {}, {}});
+        out.push_back({ax, false, value(1), value(3), {}, {}});
     }
     return out;
 }
@@ -168,6 +188,12 @@ std::vector<LimitChange> zoom(const std::vector<Axes*>& axes, double sx, double 
     const std::string& mode = g.key;
     for (std::size_t i = 0; i < axes.size(); ++i) {
         Axes* ax = axes[i];
+        if (ax->three) {
+            Navigation3D drag(*ax);
+            drag.zoomTo(sx, sy, ex, ey, in, mode);
+            add(out, ax, drag);
+            continue;
+        }
         bool twinx = false, twiny = false;
         for (std::size_t k = 0; k < i; ++k) {
             twinx = twinx || joined(*ax, *axes[k], true);
@@ -203,7 +229,7 @@ std::vector<LimitChange> zoom(const std::vector<Axes*>& axes, double sx, double 
             const auto view = (x ? ax->xaxis : ax->yaxis)->viewInterval();
             auto s = sorted2(b[0], b[1]);
             if (view[1] < view[0]) std::swap(s[0], s[1]);
-            out.push_back({ax, x, s[0], s[1], {}});
+            out.push_back({ax, x, s[0], s[1], {}, {}});
         };
         if (!twinx && mode != "y") setBound(true, nx);
         if (!twiny && mode != "x") setBound(false, ny);
@@ -252,19 +278,23 @@ std::optional<std::string> polarCoord(Axes& ax, double theta, double r) {
     return "\u03b8=" + *t1 + "\u03c0 (" + *t2 + "\u00b0), r=" + rText.text;
 }
 
+// FigureCanvasBase.inaxes: of the visible Axes whose patch holds the point, the topmost (the last of the highest zorder)
+Axes* axesAt(Figure& figure, const std::array<double, 2>& e) {
+    Axes* found = nullptr;
+    for (Axes* ax : figure.allAxes())
+        if (ax->visible && ax->patch->containsPoint(e[0], e[1]) && (!found || ax->zorder >= found->zorder)) found = ax;
+    return found;
+}
+
 }  // namespace
 
 std::string pointerText(Figure& figure, double ratio, double x, double y) {
     const auto e = eventPosition(figure, ratio, x, y);
-    // FigureCanvasBase.inaxes: of the visible Axes whose patch holds the point, the topmost (the last of the
-    // highest zorder)
-    Axes* inaxes = nullptr;
-    for (Axes* ax : figure.allAxes())
-        if (ax->visible && ax->patch->containsPoint(e[0], e[1]) && (!inaxes || ax->zorder >= inaxes->zorder)) inaxes = ax;
+    Axes* inaxes = axesAt(figure, e);
     if (!inaxes) return std::string();
     const auto data = inaxes->transData->inverted()->transform(e[0], e[1]);
-    if (inaxes->polar) {
-        auto text = polarCoord(*inaxes, data[0], data[1]);
+    if (inaxes->polar || inaxes->three) {
+        auto text = inaxes->polar ? polarCoord(*inaxes, data[0], data[1]) : pointerText3D(*inaxes, data[0], data[1]);
         if (!text) return std::string();
         text->erase(text->find_last_not_of(" \t\n\r\f\v") + 1);  // rstrip
         return *text;
@@ -297,6 +327,21 @@ std::string pointerText(Figure& figure, double ratio, double x, double y) {
 }
 
 std::vector<LimitChange> navigate(Figure& figure, double ratio, const NavigationGesture& g) {
+    std::vector<std::array<double, 2>> way;
+    for (const auto& p : g.between) way.push_back(eventPosition(figure, ratio, p[0], p[1]));
+    way.push_back(eventPosition(figure, ratio, g.toX, g.toY));
+    if (g.free) {
+        const auto from = eventPosition(figure, ratio, g.fromX, g.fromY);
+        Axes* ax = axesAt(figure, from);
+        if (!ax || !ax->three) return {};
+        Navigation3D drag(*ax);
+        drag.press(from[0], from[1]);
+        for (const auto& to : way)
+            if (axesAt(figure, to) == ax) drag.move(g.button, g.key, to[0], to[1]);
+        std::vector<LimitChange> out;
+        add(out, ax, drag);
+        return out;
+    }
     if (g.button != 1 && g.button != 3) return {};
     // FigureCanvasQT.mouseEventCoords: y from the bottom of get_width_height() (logical: int(bbox.max / ratio)),
     // then LocationEvent
@@ -308,7 +353,7 @@ std::vector<LimitChange> navigate(Figure& figure, double ratio, const Navigation
     const double tx = whole(g.toX * ratio), ty = whole((height - g.toY) * ratio);
     const std::vector<Axes*> axes = axesToTrigger(figure, ex, ey, g.zoom);
     if (axes.empty()) return {};
-    if (!g.zoom) return pan(axes, ex, ey, tx, ty, g);
+    if (!g.zoom) return pan(axes, ex, ey, tx, ty, way, g);
     // release_zoom: a drag of less than 5 pixels (in a direction that counts) cancels
     if ((std::fabs(tx - ex) < 5 && g.key != "y") || (std::fabs(ty - ey) < 5 && g.key != "x")) return {};
     return zoom(axes, ex, ey, tx, ty, g);

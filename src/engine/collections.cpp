@@ -469,7 +469,7 @@ bool Collection::updateScalarMappable(std::string* error) {
             }
             mapped.push_back(c);
         }
-    } else if (array && !colors::mapColors(*array, *norm, *cmap, alpha, &mapped, error)) {
+    } else if (array && !array->data.empty() && !colors::mapColors(*array, *norm, *cmap, alpha, &mapped, error)) {
         return false;
     }
     if (faceMapped) facecolors_ = mapped;
