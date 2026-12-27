@@ -13,6 +13,8 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace fs = std::filesystem;
 namespace engine = calculate_plot::engine;
@@ -374,4 +376,59 @@ TEST(Picking, PointsOfTheCanvasInTheDataOfALayersAxes) {
     EXPECT_FALSE(of(figureOf(dots), 1));  // it draws nothing
     EXPECT_FALSE(cp::dataPoints(figureOf(dots), cp::Canvas{0, 500, 1}, 2, {}, kFonts, &error, &all));
     EXPECT_EQ(error, "the canvas size must be positive and finite");
+}
+
+// A figure drawn once answers every question as the functions that draw it for each, in any order and again
+TEST(Picking, AKeptFigureAnswersAsOneDrawnForEachQuestion) {
+    const std::vector<cp::Table> of = tables();
+    const std::string shared = R"({"version": 1, "calls": [{"call": "subplots", "args": [2, 2], "kwargs": {"sharex": true, "layout": "constrained"}, "as": ["fig", "axs"]},)"
+                               R"( {"on": "axs[0, 0]", "call": "scatter", "args": [)" + column("x") + ", " + column("y") + R"(]}, {"on": "axs[1, 0]", "call": "bar", "args": [)" + column("x") + ", " + column("y") +
+                               R"(]}, {"on": "axs[0, 1]", "call": "set_yscale", "args": ["log"]}, {"on": "axs[0, 1]", "call": "plot", "args": [)" + column("x") + ", " + column("y") +
+                               R"(]}, {"on": "axs[1, 1]", "call": "set_aspect", "args": ["equal"]}, {"on": "axs[1, 1]", "call": "plot", "args": [[1, 2, 4]]}]})";
+    const cp::Canvas canvas{500, 400, 1.5};
+    std::string error;
+    const auto kept = cp::DrawnFigure::open(shared, canvas, kFonts, &error, &of);
+    ASSERT_TRUE(kept) << error;
+    const auto same = [&](const cp::Image& a, const cp::Image& b) { return a.width == b.width && a.height == b.height && a.rgba == b.rgba && a.width > 0; };
+    for (int again = 0; again < 2; ++again) {
+        for (const auto tool : {cp::Gesture::Tool::Pan, cp::Gesture::Tool::Zoom})
+            for (const double x : {120., 380.})
+                for (const double y : {100., 300.})
+                    for (const int button : {1, 3}) {
+                        cp::Gesture g;
+                        g.tool = tool, g.button = button, g.fromX = x, g.fromY = y, g.toX = x + 40, g.toY = y - 25;
+                        const std::string after = kept->navigate(g, &error);
+                        EXPECT_EQ(error, "");
+                        EXPECT_NE(after, shared);
+                        EXPECT_EQ(after, cp::navigate(shared, canvas, g, kFonts, &error, &of));
+                        EXPECT_EQ(kept->pointerTexts({{x, y}}, &error), cp::pointerTexts(shared, canvas, {{x, y}}, kFonts, &error, &of));
+                        const auto one = kept->pick(x, y, &error), other = cp::pick(shared, canvas, x, y, kFonts, &error, &of);
+                        ASSERT_EQ(one.has_value(), other.has_value());
+                        if (one) {
+                            EXPECT_TRUE(one->call == other->call && one->table == other->table && one->row == other->row);
+                        }
+                    }
+        const auto rows = kept->layerRows(&error), fresh = cp::layerRows(shared, canvas, kFonts, &error, of);
+        ASSERT_EQ(rows.size(), 3u);
+        ASSERT_EQ(fresh.size(), 3u);
+        for (std::size_t i = 0; i < 3; ++i) EXPECT_TRUE(rows[i].rows == fresh[i].rows && rows[i].x == fresh[i].x && rows[i].y == fresh[i].y && rows[i].axes == fresh[i].axes);
+        const std::vector<std::pair<double, double>> points(1, std::make_pair(100.5, 300.5));
+        const auto in = kept->dataPoints(4, points, &error), freshIn = cp::dataPoints(shared, canvas, 4, points, kFonts, &error, &of);
+        ASSERT_TRUE(in && freshIn);
+        ASSERT_EQ(in->at.size(), 1u);
+        EXPECT_EQ(in->at, freshIn->at);
+        EXPECT_TRUE(same(kept->image(&error), cp::drawCanvas(shared, canvas, kFonts, &error, &of)));
+    }
+}
+
+TEST(Picking, AFigureThatCannotBeDrawnIsNotKept) {
+    std::string error;
+    EXPECT_FALSE(cp::DrawnFigure::open("{", cp::Canvas{500, 500, 1}, kFonts, &error));
+    EXPECT_NE(error, "");
+    EXPECT_FALSE(cp::DrawnFigure::open(figureOf(call("plot", column("x"))), cp::Canvas{500, 500, 1}, kFonts, &error));  // without its tables
+    EXPECT_NE(error, "");
+    EXPECT_FALSE(cp::DrawnFigure::open(figureOf(call("plot", "[1, 2]")), cp::Canvas{500, 0, 1}, kFonts, &error));
+    EXPECT_EQ(error, "the canvas size must be positive and finite");
+    EXPECT_FALSE(cp::DrawnFigure::open(figureOf(call("set_title", R"("$\\frac{1$")")), cp::Canvas{500, 500, 1}, kFonts, &error));  // raised while drawing
+    EXPECT_NE(error, "");
 }

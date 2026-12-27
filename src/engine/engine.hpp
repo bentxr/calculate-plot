@@ -4,6 +4,9 @@
 #include "model/figure_model.hpp"
 #include "text/text_render.h"
 
+#include <array>
+#include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -37,16 +40,12 @@ struct NavigationResult {
     std::vector<model::Call> calls;
     std::string error;
 };
-NavigationResult navigate(const model::Figure& figure, double ratio, std::array<double, 2> size, const NavigationGesture& gesture,
-                          const DrawOptions& options);
 
 // The toolbar's text for the pointer at each point (logical pixels) of the figure on that screen and canvas.
 struct PointerTexts {
     std::vector<std::string> texts;
     std::string error;
 };
-PointerTexts pointerTexts(const model::Figure& figure, double ratio, std::array<double, 2> size,
-                          const std::vector<std::array<double, 2>>& points, const DrawOptions& options);
 
 // What contains a point of the figure on that screen and canvas (Artist.contains of the lines, collections, patches and
 // images of every Axes): the Axes and the child by their order, and the indices matplotlib gives.
@@ -68,8 +67,6 @@ struct DataPoints {
     std::vector<std::array<double, 2>> at;
     std::string error;
 };
-DataPoints dataPoints(const model::Figure& figure, double ratio, std::array<double, 2> size, std::size_t call,
-                      const std::vector<std::array<double, 2>>& points, const DrawOptions& options);
 
 // Path(corners).contains_points: which points are inside; one that is not finite is not.
 std::vector<bool> pointsInRegion(const std::vector<std::pair<double, double>>& corners, const std::vector<double>& x, const std::vector<double>& y);
@@ -94,9 +91,28 @@ struct LayersItems {
     std::vector<LayerItems> layers;
     std::string error;
 };
-LayersItems layerItems(const model::Figure& figure, double ratio, std::array<double, 2> size, const std::map<std::size_t, std::size_t>& counts,
-                       const DrawOptions& options);
-Picked pick(const model::Figure& figure, double ratio, std::array<double, 2> size, std::array<double, 2> point, const DrawOptions& options);
+
+// A figure on a screen, as drawScreen draws it, kept to be asked: each question may be asked many times, and
+// none changes it. One thread at a time.
+class Drawn {
+public:
+    Drawn(std::shared_ptr<const model::Figure> figure, double ratio, std::array<double, 2> size, const DrawOptions& options);
+    ~Drawn();
+    Drawn(const Drawn&) = delete;
+    Drawn& operator=(const Drawn&) = delete;
+
+    const std::string& error() const;  // why it could not be drawn: then no question may be asked
+    std::string takeTrace();           // of its drawing, once
+    NavigationResult navigate(const NavigationGesture& gesture) const;
+    PointerTexts pointerTexts(const std::vector<std::array<double, 2>>& points) const;
+    DataPoints dataPoints(std::size_t call, const std::vector<std::array<double, 2>>& points) const;
+    LayersItems layerItems(const std::map<std::size_t, std::size_t>& counts) const;
+    Picked pick(std::array<double, 2> point) const;
+
+private:
+    struct Kept;
+    std::unique_ptr<Kept> kept_;
+};
 
 // The names the figure file gives the figure's Axes, in Figure.axes' order ("" for an unnamed one).
 std::vector<std::string> axesNames(const model::Figure& figure, const DrawOptions& options, std::string* error);

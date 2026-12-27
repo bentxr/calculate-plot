@@ -41,6 +41,16 @@ std::optional<png::Image> pixels(const engine::AggDrawing& drawing, const std::s
     return std::move(result.image);
 }
 
+// The model of a file and a canvas that can be drawn in, or why not
+std::shared_ptr<const model::Figure> drawable(std::string_view figureFile, const Canvas& canvas, const std::vector<Table>* tables, std::string* error) {
+    auto figure = parsed(figureFile, tables, error);
+    if (!figure) return nullptr;
+    if (!(canvas.devicePixelRatio > 0) || canvas.devicePixelRatio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", nullptr;
+    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
+        return *error = "the canvas size must be positive and finite", nullptr;
+    return std::make_shared<const model::Figure>(std::move(*figure));
+}
+
 using support::Json;
 
 void write(support::JsonWriter& w, const Json& v) { support::writeJson(w, v); }
@@ -399,29 +409,53 @@ Image drawScreen(std::string_view figureFile, double devicePixelRatio, const std
     return Image{image->width, image->height, std::vector<std::uint8_t>(image->rgba.begin(), image->rgba.end())};
 }
 
-std::string navigate(std::string_view figureFile, const Canvas& canvas, const Gesture& gesture, const std::string& fontDirectory,
-                     std::string* error, const std::vector<Table>* tables) {
+struct DrawnFigure::Kept {
+    std::string file, fonts;
+    std::optional<std::vector<Table>> tables;
+    engine::Drawn drawn;
+    std::optional<Image> image;
+};
+
+DrawnFigure::DrawnFigure(std::unique_ptr<Kept> kept) : kept_(std::move(kept)) {}
+DrawnFigure::~DrawnFigure() = default;
+
+std::unique_ptr<DrawnFigure> DrawnFigure::open(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory,
+                                               std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;
-    const auto figure = parsed(figureFile, tables, &why);
-    if (!figure) return *error = why, std::string();
-    const double ratio = canvas.devicePixelRatio;
-    if (!(ratio > 0) || ratio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", std::string();
-    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
-        return *error = "the canvas size must be positive and finite", std::string();
+    auto figure = drawable(figureFile, canvas, tables, &why);
+    if (!figure) return *error = why, nullptr;
+    engine::DrawOptions options;
+    options.fontDirectory = fontDirectory;
+    std::unique_ptr<Kept> kept(new Kept{std::string(figureFile), fontDirectory, tables ? std::optional(*tables) : std::nullopt,
+                                        {std::move(figure), canvas.devicePixelRatio, {canvas.width, canvas.height}, options}, std::nullopt});
+    *error = kept->drawn.error();
+    return error->empty() ? std::unique_ptr<DrawnFigure>(new DrawnFigure(std::move(kept))) : nullptr;
+}
+
+Image DrawnFigure::image(std::string* error) {
+    const support::CLocale cLocale;
+    error->clear();
+    if (kept_->image) return *kept_->image;
+    std::string why;
+    const auto drawn = pixels({kept_->drawn.takeTrace(), std::string()}, kept_->fonts, &why);
+    if (!drawn) return *error = why, Image{};
+    return *(kept_->image = Image{drawn->width, drawn->height, std::vector<std::uint8_t>(drawn->rgba.begin(), drawn->rgba.end())});
+}
+
+std::string DrawnFigure::navigate(const Gesture& gesture, std::string* error) const {
+    const support::CLocale cLocale;
     engine::NavigationGesture g;
     g.zoom = gesture.tool == Gesture::Tool::Zoom;
     g.button = gesture.button;
     g.key = gesture.key;
     g.fromX = gesture.fromX, g.fromY = gesture.fromY, g.toX = gesture.toX, g.toY = gesture.toY;
-    engine::DrawOptions options;
-    options.fontDirectory = fontDirectory;
-    const auto result = engine::navigate(*figure, ratio, {canvas.width, canvas.height}, g, options);
-    if (!result.error.empty()) return *error = result.error, std::string();
-    error->clear();
-    if (result.calls.empty()) return std::string(figureFile);
+    const auto result = kept_->drawn.navigate(g);
+    *error = result.error;
+    if (!error->empty()) return std::string();
+    if (result.calls.empty()) return kept_->file;
     // the file as it was, its calls followed by the new ones
-    const auto document = support::parseJson(figureFile, nullptr);
+    const auto document = support::parseJson(kept_->file, nullptr);
     support::JsonWriter w;
     w.beginObject();
     for (const auto& [key, value] : document->members()) {
@@ -443,74 +477,44 @@ std::string navigate(std::string_view figureFile, const Canvas& canvas, const Ge
     return w.text();
 }
 
-std::vector<std::string> pointerTexts(std::string_view figureFile, const Canvas& canvas, const std::vector<std::pair<double, double>>& points,
-                                      const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
+std::vector<std::string> DrawnFigure::pointerTexts(const std::vector<std::pair<double, double>>& points, std::string* error) const {
     const support::CLocale cLocale;
-    std::string why;
-    const auto figure = parsed(figureFile, tables, &why);
-    if (!figure) return *error = why, std::vector<std::string>();
-    const double ratio = canvas.devicePixelRatio;
-    if (!(ratio > 0) || ratio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", std::vector<std::string>();
-    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
-        return *error = "the canvas size must be positive and finite", std::vector<std::string>();
     std::vector<std::array<double, 2>> at;
     for (const auto& p : points) at.push_back({p.first, p.second});
-    engine::DrawOptions options;
-    options.fontDirectory = fontDirectory;
-    auto result = engine::pointerTexts(*figure, ratio, {canvas.width, canvas.height}, at, options);
-    if (!result.error.empty()) return *error = result.error, std::vector<std::string>();
-    error->clear();
-    return std::move(result.texts);
+    auto result = kept_->drawn.pointerTexts(at);
+    *error = result.error;
+    return error->empty() ? std::move(result.texts) : std::vector<std::string>();
 }
 
-std::optional<Picked> pick(std::string_view figureFile, const Canvas& canvas, double x, double y, const std::string& fontDirectory,
-                           std::string* error, const std::vector<Table>* tables) {
+std::optional<Picked> DrawnFigure::pick(double x, double y, std::string* error) const {
     const support::CLocale cLocale;
-    std::string why;
-    const auto figure = parsed(figureFile, tables, &why);
-    if (!figure) return *error = why, std::nullopt;
-    const double ratio = canvas.devicePixelRatio;
-    if (!(ratio > 0) || ratio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", std::nullopt;
-    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
-        return *error = "the canvas size must be positive and finite", std::nullopt;
     if (!std::isfinite(x) || !std::isfinite(y)) return *error = "the point must be finite", std::nullopt;
-    engine::DrawOptions options;
-    options.fontDirectory = fontDirectory;
-    const auto hit = engine::pick(*figure, ratio, {canvas.width, canvas.height}, {x, y}, options);
+    const auto hit = kept_->drawn.pick({x, y});
     *error = hit.error;
     if (!hit.any) return std::nullopt;
     Picked out;
     out.call = hit.call;
-    const auto written = tables ? model::parseFigure(figureFile, &why) : std::nullopt;  // (with its references)
-    if (written)
+    if (!kept_->tables) return out;
+    if (const auto written = model::parseFigure(kept_->file, error))  // (with its references)
         for (const model::Call& call : written->calls)
             if (call.number == hit.call)
-                if (auto of = model::rowOf(call, *tables, hit.index, hit.count)) out.table = std::move(of->table), out.row = of->row;
+                if (auto of = model::rowOf(call, *kept_->tables, hit.index, hit.count)) out.table = std::move(of->table), out.row = of->row;
     return out;
 }
 
-std::vector<LayerRows> layerRows(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error,
-                                 const std::vector<Table>& tables) {
+std::vector<LayerRows> DrawnFigure::layerRows(std::string* error) const {
     const support::CLocale cLocale;
-    std::string why;
-    const auto written = model::parseFigure(figureFile, &why);  // (with its references)
-    const auto figure = parsed(figureFile, &tables, &why);
-    if (!figure || !written) return *error = why, std::vector<LayerRows>();
-    if (!(canvas.devicePixelRatio > 0) || canvas.devicePixelRatio > 16)
-        return *error = "the device pixel ratio must be above 0 and at most 16", std::vector<LayerRows>();
-    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
-        return *error = "the canvas size must be positive and finite", std::vector<LayerRows>();
+    error->clear();
+    std::vector<LayerRows> out;
+    const auto written = kept_->tables ? model::parseFigure(kept_->file, error) : std::nullopt;  // (with its references)
+    if (!written) return out;
     std::map<std::size_t, model::CallRows> rows;
     std::map<std::size_t, std::size_t> counts;
     for (const model::Call& call : written->calls)
-        if (auto of = model::rowsOf(call, tables)) counts[call.number] = of->count, rows[call.number] = std::move(*of);
-    error->clear();
-    std::vector<LayerRows> out;
+        if (auto of = model::rowsOf(call, *kept_->tables)) counts[call.number] = of->count, rows[call.number] = std::move(*of);
     if (rows.empty()) return out;
-    engine::DrawOptions options;
-    options.fontDirectory = fontDirectory;
-    auto items = engine::layerItems(*figure, canvas.devicePixelRatio, {canvas.width, canvas.height}, counts, options);
-    if (!items.error.empty()) return *error = items.error, std::vector<LayerRows>();
+    auto items = kept_->drawn.layerItems(counts);
+    *error = items.error;
     for (engine::LayerItems& layer : items.layers) {
         const model::CallRows& of = rows[layer.call];
         LayerRows made;
@@ -527,27 +531,50 @@ std::vector<LayerRows> layerRows(std::string_view figureFile, const Canvas& canv
     return out;
 }
 
-std::optional<DataPoints> dataPoints(std::string_view figureFile, const Canvas& canvas, std::size_t call,
-                                     const std::vector<std::pair<double, double>>& points, const std::string& fontDirectory, std::string* error,
-                                     const std::vector<Table>* tables) {
+std::optional<DataPoints> DrawnFigure::dataPoints(std::size_t call, const std::vector<std::pair<double, double>>& points, std::string* error) const {
     const support::CLocale cLocale;
-    std::string why;
-    const auto figure = parsed(figureFile, tables, &why);
-    if (!figure) return *error = why, std::nullopt;
-    if (!(canvas.devicePixelRatio > 0) || canvas.devicePixelRatio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", std::nullopt;
-    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
-        return *error = "the canvas size must be positive and finite", std::nullopt;
     std::vector<std::array<double, 2>> given;
     for (const auto& p : points) given.push_back({p.first, p.second});
-    engine::DrawOptions options;
-    options.fontDirectory = fontDirectory;
-    const auto made = engine::dataPoints(*figure, canvas.devicePixelRatio, {canvas.width, canvas.height}, call, given, options);
+    const auto made = kept_->drawn.dataPoints(call, given);
     *error = made.error;
     if (!made.error.empty() || !made.found) return std::nullopt;
     DataPoints out;
     out.polar = made.polar;
     for (const auto& p : made.at) out.at.emplace_back(p[0], p[1]);
     return out;
+}
+
+// Each function by itself: the figure drawn, and asked once
+
+std::string navigate(std::string_view figureFile, const Canvas& canvas, const Gesture& gesture, const std::string& fontDirectory,
+                     std::string* error, const std::vector<Table>* tables) {
+    const auto drawn = DrawnFigure::open(figureFile, canvas, fontDirectory, error, tables);
+    return drawn ? drawn->navigate(gesture, error) : std::string();
+}
+
+std::vector<std::string> pointerTexts(std::string_view figureFile, const Canvas& canvas, const std::vector<std::pair<double, double>>& points,
+                                      const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
+    const auto drawn = DrawnFigure::open(figureFile, canvas, fontDirectory, error, tables);
+    return drawn ? drawn->pointerTexts(points, error) : std::vector<std::string>();
+}
+
+std::optional<Picked> pick(std::string_view figureFile, const Canvas& canvas, double x, double y, const std::string& fontDirectory,
+                           std::string* error, const std::vector<Table>* tables) {
+    const auto drawn = DrawnFigure::open(figureFile, canvas, fontDirectory, error, tables);
+    return drawn ? drawn->pick(x, y, error) : std::nullopt;
+}
+
+std::vector<LayerRows> layerRows(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error,
+                                 const std::vector<Table>& tables) {
+    const auto drawn = DrawnFigure::open(figureFile, canvas, fontDirectory, error, &tables);
+    return drawn ? drawn->layerRows(error) : std::vector<LayerRows>();
+}
+
+std::optional<DataPoints> dataPoints(std::string_view figureFile, const Canvas& canvas, std::size_t call,
+                                     const std::vector<std::pair<double, double>>& points, const std::string& fontDirectory, std::string* error,
+                                     const std::vector<Table>* tables) {
+    const auto drawn = DrawnFigure::open(figureFile, canvas, fontDirectory, error, tables);
+    return drawn ? drawn->dataPoints(call, points, error) : std::nullopt;
 }
 
 std::vector<bool> inRegion(const std::vector<std::pair<double, double>>& corners, const std::vector<double>& x, const std::vector<double>& y) {
@@ -570,20 +597,8 @@ std::vector<LayerRows> regionRows(const std::vector<LayerRows>& layers, const st
 }
 
 Image drawCanvas(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
-    const support::CLocale cLocale;
-    std::string why;
-    const auto figure = parsed(figureFile, tables, &why);
-    if (!figure) return *error = why, Image{};
-    const double ratio = canvas.devicePixelRatio;
-    if (!(ratio > 0) || ratio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", Image{};
-    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
-        return *error = "the canvas size must be positive and finite", Image{};
-    engine::DrawOptions options;
-    options.fontDirectory = fontDirectory;
-    const auto image = pixels(engine::drawScreen(*figure, ratio, options, std::array<double, 2>{canvas.width, canvas.height}), fontDirectory, &why);
-    if (!image) return *error = why, Image{};
-    error->clear();
-    return Image{image->width, image->height, std::vector<std::uint8_t>(image->rgba.begin(), image->rgba.end())};
+    const auto drawn = DrawnFigure::open(figureFile, canvas, fontDirectory, error, tables);
+    return drawn ? drawn->image(error) : Image{};
 }
 
 }  // namespace calculate_plot

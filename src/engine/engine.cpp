@@ -18473,34 +18473,37 @@ public:
 }  // namespace
 
 // Runs the figure file's calls, then `draw` on the figure they made; returns its error or "".
-template <typename Draw>
-std::string runFigure(const model::Figure& model, const DrawOptions& options, Draw draw) {
-    rc::Params rc = rc::Params::defaults();
-    if (!model.style.isNull()) {
-        std::string error;
-        if (!rc::useStyle(rc, model.style, &error)) return "plt.style.use: " + error;
-    }
-    for (const auto& [key, value] : model.rc) {
-        std::string error;
-        if (!rc.set(key, value, &error)) return "rc " + key + ": " + error;
-    }
-    if (std::string error; !Executor::usable(rc, &error)) return error;
-    // A transform that cannot be inverted (an Axes of no width, say) ends the drawing in matplotlib
-    // where its inverse is first asked for ("Singular matrix").
-    // The same for what else matplotlib raises while it draws (support::raised).
+// What matplotlib raises while it draws ends the drawing: a transform that cannot be inverted (an Axes of no width, say)
+// where its inverse is first asked for ("Singular matrix"), and the rest (support::raised).
+void forgetWhatWasRaised() {
     transforms::singularMatrixSeen() = false;
     support::raised().clear();
-    const char* const singular = "Singular matrix";
-    Executor executor(std::move(rc), options);
-    if (std::string error; !executor.runAll(model.calls, &error) || !executor.finish(&error)) return error;
-    Figure* figure = executor.currentFigure();
-    if (!figure) return "the figure file makes no figure";
+}
+std::string whatWasRaised() { return transforms::singularMatrixSeen() ? "Singular matrix" : support::raised(); }
+
+// The figure's calls run by an executor, which has the figure; nullptr and why not
+std::unique_ptr<Executor> executed(const model::Figure& model, const DrawOptions& options, std::string* error) {
+    rc::Params rc = rc::Params::defaults();
+    std::string why;
+    if (!model.style.isNull() && !rc::useStyle(rc, model.style, &why)) return *error = "plt.style.use: " + why, nullptr;
+    for (const auto& [key, value] : model.rc)
+        if (!rc.set(key, value, &why)) return *error = "rc " + key + ": " + why, nullptr;
+    if (!Executor::usable(rc, error)) return nullptr;
+    forgetWhatWasRaised();
+    auto executor = std::make_unique<Executor>(std::move(rc), options);
+    if (!executor->runAll(model.calls, error) || !executor->finish(error)) return nullptr;
+    if (!executor->currentFigure()) return *error = "the figure file makes no figure", nullptr;
+    return executor;
+}
+
+template <typename Draw>
+std::string runFigure(const model::Figure& model, const DrawOptions& options, Draw draw) {
     std::string error;
-    if constexpr (std::is_invocable_v<Draw, Figure&, const Executor&>) error = draw(*figure, executor);
-    else error = draw(*figure);
-    if (!error.empty()) return error;
-    if (transforms::singularMatrixSeen()) return singular;
-    return support::raised();
+    const auto executor = executed(model, options, &error);
+    if (!executor) return error;
+    if constexpr (std::is_invocable_v<Draw, Figure&, const Executor&>) error = draw(*executor->currentFigure(), *executor);
+    else error = draw(*executor->currentFigure());
+    return error.empty() ? whatWasRaised() : error;
 }
 
 AggDrawing drawAgg(const model::Figure& model, const DrawOptions& options) {
@@ -18536,14 +18539,39 @@ AggDrawing drawScreen(const model::Figure& model, double ratio, const DrawOption
     return out;
 }
 
-NavigationResult navigate(const model::Figure& model, double ratio, std::array<double, 2> size, const NavigationGesture& gesture,
-                          const DrawOptions& options) {
+// The model stays: the executor may hold what is in it
+struct Drawn::Kept {
+    std::shared_ptr<const model::Figure> model;
+    double ratio;
+    std::unique_ptr<Executor> executor;
+    std::string error, trace;
+
+    template <typename Question>
+    std::string ask(Question question) const {
+        forgetWhatWasRaised();
+        const std::string why = question(*executor->currentFigure(), *executor);
+        return why.empty() ? whatWasRaised() : why;
+    }
+};
+
+Drawn::Drawn(std::shared_ptr<const model::Figure> figure, double ratio, std::array<double, 2> size, const DrawOptions& options)
+    : kept_(std::make_unique<Kept>()) {
+    kept_->model = std::move(figure);
+    kept_->ratio = ratio;
+    kept_->executor = executed(*kept_->model, options, &kept_->error);
+    if (!kept_->executor) return;
+    kept_->trace = drawScreenTrace(*kept_->executor->currentFigure(), ratio, options.locale, options.fontDirectory, &kept_->error, size);
+    if (kept_->error.empty()) kept_->error = whatWasRaised();
+}
+Drawn::~Drawn() = default;
+const std::string& Drawn::error() const { return kept_->error; }
+std::string Drawn::takeTrace() { return std::move(kept_->trace); }
+
+NavigationResult Drawn::navigate(const NavigationGesture& gesture) const {
     NavigationResult out;
-    out.error = runFigure(model, options, [&](Figure& figure, const Executor& executor) {
-        std::string error;
-        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);  // (the layout, the aspects)
-        if (!error.empty()) return error;
-        for (const LimitChange& change : navigate(figure, ratio, gesture)) {
+    out.error = kept_->ask([&](Figure& figure, const Executor& executor) {
+        const double ratio = kept_->ratio;
+        for (const LimitChange& change : engine::navigate(figure, ratio, gesture)) {
             model::Call call;
             call.on = executor.nameOf(change.axes);
             if (call.on.empty()) return std::string("the Axes under the pointer has no name in the figure file");
@@ -18558,26 +18586,20 @@ NavigationResult navigate(const model::Figure& model, double ratio, std::array<d
     return out;
 }
 
-PointerTexts pointerTexts(const model::Figure& model, double ratio, std::array<double, 2> size,
-                          const std::vector<std::array<double, 2>>& points, const DrawOptions& options) {
+PointerTexts Drawn::pointerTexts(const std::vector<std::array<double, 2>>& points) const {
     PointerTexts out;
-    out.error = runFigure(model, options, [&](Figure& figure) {
-        std::string error;
-        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);
-        if (!error.empty()) return error;
+    out.error = kept_->ask([&](Figure& figure, const Executor&) {
+        const double ratio = kept_->ratio;
         for (const auto& p : points) out.texts.push_back(pointerText(figure, ratio, p[0], p[1]));
         return std::string();
     });
     return out;
 }
 
-DataPoints dataPoints(const model::Figure& model, double ratio, std::array<double, 2> size, std::size_t call,
-                      const std::vector<std::array<double, 2>>& points, const DrawOptions& options) {
+DataPoints Drawn::dataPoints(std::size_t call, const std::vector<std::array<double, 2>>& points) const {
     DataPoints out;
-    out.error = runFigure(model, options, [&](Figure& figure, const Executor& executor) {
-        std::string error;
-        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);
-        if (!error.empty()) return error;
+    out.error = kept_->ask([&](Figure& figure, const Executor& executor) {
+        const double ratio = kept_->ratio;
         for (Axes* ax : figure.allAxes()) {
             if (std::none_of(ax->children.begin(), ax->children.end(), [&](const auto& child) { return executor.madeBy(child.get()) == call; })) continue;
             out.found = true;
@@ -18617,12 +18639,10 @@ ContainedAt contained(const model::Figure& model, double ratio, std::array<doubl
     return out;
 }
 
-Picked pick(const model::Figure& model, double ratio, std::array<double, 2> size, std::array<double, 2> point, const DrawOptions& options) {
+Picked Drawn::pick(std::array<double, 2> point) const {
     Picked out;
-    std::string failed = runFigure(model, options, [&](Figure& figure, const Executor& executor) {
-        std::string error;
-        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);
-        if (!error.empty()) return error;
+    std::string failed = kept_->ask([&](Figure& figure, const Executor& executor) {
+        const double ratio = kept_->ratio;
         const auto e = eventPosition(figure, ratio, point[0], point[1]);
         // the Axes under the point, the topmost last; in each, what calls made, by zorder and then as it was added
         std::vector<Axes*> axes;
@@ -18659,15 +18679,12 @@ Picked pick(const model::Figure& model, double ratio, std::array<double, 2> size
     return out;
 }
 
-LayersItems layerItems(const model::Figure& model, double ratio, std::array<double, 2> size, const std::map<std::size_t, std::size_t>& counts,
-                       const DrawOptions& options) {
+LayersItems Drawn::layerItems(const std::map<std::size_t, std::size_t>& counts) const {
     LayersItems out;
     std::map<std::size_t, std::string> methods;
-    for (const model::Call& call : model.calls) methods[call.number] = call.method;
-    out.error = runFigure(model, options, [&](Figure& figure, const Executor& executor) {
-        std::string error;
-        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);
-        if (!error.empty()) return error;
+    for (const model::Call& call : kept_->model->calls) methods[call.number] = call.method;
+    out.error = kept_->ask([&](Figure& figure, const Executor& executor) {
+        const double ratio = kept_->ratio;
         const auto top = eventPosition(figure, ratio, 0, 0);  // of the canvas' top-left corner
         for (Axes* ax : figure.allAxes()) {
             if (!ax->visible) continue;

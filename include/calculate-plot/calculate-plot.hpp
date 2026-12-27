@@ -174,6 +174,31 @@ std::vector<bool> inRegion(const std::vector<std::pair<double, double>>& corners
 // The rows of each layer inside a region of the canvas: `layers` as layerRows gives them, with those points only.
 std::vector<LayerRows> regionRows(const std::vector<LayerRows>& layers, const std::vector<std::pair<double, double>>& corners);
 
+// A figure drawn in a canvas once and kept, to be asked what the functions above answer without drawing it again: what a
+// widget wants while the pointer moves. Each question gives what the function of the same name gives for the same figure
+// file, canvas and tables; none changes the figure. For one thread at a time.
+class DrawnFigure {
+public:
+    // nullptr and why, where drawCanvas would fail
+    static std::unique_ptr<DrawnFigure> open(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory,
+                                             std::string* error, const std::vector<Table>* tables = nullptr);
+    ~DrawnFigure();
+    DrawnFigure(const DrawnFigure&) = delete;
+    DrawnFigure& operator=(const DrawnFigure&) = delete;
+
+    Image image(std::string* error);
+    std::string navigate(const Gesture& gesture, std::string* error) const;
+    std::vector<std::string> pointerTexts(const std::vector<std::pair<double, double>>& points, std::string* error) const;
+    std::optional<Picked> pick(double x, double y, std::string* error) const;
+    std::vector<LayerRows> layerRows(std::string* error) const;
+    std::optional<DataPoints> dataPoints(std::size_t call, const std::vector<std::pair<double, double>>& points, std::string* error) const;
+
+private:
+    struct Kept;
+    explicit DrawnFigure(std::unique_ptr<Kept> kept);
+    std::unique_ptr<Kept> kept_;
+};
+
 // Editing a figure file. Values are JSON text as figure files write them; whatever is not edited keeps its exact
 // text. Each edit returns the new file, or "" and why when the result would not be a figure file (a call that is
 // not one, an object used before a call names it).
