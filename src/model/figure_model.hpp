@@ -31,6 +31,7 @@ struct Call {
     std::vector<std::pair<std::string, support::Json>> kwargs;
     std::vector<std::string> as;
     std::vector<Call> calls;  // the calls of a with block
+    bool hidden = false;      // kept in the file, not made: parseFigure leaves it out, with what uses what it makes
     bool with = false;        // it has them (plt.xkcd is a call or a block)
     bool isBlock() const { return method == "rc_context" || (on == "plt.style" && method == "context") || (with && on.empty() && method == "xkcd"); }
 };
@@ -40,6 +41,11 @@ struct Figure {
     std::vector<std::pair<std::string, support::Json>> rc;
     std::vector<Call> calls;
 };
+
+// The names of the objects that a value refers to ({"$ref": name}), added to `names`; and the name of the object a call is
+// on: "ax" of "ax", "axs" of "axs[0, 1]", "ax" of "ax.yaxis"
+void namesIn(const support::Json& value, std::vector<std::string>* names);
+std::string rootName(const std::string& on);
 
 std::optional<Figure> parseFigure(std::string_view json, std::string* error);
 

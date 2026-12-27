@@ -348,6 +348,40 @@ std::string python(const Json& v) {
 
 }  // namespace
 
+std::string rootName(const std::string& on) { return on.substr(0, on.find_first_of("[.")); }
+
+void namesIn(const Json& value, std::vector<std::string>* names) {
+    if (value.isObject()) {
+        if (const Json* r = value.find("$ref"); r && r->isString() && value.members().size() == 1) names->push_back(r->asString());
+        for (const auto& m : value.members()) namesIn(m.second, names);
+    } else if (value.isArray()) {
+        for (const Json& x : value.items()) namesIn(x, names);
+    }
+}
+
+namespace {
+
+// Without the hidden calls, and without those that use an object they would make; `gone`: the names of these objects
+void dropHidden(std::vector<Call>* calls, std::set<std::string>* gone) {
+    std::vector<Call> kept;
+    for (Call& call : *calls) {
+        std::vector<std::string> used;
+        if (!gone->empty()) {  // (large data are not looked through for nothing)
+            used.push_back(rootName(call.on));
+            for (const Json& a : call.args) namesIn(a, &used);
+            for (const auto& k : call.kwargs) namesIn(k.second, &used);
+        }
+        const bool goes = call.hidden || std::any_of(used.begin(), used.end(), [&](const std::string& n) { return gone->count(n) > 0; });
+        for (const std::string& name : call.as) goes ? void(gone->insert(name)) : void(gone->erase(name));  // (a name may be given again)
+        if (goes) continue;
+        dropHidden(&call.calls, gone);
+        kept.push_back(std::move(call));
+    }
+    *calls = std::move(kept);
+}
+
+}  // namespace
+
 std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     support::JsonError jsonError;
     const auto doc = support::parseJson(json, &jsonError);
@@ -435,6 +469,10 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
             if (call.method == "__getitem__" && (call.args.size() != 1 || !call.kwargs.empty())) return refuse("__getitem__ takes one key");
             const Json* block = c.find("calls");
             call.with = block && block->isArray();
+            if (const Json* hidden = c.find("hidden")) {
+                if (!hidden->isBool()) return refuse("\"hidden\" is true or false");
+                call.hidden = hidden->asBool();
+            }
             if (call.isBlock() != call.with)
                 return refuse(call.isBlock() ? call.method + " needs \"calls\", the list of calls made in it"
                                              : "\"calls\" goes with rc_context, plt.style.context and xkcd only");
@@ -445,6 +483,8 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
         return true;
     };
     if (!read(*calls, &figure.calls)) return fail(why);
+    std::set<std::string> gone;
+    dropHidden(&figure.calls, &gone);
     return figure;
 }
 

@@ -11,6 +11,8 @@ namespace cp = calculate_plot;
 
 namespace {
 
+const std::string kFonts = std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf";
+
 const std::string kFigure =
     R"({"version": 1, "style": "ggplot", "calls": [{"call": "subplots", "as": ["fig", "ax"]},)"
     R"( {"on": "ax", "call": "plot", "args": [[0, 1.0, 2], [1e-05, 3.0, 2]], "kwargs": {"c": "C1", "linewidth": 2.50}, "as": "line"},)"
@@ -260,4 +262,83 @@ TEST(EditColumns, RemovesTheCallsThatUseAColumn) {
     EXPECT_EQ(calls[1].arguments[0], R"({"$column":{"table":"gaia","column":"dec"}})");
     EXPECT_EQ(cp::figureCalls(cp::removeColumn(kColumns, skyTable(), "ra", &error), &error).size(), 2u);
     EXPECT_EQ(cp::figureCalls(cp::removeColumn(kColumns, skyTable(), "mag", &error), &error).size(), 4u);
+}
+
+// Layers: calls that are hidden, removed with what is made of them, moved and duplicated
+namespace {
+
+using namespace calculate_plot;
+const std::string kLayers = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]},
+    {"on": "ax", "call": "scatter", "args": [[0, 1, 2], [1, 0, 2]], "kwargs": {"c": [1, 2, 3]}, "as": "dots"},
+    {"on": "fig", "call": "colorbar", "args": [{"$ref": "dots"}], "as": "bar"},
+    {"on": "bar", "call": "set_label", "args": ["n"]},
+    {"on": "ax", "call": "plot", "args": [[0, 1], [0, 1]]},
+    {"on": "ax", "call": "bar", "args": [[0, 1], [0, 1]]}]})";
+
+std::vector<std::string> methods(const std::string& figure) {
+    std::string error;
+    std::vector<std::string> out;
+    for (const FigureCall& c : figureCalls(figure, &error)) out.push_back((c.hidden ? "(" : "") + c.method + (c.hidden ? ")" : ""));
+    EXPECT_EQ(error, "");
+    return out;
+}
+using Methods = std::vector<std::string>;
+
+}  // namespace
+
+TEST(EditLayers, AHiddenCallIsKeptButNotMadeNorWhatUsesIt) {
+    std::string error;
+    const std::string hidden = setHidden(kLayers, 1, true, &error);
+    ASSERT_EQ(error, "");
+    EXPECT_EQ(methods(hidden), (Methods{"subplots", "(scatter)", "colorbar", "set_label", "plot", "bar"}));
+    const std::string without = removeLayer(kLayers, 1, &error);
+    ASSERT_EQ(error, "");
+    EXPECT_EQ(methods(without), (Methods{"subplots", "plot", "bar"}));
+    EXPECT_EQ(exportPython(hidden, &error), exportPython(without, &error));
+    EXPECT_EQ(drawPng(hidden, kFonts, &error), drawPng(without, kFonts, &error));
+    EXPECT_EQ(error, "");
+    // shown again, the file is as it was
+    EXPECT_EQ(setHidden(hidden, 1, false, &error), setHidden(kLayers, 1, false, &error));
+    EXPECT_EQ(methods(setHidden(hidden, 1, false, &error)), methods(kLayers));
+    // an edit of another call leaves it hidden
+    EXPECT_EQ(methods(setKeyword(hidden, 4, "color", "\"k\"", {}, &error))[1], "(scatter)");
+    EXPECT_EQ(setHidden(kLayers, 6, true, &error), "");
+    EXPECT_NE(error, "");
+    EXPECT_NE(checkFigure(R"({"version": 1, "calls": [{"call": "figure", "hidden": 1}]})", kFonts), "");
+}
+
+TEST(EditLayers, ANameGivenAgainIsNotHidden) {
+    std::string error;
+    const std::string figure = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]},
+        {"on": "ax", "call": "scatter", "args": [[0, 1], [1, 0]], "as": "s", "hidden": true},
+        {"on": "ax", "call": "scatter", "args": [[0, 1], [1, 0]], "as": "s"},
+        {"on": "s", "call": "set_alpha", "args": [0.5]}]})";
+    EXPECT_NE(exportPython(figure, &error).find("set_alpha"), std::string::npos);
+}
+
+TEST(EditLayers, AreMovedWithWhatUsesThem) {
+    std::string error;
+    EXPECT_EQ(methods(moveCall(kLayers, 1, 4, &error)), (Methods{"subplots", "plot", "scatter", "colorbar", "set_label", "bar"}));
+    EXPECT_EQ(methods(moveCall(kLayers, 1, 5, &error)), (Methods{"subplots", "plot", "bar", "scatter", "colorbar", "set_label"}));
+    EXPECT_EQ(methods(moveCall(kLayers, 4, 1, &error)), (Methods{"subplots", "plot", "scatter", "colorbar", "set_label", "bar"}));
+    EXPECT_EQ(methods(moveCall(kLayers, 5, 4, &error)), (Methods{"subplots", "scatter", "colorbar", "set_label", "bar", "plot"}));
+    EXPECT_EQ(methods(moveCall(kLayers, 4, 4, &error)), methods(kLayers));
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(moveCall(kLayers, 4, 0, &error), "");  // before its Axes is made
+    EXPECT_NE(error, "");
+    EXPECT_EQ(moveCall(kLayers, 1, 9, &error), "");
+    EXPECT_NE(error, "");
+}
+
+TEST(EditLayers, AreMadeTwice) {
+    std::string error;
+    const std::string twice = duplicateCall(kLayers, 1, &error);
+    EXPECT_EQ(error, "");
+    const auto calls = figureCalls(twice, &error);
+    ASSERT_EQ(calls.size(), 7u);
+    EXPECT_EQ(calls[2].method, "scatter");
+    EXPECT_EQ(calls[2].arguments, calls[1].arguments);
+    EXPECT_EQ(calls[2].keywords, calls[1].keywords);
+    EXPECT_TRUE(calls[2].as.empty());
+    EXPECT_EQ(calls[1].as, (std::vector<std::string>{"dots"}));
 }

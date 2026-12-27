@@ -42,18 +42,6 @@ std::optional<Document> open(std::string_view figureFile, std::string* error) {
     return d;
 }
 
-// The root of an object a call names: "ax" of "ax", "axs" of "axs[0, 1]", "ax" of "ax.yaxis"
-std::string rootName(const std::string& on) { return on.substr(0, on.find_first_of("[.")); }
-
-void namesOf(const Json& value, std::vector<std::string>* refs) {  // the {"$ref": name} values within
-    if (value.isObject()) {
-        if (const Json* r = value.find("$ref"); r && r->isString() && value.members().size() == 1) refs->push_back(r->asString());
-        for (const auto& m : value.members()) namesOf(m.second, refs);
-    } else if (value.isArray()) {
-        for (const Json& x : value.items()) namesOf(x, refs);
-    }
-}
-
 // The document with these calls, checked: a figure file whose calls use only objects earlier calls named
 std::string close(const Document& d, const std::vector<Json>& calls, std::string* error) {
     std::vector<std::pair<std::string, Json>> members;
@@ -65,9 +53,9 @@ std::string close(const Document& d, const std::vector<Json>& calls, std::string
     // the names a call uses that no earlier one gives, the calls of a with block in their order; then its own names
     const std::function<std::string(const Json&)> unknown = [&](const Json& call) {
         std::vector<std::string> used;
-        if (const Json* on = call.find("on"); on && on->isString() && !on->asString().empty()) used.push_back(rootName(on->asString()));
-        if (const Json* a = call.find("args")) namesOf(*a, &used);
-        if (const Json* k = call.find("kwargs")) namesOf(*k, &used);
+        if (const Json* on = call.find("on"); on && on->isString() && !on->asString().empty()) used.push_back(model::rootName(on->asString()));
+        if (const Json* a = call.find("args")) model::namesIn(*a, &used);
+        if (const Json* k = call.find("kwargs")) model::namesIn(*k, &used);
         for (const std::string& name : used)
             if (!named.count(name)) return name;
         if (const Json* inside = call.find("calls"))
@@ -190,6 +178,7 @@ std::vector<FigureCall> figureCalls(std::string_view figureFile, std::string* er
             if (as->isString()) f.as.push_back(as->asString());
             for (const Json& n : as->items()) f.as.push_back(n.asString());
         }
+        if (const Json* hidden = c.find("hidden")) f.hidden = hidden->asBool();
         out.push_back(std::move(f));
     }
     error->clear();
@@ -287,19 +276,18 @@ std::string withChanged(std::string_view figureFile, const Refers& refers, const
     return close(*d, calls, error);
 }
 
-// The figure without the calls that hold such a reference, and without those that use an object those calls made
-std::string withoutCalls(std::string_view figureFile, const Refers& refers, std::string* error) {
-    const auto d = open(figureFile, error);
-    if (!d) return std::string();
+// The figure without the calls that `picked` tells, and without those that use an object those calls made
+using Picked = std::function<bool(const Json& call)>;
+std::string withoutCalls(const Document& d, const Picked& picked, std::string* error) {
     std::set<std::string> gone;  // the names of what is no longer made
     const std::function<std::vector<Json>(const std::vector<Json>&)> kept = [&](const std::vector<Json>& calls) {
         std::vector<Json> out;
         for (const Json& call : calls) {
             std::vector<std::string> used;
-            bool goes = false;
-            if (const Json* on = call.find("on"); on && on->isString()) used.push_back(rootName(on->asString()));
+            bool goes = picked(call);
+            if (const Json* on = call.find("on"); on && on->isString()) used.push_back(model::rootName(on->asString()));
             for (const char* part : {"args", "kwargs"})
-                if (const Json* values = call.find(part)) goes = goes || anyRefers(*values, refers), namesOf(*values, &used);
+                if (const Json* values = call.find(part)) model::namesIn(*values, &used);
             goes = goes || std::any_of(used.begin(), used.end(), [&](const std::string& n) { return gone.count(n) > 0; });
             if (const Json* as = call.find("as")) {
                 std::vector<std::string> names;
@@ -313,10 +301,88 @@ std::string withoutCalls(std::string_view figureFile, const Refers& refers, std:
         }
         return out;
     };
-    return close(*d, kept(d->calls), error);
+    return close(d, kept(d.calls), error);
+}
+
+std::string withoutReferences(std::string_view figureFile, const Refers& refers, std::string* error) {
+    const auto d = open(figureFile, error);
+    if (!d) return std::string();
+    const auto refer = [&](const Json& call) {
+        const Json *args = call.find("args"), *kwargs = call.find("kwargs");
+        return (args && anyRefers(*args, refers)) || (kwargs && anyRefers(*kwargs, refers));
+    };
+    return withoutCalls(*d, refer, error);
+}
+
+// The names a call gives, and those it uses, with the calls of its block
+void namesOf(const Json& call, std::vector<std::string>* made, std::vector<std::string>* used) {
+    if (const Json* as = call.find("as")) {
+        if (as->isString()) made->push_back(as->asString());
+        for (const Json& n : as->items()) made->push_back(n.asString());
+    }
+    if (const Json* on = call.find("on"); on && on->isString()) used->push_back(model::rootName(on->asString()));
+    for (const char* part : {"args", "kwargs"})
+        if (const Json* values = call.find(part)) model::namesIn(*values, used);
+    if (const Json* inside = call.find("calls"))
+        for (const Json& c : inside->items()) namesOf(c, made, used);
+}
+
+// The file and its call `call`, or nothing and why
+std::optional<Document> openAt(std::string_view figureFile, std::size_t call, std::string* error) {
+    auto d = open(figureFile, error);
+    if (d && call >= d->calls.size()) return *error = "the figure file has no call " + std::to_string(call), std::nullopt;
+    return d;
 }
 
 }  // namespace
+
+std::string setHidden(std::string_view figureFile, std::size_t call, bool hidden, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = openAt(figureFile, call, error);
+    if (!d) return std::string();
+    auto calls = d->calls;
+    calls[call] = withMember(calls[call], "hidden", hidden ? std::optional<Json>(Json::boolean(true)) : std::nullopt);
+    return close(*d, calls, error);
+}
+
+std::string removeLayer(std::string_view figureFile, std::size_t call, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = openAt(figureFile, call, error);
+    if (!d) return std::string();
+    return withoutCalls(*d, [&](const Json& c) { return &c == &d->calls[call]; }, error);
+}
+
+std::string moveCall(std::string_view figureFile, std::size_t call, std::size_t past, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = openAt(figureFile, std::max(call, past), error);
+    if (!d) return std::string();
+    std::vector<Json> calls = d->calls;
+    const auto at = [&](std::size_t i) { return calls.begin() + std::ptrdiff_t(i); };
+    if (past < call) {
+        std::rotate(at(past), at(call), at(call) + 1);
+        return close(*d, calls, error);
+    }
+    std::vector<Json> stay, move;  // of those from the call to the other: move, what uses what the call makes
+    std::set<std::string> moved;
+    for (std::size_t i = call; i <= past; ++i) {
+        std::vector<std::string> made, used;
+        namesOf(calls[i], &made, &used);
+        const bool goes = i == call || std::any_of(used.begin(), used.end(), [&](const std::string& n) { return moved.count(n) > 0; });
+        if (goes) moved.insert(made.begin(), made.end());
+        (goes ? move : stay).push_back(calls[i]);
+    }
+    std::move(move.begin(), move.end(), std::move(stay.begin(), stay.end(), at(call)));
+    return close(*d, calls, error);
+}
+
+std::string duplicateCall(std::string_view figureFile, std::size_t call, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = openAt(figureFile, call, error);
+    if (!d) return std::string();
+    std::vector<Json> calls = d->calls;
+    calls.insert(calls.begin() + std::ptrdiff_t(call) + 1, withMember(calls[call], "as", std::nullopt));
+    return close(*d, calls, error);
+}
 
 std::vector<std::string> figureTables(std::string_view figureFile, std::string* error) {
     const support::CLocale cLocale;
@@ -335,7 +401,7 @@ std::string renameTable(std::string_view figureFile, const std::string& table, c
 
 std::string removeTable(std::string_view figureFile, const std::string& table, std::string* error) {
     const support::CLocale cLocale;
-    return withoutCalls(figureFile, toTable(table), error);
+    return withoutReferences(figureFile, toTable(table), error);
 }
 
 std::vector<std::string> figureColumns(std::string_view figureFile, const Table& table, std::string* error) {
@@ -364,7 +430,7 @@ std::string renameColumn(std::string_view figureFile, const Table& table, const 
 
 std::string removeColumn(std::string_view figureFile, const Table& table, const std::string& column, std::string* error) {
     const support::CLocale cLocale;
-    return withoutCalls(figureFile, toColumn(table, column), error);
+    return withoutReferences(figureFile, toColumn(table, column), error);
 }
 
 std::vector<std::string> styleNames() {

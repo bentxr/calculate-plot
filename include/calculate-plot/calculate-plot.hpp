@@ -137,6 +137,7 @@ struct FigureCall {
     std::vector<std::string> arguments;
     std::vector<std::pair<std::string, std::string>> keywords;
     std::vector<std::string> as;
+    bool hidden = false;  // ("hidden": true) kept in the file, but not made, nor what uses an object it would make
 };
 std::vector<FigureCall> figureCalls(std::string_view figureFile, std::string* error);
 // Call `call`'s keyword `name` set to `value` (in the place of an alias of the same property, else last), or removed
@@ -148,6 +149,13 @@ std::string setArgument(std::string_view figureFile, std::size_t call, std::size
 // A call (JSON text of the call's object) added after the last; a call removed.
 std::string appendCall(std::string_view figureFile, const std::string& call, std::string* error);
 std::string removeCall(std::string_view figureFile, std::size_t call, std::string* error);
+// A call as a layer of the plot. Hidden, or made again (then its member goes); removed with the calls that use what it
+// made; made after or before another, `past`, with those that use what it made; and made twice, the copy after it and
+// without its names.
+std::string setHidden(std::string_view figureFile, std::size_t call, bool hidden, std::string* error);
+std::string removeLayer(std::string_view figureFile, std::size_t call, std::string* error);
+std::string moveCall(std::string_view figureFile, std::size_t call, std::size_t past, std::string* error);
+std::string duplicateCall(std::string_view figureFile, std::size_t call, std::string* error);
 // The names of the tables its calls refer to, each once, in the order they come.
 std::vector<std::string> figureTables(std::string_view figureFile, std::string* error);
 // The figure with that table's references under another name; without the calls that refer to it, and without those that
