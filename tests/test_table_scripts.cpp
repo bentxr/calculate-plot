@@ -3,6 +3,7 @@
 // program (CALCULATE_PLOT_WRITE_SCRIPTS=1), runs them and keeps matplotlib's image, ref.png.
 #include "calculate-plot/calculate-plot.hpp"
 #include "png/png.hpp"
+#include "tables/zip.hpp"
 #include "trace_compare.hpp"
 
 #include <gtest/gtest.h>
@@ -92,6 +93,24 @@ std::vector<Case> cases() {
                            R"("contour", "args": [)" + grid(R"("axis": "x")", "n < 32") + ", " + grid(R"("axis": "y")", "n < 32") + ", " + grid(R"("z": "n")", "n < 32") + R"(], "kwargs": {"colors": "white"})",
                            R"("imshow", "args": [)" + grid(R"("z": "hot")") + R"(], "kwargs": {"extent": [30, 45, 0, 6], "origin": "lower"})", R"("set_xlim", "args": [8, 46])"}),
                    {table("cells", cells + "10,0.5,8,0,true\n")}});  // (a cell twice: the last counts)
+    // what an editor makes: settings, panels, a layer coloured by a derived column and its bar, a subset with an outline, a
+    // shape, and another table in the other panel
+    all.push_back({"editor",
+                   R"({"version": 1, "rc": {"axes.grid": true, "lines.linewidth": 2.5}, "calls": [{"call": "subplots", "args": [1, 2], "kwargs": {"layout": "constrained"}, "as": ["fig", "axs"]},)"
+                   R"({"on": "axs[0]", "call": "scatter", "args": [)" + column("ra") + ", " + column("n") + R"(], "kwargs": {"c": )" + column("size") + R"(, "cmap": "magma_r"}, "as": "scatter1"},)"
+                   R"({"on": "fig", "call": "colorbar", "args": [{"$ref": "scatter1"}], "kwargs": {"ax": {"$ref": "axs[0]"}, "label": "size"}},)"
+                   R"({"on": "patheffects", "call": "withStroke", "kwargs": {"linewidth": 6, "foreground": "C1"}, "as": "outline"},)"
+                   R"({"on": "axs[0]", "call": "plot", "args": [)" + column("ra", "large") + ", " + expression("size / 10", "large") + R"(], "kwargs": {"path_effects": [{"$ref": "outline"}]}},)"
+                   R"({"on": "mpatches", "call": "Rectangle", "args": [[2, 1], 1.5, 2], "kwargs": {"fill": false}, "as": "rectangle1"}, {"on": "axs[0]", "call": "add_patch", "args": [{"$ref": "rectangle1"}]},)"
+                   R"({"on": "axs[1]", "call": "hist", "args": [)" + column("x", "", "other") + "]}]}",
+                   {[] {
+                        cp::Table t = table("stars", kStars);
+                        cp::ExpressionError error;
+                        EXPECT_TRUE(t.addDerivedColumn("size", "n * 10 + ra", &error)) << error.message;
+                        EXPECT_TRUE(t.addSubset("large", "size > 20", &error)) << error.message;
+                        return t;
+                    }(),
+                    table("other", "x\n1\n2\n2\n4\n")}});
     all.push_back({"two_tables",
                    figure({R"("boxplot", "args": [[)" + column("x", "", "first table") + ", " + column("x", "", "second") + ", " + column("fig", "", "second") + "]]",
                            R"("plot", "args": [)" + expression("np.arcsin(np.sin(x))", "", "second") + "]"}),
@@ -256,4 +275,22 @@ TEST(TableScripts, EmptyTextsAreNotMissing) {
     t.name = "stars";
     const std::string script = body(cp::exportScript(figure({R"("plot", "args": [)" + expression("s == ''") + "]"}), {t}, cp::TableData::Beside, &error).text);
     EXPECT_NE(script.find("s_missing = np.isin(np.arange(len(stars['s'])), [1])"), script.npos) << script;
+}
+
+// One file with the script and what it reads
+TEST(TableScripts, AnArchiveHasTheScriptAndItsTables) {
+    const Case c = cases().back();
+    std::string error, inside;
+    const cp::Script script = cp::exportScript(c.figure, c.tables, cp::TableData::Beside, &error);
+    ASSERT_EQ(script.files.size(), 2u) << error;
+    const std::string archive = cp::scriptArchive(script, "figure.py", &error);
+    EXPECT_EQ(error, "");
+    cp::tables::ZipReader reader;
+    ASSERT_TRUE(reader.open(archive, &error)) << error;
+    ASSERT_TRUE(reader.read("figure.py", &inside, &error)) << error;
+    EXPECT_EQ(inside, script.text);
+    for (const cp::ScriptFile& file : script.files) {
+        ASSERT_TRUE(reader.read(file.name, &inside, &error)) << file.name << " " << error;
+        EXPECT_EQ(inside, file.bytes);
+    }
 }

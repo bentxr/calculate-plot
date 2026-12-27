@@ -11,6 +11,7 @@
 #include "support/c_locale.hpp"
 #include "support/json.hpp"
 #include "support/json_writer.hpp"
+#include "tables/zip.hpp"
 #include "text/text_render.h"
 
 #include <cmath>
@@ -373,6 +374,15 @@ Script exportScript(std::string_view figureFile, const std::vector<Table>& table
     error->clear();
     auto code = model::codeOfTables(&*figure, tables, data);
     return {model::exportPython(*figure, versionString(), &code), std::move(code.files)};
+}
+
+std::string scriptArchive(const Script& script, const std::string& scriptName, std::string* error) {
+    tables::ZipWriter archive;
+    bool fits = archive.add(scriptName, script.text);
+    for (const ScriptFile& file : script.files) fits = fits && archive.add(file.name, file.bytes);
+    if (!fits) return *error = "the script and its tables are too large for an archive", std::string();
+    error->clear();
+    return archive.finish();
 }
 
 Image drawScreen(std::string_view figureFile, double devicePixelRatio, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {

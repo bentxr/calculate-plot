@@ -69,6 +69,9 @@ struct Script {
     std::vector<ScriptFile> files;  // to write in the script's directory, by these names
 };
 Script exportScript(std::string_view figureFile, const std::vector<Table>& tables, TableData data, std::string* error);
+// The script, by that name, and its files as one zip archive, in which they are beside it; "", with the reason in *error, when
+// they are too much for one.
+std::string scriptArchive(const Script& script, const std::string& scriptName, std::string* error);
 
 // The calls a figure file can make, as matplotlib defines them (data/schema.json, derived from
 // matplotlib 3.11.2): for each call ("on": plt, figure, axes or axis), its parameters (name,
