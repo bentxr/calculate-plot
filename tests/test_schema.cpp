@@ -104,9 +104,9 @@ TEST(Schema, WhatCannotBeToldIsCounted) {
     }
     std::printf("schema: %d taken, %d not supported yet, %d not told\n", taken, refused, unknown);
     EXPECT_EQ(taken + refused + unknown, 2106);
-    EXPECT_EQ(taken, 1779) << takens;
+    EXPECT_EQ(taken, 1780) << takens;
     EXPECT_EQ(refused, 131) << refuseds;
-    EXPECT_EQ(unknown, 196) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
+    EXPECT_EQ(unknown, 195) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
 }
 
 // Each call says whether its data take dates ({"$datetime": ...}), as the engine answers a probe

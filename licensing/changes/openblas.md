@@ -12,3 +12,5 @@ chooses on the machine that made the references, and kernel/x86_64/dgemv_n_4.c):
 - dgemv_n's arithmetic for a matrix of two rows (the rows past its blocks of four): the two sums of the
   columns times x, four columns at a time as two pairs, then the rest one by one, none fused; then
   y = 0 + alpha * sum (beta 0). Other row counts and strides are not included.
+- the order in which dsyrk (driver/level3/level3_syrk.c with GEMM_Q 256 and the Haswell dgemm kernel) adds the product of
+  the two rows of a matrix: blocks of columns, a chain of fused steps in each. Other shapes are not included.

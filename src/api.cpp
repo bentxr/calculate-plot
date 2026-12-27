@@ -148,7 +148,7 @@ std::string sample(const Json& entry) {
         {"height_ratios", "[1]"},     {"language", "\"en\""},          {"left", "0.25"},
         {"fontfeatures", "[\"-liga\"]"}, {"cmap", "\"magma\""},          {"norm", "\"symlog\""},
         {"NFFT", "8"},                {"pad_to", "16"},                  {"noverlap", "2"},
-        {"extent", "[0, 4, 0, 4]"},
+        {"extent", "[0, 4, 0, 4]"},   {"detrend", "{\"$func\": \"mlab.detrend_mean\"}"},
         {"right", "0.75"},            {"bottom", "0.25"},                {"top", "0.75"},
         {"bins", "4"},                {"range", "[0, 3]"},               {"weights", "[1, 2, 1]"},
         {"cellText", "[[\"1\"]]"}, {"cellColours", "[[\"C1\"]]"}, {"rowLabels", "[\"a\"]"}, {"colLabels", "[\"a\"]"}, {"rowColours", "[\"C1\"]"},
@@ -245,7 +245,7 @@ std::string schema(const std::string& fontDirectory) {
         if (figure) why = engine::runCalls(*figure, options);
         if (why.empty()) return Json::boolean(true);
         if (why.find("unsupported keyword") != std::string::npos || why.find("not supported yet") != std::string::npos ||
-            why.find("unsupported call") != std::string::npos)
+            why.find("unsupported call") != std::string::npos || why.find("got an unexpected keyword argument") != std::string::npos)
             return Json::boolean(false);
         return Json();
     };

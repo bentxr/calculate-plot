@@ -7,6 +7,7 @@
 
 #include "engine/spectral.hpp"
 
+#include "support/blas_dot.hpp"
 #include "support/histogram.hpp"
 #include "support/npy_complex.hpp"
 #include "support/npy_fft.hpp"
@@ -14,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace calculate_plot::engine::mlab {
 
@@ -48,7 +50,7 @@ std::vector<double> arangeFloat(double start, double stop, double step) {
     return out;
 }
 
-// the real part of np.sum of a complex128 array whose imaginary parts are zero (pairwise_sum of CDOUBLE: four complex
+// the real or the imaginary part of np.sum of a complex128 array (pairwise_sum of CDOUBLE: four complex
 // accumulators in blocks of up to 64 values; 0 + the sum)
 double complexSum(const std::vector<double>& v, std::size_t begin, std::size_t end) {
     const std::size_t n = (end - begin) * 2;  // (counted in doubles, as NumPy counts them)
@@ -77,6 +79,24 @@ double windowSum(const std::vector<double>& w, bool complex) {
 }
 
 }  // namespace
+
+std::vector<double> detrended(const std::vector<double>& y, const std::string& how, bool inOrder) {
+    if (how == "none" || y.empty()) return y;
+    const double n = double(y.size()), mean = (inOrder ? std::accumulate(y.begin() + 1, y.end(), y[0]) : support::npSum(y)) / n;
+    std::vector<double> out;
+    if (how == "mean") {
+        for (double v : y) out.push_back(v - mean);
+        return out;
+    }
+    // C = np.cov(np.arange(n), y, bias=1); b = C[0, 1] / C[0, 0]
+    const double middle = (n - 1) / 2;
+    std::vector<double> dx, dy;
+    for (std::size_t i = 0; i < y.size(); ++i) dx.push_back(double(i) - middle), dy.push_back(y[i] - mean);
+    const double by = 1 / n;
+    const double b = (support::blasSyrk2(dx, dy) * by) / (support::blasSyrk2(dx, dx) * by), a = mean - b * middle;
+    for (std::size_t i = 0; i < y.size(); ++i) out.push_back(y[i] - (b * double(i) + a));
+    return out;
+}
 
 bool spectralHelper(const Signal& xs, const Signal* ys, const SpectralOptions& o, Spectrum* out, std::string* error) {
     const bool same = ys == nullptr;
@@ -112,14 +132,20 @@ bool spectralHelper(const Signal& xs, const Signal* ys, const SpectralOptions& o
     if ((long long)window.size() != NFFT) return *error = "The window length must match the data's first dimension", false;
     // the segments: NFFT values every NFFT - noverlap (sliding_window_view), windowed, transformed and cut
     const long long step = NFFT - noverlap;
+    if (o.detrend != "none" && (xs.complex || (ys && ys->complex))) return *error = "detrending of complex values is not supported yet", false;
     const auto spectra = [&](const std::vector<Complex>& sig) {
+        const bool inOrder = step == 1 && (long long)sig.size() > NFFT;
         std::vector<std::vector<Complex>> cols;
         for (long long s0 = 0; s0 + NFFT <= (long long)sig.size(); s0 += step) {
             std::vector<Complex> seg;
-            for (long long k = 0; k < NFFT; ++k) {
-                const Complex v = sig[std::size_t(s0 + k)];
-                seg.emplace_back(v.real() * window[std::size_t(k)], v.imag() * window[std::size_t(k)]);
+            seg.assign(sig.begin() + s0, sig.begin() + s0 + NFFT);
+            if (o.detrend != "none") {
+                std::vector<double> values;
+                for (const Complex& v : seg) values.push_back(v.real());
+                values = detrended(values, o.detrend, o.detrend == "mean" && inOrder);
+                for (std::size_t k = 0; k < seg.size(); ++k) seg[k] = Complex(values[k], 0.0);
             }
+            for (std::size_t k = 0; k < seg.size(); ++k) seg[k] = Complex(seg[k].real() * window[k], seg[k].imag() * window[k]);
             auto f = support::npFft(seg, std::size_t(padTo));
             f.resize(std::size_t(numFreqs));
             cols.push_back(std::move(f));
@@ -214,13 +240,22 @@ bool csd(const Signal& x, const Signal* y, SpectralOptions o, std::vector<Comple
     Spectrum s;
     if (!spectralHelper(x, y, o, &s, error)) return false;
     pxy->clear();
+    // of segments that start one value apart NumPy makes an array in C order, whose rows it adds pairwise (the linear detrending
+    // makes a new one, in Fortran order)
+    const bool byRows = o.noverlap && *o.noverlap == *o.NFFT - 1 && o.detrend != "linear";
     for (const auto& row : s.result) {
         if (row.size() == 1) {
             pxy->push_back(row[0]);
             continue;
         }
         Complex sum(0.0, 0.0);  // Pxy.mean(axis=1): the segments in order, then times 1 / n
-        for (const Complex& v : row) sum = Complex(sum.real() + v.real(), sum.imag() + v.imag());
+        if (byRows) {
+            std::vector<double> re, im;
+            for (const Complex& v : row) re.push_back(v.real()), im.push_back(v.imag());
+            sum = Complex(0.0 + complexSum(re, 0, re.size()), 0.0 + complexSum(im, 0, im.size()));
+        } else {
+            for (const Complex& v : row) sum = Complex(sum.real() + v.real(), sum.imag() + v.imag());
+        }
         pxy->push_back(divReal(sum, double(row.size())));
     }
     *freqs = s.freqs;

@@ -8274,9 +8274,8 @@ private:
             bodyAlpha = 0.3;
             if (!cycleColor(classic ? Json::string("y") : nextColor, &faces)) return false;
         }
-        // (the classic style edges the bodies with ("k", 0.3), a colour and an alpha: not supported yet)
-        if (classic) return *error = where + ": violin plots in the classic style are not supported yet", false;
-        const Json bodyEdge;  // None
+        // (the classic style edges every patch: the bodies' edge needs the alpha)
+        const Json bodyEdge = classic ? colorJson(std::vector<double>{0.0, 0.0, 0.0, 0.3}) : Json();
         if (!cycleColor(linecolor ? *linecolor : classic ? Json::string("r") : nextColor, &lineColors)) return false;
         std::vector<Json> colorsList(lineColors.begin(), lineColors.end());
         const Json lineColorsJson = Json::array(colorsList);
@@ -9242,7 +9241,7 @@ private:
         }
         std::optional<double> vmin, vmax;
         if (!meshKeywords(*col, rest, {}, where, &vmin, &vmax, error)) return false;
-        if (vmin || vmax) return *error = where + ": vmin and vmax are not supported yet", false;
+        if (vmin || vmax) return *error = where + ": got an unexpected keyword argument '" + (vmin ? "vmin" : "vmax") + "'", false;
         for (const auto& [name, value] : after) {
             if (value->isNull()) continue;
             if (!colours(*value, name, &list)) return false;
@@ -9443,7 +9442,7 @@ private:
             Collection& added = ax.addCollection(std::move(coll), false);
             std::optional<double> vmin, vmax;
             if (!meshKeywords(added, rest, {}, where, &vmin, &vmax, error)) return false;
-            if (vmin || vmax) return *error = where + ": vmin and vmax are not supported yet", false;
+            if (vmin || vmax) return *error = where + ": got an unexpected keyword argument '" + (vmin ? "vmin" : "vmax") + "'", false;
         }
         // the corners: the positions' extremes, the offsets' reach by whole lengths
         bool any = false;
@@ -9795,7 +9794,6 @@ private:
         if (!xj || !numbers(*xj, &x)) return *error = where + ": x must be a list of numbers", false;
         const Json* yj = auto_ ? xj : argument(call, 1, "y");
         if (!yj || !numbers(*yj, &y)) return *error = where + ": y must be a list of numbers", false;
-        const bool integer = integers(*xj) && integers(*yj);
         bool normed = true, usevlines = true;
         long long maxlags = 10;
         bool allLags = false;
@@ -9804,7 +9802,15 @@ private:
                 if (!v->isBool()) return *error = where + ": " + name + " must be True or False", false;
                 (name[0] == 'n' ? normed : usevlines) = v->asBool();
             }
-        if (const Json* d = keyword(call, "detrend"); d && !d->isNull()) return *error = where + ": detrend is not supported yet", false;
+        std::string detrend = "none";
+        if (const Json* d = keyword(call, "detrend")) {  // (called as it is: a function)
+            const bool func = d->isObject() && d->members().size() == 1 && d->members()[0].first == "$func";
+            const std::string name = func ? d->members()[0].second.asString() : "";
+            if (name == "mlab.detrend_mean") detrend = "mean";
+            else if (name == "mlab.detrend_linear") detrend = "linear";
+            else if (name != "mlab.detrend_none")
+                return *error = where + ": detrend must be mlab.detrend_none, mlab.detrend_mean or mlab.detrend_linear ({\"$func\": ...})", false;
+        }
         if (const Json* m = keyword(call, "maxlags")) {
             if (m->isNull()) allLags = true;
             else if (!m->isNumber() || !m->isInteger()) return *error = where + ": maxlags must be an integer or None", false;
@@ -9813,6 +9819,8 @@ private:
         const long long nx = (long long)x.size();
         if (nx != (long long)y.size()) return *error = where + ": x and y must be equal length", false;
         if (nx == 0) return *error = where + ": first array argument cannot be empty", false;
+        const bool integer = detrend == "none" && integers(*xj) && integers(*yj);
+        x = mlab::detrended(x, detrend), y = mlab::detrended(y, detrend);
         std::vector<double> c = support::npCorrelateFull(x, y, integer);
         if (normed) {
             const double xx = integer ? support::npCorrelateFull(x, x, true)[std::size_t(nx - 1)] : 0.0 + support::blasDot(x, x);
@@ -10190,12 +10198,10 @@ private:
         if (const Json* v = get("detrend")) {
             const bool func = v->isObject() && v->members().size() == 1 && v->members()[0].first == "$func";
             const std::string name = func ? v->members()[0].second.asString() : v->isString() ? v->asString() : "";
-            if (name != "mlab.detrend_none" && name != "none") {
-                if (name == "mlab.detrend_mean" || name == "mlab.detrend_linear" || name == "mean" || name == "constant" ||
-                    name == "default" || name == "linear")
-                    return *error = where + ": detrending other than detrend_none is not supported yet", false;
+            if (name == "mlab.detrend_mean" || name == "mean" || name == "constant" || name == "default") o.detrend = "mean";
+            else if (name == "mlab.detrend_linear" || name == "linear") o.detrend = "linear";
+            else if (name != "mlab.detrend_none" && name != "none")
                 return *error = where + ": detrend must be mlab.detrend_none, mlab.detrend_mean, mlab.detrend_linear or a name of one", false;
-            }
         }
         // the window: unset or window_hanning (np.hanning), window_none (ones), or the given values; NFFT long
         const long long nfft = single ? (long long)x.values.size() : o.NFFT ? *o.NFFT : 256;
@@ -13146,7 +13152,7 @@ private:
         b->cmap = cmap;
         std::optional<double> vmin, vmax;
         if (!meshKeywords(*b, rest, {}, where, &vmin, &vmax, error)) return false;
-        if (vmin || vmax) return *error = where + ": vmin and vmax are not supported yet", false;
+        if (vmin || vmax) return *error = where + ": got an unexpected keyword argument '" + (vmin ? "vmin" : "vmax") + "'", false;
         if (both) b->setFacecolor(ColorArg::of(*both)), b->setEdgecolor(ColorArg::of(*both));  // (set_color, after)
         if (!linewidthGiven) b->setLinewidths({1.0});  // (kwargs['linewidth'] = 1, applied last)
         ax.addCollection(std::move(b), true);
@@ -13490,7 +13496,7 @@ private:
         q->cmap = cmap;
         std::optional<double> vmin, vmax;
         if (!meshKeywords(*q, rest, {}, where, &vmin, &vmax, error)) return false;
-        if (vmin || vmax) return *error = where + ": vmin and vmax are not supported yet", false;
+        if (vmin || vmax) return *error = where + ": got an unexpected keyword argument '" + (vmin ? "vmin" : "vmax") + "'", false;
         Quiver* ref = q.get();
         ax.addCollection(std::move(q), true);
         if (call.as.size() == 1) quivers_[call.as[0]] = {ref, polykw};

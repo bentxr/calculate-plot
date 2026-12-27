@@ -33,6 +33,19 @@ double blasDot(const std::vector<double>& x, const std::vector<double>& y) {
     return dot;
 }
 
+double blasSyrk2(const std::vector<double>& x, const std::vector<double>& y) {
+    const std::size_t n = std::min(x.size(), y.size()), most = 256;  // (GEMM_Q)
+    double sum = 0.0;
+    for (std::size_t start = 0; start < n;) {
+        const std::size_t left = n - start, length = left >= 2 * most ? most : left > most ? (left + 1) / 2 : left;
+        double block = 0.0;
+        for (std::size_t i = start; i < start + length; ++i) block = std::fma(x[i], y[i], block);
+        sum += block;
+        start += length;
+    }
+    return sum;
+}
+
 std::array<double, 2> blasGemvN2(const std::vector<std::array<double, 2>>& columns, const std::vector<double>& x) {
     const std::size_t n = std::min(columns.size(), x.size());
     double temp[2] = {0.0, 0.0};
