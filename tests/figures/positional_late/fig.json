@@ -1,0 +1,242 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     3,
+     2,
+     5,
+     4
+    ]
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "set_title",
+   "args": [
+    "left",
+    null,
+    "left",
+    12
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "set_title",
+   "args": [
+    "big",
+    {
+     "$dict": {
+      "fontsize": 16
+     }
+    }
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "set_xlabel",
+   "args": [
+    "x",
+    {
+     "$dict": {
+      "color": "red"
+     }
+    },
+    10
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "set_ylabel",
+   "args": [
+    "y",
+    null,
+    1
+   ]
+  },
+  {
+   "on": "axs[0, 0]",
+   "call": "grid",
+   "args": [
+    true,
+    "major",
+    "y"
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "fill_between",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     3,
+     2,
+     5,
+     4
+    ],
+    [
+     2,
+     2,
+     3,
+     3,
+     3
+    ],
+    [
+     true,
+     true,
+     true,
+     false,
+     true
+    ],
+    true
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "locator_params",
+   "args": [
+    "x",
+    true
+   ],
+   "kwargs": {
+    "nbins": 3
+   }
+  },
+  {
+   "on": "axs[0, 1].yaxis",
+   "call": "grid",
+   "args": [
+    true,
+    "both"
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "fill_betweenx",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    [
+     1,
+     3,
+     2,
+     5,
+     4
+    ],
+    0,
+    null,
+    "mid"
+   ]
+  },
+  {
+   "on": "axs[1, 0].xaxis",
+   "call": "set_tick_params",
+   "args": [
+    "major",
+    true
+   ],
+   "kwargs": {
+    "labelsize": 6
+   }
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "fill_between",
+   "args": [
+    [
+     6,
+     7,
+     8
+    ],
+    [
+     1,
+     2,
+     1
+    ],
+    0,
+    null,
+    false,
+    "post"
+   ]
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "broken_barh",
+   "args": [
+    [
+     [
+      0,
+      1
+     ],
+     [
+      2,
+      1.5
+     ]
+    ],
+    [
+     1,
+     2
+    ],
+    "center"
+   ]
+  },
+  {
+   "call": "title",
+   "args": [
+    "last",
+    null,
+    "right"
+   ]
+  },
+  {
+   "call": "xlabel",
+   "args": [
+    "px",
+    null,
+    6
+   ]
+  },
+  {
+   "call": "ylabel",
+   "args": [
+    "py",
+    null,
+    3
+   ]
+  }
+ ]
+}

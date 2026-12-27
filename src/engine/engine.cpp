@@ -196,6 +196,15 @@ public:
     }
 
     bool run(const model::Call& call, std::string* error) {
+        if (const Late* late = lateOf(call)) {
+            model::Call named = call;
+            return nameLate(*late, &named, error) && run(named, error);
+        }
+        if (givesDefaults(call)) {
+            model::Call rest = call;
+            rest.kwargs.erase(std::remove_if(rest.kwargs.begin(), rest.kwargs.end(), [&](const auto& k) { return isDefault(call.method, k.first, k.second); }), rest.kwargs.end());
+            return run(rest, error);
+        }
         if (call.isBlock() || call.on == "plt.rcParams" || call.on == "plt.style" ||
             (call.on.empty() && (call.method == "rc" || call.method == "rcdefaults" || call.method == "xkcd")))
             return rcCall(call, error);
@@ -1923,6 +1932,54 @@ private:
     int depth_ = 0;  // of blocks
     std::map<const Artist*, std::size_t> madeBy_;
     std::map<const Axes*, std::size_t> noted_;  // how many of its children are known
+
+    // A parameter given as matplotlib's default for it, which is the same as not giving it: for those that the calls here
+    // would not take
+    static bool isDefault(const std::string& method, const std::string& name, const Json& value) {
+        static const std::map<std::string, std::vector<const char*>> none = {
+            {"set_title", {"loc", "pad", "y"}}, {"title", {"loc", "pad", "y"}},
+            {"scatter", {"marker", "colorizer"}}, {"subplots", {"gridspec_kw"}}, {"subplot2grid", {"fig"}},
+            {"set_clip_path", {"transform"}}, {"rc_context", {"fname"}},
+            {"rgrids", {"radii", "labels", "angle", "fmt"}}, {"set_rgrids", {"labels", "angle", "fmt"}},
+            {"thetagrids", {"angles", "labels", "fmt"}}, {"set_thetagrids", {"labels", "fmt"}}};
+        if (value.isBool() && !value.asBool()) return (method == "scatter" && name == "plotnonfinite") || (method == "clear" && name == "keep_observers");
+        const auto it = none.find(method);
+        return value.isNull() && it != none.end() && std::find(it->second.begin(), it->second.end(), name) != it->second.end();
+    }
+    static bool givesDefaults(const model::Call& call) {
+        return std::any_of(call.kwargs.begin(), call.kwargs.end(), [&](const auto& k) { return isDefault(call.method, k.first, k.second); });
+    }
+
+    // The parameters that a call here takes only by name, where matplotlib takes them by position too and the place
+    // of the first of them; nullptr for a call that gives none of them by position.
+    struct Late {
+        std::size_t from;
+        std::vector<const char*> names;
+    };
+    static const Late* lateOf(const model::Call& call) {
+        static const std::map<std::string, Late> late = {
+            {"set_title", {1, {"fontdict", "loc", "pad"}}}, {"title", {1, {"fontdict", "loc", "pad"}}},
+            {"set_xlabel", {1, {"fontdict", "labelpad"}}},  {"xlabel", {1, {"fontdict", "labelpad"}}},
+            {"set_ylabel", {1, {"fontdict", "labelpad"}}},  {"ylabel", {1, {"fontdict", "labelpad"}}},
+            {"grid", {1, {"which", "axis"}}},               {"locator_params", {0, {"axis", "tight"}}},
+            {"set_tick_params", {0, {"which", "reset"}}},   {"fill_between", {3, {"where", "interpolate", "step"}}},
+            {"fill_betweenx", {3, {"where", "step", "interpolate"}}}, {"broken_barh", {2, {"align"}}}};
+        const auto it = late.find(call.method);
+        return it != late.end() && call.args.size() > it->second.from ? &it->second : nullptr;
+    }
+    bool nameLate(const Late& late, model::Call* call, std::string* error) {
+        const std::string where = (call->on.empty() ? "plt" : call->on) + "." + call->method;
+        // (the grid of one axis has no `axis`)
+        const std::size_t most = late.names.size() - (call->method == "grid" && call->on.size() > 5 && call->on.compare(call->on.size() - 4, 4, "axis") == 0 ? 1 : 0);
+        if (call->args.size() > late.from + most) return *error = where + ": too many positional arguments", false;
+        for (std::size_t i = late.from; i < call->args.size(); ++i) {
+            const char* name = late.names[i - late.from];
+            if (keyword(*call, name)) return *error = where + ": got multiple values for argument '" + name + "'", false;
+            call->kwargs.emplace_back(name, call->args[i]);
+        }
+        call->args.resize(late.from);
+        return true;
+    }
 
     // Python's rules for the arguments given by position: a keyword cannot name one of them again,
     // and there cannot be more than the call has parameters for. (The parameters are listed as far

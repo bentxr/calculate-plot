@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "kwargs": {
+    "gridspec_kw": null
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "marker": null,
+    "colorizer": null,
+    "plotnonfinite": false,
+    "c": [
+     1,
+     2,
+     3
+    ]
+   }
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_title",
+   "args": [
+    "one"
+   ],
+   "kwargs": {
+    "loc": null,
+    "pad": null,
+    "y": null
+   }
+  },
+  {
+   "on": "axs[1]",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_title",
+   "args": [
+    "two",
+    null,
+    null,
+    9
+   ]
+  },
+  {
+   "call": "title",
+   "args": [
+    "three"
+   ],
+   "kwargs": {
+    "loc": null
+   }
+  }
+ ]
+}
