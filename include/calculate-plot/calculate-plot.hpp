@@ -125,13 +125,16 @@ Image drawCanvas(std::string_view figureFile, const Canvas& canvas, const std::s
 // Free: a drag without a tool, which 3D axes answer: the left button turns the box as rcParams["axes3d.mouserotationstyle"]
 // says ("control" snaps the angles to steps), the middle one moves the data and the right one zooms.
 struct Gesture {
-    enum class Tool { Pan, Zoom, Free } tool = Tool::Pan;
+    enum class Tool { Pan, Zoom, Free, Pinch } tool = Tool::Pan;
     int button = 1;   // 1 left, 2 middle (does nothing with the toolbar's tools), 3 right
     std::string key;  // "", "x", "y", "control", "shift"
     double fromX = 0, fromY = 0, toX = 0, toY = 0;
     // The places between the two that the pointer was told of, in order: how the box of 3D axes turns depends on the way there
     // (all of it but the last place, from the press on). Nothing else reads them.
     std::vector<std::pair<double, double>> between = {};
+    // Of Pinch, which matplotlib does not have: two fingers whose middle went from the first point to the second, and whose distance
+    // is now so many times what it was. What was under them stays there, and is that much larger.
+    double factor = 1;
 };
 
 // The figure file after the gesture: the view each moved Axes is left with, as set_xlim / set_ylim calls (of 3D

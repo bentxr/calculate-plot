@@ -29,12 +29,13 @@ public:
     bool pan(double fromX, double fromY, double toX, double toY, const std::string& key);
     void zoomTo(double x0, double y0, double x1, double y1, bool in, const std::string& key);
 
+    bool scale(double by);  // the limits, about their middle
+
     std::optional<std::array<double, 3>> angles() const { return turned_ ? std::optional(angles_) : std::nullopt; }  // elev, azim, roll
     const std::array<std::optional<std::array<double, 2>>, 3>& limits() const { return limits_; }                      // of x, y, z, as set
 private:
     std::array<double, 6> scaledLimits() const;
     bool setLimits(const std::array<double, 6>& scaled);
-    bool scale(double by);
 
     Axes& ax_;
     Axes3DState& three_;

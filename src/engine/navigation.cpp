@@ -111,6 +111,33 @@ void add(std::vector<LimitChange>& out, Axes* ax, const Navigation3D& done) {
         if (const auto& v = done.limits()[i]) out.push_back({ax, true, (*v)[0], (*v)[1], names[i], {}});
 }
 
+// The new limits of plane axes; those whose pixels are not finite are None (an underflow on a log scale, say)
+void add(std::vector<LimitChange>& out, Axes* ax, const Points& result) {
+    const Points back = transformedBox(*ax->transData, result);
+    const auto value = [&](std::size_t i) { return std::isfinite(back[i]) ? std::optional<double>(result[i]) : std::nullopt; };
+    out.push_back({ax, true, value(0), value(2), {}, {}});
+    out.push_back({ax, false, value(1), value(3), {}, {}});
+}
+
+// Two fingers (Gesture::Tool::Pinch)
+std::vector<LimitChange> pinch(const std::vector<Axes*>& axes, double ex, double ey, double tx, double ty, double factor) {
+    std::vector<LimitChange> out;
+    for (Axes* ax : axes) {
+        if (ax->three) {
+            Navigation3D drag(*ax);
+            if (drag.pan(ex, ey, tx, ty, {})) drag.scale(1 / factor);
+            add(out, ax, drag);
+        } else if (ax->polar) {
+            const auto v = ax->viewLim->points();
+            out.push_back({ax, false, std::max(v[1], v[3]) / factor, std::nullopt, "set_rmax", {}});
+        } else {
+            const Points b = ax->bbox->points();
+            add(out, ax, transformedBox(*ax->transData->inverted(), {ex + (b[0] - tx) / factor, ey + (b[1] - ty) / factor, ex + (b[2] - tx) / factor, ey + (b[3] - ty) / factor}));
+        }
+    }
+    return out;
+}
+
 // `way`: the points of the drag after the press, in device pixels
 std::vector<LimitChange> pan(const std::vector<Axes*>& axes, double ex, double ey, double tx, double ty,
                              const std::vector<std::array<double, 2>>& way, const NavigationGesture& g) {
@@ -172,12 +199,7 @@ std::vector<LimitChange> pan(const std::vector<Axes*>& axes, double ex, double e
             const Points moved = {ex + ax_ * (old[0] - ex), ey + ay * (old[1] - ey), ex + ax_ * (old[2] - ex), ey + ay * (old[3] - ey)};
             result = transformedBox(*inverse, moved);
         }
-        // the limits whose pixels are not finite are None (an underflow on a log scale, say)
-        const Points back = transformedBox(*trans, result);
-        const auto valid = [&](int i) { return std::isfinite(back[std::size_t(i)]); };
-        const auto value = [&](int i) { return valid(i) ? std::optional<double>(result[std::size_t(i)]) : std::nullopt; };
-        out.push_back({ax, true, value(0), value(2), {}, {}});
-        out.push_back({ax, false, value(1), value(3), {}, {}});
+        add(out, ax, result);
     }
     return out;
 }
@@ -342,7 +364,7 @@ std::vector<LimitChange> navigate(Figure& figure, double ratio, const Navigation
         add(out, ax, drag);
         return out;
     }
-    if (g.button != 1 && g.button != 3) return {};
+    if (g.button != 1 && g.button != 3 && !(g.pinch > 0)) return {};
     // FigureCanvasQT.mouseEventCoords: y from the bottom of get_width_height() (logical: int(bbox.max / ratio)),
     // then LocationEvent
     const auto p = figure.bbox->points();
@@ -353,6 +375,7 @@ std::vector<LimitChange> navigate(Figure& figure, double ratio, const Navigation
     const double tx = whole(g.toX * ratio), ty = whole((height - g.toY) * ratio);
     const std::vector<Axes*> axes = axesToTrigger(figure, ex, ey, g.zoom);
     if (axes.empty()) return {};
+    if (g.pinch > 0) return ex == tx && ey == ty && g.pinch == 1 ? std::vector<LimitChange>() : pinch(axes, ex, ey, tx, ty, g.pinch);
     if (!g.zoom) return pan(axes, ex, ey, tx, ty, way, g);
     // release_zoom: a drag of less than 5 pixels (in a direction that counts) cancels
     if ((std::fabs(tx - ex) < 5 && g.key != "y") || (std::fabs(ty - ey) < 5 && g.key != "x")) return {};

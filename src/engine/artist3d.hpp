@@ -30,6 +30,8 @@ public:
     virtual double project(Artist& artist, Axes3DState& axes) = 0;
     // Of a collection that is being drawn: its colours as the depth makes them (get_facecolor, get_edgecolor)
     virtual void shade(const Artist&, std::vector<colors::Rgba>* faces, std::vector<colors::Rgba>* edges) const { (void)faces, (void)edges; }
+    // Of a collection whose items are drawn from the farthest: which of those it was given each drawn one is
+    virtual const std::vector<std::size_t>* drawnOrder() const { return nullptr; }
     bool clipToLimits = false;  // axlim_clip
 };
 
@@ -57,6 +59,7 @@ public:
     Markers3D(std::vector<proj3d::Vec3> places, bool shade, double least) : points(std::move(places)), shaded(shade), leastAlpha(least) {}
     double project(Artist& artist, Axes3DState& axes) override;
     void shade(const Artist& artist, std::vector<colors::Rgba>* faces, std::vector<colors::Rgba>* edges) const override;
+    const std::vector<std::size_t>* drawnOrder() const override { return &order_; }
     std::vector<proj3d::Vec3> points;
     bool shaded;        // depthshade
     double leastAlpha;  // depthshade_minalpha
@@ -94,6 +97,7 @@ public:
     Faces3D(Points3D of, Depth by) : faces(std::move(of)), depth(by) {}
     double project(Artist& artist, Axes3DState& axes) override;
     void shade(const Artist& artist, std::vector<colors::Rgba>* faceColors, std::vector<colors::Rgba>* edgeColors) const override;
+    const std::vector<std::size_t>* drawnOrder() const override { return &order_; }
     Points3D faces;
     Depth depth;  // zsort
     bool closed = true;

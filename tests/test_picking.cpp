@@ -201,6 +201,33 @@ TEST(Picking, TheTopmostLayerIsPicked) {
     EXPECT_EQ(at(figureOf(line + ", " + line), 3, 8), "3:t:1");     // of the same zorder, the last
 }
 
+// On 3D axes each mark is its row too, though they are drawn from the farthest; and a box has six faces
+TEST(Picking, OfThe3DAxesToo) {
+    cp::Table t = cp::readText("x,y,z\n1,5,2\n4,1,9\n2,2,5\n5,4,1\n3,3,7\n", cp::TextFormat(), nullptr);
+    t.name = "t";
+    const std::vector<cp::Table> tables{t};
+    const auto c = [](const char* name) { return R"({"$column": {"table": "t", "column": ")" + std::string(name) + "\"}}"; };
+    const std::string three = c("x") + ", " + c("y") + ", " + c("z");
+    for (const std::string& call : {R"("scatter", "args": [)" + three + "]", R"("scatter", "args": [)" + three + R"(], "kwargs": {"s": 90, "c": )" + c("z") + "}", R"("plot", "args": [)" + three + R"(, "o"])",
+                                    R"("bar3d", "args": [)" + three + R"(, 0.5, 0.5, 0.5])", R"("stem", "args": [)" + three + "]"}) {
+        const std::string file = R"({"version": 1, "calls": [{"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"projection": "3d"}}}, "as": ["fig", "ax"]}, {"on": "ax", "call": )" + call + "}]}";
+        std::string error;
+        const auto drawn = cp::DrawnFigure::open(file, {640, 480, 2}, options().fontDirectory, &error, &tables);
+        ASSERT_TRUE(drawn) << error;
+        const auto layers = drawn->layerRows(&error);
+        ASSERT_EQ(layers.size(), 1u) << call << error;
+        ASSERT_EQ(layers[0].rows, (std::vector<std::size_t>{0, 1, 2, 3, 4})) << call;
+        for (std::size_t i = 0; i < 5; ++i) {
+            ASSERT_TRUE(std::isfinite(layers[0].x[i])) << call;
+            const auto picked = drawn->pick(layers[0].x[i], layers[0].y[i], &error);
+            ASSERT_TRUE(picked && picked->row) << call << i;
+            EXPECT_EQ(*picked->row, i) << call;
+        }
+        // the highest one is the second row, and the lowest the fourth: from the front they are seen so
+        EXPECT_LT(layers[0].y[1], layers[0].y[3]) << call;
+    }
+}
+
 TEST(Picking, AHiddenCallCountsButIsNotPicked) {
     std::string hidden = call("scatter", column("x") + ", " + column("y"));
     hidden.insert(1, R"("hidden": true, )");

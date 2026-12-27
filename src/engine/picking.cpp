@@ -4,6 +4,8 @@
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #include "engine/picking.hpp"
 
+#include "engine/artist3d.hpp"
+
 #include "agg/path_queries.h"
 #include "engine/axes.hpp"
 #include "engine/collections.hpp"
@@ -148,6 +150,12 @@ std::optional<std::array<double, 2>> inImage(const AxesImage& image, const Axes&
     return std::array<double, 2>{(p[0] - e[0]) / (e[1] - e[0]), (p[1] - e[2]) / (e[3] - e[2])};
 }
 
+// Which of the items that a collection was given the one drawn in that place is (markers and faces of 3D axes are drawn from the farthest)
+std::size_t givenItem(const Collection& c, std::size_t drawn) {
+    const auto* order = c.in3d ? c.in3d->drawnOrder() : nullptr;
+    return order && drawn < order->size() ? (*order)[drawn] : drawn;
+}
+
 double lineRadius(const Axes& axes) { return axes.figure.root().dpi / 72.0 * kPickRadius; }
 
 }  // namespace
@@ -188,7 +196,7 @@ std::optional<Nearest> nearest(Artist& artist, const Axes& axes, double x, doubl
             if (h.distance <= best->distance) best = &h;
         const auto* mesh = dynamic_cast<const QuadMesh*>(collection);
         const std::size_t paths = mesh ? mesh->cells() : collection->paths.size();
-        return Nearest{std::size_t(best->item), std::max(paths, collection->offsets.size())};
+        return Nearest{givenItem(*collection, std::size_t(best->item)), std::max(paths, collection->offsets.size())};
     }
     if (const auto* patch = dynamic_cast<const Patch*>(&artist)) return patch->containsPoint(x, y) ? std::optional<Nearest>(Nearest{0, 1}) : std::nullopt;
     if (const auto* image = dynamic_cast<const AxesImage*>(&artist)) {
@@ -231,7 +239,10 @@ std::vector<std::array<double, 2>> itemPoints(Artist& artist, bool across) {
         eachItem(*collection, [&](std::size_t, const Path& path, const agg::trans_affine& trans, const std::optional<std::array<double, 2>>& offset) {
             out.push_back(middleOf(offset ? std::array<double, 4>{} : boxOf(path, trans), offset));
         });
-    } else if (const auto* bar = dynamic_cast<const Rectangle*>(&artist)) {
+        const std::vector<std::array<double, 2>> drawn = out;
+        for (std::size_t i = 0; i < drawn.size(); ++i)
+            if (const std::size_t given = givenItem(*collection, i); given < out.size()) out[given] = drawn[i];
+    } else if (const auto* bar = dynamic_cast<const Rectangle*>(&artist); bar && !bar->in3d) {
         out.push_back(bar->fullTransform()->transform(across ? 1.0 : 0.5, across ? 0.5 : 1.0));  // (of the unit square)
     } else if (const auto* patch = dynamic_cast<const Patch*>(&artist)) {
         const auto full = patch->fullTransform();

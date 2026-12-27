@@ -465,6 +465,10 @@ std::string DrawnFigure::navigate(const Gesture& gesture, std::string* error) co
     const support::CLocale cLocale;
     engine::NavigationGesture g;
     g.zoom = gesture.tool == Gesture::Tool::Zoom, g.free = gesture.tool == Gesture::Tool::Free;
+    if (gesture.tool == Gesture::Tool::Pinch) {
+        if (!(gesture.factor > 0) || !std::isfinite(gesture.factor)) return kept_->file;
+        g.pinch = gesture.factor;
+    }
     for (const auto& p : gesture.between) g.between.push_back({p.first, p.second});
     g.button = gesture.button;
     g.key = gesture.key;

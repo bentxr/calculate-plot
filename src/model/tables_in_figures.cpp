@@ -328,7 +328,7 @@ const Json* firstReference(const Call& call, bool grids) {
 std::optional<CallRows> rowsOf(const Call& call, const std::vector<Table>& tables) {
     // The calls that draw one point, marker, bar or arrow for each value they are given
     static const std::set<std::string> kEach = {"plot", "semilogx", "semilogy", "loglog", "step", "scatter", "bar", "barh", "errorbar",
-                                                "stem", "vlines", "hlines", "quiver", "barbs", "pie"};
+                                                "stem", "vlines", "hlines", "quiver", "barbs", "pie", "bar3d"};
     if (const Json* grid = firstReference(call, true)) return Resolver(&tables).rowsOf(*grid);
     const Json* reference = kEach.count(call.method) ? firstReference(call, false) : nullptr;
     return reference ? Resolver(&tables).rowsOf(*reference) : std::nullopt;

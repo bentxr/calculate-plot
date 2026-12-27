@@ -20748,6 +20748,12 @@ ContainedAt contained(const model::Figure& model, double ratio, std::array<doubl
     return out;
 }
 
+namespace {
+
+constexpr std::size_t kSides = 6;  // of the box that bar3d draws for each row, one after another
+
+}  // namespace
+
 Picked Drawn::pick(std::array<double, 2> point) const {
     Picked out;
     std::string failed = kept_->ask([&](Figure& figure, const Executor& executor) {
@@ -20771,6 +20777,8 @@ Picked Drawn::pick(std::array<double, 2> point) const {
                 out.call = *executor.madeBy(*child);
                 out.index = hit->index;
                 out.count = hit->count;
+                for (const model::Call& call : kept_->model->calls)
+                    if (call.number == out.call && call.method == "bar3d" && out.index) *out.index /= kSides, out.count /= kSides;
                 if (dynamic_cast<const Patch*>(*child)) {  // a bar: which one of its call's
                     out.count = 0;
                     for (const auto& other : (*ax)->children) {
@@ -20806,6 +20814,12 @@ LayersItems Drawn::layerItems(const std::map<std::size_t, std::size_t>& counts) 
                 const auto wanted = call ? counts.find(*call) : counts.end();
                 if (wanted == counts.end() || !child->visible || child->animated) continue;
                 auto items = itemPoints(*child, methods[*call] == "barh");
+                if (methods[*call] == "bar3d") {  // the middle of each box as it is seen
+                    std::vector<std::array<double, 2>> boxes(items.size() / kSides);
+                    for (std::size_t i = 0; i < boxes.size() * kSides; ++i)
+                        for (const std::size_t k : {0, 1}) boxes[i / kSides][k] += items[i][k] / double(kSides);
+                    items = std::move(boxes);
+                }
                 std::vector<LayerItems>& layers = made[*call];
                 if (dynamic_cast<const Patch*>(child.get())) {
                     if (layers.empty()) layers.push_back({*call, executor.nameOf(ax), {}});
@@ -20813,7 +20827,7 @@ LayersItems Drawn::layerItems(const std::map<std::size_t, std::size_t>& counts) 
                 } else if (items.size() == wanted->second) {
                     static const std::set<std::string> kLines = {"plot", "semilogx", "semilogy", "loglog", "step"};
                     const bool isLine = dynamic_cast<const Line2D*>(child.get()) != nullptr;
-                    if (isLine && ofLines.insert(*call).second) layers.clear();  // (the markers of a stem, not its stems)
+                    if (isLine && (ofLines.insert(*call).second || (ax->three && methods[*call] == "stem"))) layers.clear();  // (the markers of a stem, not its stems; on 3D axes they come after its base)
                     if (layers.empty() || kLines.count(methods[*call])) layers.push_back({*call, executor.nameOf(ax), std::move(items)});
                 }
             }

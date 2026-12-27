@@ -137,6 +137,43 @@ TEST(Navigation3D, ThePointersTextIsThePlaceOnTheNearestPane) {
     EXPECT_GT(count, 200u);
 }
 
+// Two fingers: what was under them is still there, so many times larger
+TEST(Navigation, APinchKeepsWhatIsUnderTheFingers) {
+    const std::string fonts = std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf";
+    const auto file = [](const std::string& kwargs, const std::string& more) {
+        return R"({"version": 1, "calls": [{"call": "subplots", "kwargs": {)" + kwargs + R"(}, "as": ["fig", "ax"]}, {"on": "ax", "call": "plot", "args": [[1, 2, 3], [1, 40, 900])" + more + "}]}";
+    };
+    std::string error;
+    calculate_plot::Gesture g;
+    g.tool = calculate_plot::Gesture::Tool::Pinch;
+    g.fromX = 300, g.fromY = 200, g.toX = 340, g.toY = 180, g.factor = 2;
+    const calculate_plot::Canvas canvas{640, 480, 2};
+    for (const std::string& scale : {std::string("]"), std::string(R"(]}, {"on": "ax", "call": "set_yscale", "args": ["log"])")}) {
+        const std::string before = file("", scale), after = calculate_plot::navigate(before, canvas, g, fonts, &error);
+        ASSERT_EQ(error, "");
+        const auto at = [&](const std::string& figure, double x, double y) { return calculate_plot::dataPoints(figure, canvas, 1, {{x, y}}, fonts, &error)->at[0]; };
+        const auto same = [&](std::pair<double, double> a, std::pair<double, double> b) {
+            EXPECT_NEAR(a.first, b.first, 1e-9);
+            EXPECT_NEAR(a.second / b.second, 1, 1e-9);
+        };
+        same(at(before, 300, 200), at(after, 340, 180));
+        same(at(before, 310, 190), at(after, 360, 160));
+    }
+    // of 3D axes the limits, about their middle; of polar ones the radius
+    const std::string solid = file(R"("subplot_kw": {"$dict": {"projection": "3d"}})", ", [1, 2, 3]]");
+    g.toX = 300, g.toY = 200;
+    const std::string larger = calculate_plot::navigate(solid, canvas, g, fonts, &error);
+    ASSERT_EQ(error, "");
+    EXPECT_NE(larger.find("set_zlim"), std::string::npos);
+    EXPECT_EQ(larger.find("view_init"), std::string::npos);
+    EXPECT_NE(calculate_plot::navigate(file(R"("subplot_kw": {"$dict": {"projection": "polar"}})", "]"), canvas, g, fonts, &error).find("set_rmax"), std::string::npos);
+    // nothing moved, or no such factor
+    for (const double none : {1.0, 0.0, -1.0, HUGE_VAL}) {
+        g.factor = none;
+        EXPECT_EQ(calculate_plot::navigate(solid, canvas, g, fonts, &error), solid) << none;
+    }
+}
+
 TEST(Navigation3D, ADragWithoutAToolDoesNothingOnOtherAxes) {
     const std::string figure = readFile(kSource / "tests/figures/corpus_legend_box/fig.json");
     std::string error;

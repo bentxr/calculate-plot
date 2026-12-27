@@ -25,6 +25,7 @@ struct NavigationGesture {
     std::string key;    // event.key
     double fromX = 0, fromY = 0, toX = 0, toY = 0;
     std::vector<std::array<double, 2>> between;  // where the pointer was told to be on its way (3D axes only)
+    double pinch = 0;   // two fingers, and how much farther apart they are; 0: a pointer
 };
 
 // What the toolbar sets on one Axes: set_xlim / set_ylim with these bounds (nullopt: None, the old bound stays);
