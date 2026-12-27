@@ -3424,6 +3424,8 @@ TEST_P(ThreeRefusals, NameTheCallAndTheReason) {
 INSTANTIATE_TEST_SUITE_P(
     Engine, ThreeRefusals,
     testing::Values(
+        Refusal{R"({"on":"art3d","call":"Poly3DCollection","args":[[[[0,0,1],[2,0,2],[1,2,0]],[[0,0,2],[2,1,2],[1,2,1]]]],"kwargs":{"facecolors":["r","g","b"],"shade":true},"as":["p"]})",
+                "art3d.Poly3DCollection: operands could not be broadcast together"},
         Refusal{R"({"on": "ax", "call": "view_init", "args": ["up"]})", "ax.view_init: elev must be a finite number"},
         Refusal{R"({"on": "ax", "call": "view_init", "kwargs": {"vertical_axis": "w"}})",
                 "ax.view_init: 'w' is not a valid value for vertical_axis; supported values are 'x', 'y', 'z'"},

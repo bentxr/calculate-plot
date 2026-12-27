@@ -73,4 +73,6 @@ TEST(Proj3d, TheMatrixOfEveryView) {
 TEST(Proj3d, Angles) {
     const Json oracle = load();
     for (const Json& o : oracle.find("angles")->items()) expectSame(hex(o.items()[1]), p::normAngle(hex(o.items()[0])), o.items()[0].asString());
+    EXPECT_EQ(p::normAngle(180.5), -179.5);
+    EXPECT_EQ(p::normAngle(180), 180);
 }

@@ -67,7 +67,14 @@ TEST_P(Navigation3DGestures, TurnMoveAndZoomAsMatplotlib) {
     const std::size_t stride = std::getenv("CALCULATE_PLOT_FULL") ? 1 : 7;  // (15 gestures on each Axes)
     const auto& all = file.find("cases")->items();
     ASSERT_GT(all.size(), 1000u);
-    for (std::size_t i = GetParam() * stride; i < all.size(); i += kGestureParts * stride) {
+    std::vector<std::size_t> chosen;
+    for (std::size_t i = 0; i < all.size(); ++i) {  // (those that turn a rolled view by its angles are few: all of them)
+        const Json* view = all[i].find("view");
+        const bool rolled = view && !view->isNull() && all[i].find("style")->asString() == "azel" && std::strtod((*view)[2].asString().c_str(), nullptr) != 0;
+        if (i % stride == 0 || rolled) chosen.push_back(i);
+    }
+    for (std::size_t turn = GetParam(); turn < chosen.size(); turn += kGestureParts) {
+        const std::size_t i = chosen[turn];
         const Json& c = all[i];
         const auto number = [&c](const char* key) { return c.find(key)->asNumber(); };
         const std::string figure = figureWith(c.find("case")->asString(), c.find("style")->asString());

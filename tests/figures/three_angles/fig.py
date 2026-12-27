@@ -1,0 +1,78 @@
+# Written by calculate-plot 0.1.0: this script draws the same figure with Matplotlib 3.11.2.
+import locale
+
+import matplotlib.pyplot as plt
+from matplotlib import colors
+import numpy as np
+from mpl_toolkits.mplot3d import art3d
+
+# Text is shaped for the language of the locale: this is the one the figure was made with.
+try:
+    locale.setlocale(locale.LC_CTYPE, "C.UTF-8")
+except locale.Error:
+    locale.setlocale(locale.LC_CTYPE, "C")
+
+fig = plt.figure(figsize=[9, 9])
+light = colors.LightSource(azdeg=300, altdeg=35)
+other = colors.LightSource(azdeg=20, altdeg=65)
+lit = art3d.Poly3DCollection([[[0, 0, 1], [2, 0.3, 2], [1.5, 2, 0.4]]], facecolors=['r', 'g', 'b'], shade=True, lightsource=light)
+a0 = fig.add_subplot(3, 3, 1, projection='3d')
+a0.view_init(elev=-20, azim=-300.5)
+a0.xaxis.set_ticks_position('upper')
+a0.yaxis.set_ticks_position('upper')
+a0.zaxis.set_ticks_position('upper')
+a0.xaxis.set_label_position('lower')
+a0.yaxis.set_label_position('lower')
+a0.zaxis.set_label_position('lower')
+a1 = fig.add_subplot(3, 3, 2, projection='3d')
+a1.view_init(elev=200.5, azim=180.5)
+a1.xaxis.set_ticks_position('lower')
+a1.yaxis.set_ticks_position('lower')
+a1.zaxis.set_ticks_position('lower')
+a1.xaxis.set_label_position('upper')
+a1.yaxis.set_label_position('upper')
+a1.zaxis.set_label_position('upper')
+a2 = fig.add_subplot(3, 3, 3, projection='3d')
+a2.view_init(elev=-0.5, azim=180.5)
+a2.xaxis.set_ticks_position('upper')
+a2.yaxis.set_ticks_position('upper')
+a2.zaxis.set_ticks_position('upper')
+a2.xaxis.set_label_position('both')
+a2.yaxis.set_label_position('both')
+a2.zaxis.set_label_position('both')
+a3 = fig.add_subplot(3, 3, 4, projection='3d')
+a3.view_init(elev=30, azim=-30, vertical_axis='x')
+a3.xaxis.set_ticks_position('upper')
+a3.yaxis.set_ticks_position('upper')
+a3.zaxis.set_ticks_position('upper')
+a3.xaxis.set_label_position('upper')
+a3.yaxis.set_label_position('upper')
+a3.zaxis.set_label_position('upper')
+a4 = fig.add_subplot(3, 3, 5, projection='3d')
+a4.view_init(elev=0, azim=179.5, vertical_axis='y')
+a4.xaxis.set_ticks_position('lower')
+a4.yaxis.set_ticks_position('lower')
+a4.zaxis.set_ticks_position('lower')
+a4.xaxis.set_label_position('lower')
+a4.yaxis.set_label_position('lower')
+a4.zaxis.set_label_position('lower')
+a5 = fig.add_subplot(3, 3, 6, projection='3d')
+a5.plot([0, 1, 2], [0, 3, 1], [0, 1, 4])
+a5.set_aspect('equal', adjustable='datalim')
+a5.plot([0, 9], [1, 2], [1, 2])
+a6 = fig.add_subplot(3, 3, 7, projection='3d')
+a6.plot_surface([[0, 1], [0, 1]], [[0, 0], [1, 1]], np.array([[0.2, 1.4], [0.9, 0.3]], dtype=np.float64), color='C1', lightsource=light)
+a6.plot_surface([[2, 3], [2, 3]], [[0, 0], [1, 1]], np.array([[0.2, 1.4], [0.9, 0.3]], dtype=np.float64), color='C2', lightsource=other)
+a7 = fig.add_subplot(3, 3, 8, projection='3d')
+a7.fill_between([0, 1, 2], [0, 1, 2], [0, 1, 2], [0, 1, 2], [1, 2, 3], [1, 1, 1])
+a7.fill_between([0, 2], [3, 4], [0, 1], [0, 2], [5, 4], [2, 0.5], facecolor='C3')
+a7.fill_between([4, 5, 6], [0, 1, 0.5], [2, 2.75, 3.125], [4, 5, 6], [2, 3, 2.5], [2.5, 3.25, 3.625], facecolor='C4')
+a7.fill_between([4, 5, 6], [4, 5, 4.5], [2, 2.75, 3.125], [4, 5, 6], [6, 7, 6.5], [2.5, 3.25, 2.6], facecolor='C5')
+a7.fill_between([0, 1, 2], [6, 6, 6], [0, 1, 0.5], [0, 1, 2], [7, 7, 7], [1, 0.2, 2], facecolor='C2')
+a8 = fig.add_subplot(3, 3, 9, projection='3d')
+a8.add_collection3d(lit)
+a8.scatter([1, 2, float('nan')], [1, 2, 3], [1, 2, 2], c=['r', 'b', 'g'], axlim_clip=True)
+a8.contourf([0, 1, 2], [0, 1, 2], [[1, 2, 3], [2, 5, 4], [1, 3, 2]], offset=0)
+
+if __name__ == "__main__":
+    plt.show()
