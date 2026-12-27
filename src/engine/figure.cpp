@@ -315,7 +315,8 @@ void Figure::setSizeInches(double width, double height) {
 
 std::array<double, 2> Figure::canvasSize() const {
     const auto p = bbox->points();
-    return {double(static_cast<long long>(std::max(p[0], p[2]) + 1e-8)), double(static_cast<long long>(std::max(p[1], p[3]) + 1e-8))};
+    const auto whole = [](double v) { return double(static_cast<long long>(std::min(v, 1e15) + 1e-8)); };  // (int(): what fits)
+    return {whole(std::max(p[0], p[2])), whole(std::max(p[1], p[3]))};
 }
 
 transforms::Bbox Figure::tightbbox(Renderer& renderer) {
@@ -506,6 +507,13 @@ std::array<double, 4> paddedTightBbox(Figure& figure, Renderer& renderer, const 
 }
 
 }  // namespace
+
+std::array<double, 2> savedSize(Figure& figure, std::string* error) {
+    SaveOptions o;
+    if (!saveOptions(figure, &o, error)) return {0, 0};
+    const Saving saving(figure, o);
+    return figure.canvasSize();
+}
 
 std::string drawAggTrace(Figure& figure, const std::string& locale, const std::string& fontDirectory,
                          std::string* error) {

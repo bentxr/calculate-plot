@@ -18588,6 +18588,16 @@ std::string runFigure(const model::Figure& model, const DrawOptions& options, Dr
     return error.empty() ? whatWasRaised() : error;
 }
 
+std::array<double, 2> savedSize(const model::Figure& model, const DrawOptions& options, std::string* error) {
+    std::array<double, 2> size{0, 0};
+    *error = runFigure(model, options, [&](Figure& figure) {
+        std::string why;
+        size = savedSize(figure, &why);
+        return why;
+    });
+    return size;
+}
+
 AggDrawing drawAgg(const model::Figure& model, const DrawOptions& options) {
     AggDrawing out;
     out.error = runFigure(model, options, [&](Figure& figure) {

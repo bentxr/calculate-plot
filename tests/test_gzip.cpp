@@ -63,3 +63,26 @@ TEST(Gzip, SaysWhatIsWrong) {
     EXPECT_EQ(why(many, 99999), "it is too large once decompressed");
     EXPECT_EQ(why(packed("abc") + packed("defg"), 6), "it is too large once decompressed");
 }
+
+// The bytes are Python's: zlib.compress(b"a,b\\n1,2\\n")
+TEST(Zlib, OneStreamAndNothingAfterIt) {
+    const char python[] = "\170\234\113\324\111\342\062\324\061\342\002\000\010\170\001\223";
+    const std::string stream(python, sizeof python - 1);
+    std::string error;
+    EXPECT_EQ(cp::inflateZlib(stream, &error), "a,b\n1,2\n");
+    for (std::size_t n = 0; n < stream.size(); ++n) {
+        EXPECT_FALSE(cp::inflateZlib(stream.substr(0, n), &error));
+        EXPECT_EQ(error, "the compressed data are cut short") << n;
+    }
+    EXPECT_FALSE(cp::inflateZlib(stream + "x", &error));
+    EXPECT_EQ(error, "there is something after the compressed data");
+    EXPECT_FALSE(cp::inflateZlib("not zlib", &error));
+    EXPECT_EQ(error, "the compressed data are damaged");
+    std::string longer;
+    for (int i = 0; i < 100000; ++i) longer += std::to_string(i * 7919 % 100003);
+    for (const std::string& text : {std::string(), std::string("a"), longer}) EXPECT_EQ(cp::inflateZlib(cp::deflateZlib(text), &error), text);
+    EXPECT_LT(cp::deflateZlib(longer).size(), longer.size() / 2);
+    // a small stream that would fill the memory
+    EXPECT_FALSE(cp::inflateZlib(cp::deflateZlib(std::string(50000000, '0')), &error, 8000000));
+    EXPECT_EQ(error, "it is too large once decompressed");
+}

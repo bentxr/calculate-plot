@@ -160,3 +160,54 @@ TEST(Api, WhatCannotBeDrawnSaysWhy) {
     EXPECT_FALSE(error.empty());
     EXPECT_EQ(cp::drawScreen("{", 1.0, kFonts, &error).width, 0);
 }
+
+// savedSize against the PNGs that matplotlib wrote, whose size is in their first bytes
+TEST(Api, SavedSizeIsThatOfTheFile) {
+    std::size_t compared = 0;
+    for (const auto& entry : fs::directory_iterator(kFigures)) {
+        const std::string file = readFile(entry.path() / "fig.json"), png = readFile(entry.path() / "ref.png");
+        if (png.size() < 24 || file.find("tight\"") != std::string::npos || file.find("bbox") != std::string::npos || file.find("$column") != std::string::npos) continue;
+        const auto number = [&](std::size_t at) {
+            double v = 0;
+            for (std::size_t i = at; i < at + 4; ++i) v = v * 256 + double(static_cast<unsigned char>(png[i]));
+            return v;
+        };
+        std::string error;
+        const cp::PixelSize size = cp::savedSize(file, kFonts, &error);
+        if (!error.empty()) continue;  // (it refers to tables)
+        EXPECT_EQ(size.width, number(16)) << entry.path().filename();
+        EXPECT_EQ(size.height, number(20)) << entry.path().filename();
+        ++compared;
+    }
+    EXPECT_GT(compared, 600u);
+    std::string error;
+    EXPECT_EQ(cp::savedSize("{", kFonts, &error).width, 0);
+    EXPECT_NE(error, "");
+}
+
+TEST(Api, FiguresTooLargeToDrawAreRefused) {
+    const auto figure = [](const std::string& size, const std::string& dpi) {
+        return R"({"version": 1, "calls": [{"call": "figure", "kwargs": {"figsize": [)" + size + R"(], "dpi": )" + dpi + "}}]}";
+    };
+    const auto why = [&](const std::string& size, const std::string& dpi) {
+        std::string error;
+        EXPECT_EQ(cp::drawPng(figure(size, dpi), kFonts, &error), "");
+        return error;
+    };
+    // matplotlib's own limit and words
+    EXPECT_EQ(why("83886.08, 0.01", "100"), "Image size of 8388608x1 pixels is too large. It must be less than 2^23 in each direction.");
+    EXPECT_EQ(why("0.01, 83886.08", "100"), "Image size of 1x8388608 pixels is too large. It must be less than 2^23 in each direction.");
+    // where matplotlib's memory ends
+    const std::string most = sizeof(void*) > 4 ? "268435456" : "67108864";
+    EXPECT_EQ(why("1000, 1000", "100"), "Image size of 100000x100000 pixels is too large to be drawn: at most " + most + " in all.");
+    EXPECT_NE(why("0.0001, 0.0001", "1000000"), "");
+    std::string error;
+    EXPECT_EQ(cp::savedSize(figure("1000, 1000", "100"), kFonts, &error).width, 100000);
+    EXPECT_EQ(error, "");
+    EXPECT_NE(cp::drawPng(figure("83886.07, 0.01", "100"), kFonts, &error), "") << error;
+    EXPECT_TRUE(cp::drawScreen(figure("1000, 1000", "100"), 1, kFonts, &error).rgba.empty());
+    EXPECT_NE(error, "");
+    // no pixels are needed for these
+    EXPECT_NE(cp::drawSvg(figure("1000, 1000", "100"), kFonts, &error), "") << error;
+    EXPECT_NE(cp::drawPdf(figure("100, 100", "1000"), kFonts, &error), "") << error;
+}

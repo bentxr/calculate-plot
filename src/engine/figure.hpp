@@ -165,6 +165,9 @@ private:
     const GridSpec* existingGrid(int nrows, int ncols) const;
 };
 
+// The pixels of savefig's PNG, across and up, without drawing it (before a tight bounding box, which only a drawing tells)
+std::array<double, 2> savedSize(Figure& figure, std::string* error);
+
 // Figure.savefig as a PNG, into a trace: what FigureCanvasBase.print_figure sets for the save
 // (rcParams savefig.dpi, facecolor, edgecolor, transparent, bbox 'tight' with pad_inches), then
 // FigureCanvasAgg.draw: the renderer is cleared and the figure drawn. The figure is as it was

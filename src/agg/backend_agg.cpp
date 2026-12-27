@@ -4,6 +4,9 @@
 
 /* -*- mode: c++; c-basic-offset: 4 -*- */
 
+#include <string>
+#include <cmath>
+#include <algorithm>
 #include <cstdint>
 #include "backend_agg.h"
 
@@ -16,6 +19,14 @@
 static const unsigned kCellBlockLimit = 32768;
 #else
 static const unsigned kCellBlockLimit = 4096;
+#endif
+
+// What matplotlib tries to allocate until the memory ends (std::bad_alloc) is refused beforehand here, where a failed
+// allocation ends the program: more pixels than these (1 GB of them; 256 MB where the addresses are of 32 bits).
+#if UINTPTR_MAX > 0xffffffffu
+static const size_t kMostPixels = size_t(1) << 28;
+#else
+static const size_t kMostPixels = size_t(1) << 26;
 #endif
 
 RendererAgg::RendererAgg(unsigned int width, unsigned int height, double dpi)
@@ -49,6 +60,11 @@ RendererAgg::RendererAgg(unsigned int width, unsigned int height, double dpi)
     if (width >= 1 << 23 || height >= 1 << 23) {
         error = "Image size of " + std::to_string(width) + "x" + std::to_string(height) +
             " pixels is too large. It must be less than 2^23 in each direction.";
+    } else if ((size_t)height > kMostPixels / std::max(width, 1u)) {
+        error = "Image size of " + std::to_string(width) + "x" + std::to_string(height) +
+            " pixels is too large to be drawn: at most " + std::to_string(kMostPixels) + " in all.";
+    } else if (dpi * dpi > double(kMostPixels)) {  // (the buffer of a hatch is an inch wide and high)
+        error = "a dpi of more than " + std::to_string((long long)std::sqrt(double(kMostPixels))) + " cannot be drawn";
     }
 
     if (!error.empty()) {

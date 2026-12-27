@@ -47,6 +47,14 @@ void useFontBytes(std::function<std::string_view(std::string_view fileName)> byt
 // Figure.savefig as a PNG (rcParams savefig.*): the file's bytes.
 std::string drawPng(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 
+// How large that PNG is, without drawing it, so that a program can refuse a figure that is too large for it: pixels across and
+// up. (With bbox_inches='tight', the size before the figure is cut to what is drawn.) {0, 0}, with the reason in *error, when
+// its calls cannot be run.
+struct PixelSize {
+    double width = 0, height = 0;
+};
+PixelSize savedSize(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
+
 // Figure.savefig as an SVG: the document.
 std::string drawSvg(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 

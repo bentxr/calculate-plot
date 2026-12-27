@@ -24,6 +24,9 @@ struct DrawOptions {
     std::string locale = text::kReferenceLocale;  // the shaping language of texts that set none
 };
 
+// Runs a figure file's calls, and the size savefig would give the figure, in pixels; {0, 0} and why not in *error
+std::array<double, 2> savedSize(const model::Figure& figure, const DrawOptions& options, std::string* error);
+
 // Runs a figure file's calls and draws the figure as matplotlib's FigureCanvasAgg.draw would.
 AggDrawing drawAgg(const model::Figure& figure, const DrawOptions& options);
 

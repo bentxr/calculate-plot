@@ -322,6 +322,17 @@ std::string schema(const std::string& fontDirectory) {
 
 void useFontBytes(std::function<std::string_view(std::string_view fileName)> bytes) { text::setFontBytes(std::move(bytes)); }
 
+PixelSize savedSize(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
+    const support::CLocale cLocale;
+    error->clear();
+    const auto figure = parsed(figureFile, tables, error);
+    if (!figure) return {};
+    engine::DrawOptions options;
+    options.fontDirectory = fontDirectory;
+    const auto size = engine::savedSize(*figure, options, error);
+    return error->empty() ? PixelSize{size[0], size[1]} : PixelSize{};
+}
+
 std::string drawPng(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;

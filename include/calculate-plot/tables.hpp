@@ -277,6 +277,9 @@ bool isCompressed(std::string_view bytes);
 // What it holds, checked against its checksum: of all its parts, when it is several one after another. Nothing, with the reason in
 // *error, when it is damaged, cut short, or longer than 1 GiB (`most`).
 std::optional<std::string> decompress(std::string_view bytes, std::string* error, std::size_t most = std::size_t(1) << 30);
+// The same for one zlib stream (RFC 1950, what Python's zlib.compress gives), with nothing after it, and such a stream of `bytes`
+std::optional<std::string> inflateZlib(std::string_view bytes, std::string* error, std::size_t most = std::size_t(1) << 30);
+std::string deflateZlib(std::string_view bytes);
 
 // Whether tablesIn and readTableIn are for these bytes, by how they begin (a project file is not one of theirs)
 bool holdsTables(std::string_view bytes);
