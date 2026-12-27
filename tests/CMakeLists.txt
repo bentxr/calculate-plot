@@ -47,6 +47,8 @@ add_executable(calculate-plot-tests
     test_project.cpp
     test_fits.cpp
     test_votable.cpp
+    test_parquet.cpp
+    test_feather.cpp
     test_workbook.cpp
     test_xml.cpp
     test_gzip.cpp

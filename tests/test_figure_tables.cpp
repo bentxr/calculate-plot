@@ -5,6 +5,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <iostream>
@@ -232,25 +233,26 @@ TEST(FigureTables, WithTheirValuesWrittenIn) {
     EXPECT_NE(error, "");
 }
 
+// Ten times the rows take about ten times as long, not a hundred. (No limit in seconds: the machine may be busy.)
 TEST(FigureTables, AMillionRowsAreWrittenInSoon) {
-    cp::Table many;
-    many.name = "many";
-    for (const char* name : {"a", "b"}) {
-        cp::Column c(cp::ColumnType::Real);
-        for (int i = 0; i < 1000000; ++i) c.appendReal((i * 7919LL % 1000003) / 7.0);
+    const auto seconds = [](int rows) {
+        cp::Table many;
+        many.name = "many";
         std::string error;
-        ASSERT_TRUE(many.addColumn(name, c, &error)) << error;
-    }
-    const std::string file = figure(R"("call": "plot", "args": [{"$column": {"table": "many", "column": "a"}}, {"$column": {"table": "many", "column": "b"}}])");
-    std::string error;
-    const auto started = std::chrono::steady_clock::now();
-    const std::string values = cp::withTableValues(file, {many}, &error);
-    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
-    EXPECT_EQ(error, "");
-    EXPECT_GT(values.size(), 20000000u);
-#ifdef __OPTIMIZE__
-    EXPECT_LT(seconds, sizeof(void*) > 4 ? 2 : 10);
-#endif
-    RecordProperty("milliseconds", int(seconds * 1000));
-    std::cout << "a million rows of two columns: " << seconds << " s\n";
+        for (const char* name : {"a", "b"}) {
+            cp::Column c(cp::ColumnType::Real);
+            for (int i = 0; i < rows; ++i) c.appendReal((i * 7919LL % 1000003) / 7.0);
+            EXPECT_TRUE(many.addColumn(name, c, &error)) << error;
+        }
+        const std::string file = figure(R"("call": "plot", "args": [{"$column": {"table": "many", "column": "a"}}, {"$column": {"table": "many", "column": "b"}}])");
+        const auto started = std::chrono::steady_clock::now();
+        const std::string values = cp::withTableValues(file, {many}, &error);
+        const double took = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+        EXPECT_EQ(error, "");
+        EXPECT_GT(values.size(), std::size_t(rows) * 20);
+        return took;
+    };
+    const double few = seconds(100000), many = seconds(1000000), again = seconds(100000);
+    EXPECT_LT(many, 40 * std::max(few, again));
+    std::cout << "a million rows of two columns: " << many << " s, a hundred thousand: " << few << " s\n";
 }

@@ -19,6 +19,8 @@ include(FetchContent)
 include(cmake/text-libraries.cmake)
 include(cmake/zlib.cmake)
 include(cmake/expat.cmake)
+include(cmake/zstd.cmake)
+include(cmake/brotli.cmake)
 include(cmake/qhull.cmake)
 include(cmake/agg.cmake)
 
@@ -124,6 +126,10 @@ add_library(calculate-plot STATIC
     src/tables/file_tables.cpp
     src/tables/fits.cpp
     src/tables/votable.cpp
+    src/tables/codecs.cpp
+    src/tables/column_builder.cpp
+    src/tables/parquet.cpp
+    src/tables/arrow.cpp
     src/tables/workbook.cpp
     src/tables/gzip.cpp
     src/tables/zip.cpp
@@ -194,7 +200,7 @@ set_source_files_properties(src/agg/backend_agg.cpp src/render/replay.cpp src/re
 set_source_files_properties(src/support/npy_fft.cpp PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:GNU>:-Wno-maybe-uninitialized>")
 target_compile_definitions(calculate-plot PRIVATE CALCULATE_PLOT_VERSION="${PROJECT_VERSION}")
 target_compile_options(calculate-plot PRIVATE -fno-exceptions)
-target_link_libraries(calculate-plot PUBLIC calculate-plot-raqm calculate-plot-zlib calculate-plot-expat calculate-plot-qhull calculate-plot-agg PRIVATE calculate-plot-warnings)
+target_link_libraries(calculate-plot PUBLIC calculate-plot-raqm calculate-plot-zlib calculate-plot-expat calculate-plot-zstd calculate-plot-brotli calculate-plot-qhull calculate-plot-agg PRIVATE calculate-plot-warnings)
 
 add_library(cplot-cli STATIC cli/cli.cpp)
 target_include_directories(cplot-cli PUBLIC ${PROJECT_SOURCE_DIR}/cli PRIVATE ${PROJECT_SOURCE_DIR}/src)

@@ -422,6 +422,64 @@
    "remarks": "Built unmodified from the release archive, without DTDs and general entities (its own options)."
   },
   {
+   "id": "zstandard",
+   "name": "Zstandard",
+   "version": "1.6.0",
+   "homepage": "https://facebook.github.io/zstd/",
+   "use": "runtime",
+   "licence": "BSD-3-Clause",
+   "licenceFiles": [
+    {
+     "path": "LICENSES/Zstandard.txt",
+     "upstream": "https://raw.githubusercontent.com/facebook/zstd/v1.6.0/LICENSE",
+     "sha256": "7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8"
+    }
+   ],
+   "fetch": [
+    {
+     "url": "https://github.com/facebook/zstd/releases/download/v1.6.0/zstd-1.6.0.tar.gz",
+     "sha256": "2ba599ae2a257976278e7e71e998433a387bfd18aa7b78678229fd5d84f5e9b8"
+    }
+   ],
+   "vendored": [],
+   "derived": [],
+   "header": [],
+   "notices": [
+    "Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved."
+   ],
+   "changes": null,
+   "remarks": "Its decompressor, built unmodified from the release archive. Offered under the BSD licence or the GPLv2: the BSD one is taken."
+  },
+  {
+   "id": "brotli",
+   "name": "Brotli",
+   "version": "1.2.1",
+   "homepage": "https://github.com/google/brotli",
+   "use": "runtime",
+   "licence": "MIT",
+   "licenceFiles": [
+    {
+     "path": "LICENSES/Brotli.txt",
+     "upstream": "https://raw.githubusercontent.com/google/brotli/v1.2.1/LICENSE",
+     "sha256": "3d180008e36922a4e8daec11c34c7af264fed5962d07924aea928c38e8663c94"
+    }
+   ],
+   "fetch": [
+    {
+     "url": "https://github.com/google/brotli/archive/refs/tags/v1.2.1.tar.gz",
+     "sha256": "98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f"
+    }
+   ],
+   "vendored": [],
+   "derived": [],
+   "header": [],
+   "notices": [
+    "Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors."
+   ],
+   "changes": null,
+   "remarks": "Its decompressor, built unmodified from the archive of the release's tag."
+  },
+  {
    "id": "pocketfft",
    "name": "pocketfft",
    "version": "33ae5dc",

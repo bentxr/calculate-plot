@@ -21,6 +21,14 @@ bool isVotable(std::string_view bytes);  // by how it begins
 std::optional<std::vector<TableInFile>> tablesInVotable(std::string_view bytes, std::size_t sampleRows, std::string* error);
 std::optional<Table> readVotable(std::string_view bytes, std::size_t which, const ReadOptions& options, std::vector<ImportNote>* notes, std::string* error);
 
+std::optional<std::vector<TableInFile>> tablesInParquet(std::string_view bytes, std::size_t sampleRows, std::string* error);
+std::optional<Table> readParquet(std::string_view bytes, std::size_t which, const ReadOptions& options, std::vector<ImportNote>* notes, std::string* error);
+
+std::optional<std::vector<TableInFile>> tablesInArrow(std::string_view bytes, std::size_t sampleRows, std::string* error);
+std::optional<Table> readArrow(std::string_view bytes, std::size_t which, const ReadOptions& options, std::vector<ImportNote>* notes, std::string* error);
+// The units and descriptions of the columns that a schema of Arrow, in base64, tells
+void describeByArrow(std::string_view schema, Table* table);
+
 // The table of a FITS file in the extension of that number (from 1; 0: the first table), at most `most` rows of the *rows that it has
 std::optional<Table> readFitsExtension(std::string_view bytes, std::size_t number, std::size_t most, const ReadOptions& options, std::vector<ImportNote>* notes, std::size_t* rows, std::string* error);
 

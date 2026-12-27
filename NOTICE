@@ -72,7 +72,19 @@ Expat 2.11.0
 ------------
 Copyright (c) 1998-2000 Thai Open Source Software Center Ltd and Clark Cooper
 Copyright (c) 2001-2025 Expat maintainers. Used unmodified, under the MIT licence
-(LICENSES/Expat.txt), to read the XML of spreadsheets.
+(LICENSES/Expat.txt), to read the XML of spreadsheets and VOTables.
+
+
+Zstandard 1.6.0
+---------------
+Copyright (c) Meta Platforms, Inc. and affiliates. All rights reserved.
+Its decompressor is used unmodified, under the BSD licence (LICENSES/Zstandard.txt), to read Parquet and Feather files.
+
+
+Brotli 1.2.1
+------------
+Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
+Its decompressor is used unmodified, under the MIT licence (LICENSES/Brotli.txt), to read Parquet files.
 
 
 pocketfft 33ae5dc (C++, as NumPy 2.5.3 bundles it)

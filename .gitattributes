@@ -1,1 +1,4 @@
 *.fits binary
+*.parquet binary
+*.feather binary
+*.arrow binary
