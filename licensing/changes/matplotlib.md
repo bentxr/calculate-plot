@@ -41,8 +41,8 @@ it comes from in its first lines. The changes, as a whole:
   RendererBase fallbacks), hatches as tiling patterns (hatchPattern / writeHatches), images
   (imageObject, writeImages, _unpack, _writeImg with Pillow's PNG data, indexed colours and soft masks;
   draw_image), Gouraud
-  triangles as type 4 shadings (addGouraudTriangles / writeGouraudTriangles, draw_gouraud_triangles; a varying alpha,
-  which matplotlib writes as a soft mask, is refused for now), text in Type 3 fonts (src/pdf/pdf_fonts:
+  triangles as type 4 shadings (addGouraudTriangles / writeGouraudTriangles, draw_gouraud_triangles; a varying alpha
+  as a soft mask: _soft_mask_state, _write_soft_mask_groups), text in Type 3 fonts (src/pdf/pdf_fonts:
   _backend_pdf_ps.py's CharacterTracker and measuring, fontName, writeFonts, embedTTF, _get_pdf_charprocs,
   _get_subset_prefix, draw_text and draw_mathtext; Type 42 fonts, the 14 core fonts, TeX and links are refused) and
   GraphicsContextPdf (delta,

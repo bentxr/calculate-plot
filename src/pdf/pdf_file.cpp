@@ -434,16 +434,39 @@ void PdfFile::writeHatches() {
 
 std::string PdfFile::addGouraudTriangles(const std::vector<std::array<std::array<double, 2>, 3>>& points,
                                          const std::vector<std::array<std::array<double, 4>, 3>>& colors) {
-    Gouraud g{reprName("GT" + std::to_string(gouraudTriangles_.size())), reserveObject(), points, colors};
+    Gouraud g{reprName("GT" + std::to_string(gouraudTriangles_.size())), reserveObject(), points, colors, false};
     gouraudTriangles_.push_back(g);
     return g.name;
+}
+
+std::string PdfFile::addSoftMask(const std::vector<std::array<std::array<double, 2>, 3>>& points,
+                                 const std::vector<std::array<std::array<double, 4>, 3>>& colors) {
+    addGouraudTriangles(points, colors);
+    gouraudTriangles_.back().mask = true;
+    softMasks_.push_back({reprName("SM" + std::to_string(softMasks_.size() + 1)), gouraudTriangles_.back().ob, reserveObject()});
+    return softMasks_.back().name;
+}
+
+void PdfFile::writeSoftMaskGroups() {
+    for (const auto& m : softMasks_) {
+        beginStream(m.group, std::nullopt,
+                    {{"Type", reprName("XObject")},
+                     {"Subtype", reprName("Form")},
+                     {"FormType", reprInt(1)},
+                     {"Group", reprDict({{"S", reprName("Transparency")}, {"CS", reprName("DeviceGray")}})},
+                     {"Matrix", reprList({reprInt(1), reprInt(0), reprInt(0), reprInt(1), reprInt(0), reprInt(0)})},
+                     {"Resources", reprDict({{"Shading", reprDict({{"S", reprRef(m.shading)}})}})},
+                     {"BBox", reprList({reprInt(0), reprInt(0), reprInt(1), reprInt(1)})}});
+        output({reprName("S"), "sh"});
+        endStream();
+    }
 }
 
 void PdfFile::writeGouraudTriangles() {
     Dict gouraudDict;
     for (const auto& g : gouraudTriangles_) {
         gouraudDict.emplace_back(g.name.substr(1), reprRef(g.ob));
-        const int colordim = 3;  // (RGBA colours: the alpha channel stripped)
+        const int colordim = g.mask ? 1 : 3;  // (RGBA colours: the alpha channel stripped)
         // the points mapped onto 32-bit integers between their bounds, widened by 256
         double pmin[2], pmax[2];
         for (int k = 0; k < 2; ++k) {
@@ -462,7 +485,7 @@ void PdfFile::writeGouraudTriangles() {
                      {"BitsPerCoordinate", reprInt(32)},
                      {"BitsPerComponent", reprInt(8)},
                      {"BitsPerFlag", reprInt(8)},
-                     {"ColorSpace", reprName("DeviceRGB")},
+                     {"ColorSpace", reprName(g.mask ? "DeviceGray" : "DeviceRGB")},
                      {"AntiAlias", "false"},
                      {"Decode", reprList(decode)}});
         // a flag byte, x and y as big-endian u4, the colour as u1 (NumPy's casts: truncation)
@@ -475,7 +498,7 @@ void PdfFile::writeGouraudTriangles() {
                     for (int shift = 24; shift >= 0; shift -= 8) data.push_back(static_cast<char>((u >> shift) & 0xff));
                 }
                 for (int k = 0; k < colordim; ++k)
-                    data.push_back(static_cast<char>(static_cast<unsigned char>(g.colors[t][v][k] * 255.0)));
+                    data.push_back(static_cast<char>(static_cast<unsigned char>(g.colors[t][v][g.mask ? 3 : k] * 255.0)));
             }
         write(data);
         endStream();
@@ -649,7 +672,15 @@ void PdfFile::finalize() {
         states.emplace_back(a.name.substr(1), reprDict({{"Type", reprName("ExtGState")},
                                                         {"CA", reprNumber(a.stroke, &error)},
                                                         {"ca", reprNumber(a.fill, &error)}}));
+    for (const auto& m : softMasks_)
+        states.emplace_back(m.name.substr(1), reprDict({{"Type", reprName("ExtGState")},
+                                                        {"AIS", "false"},
+                                                        {"SMask", reprDict({{"Type", reprName("Mask")},
+                                                                            {"S", reprName("Luminosity")},
+                                                                            {"BC", reprList({reprInt(1)})},
+                                                                            {"G", reprRef(m.group)}})}}));
     writeObject(extGStateObject_, reprDict(states));
+    writeSoftMaskGroups();
     writeHatches();
     writeGouraudTriangles();
     Dict xobjects;
@@ -1092,11 +1123,12 @@ void RendererPdf::drawGouraudTriangles(DrawGc& gc, const std::vector<std::array<
     for (const auto& tri : colors)
         for (const auto& c : tri)
             single = single && std::fabs(alpha - c[3]) <= 1e-8 + 1e-5 * std::fabs(c[3]);
+    const std::string name = file_.addGouraudTriangles(tpoints, colors);
     if (!single) {
-        if (error.empty()) error = "Gouraud shading with varying alpha is not supported in PDF yet";
+        const std::string mask = file_.addSoftMask(tpoints, colors);
+        file_.output({"q", mask, "gs", name, "sh", "Q"});
         return;
     }
-    const std::string name = file_.addGouraudTriangles(tpoints, colors);
     if (gc.rgbIsNone) {
         if (error.empty()) error = "a Gouraud shading without a colour in its graphics context";
         return;

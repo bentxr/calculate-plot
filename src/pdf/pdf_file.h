@@ -71,6 +71,9 @@ public:
     // RGBA vertex colours (their alpha is not written); its name
     std::string addGouraudTriangles(const std::vector<std::array<std::array<double, 2>, 3>>& points,
                                     const std::vector<std::array<std::array<double, 4>, 3>>& colors);
+    // _soft_mask_state: an ExtGState whose soft mask is the alphas of these triangles, as a grey shading; gives its name
+    std::string addSoftMask(const std::vector<std::array<std::array<double, 2>, 3>>& points,
+                            const std::vector<std::array<std::array<double, 4>, 3>>& colors);
     // imageObject: an image XObject's name (I1, I2, ...) for an RGBA image of `width` x `height`
     std::string imageObject(int width, int height, std::vector<unsigned char> rgba);
     std::string pathCollectionObject(const std::string& joinstyle, const std::string& capstyle,
@@ -91,6 +94,7 @@ private:
     int embedTTF(const std::string& file, int subset);  // as a Type 3 font; the font dictionary's object
     void writeHatches();
     void writeGouraudTriangles();
+    void writeSoftMaskGroups();
     void writeImages();
     void writeImg(const std::vector<unsigned char>& data, int width, int height, int channels, int id,
                   std::optional<int> smask);
@@ -147,8 +151,14 @@ private:
         int ob;
         std::vector<std::array<std::array<double, 2>, 3>> points;
         std::vector<std::array<std::array<double, 4>, 3>> colors;
+        bool mask;  // the alphas alone, in grey
     };
     std::vector<Gouraud> gouraudTriangles_;
+    struct SoftMask {
+        std::string name;
+        int shading, group;
+    };
+    std::vector<SoftMask> softMasks_;
     struct PathTemplate {
         std::string name;
         svg::PathData path;
