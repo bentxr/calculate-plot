@@ -213,6 +213,20 @@ std::string setKeyword(std::string_view figureFile, std::size_t call, const std:
     return close(*d, calls, error);
 }
 
+namespace {
+
+// The call with these arguments, which go after the method's name; without the member when there are none
+Json withArguments(const Json& call, std::vector<Json> args) {
+    std::vector<std::pair<std::string, Json>> members;
+    for (const auto& m : call.members()) {
+        if (m.first != "args") members.push_back(m);
+        if (m.first == "call" && !args.empty()) members.emplace_back("args", Json::array(std::move(args)));
+    }
+    return Json::object(std::move(members));
+}
+
+}  // namespace
+
 std::string setArgument(std::string_view figureFile, std::size_t call, std::size_t position, const std::string& value, std::string* error) {
     const support::CLocale cLocale;
     auto d = open(figureFile, error);
@@ -229,19 +243,23 @@ std::string setArgument(std::string_view figureFile, std::size_t call, std::size
     if (position == args.size()) args.push_back(*v);
     else args[position] = *v;
     auto calls = d->calls;
-    const bool had = calls[call].find("args") != nullptr;
-    calls[call] = withMember(calls[call], "args", Json::array(std::move(args)));
-    if (!had) {  // args go after the method's name
-        std::vector<std::pair<std::string, Json>> members;
-        for (const auto& m : calls[call].members())
-            if (m.first != "args") members.push_back(m);
-        std::vector<std::pair<std::string, Json>> ordered;
-        for (const auto& m : members) {
-            ordered.push_back(m);
-            if (m.first == "call") ordered.emplace_back("args", *calls[call].find("args"));
-        }
-        calls[call] = Json::object(std::move(ordered));
+    calls[call] = withArguments(calls[call], std::move(args));
+    return close(*d, calls, error);
+}
+
+std::string setArguments(std::string_view figureFile, std::size_t call, const std::vector<std::string>& values, std::string* error) {
+    const support::CLocale cLocale;
+    auto d = open(figureFile, error);
+    if (!d) return std::string();
+    if (call >= d->calls.size()) return *error = "the figure file has no call " + std::to_string(call), std::string();
+    std::vector<Json> args;
+    for (const std::string& value : values) {
+        const auto v = parseValue(value, error);
+        if (!v) return std::string();
+        args.push_back(*v);
     }
+    auto calls = d->calls;
+    calls[call] = withArguments(calls[call], std::move(args));
     return close(*d, calls, error);
 }
 

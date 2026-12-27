@@ -264,6 +264,19 @@ TEST(EditColumns, RemovesTheCallsThatUseAColumn) {
     EXPECT_EQ(cp::figureCalls(cp::removeColumn(kColumns, skyTable(), "mag", &error), &error).size(), 4u);
 }
 
+TEST(Edit, SetsAllTheArguments) {
+    std::string error;
+    const std::string figure = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, {"on": "ax", "call": "plot", "args": [[0, 1.0], [2, 3], "ro"], "as": "l"}]})";
+    const std::string one = cp::setArguments(figure, 1, {"[2.50, 1e-3]", "\"b\""}, &error);
+    EXPECT_EQ(error, "");
+    EXPECT_NE(one.find(R"("call":"plot","args":[[2.50,1e-3],"b"],"as":"l")"), std::string::npos) << one;
+    EXPECT_EQ(cp::figureCalls(cp::setArguments(figure, 1, {}, &error), &error)[1].arguments.size(), 0u);
+    EXPECT_EQ(cp::setArguments(figure, 2, {}, &error), "");
+    EXPECT_NE(error, "");
+    EXPECT_EQ(cp::setArguments(figure, 1, {"[1,"}, &error), "");
+    EXPECT_NE(error, "");
+}
+
 // Layers: calls that are hidden, removed with what is made of them, moved and duplicated
 namespace {
 

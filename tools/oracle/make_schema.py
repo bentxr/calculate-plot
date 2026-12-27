@@ -121,9 +121,10 @@ CALLS = [
 # "each", a value for each of the samples; "edges", one more than the rows; "matrix"; "pairs"; "point", two values; "one", a single value.) The names of *args are the docstring's. "?": may be left out; "<": may be left out, and those
 # after it then move to its place, as X and Y in contour([X, Y,] Z); "*": may be left out, and is one of the *args.
 XY = [("x", "rows"), ("y", "rows")]
+CURVE = [("x", "rows", "<"), ("y", "rows")]
 FIELD = [("X", "rows", "<"), ("Y", "rows", "<")]
 ROLES = {
-    "plot": XY, "loglog": XY, "semilogx": XY, "semilogy": XY, "step": XY, "fill": XY, "triplot": XY,
+    "plot": CURVE, "loglog": CURVE, "semilogx": CURVE, "semilogy": CURVE, "step": XY, "fill": XY, "triplot": XY,
     "scatter": XY + [("s", "rows", "?"), ("c", "rows", "?")],
     "errorbar": XY + [("yerr", "rows", "?"), ("xerr", "rows", "?")],
     "fill_between": [("x", "rows"), ("y1", "rows"), ("y2", "rows", "?"), ("where", "rows", "?")],

@@ -146,6 +146,7 @@ std::string setKeyword(std::string_view figureFile, std::size_t call, const std:
                        const std::vector<std::string>& aliases, std::string* error);
 // Call `call`'s positional argument `position` set to `value` (one past the last appends it).
 std::string setArgument(std::string_view figureFile, std::size_t call, std::size_t position, const std::string& value, std::string* error);
+std::string setArguments(std::string_view figureFile, std::size_t call, const std::vector<std::string>& values, std::string* error);  // all of them
 // A call (JSON text of the call's object) added after the last; a call removed.
 std::string appendCall(std::string_view figureFile, const std::string& call, std::string* error);
 std::string removeCall(std::string_view figureFile, std::size_t call, std::string* error);
