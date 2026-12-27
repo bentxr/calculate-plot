@@ -159,6 +159,11 @@ std::string setHidden(std::string_view figureFile, std::size_t call, bool hidden
 std::string removeLayer(std::string_view figureFile, std::size_t call, std::string* error);
 std::string moveCall(std::string_view figureFile, std::size_t call, std::size_t past, std::string* error);
 std::string duplicateCall(std::string_view figureFile, std::size_t call, std::string* error);
+// The figure whose subplots call makes so many rows and columns of panels. Each panel keeps its place and its calls, which say
+// its new name; one that goes must have none.
+std::string setPanels(std::string_view figureFile, int rows, int columns, std::string* error);
+// The name of what the call makes, for others to refer to.
+std::string setName(std::string_view figureFile, std::size_t call, const std::string& name, std::string* error);
 // The names of the tables its calls refer to, each once, in the order they come.
 std::vector<std::string> figureTables(std::string_view figureFile, std::string* error);
 // The figure with that table's references under another name; without the calls that refer to it, and without those that
@@ -176,6 +181,9 @@ std::string removeColumn(std::string_view figureFile, const Table& table, const 
 std::vector<std::string> axesNames(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 // matplotlib's bundled style sheets by name (without "default", the defaults themselves).
 std::vector<std::string> styleNames();
+// The names of the colour maps, and so many colours of one from its first to its last, 0xAARRGGBB; none if there is no such map.
+std::vector<std::string> colormapNames();
+std::vector<std::uint32_t> colormapColours(const std::string& name, int count);
 // The figure file's style (plt.style.use's argument: a name or a list of names as JSON text), or none when empty.
 std::string setStyle(std::string_view figureFile, const std::string& style, std::string* error);
 // The figure's calls run without drawing: what they refuse, or "" (what only a drawing finds is not seen).

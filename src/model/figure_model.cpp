@@ -364,7 +364,7 @@ std::string rootName(const std::string& on) { return on.substr(0, on.find_first_
 
 void namesIn(const Json& value, std::vector<std::string>* names) {
     if (value.isObject()) {
-        if (const Json* r = value.find("$ref"); r && r->isString() && value.members().size() == 1) names->push_back(r->asString());
+        if (const Json* r = value.find("$ref"); r && r->isString() && value.members().size() == 1) names->push_back(rootName(r->asString()));
         for (const auto& m : value.members()) namesIn(m.second, names);
     } else if (value.isArray()) {
         for (const Json& x : value.items()) namesIn(x, names);

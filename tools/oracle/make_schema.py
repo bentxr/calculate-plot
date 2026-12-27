@@ -18,9 +18,10 @@ import matplotlib
 
 matplotlib.use("agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib import artist, axis, collections, image, legend, lines, patches, text  # noqa: E402
+from matplotlib import artist, axis, collections, contour, image, legend, lines, patches, quiver, table, text  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
+from matplotlib.projections.polar import PolarAxes  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 assert matplotlib.__version__ == "3.11.2"
@@ -112,10 +113,62 @@ CALLS = [
     ("axes", "indicate_inset_zoom", Axes.indicate_inset_zoom, patches.Rectangle),
     ("axes", "secondary_xaxis", Axes.secondary_xaxis, None),
     ("axes", "secondary_yaxis", Axes.secondary_yaxis, None),
+    # what is made from a layer, and beside it
+    ("figure", "colorbar", Figure.colorbar, None),
+    ("figure", "supxlabel", Figure.supxlabel, text.Text),
+    ("figure", "supylabel", Figure.supylabel, text.Text),
+    ("axes", "clabel", Axes.clabel, None),
+    ("axes", "quiverkey", Axes.quiverkey, None),
+    ("axes", "table", table.table, None),
+    # the axes themselves
+    ("axes", "axis", Axes.axis, None),
+    ("axes", "set_aspect", Axes.set_aspect, None),
+    ("axes", "set_box_aspect", Axes.set_box_aspect, None),
+    ("axes", "set_facecolor", Axes.set_facecolor, None),
+    ("axes", "set_axis_off", Axes.set_axis_off, None),
+    ("axes", "set_axisbelow", Axes.set_axisbelow, None),
+    ("axes", "invert_xaxis", Axes.invert_xaxis, None),
+    ("axes", "invert_yaxis", Axes.invert_yaxis, None),
+    ("axes", "margins", Axes.margins, None),
+    ("axes", "set_xticks", Axes.set_xticks, text.Text),
+    ("axes", "set_yticks", Axes.set_yticks, text.Text),
+    ("axes", "minorticks_on", Axes.minorticks_on, None),
+    ("axes", "minorticks_off", Axes.minorticks_off, None),
+    ("axes", "locator_params", Axes.locator_params, None),
+    ("axes", "ticklabel_format", Axes.ticklabel_format, None),
+    ("axes", "label_outer", Axes.label_outer, None),
+    # of polar axes
+    ("polar", "set_theta_zero_location", PolarAxes.set_theta_zero_location, None),
+    ("polar", "set_theta_direction", PolarAxes.set_theta_direction, None),
+    ("polar", "set_theta_offset", PolarAxes.set_theta_offset, None),
+    ("polar", "set_thetamin", PolarAxes.set_thetamin, None),
+    ("polar", "set_thetamax", PolarAxes.set_thetamax, None),
+    ("polar", "set_thetagrids", PolarAxes.set_thetagrids, text.Text),
+    ("polar", "set_rgrids", PolarAxes.set_rgrids, text.Text),
+    ("polar", "set_rmin", PolarAxes.set_rmin, None),
+    ("polar", "set_rmax", PolarAxes.set_rmax, None),
+    ("polar", "set_rorigin", PolarAxes.set_rorigin, None),
+    ("polar", "set_rlabel_position", PolarAxes.set_rlabel_position, None),
     ("axis", "set_major_formatter", axis.Axis.set_major_formatter, None),
     ("axis", "set_minor_formatter", axis.Axis.set_minor_formatter, None),
     ("axis", "set_tick_params", axis.Axis.set_tick_params, None),
 ]
+CONTOURS_LEAVE_OUT = ("X", "Y", "x", "y", "Z", "z", "triangulation", "triangles", "mask", "data", "xunits", "yunits", "clip_path", "rasterized", "contour_set")
+# Keywords that a call hands on, and its signature does not name: those of another function, or those its docstring names.
+HANDED_ON = {
+    "clabel": lambda: keyword_only(contour.ContourLabeler.clabel),
+    "quiverkey": lambda: keyword_only(quiver.QuiverKey.__init__),
+    "colorbar": lambda: documented(Figure.colorbar, "mappable", "cax", "ax", "use_gridspec", "colorbar"),
+    "contour": lambda: documented(Axes.contour, *CONTOURS_LEAVE_OUT, "hatches"),
+    "contourf": lambda: documented(Axes.contourf, *CONTOURS_LEAVE_OUT, "linewidths", "linestyles", "negative_linestyles"),
+    "tricontour": lambda: documented(Axes.tricontour, *CONTOURS_LEAVE_OUT, "hatches"),
+    "tricontourf": lambda: documented(Axes.tricontourf, *CONTOURS_LEAVE_OUT, "linewidths", "linestyles"),
+    "quiver": lambda: documented(Axes.quiver, "X", "Y", "U", "V", "C", "data") + mapped(),
+    "barbs": lambda: documented(Axes.barbs, "X", "Y", "U", "V", "C", "data", "barbs") + mapped(),
+    "hist2d": lambda: mapped(),
+    "matshow": lambda: [{**p, "positional": False} for p in parameters(Axes.imshow) if p["name"] not in ("X", "aspect", "origin", "data")],
+    "locator_params": lambda: [{"name": "nbins", "positional": False, "valid": "int", "kind": "integer"}],
+}
 # What each call draws, argument by argument: what an editor fills with a column, an expression or typed values.
 # (name, what it is: "rows", a value for each row; "sample", values of any number; "samples", one or more of those, in a list;
 # "each", a value for each of the samples; "edges", one more than the rows; "matrix"; "pairs"; "point", two values; "one", a single value.) The names of *args are the docstring's. "?": may be left out; "<": may be left out, and those
@@ -219,7 +272,7 @@ def parameters(function):
     types = documented_types(function)
     out = []
     for p in inspect.signature(function).parameters.values():
-        if p.name in ("self", "parent") or p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD):
+        if p.name in ("self", "parent") or (function is table.table and p.name == "ax") or p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD):
             continue
         entry = {"name": p.name, "positional": p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)}
         if p.name in types:
@@ -231,6 +284,20 @@ def parameters(function):
             entry["required"] = True
         out.append(entry)
     return out
+
+
+def keyword_only(function):
+    names = {p.name for p in inspect.signature(function).parameters.values() if p.kind is p.KEYWORD_ONLY}
+    return [p for p in parameters(function) if p["name"] in names]
+
+
+def documented(function, *leave_out):
+    return [{"name": name, "positional": False, "valid": valid, **kind(valid)} for name, valid in documented_types(function).items() if name not in leave_out]
+
+
+def mapped():
+    """What a collection takes for the colours of its values."""
+    return [{**p, "positional": False} for p in parameters(Axes.pcolormesh) if p["name"] in ("cmap", "norm", "vmin", "vmax")]
 
 
 def roles(name, function):
@@ -275,7 +342,7 @@ def properties(cls):
 def main():
     calls = []
     for on, name, function, cls in CALLS:
-        entry = {"on": on, "call": name, "parameters": parameters(function)}
+        entry = {"on": on, "call": name, "parameters": parameters(function) + (HANDED_ON[name]() if name in HANDED_ON else [])}
         if on == "axes" and name in ROLES:
             entry["roles"] = roles(name, function)
         if cls is not None:

@@ -1,6 +1,7 @@
 // The public API's editing of figure files (include/calculate-plot/calculate-plot.hpp).
 #include "calculate-plot/calculate-plot.hpp"
 
+#include "colors/colormap.hpp"
 #include "engine/engine.hpp"
 #include "model/figure_model.hpp"
 #include "rc/rc_params.hpp"
@@ -402,6 +403,122 @@ std::string duplicateCall(std::string_view figureFile, std::size_t call, std::st
     return close(*d, calls, error);
 }
 
+namespace {
+
+// The value with what is named, "ax" or "axs[0, 1].xaxis", under its new name
+using Renamed = std::function<std::string(const std::string& name)>;
+Json withNames(const Json& value, const Renamed& renamed) {
+    if (value.isArray()) {
+        std::vector<Json> items;
+        for (const Json& x : value.items()) items.push_back(withNames(x, renamed));
+        return Json::array(std::move(items));
+    }
+    if (!value.isObject()) return value;
+    std::vector<std::pair<std::string, Json>> members;
+    const bool reference = value.members().size() == 1 && value.members()[0].first == "$ref" && value.members()[0].second.isString();
+    for (const auto& [key, v] : value.members()) members.emplace_back(key, reference ? Json::string(renamed(v.asString())) : withNames(v, renamed));
+    return Json::object(std::move(members));
+}
+
+Json callWithNames(const Json& call, const Renamed& renamed) {
+    std::vector<std::pair<std::string, Json>> members;
+    for (const auto& [key, v] : call.members()) {
+        if (key == "on" && v.isString()) {
+            members.emplace_back(key, Json::string(renamed(v.asString())));
+        } else if (key == "calls") {
+            std::vector<Json> inside;
+            for (const Json& c : v.items()) inside.push_back(callWithNames(c, renamed));
+            members.emplace_back(key, Json::array(std::move(inside)));
+        } else {
+            std::vector<std::string> used;
+            if (key == "args" || key == "kwargs") model::namesIn(v, &used);
+            members.emplace_back(key, used.empty() ? v : withNames(v, renamed));  // (large data are not copied)
+        }
+    }
+    return Json::object(std::move(members));
+}
+
+// What subplots names the Axes of a panel: ax alone, axs[1] in a row or a column, axs[0, 1] in a grid
+std::string panelName(const std::string& base, int rows, int columns, int row, int column) {
+    if (rows == 1 && columns == 1) return base;
+    if (rows == 1 || columns == 1) return base + "[" + std::to_string(row + column) + "]";
+    return base + "[" + std::to_string(row) + ", " + std::to_string(column) + "]";
+}
+
+std::set<std::string> namesGiven(const std::vector<Json>& calls) {
+    std::vector<std::string> made, used;
+    for (const Json& c : calls) namesOf(c, &made, &used);
+    return {made.begin(), made.end()};
+}
+
+}  // namespace
+
+std::string setPanels(std::string_view figureFile, int rows, int columns, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = open(figureFile, error);
+    if (!d) return std::string();
+    if (rows < 1 || columns < 1) return *error = "a figure has a row and a column of panels at least", std::string();
+    const Json* call = d->calls.empty() ? nullptr : &d->calls[0];
+    const Json* as = call ? call->find("as") : nullptr;
+    const Json *args = call ? call->find("args") : nullptr, *kwargs = call ? call->find("kwargs") : nullptr;
+    int was[2] = {1, 1};
+    bool known = as && as->isArray() && as->size() == 2 && call->find("call")->asString() == "subplots" && !call->find("on") && (!args || args->size() <= 2) && !(kwargs && kwargs->find("squeeze"));
+    for (std::size_t i = 0; i < 2 && known; ++i) {
+        const Json* n = args && i < args->size() ? &(*args)[i] : kwargs ? kwargs->find(i ? "ncols" : "nrows") : nullptr;
+        if (n) known = n->isNumber() && n->asNumber() >= 1 && n->asNumber() <= 1000;
+        if (n && known) was[i] = int(n->asNumber());
+    }
+    if (!known) return *error = "the panels of this figure were not made by subplots", std::string();
+    const std::string old = (*as)[1].asString();
+    std::string base = old;
+    const bool one = rows == 1 && columns == 1, wasOne = was[0] == 1 && was[1] == 1;
+    if (one != wasOne) {  // ax or axs, as matplotlib's own examples say
+        const auto taken = namesGiven(d->calls);
+        const std::string wanted = one ? "ax" : "axs";
+        if (old == (one ? "axs" : "ax") && !taken.count(wanted)) base = wanted;
+    }
+    std::string gone;
+    const Renamed renamed = [&](const std::string& name) {
+        if (model::rootName(name) != old) return name;
+        for (int r = 0; r < was[0]; ++r)
+            for (int c = 0; c < was[1]; ++c) {
+                const std::string panel = panelName(old, was[0], was[1], r, c);
+                if (name.compare(0, panel.size(), panel) != 0 || (name.size() > panel.size() && name[panel.size()] != '.')) continue;
+                if (r < rows && c < columns) return panelName(base, rows, columns, r, c) + name.substr(panel.size());
+                gone = "the panel of row " + std::to_string(r + 1) + " and column " + std::to_string(c + 1) + " has something in it";
+                return name;
+            }
+        gone = name + " names more than one panel";
+        return name;
+    };
+    std::vector<Json> calls;
+    for (const Json& c : d->calls) calls.push_back(callWithNames(c, renamed));
+    if (!gone.empty()) return *error = gone, std::string();
+    std::optional<Json> keywords;
+    if (kwargs) {
+        std::vector<std::pair<std::string, Json>> kept;
+        for (const auto& [key, v] : kwargs->members())
+            if (key != "nrows" && key != "ncols" && !(key == "height_ratios" && rows != was[0]) && !(key == "width_ratios" && columns != was[1])) kept.emplace_back(key, v);
+        if (!kept.empty()) keywords = Json::object(std::move(kept));
+    }
+    calls[0] = Json::object({{"call", Json::string("subplots")}, {"as", Json::array({(*as)[0], Json::string(base)})}});
+    std::vector<std::pair<std::string, Json>> members = calls[0].members();
+    if (!one) members.emplace_back("args", Json::array({Json::integer(rows), Json::integer(columns)}));
+    if (keywords) members.emplace_back("kwargs", *keywords);
+    calls[0] = Json::object(std::move(members));
+    return close(*d, calls, error);
+}
+
+std::string setName(std::string_view figureFile, std::size_t call, const std::string& name, std::string* error) {
+    const support::CLocale cLocale;
+    const auto d = openAt(figureFile, call, error);
+    if (!d) return std::string();
+    if (namesGiven(d->calls).count(name)) return *error = "the figure already has something named " + name, std::string();
+    auto calls = d->calls;
+    calls[call] = withMember(calls[call], "as", Json::string(name));
+    return close(*d, calls, error);
+}
+
 std::vector<std::string> figureTables(std::string_view figureFile, std::string* error) {
     const support::CLocale cLocale;
     std::vector<std::string> tables;
@@ -464,6 +581,21 @@ std::string removeColumn(std::string_view figureFile, const Table& table, const 
 std::vector<std::string> styleNames() {
     const support::CLocale cLocale;
     return rc::styleNames();
+}
+
+std::vector<std::string> colormapNames() { return colors::Colormap::names(); }
+
+std::vector<std::uint32_t> colormapColours(const std::string& name, int count) {
+    const support::CLocale cLocale;
+    std::vector<std::uint32_t> out;
+    const auto map = colors::Colormap::named(name);
+    for (int i = 0; map && i < count; ++i) {
+        const auto& c = map->lut()[std::size_t(double(i) / std::max(count - 1, 1) * double(map->size() - 1) + 0.5)];
+        std::uint32_t argb = 0;
+        for (const std::size_t part : {3, 0, 1, 2}) argb = argb << 8 | std::uint32_t(c[part] * 255 + 0.5);
+        out.push_back(argb);
+    }
+    return out;
 }
 
 std::string setStyle(std::string_view figureFile, const std::string& style, std::string* error) {

@@ -373,3 +373,78 @@ TEST(EditTables, GridsNameTheirColumns) {
     EXPECT_EQ(cp::figureCalls(cp::removeColumn(file, cells, "b", &error), &error).size(), 1u);
     EXPECT_EQ(cp::figureCalls(cp::removeTable(file, "cells", &error), &error).size(), 1u);
 }
+
+namespace {
+
+// The calls of a figure, "on.method" with what they are named and the references of their arguments
+std::string outline(const std::string& figure) {
+    std::string error, out;
+    for (const cp::FigureCall& c : cp::figureCalls(figure, &error)) {
+        out += (out.empty() ? "" : " ") + (c.on.empty() ? "" : c.on + ".") + c.method;
+        for (const std::string& n : c.as) out += "=" + n;
+    }
+    return error.empty() ? out : error;
+}
+
+std::string panels(const std::string& subplots, const std::string& calls, int rows, int columns) {
+    std::string error;
+    const std::string out = cp::setPanels(R"({"version": 1, "calls": [{"call": "subplots", )" + subplots + "}" + calls + "]}", rows, columns, &error);
+    return error.empty() ? out : "refused: " + error;
+}
+
+}  // namespace
+
+TEST(EditPanels, OneAxesBecomesAGridAndBack) {
+    const std::string calls = R"(, {"on": "ax", "call": "imshow", "args": [[[1, 2], [3, 4]]], "as": "im"}, {"on": "ax.xaxis", "call": "set_tick_params"},)"
+                              R"( {"on": "fig", "call": "colorbar", "args": [{"$ref": "im"}], "kwargs": {"ax": {"$ref": "ax"}}})";
+    const std::string four = panels(R"("as": ["fig", "ax"], "kwargs": {"figsize": [4, 3]})", calls, 2, 2);
+    EXPECT_EQ(outline(four), "subplots=fig=axs axs[0, 0].imshow=im axs[0, 0].xaxis.set_tick_params fig.colorbar");
+    EXPECT_NE(four.find(R"("args":[2,2],"kwargs":{"figsize":[4,3]})"), std::string::npos) << four;
+    EXPECT_NE(four.find(R"({"$ref":"axs[0, 0]"})"), std::string::npos) << four;
+    EXPECT_EQ(cp::checkFigure(four, std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf"), "");
+    std::string error;
+    const std::string row = cp::setPanels(four, 1, 3, &error);
+    EXPECT_EQ(outline(row), "subplots=fig=axs axs[0].imshow=im axs[0].xaxis.set_tick_params fig.colorbar");
+    EXPECT_EQ(outline(cp::setPanels(row, 1, 1, &error)), "subplots=fig=ax ax.imshow=im ax.xaxis.set_tick_params fig.colorbar");
+    EXPECT_EQ(cp::figureCalls(cp::setPanels(row, 1, 1, &error), &error)[0].arguments.size(), 0u);
+}
+
+// A panel keeps its place; one with calls does not go
+TEST(EditPanels, APanelKeepsItsPlace) {
+    const std::string calls = R"(, {"on": "axs[1, 0]", "call": "plot", "args": [[1, 2]]})";
+    EXPECT_EQ(outline(panels(R"("args": [2, 2], "as": ["fig", "axs"])", calls, 3, 1)), "subplots=fig=axs axs[1].plot");
+    EXPECT_EQ(outline(panels(R"("kwargs": {"nrows": 2, "ncols": 2}, "as": ["fig", "axs"])", calls, 2, 3)), "subplots=fig=axs axs[1, 0].plot");
+    EXPECT_EQ(panels(R"("args": [2, 2], "as": ["fig", "axs"])", calls, 1, 2), "refused: the panel of row 2 and column 1 has something in it");
+    // the sizes of rows and columns that are no more
+    EXPECT_EQ(panels(R"("args": [2, 1], "kwargs": {"height_ratios": [1, 2], "sharex": true}, "as": ["fig", "axs"])", "", 3, 1).find("height_ratios"), std::string::npos);
+    EXPECT_NE(panels(R"("args": [2, 1], "kwargs": {"height_ratios": [1, 2]}, "as": ["fig", "axs"])", "", 2, 2).find("height_ratios"), std::string::npos);
+}
+
+TEST(EditPanels, OnlyOfSubplots) {
+    EXPECT_EQ(panels(R"("as": ["fig", "ax"])", "", 0, 1), "refused: a figure has a row and a column of panels at least");
+    EXPECT_EQ(outline(panels(R"("args": [2, 2], "as": ["fig", "axs"])", R"(, {"on": "fig", "call": "add_subplot", "as": "ax"}, {"on": "ax", "call": "plot", "args": [[1]]})", 1, 1)), "subplots=fig=axs fig.add_subplot=ax ax.plot");  // (the name is taken)
+    std::string error;
+    EXPECT_EQ(cp::setPanels(R"({"version": 1, "calls": [{"call": "figure", "as": "fig"}]})", 1, 2, &error), "");
+    EXPECT_EQ(error, "the panels of this figure were not made by subplots");
+}
+
+TEST(EditNames, ACallIsNamedAndWhatUsesPartOfItGoesWithIt) {
+    const std::string file = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, {"on": "ax", "call": "hist2d", "args": [[1, 2], [1, 2]]}]})";
+    std::string error;
+    std::string named = cp::setName(file, 1, "counts", &error);
+    EXPECT_EQ(outline(named), "subplots=fig=ax ax.hist2d=counts");
+    named = cp::appendCall(named, R"({"on": "fig", "call": "colorbar", "args": [{"$ref": "counts[3]"}]})", &error);
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(outline(cp::removeLayer(named, 1, &error)), "subplots=fig=ax");
+    EXPECT_EQ(cp::checkFigure(cp::setHidden(named, 1, true, &error), std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf"), "");
+    EXPECT_EQ(cp::setName(file, 1, "ax", &error), "");
+    EXPECT_EQ(error, "the figure already has something named ax");
+}
+
+TEST(Colormaps, TheirNamesAndColours) {
+    const auto names = cp::colormapNames();
+    EXPECT_NE(std::find(names.begin(), names.end(), "viridis"), names.end());
+    EXPECT_NE(std::find(names.begin(), names.end(), "viridis_r"), names.end());
+    EXPECT_EQ(cp::colormapColours("gray", 3), (std::vector<std::uint32_t>{0xff000000, 0xff808080, 0xffffffff}));
+    EXPECT_EQ(cp::colormapColours("no such one", 3), std::vector<std::uint32_t>());
+}

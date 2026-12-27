@@ -38,7 +38,7 @@ std::map<std::string, Json> flags() {
 
 TEST(Schema, EveryCallIsOneTheEngineMakes) {
     const auto& calls = schemaJson().find("calls")->items();
-    EXPECT_EQ(calls.size(), 87u);
+    EXPECT_EQ(calls.size(), 120u);
     for (const Json& call : calls)
         for (const Json& p : call.find("parameters")->items()) {
             if (p.find("required")) {
@@ -85,6 +85,12 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
     is("axes.errorbar.xuplims", true);
     is("axes.errorbar.errorevery", true);
     is("axes.errorbar.elinestyle", true);
+    is("figure.colorbar.label", true);
+    is("figure.colorbar.location", true);
+    is("axes.clabel.fontsize", true);
+    is("axes.table.cellText", true);
+    is("axes.quiverkey.labelpos", true);
+    is("polar.set_rmax.rmax", true);
 }
 
 TEST(Schema, WhatCannotBeToldIsCounted) {
@@ -97,10 +103,10 @@ TEST(Schema, WhatCannotBeToldIsCounted) {
         else ++refused, refuseds += key + "\n";
     }
     std::printf("schema: %d taken, %d not supported yet, %d not told\n", taken, refused, unknown);
-    EXPECT_EQ(taken + refused + unknown, 1571);
-    EXPECT_EQ(taken, 1297) << takens;
-    EXPECT_EQ(refused, 125) << refuseds;
-    EXPECT_EQ(unknown, 149) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
+    EXPECT_EQ(taken + refused + unknown, 1898);
+    EXPECT_EQ(taken, 1580) << takens;
+    EXPECT_EQ(refused, 131) << refuseds;
+    EXPECT_EQ(unknown, 187) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
 }
 
 // Each call says whether its data take dates ({"$datetime": ...}), as the engine answers a probe

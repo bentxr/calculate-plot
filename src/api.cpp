@@ -54,6 +54,11 @@ const std::map<std::string, std::string>& leastArguments() {
         {"set_xlabel", "[\"a\"]"},      {"set_ylabel", "[\"a\"]"},      {"set_xlim", "[]"},
         {"set_ylim", "[]"},           {"set_xscale", "[\"log\"]"},    {"set_yscale", "[\"log\"]"},
         {"add_axes", "[[0.1, 0.1, 0.8, 0.8]]"}, {"suptitle", "[\"a\"]"},  {"inset_axes", "[[0.5, 0.5, 0.4, 0.4]]"}, {"indicate_inset", "[[0, 0, 0.5, 0.5]]"}, {"indicate_inset_zoom", "[{\"$ref\": \"ins\"}]"}, {"secondary_xaxis", "[\"top\"]"}, {"secondary_yaxis", "[\"right\"]"},
+        {"colorbar", "[{\"$ref\": \"im\"}]"}, {"supxlabel", "[\"a\"]"}, {"supylabel", "[\"a\"]"}, {"clabel", "[{\"$ref\": \"cs\"}]"},
+        {"quiverkey", "[{\"$ref\": \"q\"}, 0.5, 0.5, 1, \"a\"]"}, {"table", "[[[\"1\"]]]"}, {"set_aspect", "[\"equal\"]"}, {"set_box_aspect", "[1]"},
+        {"set_facecolor", "[\"C1\"]"}, {"set_axisbelow", "[true]"}, {"set_xticks", "[[0, 1], [\"a\", \"b\"]]"}, {"set_yticks", "[[0, 1], [\"a\", \"b\"]]"},
+        {"set_theta_zero_location", "[\"N\"]"}, {"set_theta_direction", "[1]"}, {"set_theta_offset", "[0]"}, {"set_thetamin", "[0]"}, {"set_thetamax", "[90]"},
+        {"set_thetagrids", "[[0, 90], [\"a\", \"b\"]]"}, {"set_rgrids", "[[1, 2], [\"a\", \"b\"]]"}, {"set_rmin", "[0]"}, {"set_rmax", "[1]"}, {"set_rorigin", "[0]"}, {"set_rlabel_position", "[0]"},
         {"set_major_formatter", "[{\"$new\": \"NullFormatter\"}]"},
         {"set_minor_formatter", "[{\"$new\": \"NullFormatter\"}]"}};
     return args;
@@ -67,12 +72,17 @@ std::string probe(const std::string& on, const std::string& call, const std::str
     kwargs = "{" + kwargs + "}";
     std::string setup, receiver;
     if (on != "plt") {
-        setup = R"({"call": "subplots", "as": ["fig", "ax"]}, )";
+        setup = R"({"call": "subplots", "as": ["fig", "ax"])" + std::string(on == "polar" ? R"(, "kwargs": {"subplot_kw": {"$dict": {"projection": "polar"}}})" : "") + "}, ";
+        // what is made from a layer the figure file names
+        const std::string grid = R"([[[0, 1, 2], [1, 3, 1], [0, 1, 0]]])";
+        if (call == "colorbar") setup += R"({"on": "ax", "call": "imshow", "args": )" + grid + R"(, "as": "im"}, )";
+        if (call == "clabel") setup += R"({"on": "ax", "call": "contour", "args": )" + grid + R"(, "as": "cs"}, )";
+        if (call == "quiverkey") setup += R"({"on": "ax", "call": "quiver", "args": [[1, 2], [1, 2]], "as": "q"}, )";
         // (bar_label labels the bars of a bar call the figure file names)
         if (call == "bar_label") setup += R"({"on": "ax", "call": "bar", "args": [[1, 2], [1, 2]], "as": "bars"}, )";
         // (indicate_inset_zoom shows an inset Axes the figure file names)
         if (call == "indicate_inset_zoom") setup += R"({"on": "ax", "call": "inset_axes", "args": [[0.5, 0.5, 0.4, 0.4]], "as": "ins"}, )";
-        receiver = on == "figure" ? R"("on": "fig", )" : on == "axes" ? R"("on": "ax", )" : R"("on": "ax.xaxis", )";
+        receiver = on == "figure" ? R"("on": "fig", )" : on == "axes" || on == "polar" ? R"("on": "ax", )" : R"("on": "ax.xaxis", )";
     }
     return R"({"version": 1, "calls": [)" + setup + "{" + receiver + R"("call": ")" + call + R"(", "args": )" + args +
            R"(, "kwargs": )" + kwargs + "}]}";
@@ -121,6 +131,9 @@ std::string sample(const Json& entry) {
         {"extent", "[0, 4, 0, 4]"},
         {"right", "0.75"},            {"bottom", "0.25"},                {"top", "0.75"},
         {"bins", "4"},                {"range", "[0, 3]"},               {"weights", "[1, 2, 1]"},
+        {"cellText", "[[\"1\"]]"}, {"cellColours", "[[\"C1\"]]"}, {"rowLabels", "[\"a\"]"}, {"colLabels", "[\"a\"]"}, {"rowColours", "[\"C1\"]"},
+        {"colColours", "[\"C1\"]"}, {"colWidths", "[0.5]"},       {"ticks", "[0, 1]"},                {"scilimits", "[0, 0]"},
+        {"fontsize", "10"},
         {"label", "\"a\""},          {"xytext", "[1, 1]"},              {"textcoords", "\"offset points\""},
         {"functions", "{\"$tuple\": [{\"$lambda\": \"x\"}, {\"$lambda\": \"x\"}]}"}};
     const Json* choices = entry.find("choices");

@@ -9185,6 +9185,34 @@
      "valid": "indexable object, optional",
      "kind": "other",
      "default": null
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
     }
    ],
    "roles": [
@@ -9459,7 +9487,7 @@
      "positional": false,
      "valid": "callable, default: `numpy.mean`",
      "kind": "other",
-     "default": "<function mean at 0x7fb7db301730>"
+     "default": "<function mean at 0x7fda07107630>"
     },
     {
      "name": "mincnt",
@@ -9812,6 +9840,102 @@
      "valid": "(M, N) array-like",
      "kind": "other",
      "required": true
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "interpolation",
+     "positional": false,
+     "valid": "str, default: :rc:`image.interpolation`",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float or array-like, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "colorizer",
+     "positional": false,
+     "valid": "`~matplotlib.colorizer.Colorizer` or None, default: None",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "floats (left, right, bottom, top), optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "interpolation_stage",
+     "positional": false,
+     "valid": "{'auto', 'data', 'rgba'}, default: 'auto'",
+     "kind": "choice",
+     "choices": [
+      "auto",
+      "data",
+      "rgba"
+     ],
+     "default": null
+    },
+    {
+     "name": "filternorm",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool",
+     "default": true
+    },
+    {
+     "name": "filterrad",
+     "positional": false,
+     "valid": "float > 0, default: 4.0",
+     "kind": "number",
+     "default": 4.0
+    },
+    {
+     "name": "resample",
+     "positional": false,
+     "valid": "bool, default: :rc:`image.resample`",
+     "kind": "bool",
+     "default": null
+    },
+    {
+     "name": "url",
+     "positional": false,
+     "valid": "str, optional",
+     "kind": "other",
+     "default": null
     }
    ],
    "roles": [
@@ -9826,74 +9950,14 @@
    "artist": "AxesImage",
    "properties": [
     {
-     "name": "alpha",
-     "valid": "float or 2D array-like or None",
-     "kind": "number"
-    },
-    {
      "name": "clip_on",
      "valid": "bool",
      "kind": "bool"
     },
     {
-     "name": "extent",
-     "valid": "4-tuple of float",
-     "kind": "other"
-    },
-    {
-     "name": "filternorm",
-     "valid": "bool",
-     "kind": "bool"
-    },
-    {
-     "name": "filterrad",
-     "valid": "positive float",
-     "kind": "other"
-    },
-    {
-     "name": "interpolation",
-     "valid": "{'auto', 'nearest', 'bilinear', 'bicubic', 'spline16', 'spline36', 'hanning', 'hamming', 'hermite', 'kaiser', 'quadric', 'catrom', 'gaussian', 'bessel', 'mitchell', 'sinc', 'lanczos', 'none'} or None",
-     "kind": "choice",
-     "choices": [
-      "auto",
-      "nearest",
-      "bilinear",
-      "bicubic",
-      "spline16",
-      "spline36",
-      "hanning",
-      "hamming",
-      "hermite",
-      "kaiser",
-      "quadric",
-      "catrom",
-      "gaussian",
-      "bessel",
-      "mitchell",
-      "sinc",
-      "lanczos",
-      "none"
-     ]
-    },
-    {
-     "name": "interpolation_stage",
-     "valid": "{'data', 'rgba', 'auto'}, default: :rc:`image.interpolation_stage`",
-     "kind": "choice",
-     "choices": [
-      "data",
-      "rgba",
-      "auto"
-     ]
-    },
-    {
      "name": "label",
      "valid": "object",
      "kind": "text"
-    },
-    {
-     "name": "resample",
-     "valid": "bool, default: :rc:`image.resample`",
-     "kind": "bool"
     },
     {
      "name": "visible",
@@ -10396,6 +10460,149 @@
      "valid": "indexable object, optional",
      "kind": "other",
      "default": null
+    },
+    {
+     "name": "levels",
+     "positional": false,
+     "valid": "int or array-like, optional",
+     "kind": "other"
+    },
+    {
+     "name": "corner_mask",
+     "positional": false,
+     "valid": "bool, default: :rc:`contour.corner_mask`",
+     "kind": "bool"
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other"
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "colorizer",
+     "positional": false,
+     "valid": "`~matplotlib.colorizer.Colorizer` or None, default: None",
+     "kind": "other"
+    },
+    {
+     "name": "origin",
+     "positional": false,
+     "valid": "{*None*, 'upper', 'lower', 'image'}, default: None",
+     "kind": "choice",
+     "choices": [
+      "upper",
+      "lower",
+      "image"
+     ]
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "(x0, x1, y0, y1), optional",
+     "kind": "other"
+    },
+    {
+     "name": "locator",
+     "positional": false,
+     "valid": "ticker.Locator subclass, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}, default: 'neither'",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "antialiased",
+     "positional": false,
+     "valid": "bool, optional",
+     "kind": "bool"
+    },
+    {
+     "name": "nchunk",
+     "positional": false,
+     "valid": "int >= 0, optional",
+     "kind": "other"
+    },
+    {
+     "name": "linewidths",
+     "positional": false,
+     "valid": "float or array-like, default: :rc:`contour.linewidth`",
+     "kind": "number"
+    },
+    {
+     "name": "linestyles",
+     "positional": false,
+     "valid": "{*None*, 'solid', 'dashed', 'dashdot', 'dotted'}, optional",
+     "kind": "choice",
+     "choices": [
+      "solid",
+      "dashed",
+      "dashdot",
+      "dotted"
+     ]
+    },
+    {
+     "name": "negative_linestyles",
+     "positional": false,
+     "valid": "{*None*, 'solid', 'dashed', 'dashdot', 'dotted'},                        optional",
+     "kind": "choice",
+     "choices": [
+      "solid",
+      "dashed",
+      "dashdot",
+      "dotted"
+     ]
+    },
+    {
+     "name": "algorithm",
+     "positional": false,
+     "valid": "{'mpl2005', 'mpl2014', 'serial', 'threaded'}, optional",
+     "kind": "choice",
+     "choices": [
+      "mpl2005",
+      "mpl2014",
+      "serial",
+      "threaded"
+     ]
     }
    ],
    "roles": [
@@ -10429,6 +10636,125 @@
      "valid": "indexable object, optional",
      "kind": "other",
      "default": null
+    },
+    {
+     "name": "levels",
+     "positional": false,
+     "valid": "int or array-like, optional",
+     "kind": "other"
+    },
+    {
+     "name": "corner_mask",
+     "positional": false,
+     "valid": "bool, default: :rc:`contour.corner_mask`",
+     "kind": "bool"
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other"
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "colorizer",
+     "positional": false,
+     "valid": "`~matplotlib.colorizer.Colorizer` or None, default: None",
+     "kind": "other"
+    },
+    {
+     "name": "origin",
+     "positional": false,
+     "valid": "{*None*, 'upper', 'lower', 'image'}, default: None",
+     "kind": "choice",
+     "choices": [
+      "upper",
+      "lower",
+      "image"
+     ]
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "(x0, x1, y0, y1), optional",
+     "kind": "other"
+    },
+    {
+     "name": "locator",
+     "positional": false,
+     "valid": "ticker.Locator subclass, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}, default: 'neither'",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "antialiased",
+     "positional": false,
+     "valid": "bool, optional",
+     "kind": "bool"
+    },
+    {
+     "name": "nchunk",
+     "positional": false,
+     "valid": "int >= 0, optional",
+     "kind": "other"
+    },
+    {
+     "name": "hatches",
+     "positional": false,
+     "valid": "list[str], optional",
+     "kind": "other"
+    },
+    {
+     "name": "algorithm",
+     "positional": false,
+     "valid": "{'mpl2005', 'mpl2014', 'serial', 'threaded'}, optional",
+     "kind": "choice",
+     "choices": [
+      "mpl2005",
+      "mpl2014",
+      "serial",
+      "threaded"
+     ]
     }
    ],
    "roles": [
@@ -10863,6 +11189,107 @@
      "name": "ax",
      "positional": true,
      "required": true
+    },
+    {
+     "name": "levels",
+     "positional": false,
+     "valid": "int or array-like, optional",
+     "kind": "other"
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other"
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "origin",
+     "positional": false,
+     "valid": "{*None*, 'upper', 'lower', 'image'}, default: None",
+     "kind": "choice",
+     "choices": [
+      "upper",
+      "lower",
+      "image"
+     ]
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "(x0, x1, y0, y1), optional",
+     "kind": "other"
+    },
+    {
+     "name": "locator",
+     "positional": false,
+     "valid": "ticker.Locator subclass, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}, default: 'neither'",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "antialiased",
+     "positional": false,
+     "valid": "bool, optional",
+     "kind": "bool"
+    },
+    {
+     "name": "linewidths",
+     "positional": false,
+     "valid": "float or array-like, default: :rc:`contour.linewidth`",
+     "kind": "number"
+    },
+    {
+     "name": "linestyles",
+     "positional": false,
+     "valid": "{*None*, 'solid', 'dashed', 'dashdot', 'dotted'}, optional",
+     "kind": "choice",
+     "choices": [
+      "solid",
+      "dashed",
+      "dashdot",
+      "dotted"
+     ]
     }
    ],
    "roles": [
@@ -10894,6 +11321,95 @@
      "name": "ax",
      "positional": true,
      "required": true
+    },
+    {
+     "name": "levels",
+     "positional": false,
+     "valid": "int or array-like, optional",
+     "kind": "other"
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other"
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "origin",
+     "positional": false,
+     "valid": "{*None*, 'upper', 'lower', 'image'}, default: None",
+     "kind": "choice",
+     "choices": [
+      "upper",
+      "lower",
+      "image"
+     ]
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "(x0, x1, y0, y1), optional",
+     "kind": "other"
+    },
+    {
+     "name": "locator",
+     "positional": false,
+     "valid": "ticker.Locator subclass, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}, default: 'neither'",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "antialiased",
+     "positional": false,
+     "valid": "bool, optional",
+     "kind": "bool"
+    },
+    {
+     "name": "hatches",
+     "positional": false,
+     "valid": "list[str], optional",
+     "kind": "other"
     }
    ],
    "roles": [
@@ -10926,6 +11442,133 @@
      "positional": false,
      "valid": "indexable object, optional",
      "kind": "other",
+     "default": null
+    },
+    {
+     "name": "angles",
+     "positional": false,
+     "valid": "{'uv', 'xy'} or array-like, default: 'uv'",
+     "kind": "choice",
+     "choices": [
+      "uv",
+      "xy"
+     ]
+    },
+    {
+     "name": "pivot",
+     "positional": false,
+     "valid": "{'tail', 'middle', 'tip'}, default: 'tail'",
+     "kind": "choice",
+     "choices": [
+      "tail",
+      "middle",
+      "tip"
+     ]
+    },
+    {
+     "name": "scale",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "scale_units",
+     "positional": false,
+     "valid": "{'width', 'height', 'dots', 'inches', 'x', 'y', 'xy'}, default: 'width'",
+     "kind": "choice",
+     "choices": [
+      "width",
+      "height",
+      "dots",
+      "inches",
+      "x",
+      "y",
+      "xy"
+     ]
+    },
+    {
+     "name": "units",
+     "positional": false,
+     "valid": "{'width', 'height', 'dots', 'inches', 'x', 'y', 'xy'}, default: 'width'",
+     "kind": "choice",
+     "choices": [
+      "width",
+      "height",
+      "dots",
+      "inches",
+      "x",
+      "y",
+      "xy"
+     ]
+    },
+    {
+     "name": "width",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "headwidth",
+     "positional": false,
+     "valid": "float, default: 3",
+     "kind": "number"
+    },
+    {
+     "name": "headlength",
+     "positional": false,
+     "valid": "float, default: 5",
+     "kind": "number"
+    },
+    {
+     "name": "headaxislength",
+     "positional": false,
+     "valid": "float, default: 4.5",
+     "kind": "number"
+    },
+    {
+     "name": "minshaft",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "minlength",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "color",
+     "positional": false,
+     "valid": ":mpltype:`color` or list :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
      "default": null
     }
    ],
@@ -10981,11 +11624,6 @@
      "name": "clip_on",
      "valid": "bool",
      "kind": "bool"
-    },
-    {
-     "name": "color",
-     "valid": ":mpltype:`color` or list of RGBA tuples",
-     "kind": "colour"
     },
     {
      "name": "edgecolor",
@@ -11094,6 +11732,92 @@
      "positional": false,
      "valid": "indexable object, optional",
      "kind": "other",
+     "default": null
+    },
+    {
+     "name": "length",
+     "positional": false,
+     "valid": "float, default: 7",
+     "kind": "number"
+    },
+    {
+     "name": "pivot",
+     "positional": false,
+     "valid": "{'tip', 'middle'} or float, default: 'tip'",
+     "kind": "choice",
+     "choices": [
+      "tip",
+      "middle"
+     ]
+    },
+    {
+     "name": "barbcolor",
+     "positional": false,
+     "valid": ":mpltype:`color` or color sequence",
+     "kind": "colour"
+    },
+    {
+     "name": "flagcolor",
+     "positional": false,
+     "valid": ":mpltype:`color` or color sequence",
+     "kind": "colour"
+    },
+    {
+     "name": "sizes",
+     "positional": false,
+     "valid": "dict, optional",
+     "kind": "other"
+    },
+    {
+     "name": "fill_empty",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool"
+    },
+    {
+     "name": "rounding",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool"
+    },
+    {
+     "name": "barb_increments",
+     "positional": false,
+     "valid": "dict, optional",
+     "kind": "other"
+    },
+    {
+     "name": "flip_barb",
+     "positional": false,
+     "valid": "bool or array-like of bool, default: False",
+     "kind": "bool"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
      "default": null
     }
    ],
@@ -11683,7 +12407,7 @@
      "positional": false,
      "valid": "callable, default: `.mlab.detrend_none` (no detrending)",
      "kind": "other",
-     "default": "<function detrend_none at 0x7fb7d9be2e50>"
+     "default": "<function detrend_none at 0x7fda06deaf00>"
     },
     {
      "name": "usevlines",
@@ -12532,14 +13256,14 @@
       "mean",
       "linear"
      ],
-     "default": "<function detrend_none at 0x7fb7d9be2e50>"
+     "default": "<function detrend_none at 0x7fda06deaf00>"
     },
     {
      "name": "window",
      "positional": false,
      "valid": "callable or ndarray, default: `.window_hanning`",
      "kind": "other",
-     "default": "<function window_hanning at 0x7fb7d9be24b0>"
+     "default": "<function window_hanning at 0x7fda06dea560>"
     },
     {
      "name": "noverlap",
@@ -14213,6 +14937,2153 @@
      "valid": "`.Transform`, optional",
      "kind": "other",
      "default": null
+    }
+   ]
+  },
+  {
+   "on": "figure",
+   "call": "colorbar",
+   "parameters": [
+    {
+     "name": "mappable",
+     "positional": true,
+     "required": true
+    },
+    {
+     "name": "cax",
+     "positional": true,
+     "valid": "`~matplotlib.axes.Axes`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "ax",
+     "positional": true,
+     "valid": "`~matplotlib.axes.Axes` or iterable or `numpy.ndarray` of Axes, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "use_gridspec",
+     "positional": true,
+     "valid": "bool, optional",
+     "kind": "bool",
+     "default": true
+    },
+    {
+     "name": "location",
+     "positional": false,
+     "valid": "None or {'left', 'right', 'top', 'bottom'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "top",
+      "bottom"
+     ]
+    },
+    {
+     "name": "orientation",
+     "positional": false,
+     "valid": "None or {'vertical', 'horizontal'}",
+     "kind": "choice",
+     "choices": [
+      "vertical",
+      "horizontal"
+     ]
+    },
+    {
+     "name": "fraction",
+     "positional": false,
+     "valid": "float, default: 0.15",
+     "kind": "number"
+    },
+    {
+     "name": "shrink",
+     "positional": false,
+     "valid": "float, default: 1.0",
+     "kind": "number"
+    },
+    {
+     "name": "aspect",
+     "positional": false,
+     "valid": "float, default: 20",
+     "kind": "number"
+    },
+    {
+     "name": "pad",
+     "positional": false,
+     "valid": "float, default: 0.05 if vertical, 0.15 if horizontal",
+     "kind": "number"
+    },
+    {
+     "name": "anchor",
+     "positional": false,
+     "valid": "(float, float), optional",
+     "kind": "other"
+    },
+    {
+     "name": "panchor",
+     "positional": false,
+     "valid": "(float, float), or *False*, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "extendfrac",
+     "positional": false,
+     "valid": "{*None*, 'auto', length, lengths}",
+     "kind": "choice",
+     "choices": [
+      "auto"
+     ]
+    },
+    {
+     "name": "extendrect",
+     "positional": false,
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "ticks",
+     "positional": false,
+     "valid": "None or list of ticks or Locator",
+     "kind": "other"
+    },
+    {
+     "name": "format",
+     "positional": false,
+     "valid": "None or str or Formatter",
+     "kind": "other"
+    },
+    {
+     "name": "drawedges",
+     "positional": false,
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "label",
+     "positional": false,
+     "valid": "str",
+     "kind": "text"
+    },
+    {
+     "name": "boundaries",
+     "positional": false,
+     "valid": "None or a sequence",
+     "kind": "other"
+    },
+    {
+     "name": "values",
+     "positional": false,
+     "valid": "None or a sequence",
+     "kind": "other"
+    },
+    {
+     "name": "spacing",
+     "positional": false,
+     "valid": "{'uniform', 'proportional'}",
+     "kind": "choice",
+     "choices": [
+      "uniform",
+      "proportional"
+     ]
+    }
+   ]
+  },
+  {
+   "on": "figure",
+   "call": "supxlabel",
+   "parameters": [
+    {
+     "name": "t",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "figure",
+   "call": "supylabel",
+   "parameters": [
+    {
+     "name": "t",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "clabel",
+   "parameters": [
+    {
+     "name": "CS",
+     "positional": true,
+     "valid": "`.ContourSet` instance",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "levels",
+     "positional": true,
+     "valid": "array-like, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "fontsize",
+     "positional": false,
+     "valid": "str or float, default: :rc:`font.size`",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "inline",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool",
+     "default": true
+    },
+    {
+     "name": "inline_spacing",
+     "positional": false,
+     "valid": "float, default: 5",
+     "kind": "number",
+     "default": 5
+    },
+    {
+     "name": "fmt",
+     "positional": false,
+     "valid": "`.Formatter` or str or callable or dict, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or colors or None, default: None",
+     "kind": "colour",
+     "default": null
+    },
+    {
+     "name": "use_clabeltext",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "manual",
+     "positional": false,
+     "valid": "bool or iterable, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "rightside_up",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool",
+     "default": true
+    },
+    {
+     "name": "zorder",
+     "positional": false,
+     "valid": "float or None, default: ``(2 + contour.get_zorder())``",
+     "kind": "number",
+     "default": null
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "quiverkey",
+   "parameters": [
+    {
+     "name": "Q",
+     "positional": true,
+     "valid": "`~matplotlib.quiver.Quiver`",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "X",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "Y",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "U",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "label",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    },
+    {
+     "name": "angle",
+     "positional": false,
+     "valid": "float, default: 0",
+     "kind": "number",
+     "default": 0
+    },
+    {
+     "name": "coordinates",
+     "positional": false,
+     "valid": "{'axes', 'figure', 'data', 'inches'}, default: 'axes'",
+     "kind": "choice",
+     "choices": [
+      "axes",
+      "figure",
+      "data",
+      "inches"
+     ],
+     "default": "axes"
+    },
+    {
+     "name": "color",
+     "positional": false,
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "default": null
+    },
+    {
+     "name": "labelsep",
+     "positional": false,
+     "valid": "float, default: 0.1",
+     "kind": "number",
+     "default": 0.1
+    },
+    {
+     "name": "labelpos",
+     "positional": false,
+     "valid": "{'N', 'S', 'E', 'W'}",
+     "kind": "choice",
+     "choices": [
+      "N",
+      "S",
+      "E",
+      "W"
+     ],
+     "default": "N"
+    },
+    {
+     "name": "labelcolor",
+     "positional": false,
+     "valid": ":mpltype:`color`, default: :rc:`text.color`",
+     "kind": "colour",
+     "default": null
+    },
+    {
+     "name": "fontproperties",
+     "positional": false,
+     "valid": "dict, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "zorder",
+     "positional": false,
+     "valid": "float",
+     "kind": "number",
+     "default": null
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "table",
+   "parameters": [
+    {
+     "name": "cellText",
+     "positional": true,
+     "valid": "2D list of str or pandas.DataFrame, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "cellColours",
+     "positional": true,
+     "valid": "2D list of :mpltype:`color`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "cellLoc",
+     "positional": true,
+     "valid": "{'right', 'center', 'left'}",
+     "kind": "choice",
+     "choices": [
+      "right",
+      "center",
+      "left"
+     ],
+     "default": "right"
+    },
+    {
+     "name": "colWidths",
+     "positional": true,
+     "valid": "list of float, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "rowLabels",
+     "positional": true,
+     "valid": "list of str, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "rowColours",
+     "positional": true,
+     "valid": "list of :mpltype:`color`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "rowLoc",
+     "positional": true,
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "default": "left"
+    },
+    {
+     "name": "colLabels",
+     "positional": true,
+     "valid": "list of str, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "colColours",
+     "positional": true,
+     "valid": "list of :mpltype:`color`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "colLoc",
+     "positional": true,
+     "valid": "{'center', 'left', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "center",
+      "left",
+      "right"
+     ],
+     "default": "center"
+    },
+    {
+     "name": "loc",
+     "positional": true,
+     "valid": "str, default: 'bottom'",
+     "kind": "other",
+     "default": "bottom"
+    },
+    {
+     "name": "bbox",
+     "positional": true,
+     "valid": "`.Bbox` or [xmin, ymin, width, height], optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "edges",
+     "positional": true,
+     "valid": "{'closed', 'open', 'horizontal', 'vertical'} or substring of 'BRTL'",
+     "kind": "choice",
+     "choices": [
+      "closed",
+      "open",
+      "horizontal",
+      "vertical"
+     ],
+     "default": "closed"
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "axis",
+   "parameters": [
+    {
+     "name": "arg",
+     "positional": true,
+     "default": null
+    },
+    {
+     "name": "emit",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool",
+     "default": true
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "set_aspect",
+   "parameters": [
+    {
+     "name": "aspect",
+     "positional": true,
+     "valid": "{'auto', 'equal'} or float",
+     "kind": "choice",
+     "choices": [
+      "auto",
+      "equal"
+     ],
+     "required": true
+    },
+    {
+     "name": "adjustable",
+     "positional": true,
+     "valid": "None or {'box', 'datalim'}, optional",
+     "kind": "choice",
+     "choices": [
+      "box",
+      "datalim"
+     ],
+     "default": null
+    },
+    {
+     "name": "anchor",
+     "positional": true,
+     "valid": "None or str or (float, float), optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "share",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "set_box_aspect",
+   "parameters": [
+    {
+     "name": "aspect",
+     "positional": true,
+     "valid": "float or None",
+     "kind": "number",
+     "default": null
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "set_facecolor",
+   "parameters": [
+    {
+     "name": "color",
+     "positional": true,
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "set_axis_off",
+   "parameters": []
+  },
+  {
+   "on": "axes",
+   "call": "set_axisbelow",
+   "parameters": [
+    {
+     "name": "b",
+     "positional": true,
+     "valid": "bool or 'line'",
+     "kind": "bool",
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "invert_xaxis",
+   "parameters": []
+  },
+  {
+   "on": "axes",
+   "call": "invert_yaxis",
+   "parameters": []
+  },
+  {
+   "on": "axes",
+   "call": "margins",
+   "parameters": [
+    {
+     "name": "x",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "y",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "tight",
+     "positional": false,
+     "valid": "bool or None, default: True",
+     "kind": "bool",
+     "default": true
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "set_xticks",
+   "parameters": [
+    {
+     "name": "ticks",
+     "positional": true,
+     "valid": "1D array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "labels",
+     "positional": true,
+     "valid": "list of str, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "minor",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "set_yticks",
+   "parameters": [
+    {
+     "name": "ticks",
+     "positional": true,
+     "valid": "1D array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "labels",
+     "positional": true,
+     "valid": "list of str, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "minor",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "minorticks_on",
+   "parameters": []
+  },
+  {
+   "on": "axes",
+   "call": "minorticks_off",
+   "parameters": []
+  },
+  {
+   "on": "axes",
+   "call": "locator_params",
+   "parameters": [
+    {
+     "name": "axis",
+     "positional": true,
+     "valid": "{'both', 'x', 'y'}, default: 'both'",
+     "kind": "choice",
+     "choices": [
+      "both",
+      "x",
+      "y"
+     ],
+     "default": "both"
+    },
+    {
+     "name": "tight",
+     "positional": true,
+     "valid": "bool or None, optional",
+     "kind": "bool",
+     "default": null
+    },
+    {
+     "name": "nbins",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "ticklabel_format",
+   "parameters": [
+    {
+     "name": "axis",
+     "positional": false,
+     "valid": "{'x', 'y', 'both'}, default: 'both'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "both"
+     ],
+     "default": "both"
+    },
+    {
+     "name": "style",
+     "positional": false,
+     "valid": "{'sci', 'scientific', 'plain'}",
+     "kind": "choice",
+     "choices": [
+      "sci",
+      "scientific",
+      "plain"
+     ],
+     "default": null
+    },
+    {
+     "name": "scilimits",
+     "positional": false,
+     "valid": "pair of ints (m, n)",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "useOffset",
+     "positional": false,
+     "valid": "bool or float",
+     "kind": "bool",
+     "default": null
+    },
+    {
+     "name": "useLocale",
+     "positional": false,
+     "valid": "bool",
+     "kind": "bool",
+     "default": null
+    },
+    {
+     "name": "useMathText",
+     "positional": false,
+     "valid": "bool",
+     "kind": "bool",
+     "default": null
+    }
+   ]
+  },
+  {
+   "on": "axes",
+   "call": "label_outer",
+   "parameters": [
+    {
+     "name": "remove_inner_ticks",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_theta_zero_location",
+   "parameters": [
+    {
+     "name": "loc",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    },
+    {
+     "name": "offset",
+     "positional": true,
+     "valid": "float, default: 0",
+     "kind": "number",
+     "default": 0.0
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_theta_direction",
+   "parameters": [
+    {
+     "name": "direction",
+     "positional": true,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_theta_offset",
+   "parameters": [
+    {
+     "name": "offset",
+     "positional": true,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_thetamin",
+   "parameters": [
+    {
+     "name": "thetamin",
+     "positional": true,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_thetamax",
+   "parameters": [
+    {
+     "name": "thetamax",
+     "positional": true,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_thetagrids",
+   "parameters": [
+    {
+     "name": "angles",
+     "positional": true,
+     "valid": "tuple with floats, degrees",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "labels",
+     "positional": true,
+     "valid": "tuple with strings or None",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "fmt",
+     "positional": true,
+     "valid": "str or None",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_rgrids",
+   "parameters": [
+    {
+     "name": "radii",
+     "positional": true,
+     "valid": "tuple with floats",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "labels",
+     "positional": true,
+     "valid": "tuple with strings or None",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "angle",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "fmt",
+     "positional": true,
+     "valid": "str or None",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_rmin",
+   "parameters": [
+    {
+     "name": "rmin",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_rmax",
+   "parameters": [
+    {
+     "name": "rmax",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_rorigin",
+   "parameters": [
+    {
+     "name": "rorigin",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "polar",
+   "call": "set_rlabel_position",
+   "parameters": [
+    {
+     "name": "value",
+     "positional": true,
+     "valid": "number",
+     "kind": "other",
+     "required": true
     }
    ]
   },
