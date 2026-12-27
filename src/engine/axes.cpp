@@ -2530,6 +2530,7 @@ void Axes::autoscaleHeld() {
     const auto view = axis.viewInterval();
     if ((v0 > v1) != (view[0] > view[1]) && v0 != v1) std::swap(v0, v1);
     std::tie(v0, v1) = widenedLimits(axis, v0, v1, 1.0 / 48);
+    if (!std::isfinite(v1 - v0)) return support::noteRaised("arange: cannot compute length");  // (by the locator, of limits that overflow)
     axis.setLim(v0, v1, std::nullopt);
 }
 
@@ -2928,6 +2929,7 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
     };
     for (auto& c : children) {
         if (!c->visible || !c->inLayout) continue;
+        if (c->in3d && dynamic_cast<Text*>(c.get())) continue;  // (Text3D.get_tightbbox: none)
         // boxes count whatever clips them (the `noclip` types); an OffsetBox cut by its clip box, when that is on
         if (auto* box = dynamic_cast<OffsetBox*>(c.get())) {
             auto b = box->windowExtent(renderer).points();
@@ -3047,6 +3049,7 @@ void Axes::draw(Renderer& renderer) {
         patch->draw(renderer);
         applyAspect();
         three->project();
+        three->projectArtists();
         three->drawAxes(renderer);
     }
     renderer.openGroup("axes", gid);

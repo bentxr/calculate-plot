@@ -5,6 +5,8 @@
 
 #include "engine/collections.hpp"
 
+#include "engine/artist3d.hpp"
+
 #include "engine/path_effects.hpp"
 
 #include "engine/axes.hpp"
@@ -280,7 +282,8 @@ void Collection::draw(Renderer& renderer) {
     if (capstyle) gc.capstyle = *capstyle;
     std::optional<PathEffectRenderer> effects;
     Renderer& drawn = throughEffects(pathEffects, renderer, effects);
-    const std::vector<colors::Rgba> faces = facecolors(), edges = edgecolors();
+    std::vector<colors::Rgba> faces = facecolors(), edges = edgecolors();
+    if (in3d) in3d->shade(*this, &faces), in3d->shade(*this, &edges);
     bool single = false;
     transforms::Matrix combined = master;
     bool solid = true;
@@ -347,7 +350,7 @@ void Collection::draw(Renderer& renderer) {
         a.offsetTrans = offsetTrf;
         a.facecolors = faces;
         a.edgecolors = edges;
-        a.hatchcolors = hatchcolors();
+        a.hatchcolors = in3d && hatchIsEdge_ && !edges.empty() ? edges : hatchcolors();
         a.linewidths = linewidths_;
         a.dashes = linestyles_;
         a.antialiaseds = antialiaseds_;

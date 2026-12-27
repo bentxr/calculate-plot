@@ -47,6 +47,16 @@ public:
     const proj3d::Matrix4& project();
     // the points of the data on the pane with their depth, through the scales (_scale_proj_transform_vectors)
     std::vector<proj3d::Vec3> onPane(const std::vector<proj3d::Vec3>& data);
+    // the same, of a line or of markers: NaN what the scales cannot take, what is outside the limits (`clip`) and, in
+    // perspective, what is outside the view (_scale_proj_transform_clip)
+    std::vector<proj3d::Vec3> inFront(const std::vector<proj3d::Vec3>& data, bool clip);
+    bool drawable(const proj3d::Vec3& at);  // not _scale_invalid_mask
+    bool inView(const proj3d::Vec3& at);    // not _viewlim_mask
+    static double textAngle(double degrees);  // _norm_text_angle
+    // auto_scale_xyz: the limits grow to these points; `had`: the Axes had data before
+    void autoscale(const std::vector<proj3d::Vec3>& data, bool had);
+    // the artists on the pane, and those with a depth in its order (Axes3D.draw)
+    void projectArtists();
     // the panes, then the grids, then the axes
     void drawAxes(Renderer& renderer);
     // Axis.get_tightbbox of one of the three

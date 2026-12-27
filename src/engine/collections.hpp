@@ -64,6 +64,7 @@ public:
     // when it is drawn); none: the paths as they are
     void setSizes(const std::vector<double>& sizes, double dpi = 72.0);
     const std::vector<double>& sizes() const { return sizes_; }
+    void setExactLinewidths(std::vector<double> widths) { linewidths_ = std::move(widths); }  // (_linewidths, and nothing with them)
     // Collection.update_from: colours (originals, resolved, mapped), widths, styles and the Artist part
     void updateFrom(const Collection& other);
     const std::vector<double>& linewidths() const { return linewidths_; }

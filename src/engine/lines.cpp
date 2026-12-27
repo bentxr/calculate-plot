@@ -678,7 +678,7 @@ void Line2D::recache() {
     // A long line with sorted x on a linear x axis, clipped, in data coordinates and with markers on
     // every point, is drawn in the slice of points the view shows (_subslice; the condition is taken
     // here, when the path is made).
-    subslice_ = axes && !axes->polar && x_.size() > 1000 && isSortedAndHasNonNan(x_) && axes->xaxis->scale() == "linear" && !markevery &&
+    subslice_ = axes && !axes->polar && !axes->three && x_.size() > 1000 && isSortedAndHasNonNan(x_) && axes->xaxis->scale() == "linear" && !markevery &&
                 clipOn && transforms::equal(*transform, *axes->transData);
     if (subslice_) {
         std::vector<double> x(n);

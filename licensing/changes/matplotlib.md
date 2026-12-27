@@ -422,6 +422,7 @@ it comes from in its first lines. The changes, as a whole:
   arrays of fixed size; np.dot's order of operations is written out.
 - **3D axes** (src/engine/axes3d.cpp): mpl_toolkits/mplot3d/axes3d.py's Axes3D and axis3d.py's Axis in C++. The x, y and z axes are
   the x axes of three Axes that are not drawn; placing what an axis has and drawing it are one function that tells of each part.
+  What art3d.py's classes add to a line, a text or a collection (src/engine/artist3d.cpp) is an object the 2D artist holds.
 - **Delaunay triangulation** (src/tri/delaunay.cpp): src/_qhull_wrapper.cpp's delaunay and delaunay_impl with its
   helpers, without pybind11: the arrays are vectors, the exceptions return values; Qhull's messages go to /dev/null as
   when Python is not verbose. tri/_triangulation.py's Triangulation and src/tri/_tri.cpp's Triangulation

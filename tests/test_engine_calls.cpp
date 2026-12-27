@@ -3401,6 +3401,13 @@ TEST(EmptyData, IsRefusedAsMatplotlibRefusesIt) {
         EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "hexbin", "args": [[1, 2, 3], [3, 1, 2], {"$array": {"dtype": ")" + dtype + R"(", "data": [1, 2, 3]}}]})").error, "");
 }
 
+// Data near the largest number: the ticks are made or matplotlib's error is said, and nothing breaks
+TEST(HugeData, IsDrawnOrRefusedAsMatplotlibDoes) {
+    EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "plot", "args": [[0, 1e308], [0, 1]]})").error, "");
+    for (const char* x : {"[0, 1.6e308]", "[-8e307, 9e307]", "[1e308, 1.1e308]"})
+        EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "plot", "args": [)" + x + ", [0, 1]]}").error, "arange: cannot compute length") << x;
+}
+
 // contour lines never look at hatches, whatever they are
 TEST(ContourCalls, LinesIgnoreHatches) {
     EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "contour", "args": [[[0, 1], [2, 3]]], "kwargs": {"hatches": null}})").error, "");
@@ -3442,6 +3449,13 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "ax.zaxis", "call": "set_ticks_position", "args": ["top"]})",
                 "ax.zaxis.set_ticks_position: 'top' is not a valid value for position; supported values are 'lower', 'upper', 'both', 'default', 'none'"},
         Refusal{R"({"on": "ax.xaxis", "call": "set_pane_color", "args": ["no colour"]})", "ax.xaxis.set_pane_color: color must be a colour"},
+        Refusal{R"({"on": "ax", "call": "plot", "args": [[1, 2], [1, 2], [1, 2, 3]]})", "ax.plot: shape mismatch: objects cannot be broadcast to a single shape"},
+        Refusal{R"({"on": "ax", "call": "plot", "args": [[1, 2], [1, 2], 3], "kwargs": {"zs": 1}})", "ax.plot: plot() for multiple values for argument 'zs'"},
+        Refusal{R"({"on": "ax", "call": "plot", "args": [[1, 2], [1, 2]], "kwargs": {"zdir": "w"}})", "ax.plot: zdir must be 'x', 'y', 'z', '-x', '-y' or '-z'"},
+        Refusal{R"({"on": "ax", "call": "scatter", "args": [["a"], [1], [1]]})", "ax.scatter: x, y and z must be numbers or lists of numbers"},
+        Refusal{R"({"on": "ax", "call": "text", "args": [0, 0, 0, "a", "up"]})", "ax.text: 'x', 'y', 'z', None or vector of length 3 expected"},
+        Refusal{R"({"on": "ax", "call": "plot", "args": [[0, 1e308], [0, -1e308], [0, 1]]})", "arange: cannot compute length"},
+        Refusal{R"({"on": "ax", "call": "set_xlim", "args": [-1e308, 1e308]})", "Axis limits cannot be NaN or Inf"},
         Refusal{R"({"on": "ax", "call": "twinx"})", "ax.twinx: twinx on 3D axes is not supported yet"},
         Refusal{R"({"on": "ax", "call": "hist", "args": [[1, 2]]})", "ax.hist: hist on 3D axes is not supported yet"}));
 #undef THREE

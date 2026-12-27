@@ -427,6 +427,7 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
             for (std::size_t k = 0; k < xmarker.size(); ++k) at.push_back({xmarker[k], h * scatterYOffsets[k]});
             handle->setOffsets(at);
             handle->updateFrom(*pc);
+            if (pc->in3d) handle->groupName = pc->groupName;  // (type(orig_handle))
             handle->figure = &figure;
             handle->clipBox.reset();
             handle->clipPath.reset();

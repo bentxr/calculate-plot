@@ -1,4 +1,6 @@
 #include "engine/engine.hpp"
+
+#include "engine/artist3d.hpp"
 #include "tri/triangulation.hpp"
 
 #include "agg/path_text.h"
@@ -209,7 +211,9 @@ public:
             (call.on.empty() && (call.method == "rc" || call.method == "rcdefaults" || call.method == "xkcd")))
             return rcCall(call, error);
         if (figure_ && figure_->saveCall) return *error = "a call after savefig is not supported yet: savefig must be the last one", false;
-        if (!positionalArguments(call, error)) return false;
+        // (an Axes3D's methods take others)
+        if (const auto owner = axes_.find(call.on); owner == axes_.end() || !owner->second->three)
+            if (!positionalArguments(call, error)) return false;
         if (call.on != "mticker")
             for (const std::string& name : call.as)
                 if (name != call.on) locators_.erase(name), formatters_.erase(name), colormaps_.erase(name), lights_.erase(name), arrays_.erase(name), bivariate_.erase(name), multivariate_.erase(name);  // (the name is another object's from now on)
@@ -4094,7 +4098,7 @@ private:
         std::optional<model::Call> named, made;
         if (!withData(call, &named, error)) return false;
         const model::Call& mine = named ? *named : call;
-        if (!withUnits(ax, mine, &made, error)) return false;
+        if (!ax.three && !withUnits(ax, mine, &made, error)) return false;  // (3D axes take numbers alone so far)
         return axesCallConverted(ax, made ? *made : mine, error);
     }
 
@@ -4270,10 +4274,222 @@ private:
             }
             return true;
         }
-        static const std::set<std::string> plain = {"set_position", "reset_position", "set_facecolor", "set_anchor", "set_subplotspec"};
+        if (m == "plot" || m == "plot3D") return threePlot(ax, call, error);
+        if (m == "scatter" || m == "scatter3D") return threeScatter(ax, call, error);
+        if (m == "text" || m == "text3D") return threeText(ax, call, error);
+        if (m == "text2D") {
+            model::Call flat = call;
+            flat.method = "text";
+            return axesCallOn(ax, flat, error);
+        }
+        static const std::set<std::string> plain = {"annotate", "legend", "set_prop_cycle", "set_position", "reset_position", "set_facecolor", "set_anchor", "set_subplotspec"};
         if (plain.count(m)) return axesCallOn(ax, call, error);
         if (artistSetters().count(m)) return axesCallOn(ax, call, error);
         return *error = where + ": " + m + " on 3D axes is not supported yet", false;
+    }
+
+    // Numbers in any shape, one after another; or one alone
+    bool anyNumbers(const Json& v, std::vector<double>* out) {
+        double one = 0;
+        if (readNumber(v, &one)) return *out = {one}, true;
+        return raveled(v, out);
+    }
+
+    // cbook._broadcast_with_masks: coordinates of one length, those of one value repeated
+    bool threeCoordinates(std::array<const Json*, 3> given, std::array<std::vector<double>, 3>* out, const std::string& where, std::string* error) {
+        std::size_t n = 1;
+        for (std::size_t i = 0; i < 3; ++i) {
+            if (!given[i]) (*out)[i] = {0};
+            else if (!anyNumbers(*given[i], &(*out)[i])) return *error = where + ": x, y and z must be numbers or lists of numbers", false;
+            if ((*out)[i].size() != 1) n = (*out)[i].size();
+        }
+        for (auto& v : *out) {
+            if (v.size() == 1) v.assign(n, double(v[0]));  // (a copy: assign may not read from what it replaces)
+            if (v.size() != n) return *error = where + ": shape mismatch: objects cannot be broadcast to a single shape", false;
+        }
+        return true;
+    }
+
+    // zdir and axlim_clip, which `rest` then lacks
+    bool threeKeywords(model::Call* rest, std::string* zdir, bool* clip, const std::string& where, std::string* error) {
+        for (auto kw = rest->kwargs.begin(); kw != rest->kwargs.end();) {
+            if (kw->first == "zdir") {
+                const std::string d = kw->second.isString() ? kw->second.asString() : "";
+                if (d != "x" && d != "y" && d != "z" && d != "-x" && d != "-y" && d != "-z") return *error = where + ": zdir must be 'x', 'y', 'z', '-x', '-y' or '-z'", false;
+                *zdir = d;
+            } else if (kw->first == "axlim_clip") {
+                *clip = truthy(kw->second);
+            } else {
+                ++kw;
+                continue;
+            }
+            kw = rest->kwargs.erase(kw);
+        }
+        return true;
+    }
+
+    static Json realList(const std::vector<double>& v) {
+        std::vector<Json> items;
+        items.reserve(v.size());
+        for (const double x : v) items.push_back(Json::real(x));
+        return Json::array(std::move(items));
+    }
+
+    static std::vector<proj3d::Vec3> juggledPoints(const std::array<std::vector<double>, 3>& c, const std::string& zdir) {
+        std::vector<proj3d::Vec3> out;
+        out.reserve(c[0].size());
+        for (std::size_t i = 0; i < c[0].size(); ++i) out.push_back(juggled(c[0][i], c[1][i], c[2][i], zdir));
+        return out;
+    }
+
+    // Axes3D.plot(xs, ys, zs=0, fmt, *, zdir='z', axlim_clip=False, **kwargs)
+    bool threePlot(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        model::Call flat = call;
+        flat.method = "plot";
+        std::string zdir = "z";
+        bool clip = false;
+        if (!threeKeywords(&flat, &zdir, &clip, where, error)) return false;
+        std::array<const Json*, 3> given{argument(call, 0, "xs"), argument(call, 1, "ys"), nullptr};
+        if (!given[0] || !given[1]) return *error = where + ": Axes3D.plot() needs xs and ys", false;
+        const std::size_t positional = std::min<std::size_t>(call.args.size(), 2);
+        flat.args.erase(flat.args.begin(), flat.args.begin() + long(positional));
+        const Json* zs = keyword(call, "zs");
+        if (!flat.args.empty() && !flat.args[0].isString()) {
+            if (zs) return *error = where + ": plot() for multiple values for argument 'zs'", false;
+            given[2] = &call.args[positional];
+            flat.args.erase(flat.args.begin());
+        } else {
+            given[2] = zs;
+        }
+        if (flat.args.size() > 1 || (flat.args.size() == 1 && !flat.args[0].isString())) return *error = where + ": one line at a time is supported so far", false;
+        flat.kwargs.erase(std::remove_if(flat.kwargs.begin(), flat.kwargs.end(), [](const auto& kw) { return kw.first == "xs" || kw.first == "ys" || kw.first == "zs"; }), flat.kwargs.end());
+        std::array<std::vector<double>, 3> c;
+        if (!threeCoordinates(given, &c, where, error)) return false;
+        flat.args.insert(flat.args.begin(), {realList(c[0]), realList(c[1])});
+        const bool had = threeHasData(ax);
+        const std::size_t before = ax.children.size();
+        if (!axesCallOn(ax, flat, error)) return false;
+        std::vector<proj3d::Vec3> points = juggledPoints(c, zdir);
+        for (std::size_t i = before; i < ax.children.size(); ++i) {
+            ax.children[i]->in3d = std::make_shared<Line3D>(points);
+            ax.children[i]->in3d->clipToLimits = clip;
+        }
+        return ax.three->autoscale(points, had), true;
+    }
+
+    // Axes.has_data
+    static bool threeHasData(const Axes& ax) {
+        return std::any_of(ax.children.begin(), ax.children.end(), [](const auto& c) {
+            return dynamic_cast<const Collection*>(c.get()) || dynamic_cast<const Line2D*>(c.get()) || dynamic_cast<const Patch*>(c.get());
+        });
+    }
+
+    // Axes3D.scatter(xs, ys, zs=0, zdir='z', s=20, c=None, depthshade=None, *, depthshade_minalpha=None, axlim_clip=False, **kwargs)
+    bool threeScatter(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        static const char* const names[] = {"xs", "ys", "zs", "zdir", "s", "c", "depthshade"};
+        if (call.args.size() > 7) return *error = where + ": marker and the rest are keyword arguments", false;
+        model::Call all = call, flat;
+        for (std::size_t i = 0; i < all.args.size(); ++i) all.kwargs.emplace_back(names[i], all.args[i]);
+        all.args.clear();
+        std::string zdir = "z";
+        bool clip = false, shaded = rc_.boolean("axes3d.depthshade");
+        double least = rc_.number("axes3d.depthshade_minalpha");
+        if (!threeKeywords(&all, &zdir, &clip, where, error)) return false;
+        std::array<const Json*, 3> given{};
+        const Json *s = nullptr, *c = nullptr, *colour = nullptr;
+        flat.on = call.on, flat.method = "scatter", flat.as = call.as;
+        for (const auto& [name, value] : all.kwargs) {
+            if (name == "xs" || name == "ys" || name == "zs") given[std::size_t(name[0] - 'x')] = &value;
+            else if (name == "s") s = &value;
+            else if (name == "c") c = value.isNull() ? nullptr : &value;
+            else if (name == "color") colour = value.isNull() ? nullptr : &value;
+            else if (name == "depthshade") shaded = value.isNull() ? shaded : truthy(value);
+            else if (name == "depthshade_minalpha") {
+                if (!value.isNull() && !readFinite(value, &least)) return *error = where + ": depthshade_minalpha must be a finite number", false;
+            } else flat.kwargs.emplace_back(name, value);
+        }
+        if (!given[0] || !given[1]) return *error = where + ": Axes3D.scatter() needs xs and ys", false;
+        std::array<std::vector<double>, 3> xyz;
+        if (!threeCoordinates(given, &xyz, where, error)) return false;
+        // delete_masked_points: a point that lacks any of its values goes, with what is given for it alone
+        const std::size_t n = xyz[0].size();
+        std::vector<double> sizes, values;
+        if (!s) sizes = {20};
+        else if (!anyNumbers(*s, &sizes)) return *error = where + ": s must be a number or a list of numbers", false;
+        std::vector<bool> good(n, true);
+        for (std::size_t i = 0; i < n; ++i) {
+            for (const auto& v : xyz) good[i] = good[i] && std::isfinite(v[i]);
+            if (sizes.size() == n) good[i] = good[i] && std::isfinite(sizes[i]);
+        }
+        const Json* perPoint = c ? sequence(*c) : nullptr;
+        if (perPoint && perPoint->size() == n && raveled(*c, &values) && values.size() == n)
+            for (std::size_t i = 0; i < n; ++i) good[i] = good[i] && std::isfinite(values[i]);
+        const auto kept = [&](const std::vector<double>& v) {
+            if (v.size() != n) return v;
+            std::vector<double> out;
+            for (std::size_t i = 0; i < n; ++i)
+                if (good[i]) out.push_back(v[i]);
+            return out;
+        };
+        const auto keptItems = [&](const Json& v) {
+            const Json* list = v.isString() ? nullptr : sequence(v);
+            if (!list || list->size() != n || std::find(good.begin(), good.end(), false) == good.end()) return v;
+            std::vector<Json> out;
+            for (std::size_t i = 0; i < n; ++i)
+                if (good[i]) out.push_back((*list)[i]);
+            return Json::array(std::move(out));
+        };
+        for (auto& v : xyz) v = kept(v);
+        flat.args = {realList(xyz[0]), realList(xyz[1])};
+        flat.kwargs.emplace_back("s", realList(kept(sizes)));
+        if (c) flat.kwargs.emplace_back("c", keptItems(*c));
+        if (colour) flat.kwargs.emplace_back("color", keptItems(*colour));
+        const bool had = threeHasData(ax);
+        if (!axesCallOn(ax, flat, error)) return false;
+        std::vector<proj3d::Vec3> points = juggledPoints(xyz, zdir);
+        Collection& made = static_cast<Collection&>(*ax.children.back());
+        made.in3d = std::make_shared<Markers3D>(points, shaded, least);
+        made.in3d->clipToLimits = clip;
+        made.groupName = "Path3DCollection";
+        Axes& z = ax.three->holder(2);
+        if (z.xmargin < 0.05 && !points.empty()) z.xmargin = 0.05;
+        for (std::size_t i = 0; i < points.size(); ++i) points[i] = {xyz[0][i], xyz[1][i], xyz[2][i]};  // (whatever zdir says)
+        return ax.three->autoscale(points, had), true;
+    }
+
+    // Axes3D.text(x, y, z, s, zdir=None, *, axlim_clip=False, **kwargs)
+    bool threeText(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        static const std::vector<const char*> names = {"x", "y", "z", "s", "zdir"};
+        if (call.args.size() > 5) return *error = where + ": too many positional arguments", false;
+        proj3d::Vec3 at{}, direction{};
+        for (std::size_t i = 0; i < 3; ++i) {
+            const Json* v = argument(call, i, names[i]);
+            if (!v || !readNumber(*v, &at[i])) return *error = where + ": x, y and z must be numbers", false;
+        }
+        const Json *s = argument(call, 3, "s"), *zdir = argument(call, 4, "zdir");
+        if (!s) return *error = where + ": the text must be a string", false;
+        if (zdir && !zdir->isNull()) {
+            const Json* list = zdir->isString() ? nullptr : sequence(*zdir);
+            const std::string name = zdir->isString() ? zdir->asString() : "";
+            if (name == "x" || name == "y" || name == "z") direction[std::size_t(name[0] - 'x')] = 1;
+            else if (!list || list->size() != 3 || !readFinite((*list)[0], &direction[0]) || !readFinite((*list)[1], &direction[1]) || !readFinite((*list)[2], &direction[2]))
+                return *error = where + ": 'x', 'y', 'z', None or vector of length 3 expected", false;
+        }
+        model::Call flat;
+        flat.on = call.on, flat.method = "text", flat.as = call.as;
+        flat.args = {Json::real(at[0]), Json::real(at[1]), *s};
+        bool clip = false;
+        for (const auto& [name, value] : call.kwargs) {
+            if (name == "axlim_clip") clip = truthy(value);
+            else if (std::find(names.begin(), names.end(), name) == names.end()) flat.kwargs.emplace_back(name, value);
+        }
+        if (!axesCallOn(ax, flat, error)) return false;
+        ax.children.back()->in3d = std::make_shared<Text3D>(at, direction);
+        ax.children.back()->in3d->clipToLimits = clip;
+        return true;
     }
 
     // The name that a method of one axis of an Axes3D has on the x axis of an Axes, or none: set_zlim3d is set_xlim
@@ -4312,7 +4528,7 @@ private:
             if (value && !(value->isString() && value->asString() == "linear")) three.marginsOfXY(holder);
         }
         const bool limits = name == "set_xlim" || name == "set_xbound";
-        if (!axesCall(holder, same, error)) {
+        if (!positionalArguments(same, error) || !axesCall(holder, same, error)) {
             const std::string mine = call.on + "." + name;
             if (error->compare(0, mine.size(), mine) == 0) error->replace(0, mine.size(), call.on + "." + call.method);
             return false;

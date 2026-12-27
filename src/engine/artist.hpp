@@ -29,6 +29,7 @@ std::pair<double, std::optional<std::vector<double>>> scaleDashes(
 // lines._get_inverse_dash_pattern: the dashes that fill the gaps of a pattern
 std::pair<double, std::optional<std::vector<double>>> inverseDashes(double offset, const std::vector<double>& dashes);
 
+class Artist3D;
 class PathEffect;
 using PathEffects = std::vector<std::shared_ptr<const PathEffect>>;
 
@@ -52,6 +53,7 @@ public:
     double zorder = 0;
     bool animated = false;  // set_animated: a save draws it all the same, but for one of the figure itself
     std::string label;
+    std::shared_ptr<Artist3D> in3d;  // of an artist of an Axes3D: its place in space
     // set_rasterized: drawn as an image by renderers that mix vector and raster output (SVG)
     bool rasterized = false;
     transforms::TransformPtr transform = std::make_shared<transforms::IdentityTransform>();

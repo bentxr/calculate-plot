@@ -3,6 +3,7 @@
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #include "engine/axes3d.hpp"
 
+#include "engine/artist3d.hpp"
 #include "engine/axes.hpp"
 #include "engine/figure.hpp"
 #include "support/raised.hpp"
@@ -22,13 +23,6 @@ constexpr const char* kNames[] = {"x", "y", "z"};
 constexpr std::size_t kPlanes[6][4] = {{0, 3, 7, 4}, {1, 2, 6, 5}, {0, 1, 5, 4}, {3, 2, 6, 7}, {0, 1, 2, 3}, {4, 5, 6, 7}};
 // Axis._AXINFO: 'tickdir' and 'juggled'
 constexpr std::size_t kTickdir[] = {1, 0, 0}, kJuggled[3][3] = {{1, 0, 2}, {0, 1, 2}, {0, 2, 1}};
-
-// _norm_text_angle: to (-90, 90]
-double textAngle(double a) {
-    a = std::fmod(a + 180, 180);
-    if (a < 0) a += 180;
-    return a > 90 ? a - 180 : a;
-}
 
 double degrees(double radians) { return radians * (180.0 / 3.14159265358979323846); }  // np.rad2deg
 
@@ -179,6 +173,8 @@ const proj3d::Matrix4& Axes3DState::project() {
         const auto v = axis(i).viewInterval();
         limits[2 * i] = axis(i).scaleForward(v[0]), limits[2 * i + 1] = axis(i).scaleForward(v[1]);
     }
+    for (std::size_t i = 0; i < 6; i += 2)
+        if (!std::isfinite(limits[i + 1] - limits[i])) support::noteRaised("Axis limits cannot be NaN or Inf");
     for (const double side : view.boxAspect)
         if (side == 0) support::noteRaised("Singular matrix");  // (np.linalg.inv of it)
     projection = proj3d::projection(view, limits);
@@ -191,6 +187,77 @@ std::vector<Vec3> Axes3DState::onPane(const std::vector<Vec3>& data) {
     for (Vec3& p : scaled)
         for (std::size_t i = 0; i < 3; ++i) p[i] = axis(i).scaleForward(p[i]);
     return proj3d::transform(scaled, projection.matrix);
+}
+
+double Axes3DState::textAngle(double a) {  // to (-90, 90]
+    a = std::fmod(a + 180, 180);
+    if (a < 0) a += 180;
+    return a > 90 ? a - 180 : a;
+}
+
+bool Axes3DState::drawable(const Vec3& at) {
+    for (std::size_t i = 0; i < 3; ++i) {
+        const Axis& a = axis(i);
+        if (!std::isfinite(at[i]) || (a.logScale() && !(at[i] > 0)) || (a.scale() == "logit" && !(0 < at[i] && at[i] < 1))) return false;
+    }
+    return true;
+}
+
+bool Axes3DState::inView(const Vec3& at) {
+    const Vec3 low = bound(0), high = bound(1);
+    for (std::size_t i = 0; i < 3; ++i)
+        if (at[i] < low[i] || at[i] > high[i]) return false;
+    return true;
+}
+
+std::vector<Vec3> Axes3DState::inFront(const std::vector<Vec3>& data, bool clip) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const Vec3 low = bound(0), high = bound(1);
+    std::vector<Vec3> from = data;
+    for (Vec3& p : from) {
+        bool shown = drawable(p);
+        for (std::size_t i = 0; i < 3 && clip; ++i) shown = shown && !(p[i] < low[i] || p[i] > high[i]);
+        if (!shown) p = {nan, nan, nan};
+    }
+    std::vector<Vec3> out = onPane(from);
+    if (!std::isinf(view.focalLength))
+        for (Vec3& p : out)
+            if (!(-1 <= p[0] && p[0] <= 1 && -1 <= p[1] && p[1] <= 1 && p[2] <= 0)) p = {nan, nan, nan};
+    return out;
+}
+
+void Axes3DState::autoscale(const std::vector<Vec3>& data, bool had) {
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    std::array<std::vector<std::array<double, 2>>, 3> along;
+    const auto valid = [&](std::size_t i, double v) {
+        const Axis& a = axis(i);
+        return !std::isfinite(v) || (a.logScale() && !(v > 0)) || (a.scale() == "logit" && !(0 < v && v < 1)) ? nan : v;
+    };
+    for (const Vec3& p : data) {
+        const double x = valid(0, p[0]), y = valid(1, p[1]);  // (x and y as points: one that lacks either counts for neither)
+        along[0].push_back({x, y}), along[1].push_back({y, x}), along[2].push_back({valid(2, p[2]), 1});
+    }
+    for (std::size_t i = 0; i < 3; ++i) {
+        Axes& a = holder(i);
+        a.ignoreExistingDataLimits_ = !had;
+        a.updateDatalim(along[i], true, false);
+        a.autoscaleViewNow(std::nullopt, true, false);
+    }
+}
+
+void Axes3DState::projectArtists() {
+    std::vector<std::pair<double, Artist*>> deep;
+    for (auto& child : owner_.children) {
+        if (!child->in3d || !child->visible) continue;
+        const double depth = child->in3d->project(*child, *this);
+        if (dynamic_cast<Collection*>(child.get()) || dynamic_cast<Patch*>(child.get())) deep.emplace_back(depth, child.get());
+    }
+    if (!computedZorder) return;
+    double collections = 0;
+    for (std::size_t i = 0; i < 3; ++i) collections = std::max(collections, axis(i).zorder + 1);
+    double patches = collections;
+    std::stable_sort(deep.begin(), deep.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+    for (auto& [depth, artist] : deep) artist->zorder = dynamic_cast<Collection*>(artist) ? collections++ : patches++;
 }
 
 Vec3 Axes3DState::bound(std::size_t end) {

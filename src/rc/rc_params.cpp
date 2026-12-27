@@ -165,8 +165,8 @@ const std::vector<std::string>& Params::inertKeys() {
     static const std::vector<std::string> keys = {
         "animation.bitrate", "animation.codec", "animation.convert_args", "animation.convert_path",
         "animation.embed_limit", "animation.ffmpeg_args", "animation.ffmpeg_path", "animation.frame_format",
-        "animation.html", "animation.writer", "axes3d.depthshade",
-        "axes3d.depthshade_minalpha", "axes3d.mouserotationstyle", "axes3d.snap_rotation",
+        "animation.html", "animation.writer",
+        "axes3d.mouserotationstyle", "axes3d.snap_rotation",
         "axes3d.trackballborder", "axes3d.trackballsize",
         "backend_fallback", "docstring.hardcopy", "figure.max_open_warning", "figure.raise_window",
         "image.lut", "interactive", "keymap.back",

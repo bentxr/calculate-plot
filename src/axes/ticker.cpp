@@ -195,6 +195,7 @@ std::vector<double> MaxNLocator::rawTicks(double vmin, double vmax) const {
         ticks.clear();
         const double stop = high + 1;
         const double count = std::ceil(stop - low);
+        if (!std::isfinite(count)) return support::noteRaised("arange: cannot compute length"), std::vector<double>{};
         for (double i = 0; i < count; ++i) ticks.push_back((low + i) * step + bestVmin);
         int nticks = 0;
         for (double t : ticks) nticks += (t <= vmax_ && t >= vmin_);
@@ -356,7 +357,9 @@ void ScalarFormatter::setFormat() {
     }
     if (locRange == 0) locRange = 1;
     if (locs_.size() < 2) l.resize(l.size() - 2);
-    const int locRangeOom = int(std::floor(support::log10(locRange)));
+    const double oom = std::floor(support::log10(locRange));
+    if (!std::isfinite(oom)) return support::noteRaised(std::string("cannot convert float ") + (std::isnan(oom) ? "NaN" : "infinity") + " to integer");
+    const int locRangeOom = int(oom);
     int sigfigs = std::max(0, 3 - locRangeOom);
     const double thresh = 1e-3 * std::pow(10.0, locRangeOom);
     while (sigfigs >= 0) {

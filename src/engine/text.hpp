@@ -33,6 +33,7 @@ public:
 
     void setRotation(double degrees);           // a number: kept modulo 360
     void setRotation(const std::string& name);  // "horizontal" or "vertical"
+    void setExactRotation(double degrees) { rotation_ = degrees; }  // (as Text3D.draw leaves it)
     double rotation() const;  // get_rotation: through the transform when that turns the text
     bool transformRotatesText = false;
     void setColor(const std::string& color);
