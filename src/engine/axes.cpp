@@ -2514,6 +2514,7 @@ std::pair<double, double> Axes::widenedLimits(const Axis& axis, double lower, do
         if (axis.logScale() && upper <= 0) upper = least;
         if (!axis.logScale() && upper >= 1) upper = 1 - least;
     }
+    if (margin == 0) return {lower, upper};
     const double from = axis.scaleForward(lower), to = axis.scaleForward(upper), delta = (to - from) * margin;
     if (!std::isfinite(delta)) return {lower, upper};
     return {axis.scaleInverse(from - delta), axis.scaleInverse(to + delta)};

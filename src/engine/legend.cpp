@@ -8,6 +8,8 @@
 
 #include "agg/path_queries.h"
 #include "engine/axes.hpp"
+#include "engine/axes3d.hpp"
+#include "engine/artist3d.hpp"
 #include "engine/figure.hpp"
 #include "rc/rc_params.hpp"
 #include "support/pyparse.hpp"
@@ -438,7 +440,15 @@ Legend::Legend(const rc::Params& rc, Figure& figure, Axes* axes, const std::vect
         } else if (auto* poly = dynamic_cast<Collection*>(handles[i]); poly && (dynamic_cast<PolyCollection*>(poly) || dynamic_cast<PatchCollection*>(poly))) {  // HandlerPolyCollection
             auto rect = std::make_unique<Rectangle>(rc, -xd, -yd, w, h);
             const auto first = [](const std::vector<colors::Rgba>& c) { return c.empty() ? colors::Rgba{0, 0, 0, 0} : c[0]; };
-            rect->setResolvedColors(first(poly->facecolors()), first(poly->edgecolors()));
+            std::vector<colors::Rgba> faces = poly->facecolors(), edges = poly->edgecolors();
+            if (auto* solid = dynamic_cast<Faces3D*>(poly->in3d.get()); solid && poly->axes && poly->axes->three) {
+                poly->mapNow();
+                faces = poly->facecolors(), edges = poly->edgecolors();
+                poly->axes->three->project();  // (get_facecolor: from the farthest in the view of now)
+                solid->project(*poly, *poly->axes->three);
+                solid->shade(*poly, &faces, &edges);
+            }
+            rect->setResolvedColors(first(faces), first(edges));
             rect->setResolvedHatch(poly->hatch, first(poly->hatchcolors()), poly->hatchNumpy);
             rect->setLinewidth(poly->linewidths().empty() ? std::optional<double>() : poly->linewidths()[0]);
             // (get_linestyles: scaled by the width already, and set_linestyle scales them again)

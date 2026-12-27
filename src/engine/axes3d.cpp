@@ -241,8 +241,14 @@ void Axes3DState::autoscale(const std::vector<Vec3>& data, bool had) {
         Axes& a = holder(i);
         a.ignoreExistingDataLimits_ = !had;
         a.updateDatalim(along[i], true, false);
+        a.minpos[0] = leastOfLines_;
         a.autoscaleViewNow(std::nullopt, true, false);
     }
+}
+
+void Axes3DState::lineAdded(const std::vector<double>& x, const std::vector<double>& y) {
+    for (std::size_t i = 0; i < x.size() && i < y.size(); ++i)
+        if (std::isfinite(x[i]) && std::isfinite(y[i]) && x[i] > 0) leastOfLines_ = std::min(leastOfLines_, x[i]);
 }
 
 void Axes3DState::projectArtists() {

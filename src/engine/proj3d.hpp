@@ -14,6 +14,7 @@ using Matrix4 = std::array<std::array<double, 4>, 4>;  // by rows
 // np.dot of matrices, and of one with points: the sums in the order, and fused as, the reference machine's OpenBLAS makes them. A
 // point alone takes another way (dgemv) than several (dgemm), and its last digit may be another.
 Matrix4 dot(const Matrix4& a, const Matrix4& b);
+Matrix4 inverse(const Matrix4& m);  // by elimination, with the largest pivots; not finite for a singular one
 
 // world_transformation: the ranges of the data to [0, aspect]. `limits`: of x, y and z, each from and to.
 Matrix4 world(const std::array<double, 6>& limits, const Vec3& aspect);

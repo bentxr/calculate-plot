@@ -10,6 +10,7 @@
 
 #include <array>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -55,6 +56,8 @@ public:
     static double textAngle(double degrees);  // _norm_text_angle
     // auto_scale_xyz: the limits grow to these points; `had`: the Axes had data before
     void autoscale(const std::vector<proj3d::Vec3>& data, bool had);
+    // add_line: the smallest x above 0 of the lines, which the logarithmic and logit axes, of x, y and z, take for data that is not
+    void lineAdded(const std::vector<double>& x, const std::vector<double>& y);
     // the artists on the pane, and those with a depth in its order (Axes3D.draw)
     void projectArtists();
     // the panes, then the grids, then the axes
@@ -116,6 +119,7 @@ private:
     bool boxAdjusts_ = true;
     std::shared_ptr<std::vector<Axes3DState*>> viewers_;
     bool projected_ = false;
+    double leastOfLines_ = std::numeric_limits<double>::infinity();
 };
 
 }  // namespace calculate_plot::engine

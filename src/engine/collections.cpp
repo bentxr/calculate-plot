@@ -155,6 +155,7 @@ void Collection::setAlphas(std::vector<double> a) {
     setAlpha(std::nullopt);
     alphas = std::move(a);
     applyFacecolor();
+    if (alphaOfFaces) return;
     applyEdgecolor();
     applyHatchcolor();
 }
@@ -163,6 +164,7 @@ void Collection::setAlpha(std::optional<double> a) {
     alpha = a;
     alphas.clear();
     applyFacecolor();
+    if (alphaOfFaces) return;
     applyEdgecolor();
     applyHatchcolor();
 }
@@ -283,7 +285,7 @@ void Collection::draw(Renderer& renderer) {
     std::optional<PathEffectRenderer> effects;
     Renderer& drawn = throughEffects(pathEffects, renderer, effects);
     std::vector<colors::Rgba> faces = facecolors(), edges = edgecolors();
-    if (in3d) in3d->shade(*this, &faces), in3d->shade(*this, &edges);
+    if (in3d) in3d->shade(*this, &faces, &edges);
     bool single = false;
     transforms::Matrix combined = master;
     bool solid = true;
@@ -475,7 +477,7 @@ bool Collection::updateScalarMappable(std::string* error) {
     if (edgeMapped) {
         edgecolors_ = mapped;
         edgeIsFace_ = false;
-    } else {
+    } else if (!alphaOfFaces) {
         applyEdgecolor();
     }
     return true;

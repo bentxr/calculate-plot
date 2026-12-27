@@ -27,8 +27,6 @@ public:
 
     // RGB (or RGBA) colours of float64 or float32 and an illumination blended; "hsv" is of the first three channels
     static bool blend(const std::string& mode, const ImageArray& rgb, const ImageArray& intensity, const Saturation& hsv, ImageArray* out, std::string* error);
-
-private:
     std::array<double, 3> direction() const;
 };
 

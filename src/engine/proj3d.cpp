@@ -5,6 +5,7 @@
 #include "engine/proj3d.hpp"
 
 #include <cmath>
+#include <utility>
 
 namespace calculate_plot::engine::proj3d {
 
@@ -48,6 +49,32 @@ Matrix4 dot(const Matrix4& a, const Matrix4& b) {
     for (std::size_t i = 0; i < 4; ++i)
         for (std::size_t j = 0; j < 4; ++j)
             for (std::size_t k = 0; k < 4; ++k) out[i][j] = std::fma(a[i][k], b[k][j], out[i][j]);
+    return out;
+}
+
+Matrix4 inverse(const Matrix4& given) {
+    // LAPACK's dgesv: the two triangles with the largest pivots, then each column of the identity through them, where the divisions by
+    // the diagonal are products with its reciprocals
+    Matrix4 m = given, out{};
+    for (std::size_t i = 0; i < 4; ++i) out[i][i] = 1;
+    for (std::size_t c = 0; c < 4; ++c) {
+        std::size_t pivot = c;
+        for (std::size_t r = c + 1; r < 4; ++r)
+            if (std::abs(m[r][c]) > std::abs(m[pivot][c])) pivot = r;
+        std::swap(m[c], m[pivot]), std::swap(out[c], out[pivot]);
+        for (std::size_t r = c + 1; r < 4; ++r) {
+            m[r][c] /= m[c][c];
+            for (std::size_t k = c + 1; k < 4; ++k) m[r][k] -= m[r][c] * m[c][k];
+        }
+    }
+    for (std::size_t k = 0; k < 4; ++k) {
+        for (std::size_t c = 0; c < 4; ++c)
+            for (std::size_t r = c + 1; r < 4; ++r) out[r][k] -= m[r][c] * out[c][k];
+        for (std::size_t c = 4; c-- > 0;) {
+            out[c][k] *= 1 / m[c][c];
+            for (std::size_t r = 0; r < c; ++r) out[r][k] -= m[r][c] * out[c][k];
+        }
+    }
     return out;
 }
 
