@@ -1,5 +1,5 @@
 // Derived from Matplotlib 3.11.2: lib/mpl_toolkits/mplot3d/art3d.py (Text3D, Line3D, Path3DCollection, _zalpha,
-// Line3DCollection, Poly3DCollection, _generate_normals, _shade_colors, _all_points_on_plane).
+// Line3DCollection, Poly3DCollection, Patch3D, PathPatch3D, Collection3D, _generate_normals, _shade_colors, _all_points_on_plane).
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #pragma once
@@ -9,6 +9,8 @@
 
 #include <array>
 #include <cstddef>
+#include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,6 +18,7 @@
 namespace calculate_plot::engine {
 
 class Artist;
+class Collection;
 class Axes3DState;
 
 // What an artist of an Axes3D has besides those of any Axes: its place in space
@@ -86,14 +89,35 @@ public:
 class Faces3D : public Artist3D {
 public:
     enum class Depth { Average, Min, Max };
+    std::optional<double> sortPlace;  // _sort_zpos: the depth of all of it is that of this height
     Faces3D(Points3D of, Depth by) : faces(std::move(of)), depth(by) {}
     double project(Artist& artist, Axes3DState& axes) override;
     void shade(const Artist& artist, std::vector<colors::Rgba>* faceColors, std::vector<colors::Rgba>* edgeColors) const override;
     Points3D faces;
     Depth depth;  // zsort
+    bool withCodes = false;  // the last vertex of each closes it (_codes3d)
 
 private:
     std::vector<std::size_t> order_;
+};
+
+// Patch3D and PathPatch3D: a path at points, with its codes or as straight lines
+class Outline3D : public Artist3D {
+public:
+    Outline3D(std::vector<proj3d::Vec3> at, std::shared_ptr<const std::vector<unsigned char>> how) : points(std::move(at)), codes(std::move(how)) {}
+    double project(Artist& artist, Axes3DState& axes) override;
+    std::vector<proj3d::Vec3> points;
+    std::shared_ptr<const std::vector<unsigned char>> codes;
+};
+
+// Collection3D: the paths of a collection of the plane, each at its height
+class Paths3D : public Artist3D {
+public:
+    // zs: a height for each path, or one for all
+    Paths3D(const Collection& c, const std::vector<double>& zs, const std::string& direction);
+    double project(Artist& artist, Axes3DState& axes) override;
+    Points3D places;
+    std::vector<std::shared_ptr<const std::vector<unsigned char>>> codes;
 };
 
 // _generate_normals and _shade_colors: the colours of polygons lit from `direction`; false: not a colour for each

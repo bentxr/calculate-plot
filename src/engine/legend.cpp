@@ -655,7 +655,7 @@ std::array<double, 2> Legend::findBestPosition(double width, double height, Rend
             }
         } else if (auto* c = dynamic_cast<Collection*>(child.get())) {
             for (const auto& o : c->offsets) offsets.push_back(c->offsetTransform->transform(o[0], o[1]));
-        } else if (auto* rectangle = dynamic_cast<Rectangle*>(child.get())) {
+        } else if (auto* rectangle = dynamic_cast<Rectangle*>(child.get()); rectangle && !rectangle->onPane) {
             // artist.get_bbox().transformed(artist.get_data_transform()): Bbox.transformed takes three
             // corners through the transform
             const double x0 = rectangle->x0, y0 = rectangle->y0, x1 = x0 + rectangle->width, y1 = y0 + rectangle->height;
@@ -665,7 +665,7 @@ std::array<double, 2> Legend::findBestPosition(double width, double height, Rend
             bboxes.push_back({ll[0], ll[1], lr[0], ul[1]});
         } else if (auto* other = dynamic_cast<Patch*>(child.get())) {
             // another Patch: its path through get_transform(), as a line's
-            const Path p = other->path();
+            const Path p = other->shownPath();
             const auto trans = other->fullTransform();
             std::vector<double> v = p.vertices ? *p.vertices : std::vector<double>{};
             for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
@@ -674,7 +674,10 @@ std::array<double, 2> Legend::findBestPosition(double width, double height, Rend
             }
             lines.push_back({v, p.codes ? *p.codes : std::vector<unsigned char>{}});
         } else if (auto* text = dynamic_cast<Text*>(child.get())) {
+            const double x = text->x, y = text->y;  // (a text in space is on the pane only while it is drawn)
+            if (const auto* placed = dynamic_cast<Text3D*>(text->in3d.get())) text->x = placed->at[0], text->y = placed->at[1];
             bboxes.push_back(text->windowExtent(renderer).points());
+            text->x = x, text->y = y;
         }  // (what is none of these, as an image, a table or an offset box, is not looked at)
     }
     const auto countContains = [](const std::array<double, 4>& box, const std::vector<double>& v) {

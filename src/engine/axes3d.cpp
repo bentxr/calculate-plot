@@ -246,6 +246,27 @@ void Axes3DState::autoscale(const std::vector<Vec3>& data, bool had) {
     }
 }
 
+void Axes3DState::autoscaleApart(const std::array<std::vector<double>, 3>& data, bool had) {
+    if (data[0].size() == data[1].size() && data[1].size() == data[2].size()) {
+        std::vector<Vec3> points;
+        for (std::size_t i = 0; i < data[0].size(); ++i) points.push_back({data[0][i], data[1][i], data[2][i]});
+        return autoscale(points, had);
+    }
+    for (std::size_t i = 0; i < 3; ++i) {
+        const Axis& of = axis(i);
+        std::vector<std::array<double, 2>> along;
+        for (const double v : data[i])
+            along.push_back({!std::isfinite(v) || (of.logScale() && !(v > 0)) || (of.scale() == "logit" && !(0 < v && v < 1)) ? std::numeric_limits<double>::quiet_NaN() : v, 1});
+        Axes& a = holder(i);
+        a.ignoreExistingDataLimits_ = !had;
+        a.updateDatalim(along, true, false);
+        a.minpos[0] = leastOfLines_;
+        a.autoscaleViewNow(std::nullopt, true, false);
+    }
+}
+
+Vec3 Axes3DState::projected(const Vec3& at) const { return proj3d::transform({at}, projection.matrix)[0]; }
+
 void Axes3DState::lineAdded(const std::vector<double>& x, const std::vector<double>& y) {
     for (std::size_t i = 0; i < x.size() && i < y.size(); ++i)
         if (std::isfinite(x[i]) && std::isfinite(y[i]) && x[i] > 0) leastOfLines_ = std::min(leastOfLines_, x[i]);

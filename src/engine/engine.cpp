@@ -4284,6 +4284,11 @@ private:
         if (m == "fill_between") return threeFillBetween(ax, call, error);
         if (m == "add_collection3d") return threeAddCollection(ax, call, error);
         if (m == "plot_surface") return threeSurface(ax, call, error);
+        if (m == "contour" || m == "contour3D" || m == "contourf" || m == "contourf3D" || m == "tricontour" || m == "tricontourf") return threeContour(ax, call, error);
+        if (m == "bar") return threeBar(ax, call, error);
+        if (m == "bar3d") return threeBoxes(ax, call, error);
+        if (m == "voxels") return threeVoxels(ax, call, error);
+        if (m == "clabel") return call.as.empty() ? true : (*error = where + " returns nothing to name", false);  // (it does nothing)
         if (m == "plot_wireframe") return threeWireframe(ax, call, error);
         if (m == "plot_trisurf") return threeTrisurf(ax, call, error);
         if (m == "text2D") {
@@ -4291,7 +4296,7 @@ private:
             flat.method = "text";
             return axesCallOn(ax, flat, error);
         }
-        static const std::set<std::string> plain = {"annotate", "legend", "set_prop_cycle", "set_position", "reset_position", "set_facecolor", "set_anchor", "set_subplotspec"};
+        static const std::set<std::string> plain = {"annotate", "legend", "set_prop_cycle", "set_position", "reset_position", "set_facecolor", "set_anchor", "set_subplotspec", "add_patch"};
         if (plain.count(m)) return axesCallOn(ax, call, error);
         if (artistSetters().count(m)) return axesCallOn(ax, call, error);
         return *error = where + ": " + m + " on 3D axes is not supported yet", false;
@@ -5153,6 +5158,506 @@ private:
         return ax.three->autoscale(points, had), true;
     }
 
+    // The numbers of an array or of lists, one after another, and its first dimension
+    bool threeNumbers(const Json& v, std::vector<double>* out, std::size_t* rows = nullptr) {
+        const Json* data = arrayData(v);
+        const Json* seq = sequence(data ? *data : v);
+        if (rows) *rows = seq ? seq->size() : 1;
+        if (!seq || seq->size() == 0 || !sequence((*seq)[0])) return anyNumbers(v, out);
+        ImageArray a;
+        std::string ignored;
+        if (!arrayOf(v, &a, &ignored)) return false;
+        *out = a.data;
+        for (std::size_t i = 0; i < a.mask.size() && i < out->size(); ++i)
+            if (a.mask[i]) (*out)[i] = std::numeric_limits<double>::quiet_NaN();
+        return true;
+    }
+
+    // Axes3D.contour(X, Y, Z, *args, extend3d=False, stride=5, zdir='z', offset=None, axlim_clip=False, **kwargs), contourf, and
+    // tricontour and tricontourf of a triangulation
+    bool threeContour(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        model::Call flat = call;
+        flat.method = call.method.substr(0, call.method.find("3D"));
+        const bool filled = flat.method.back() == 'f', triangular = flat.method[0] == 't';
+        std::string zdir = "z";
+        bool clip = false, extend = false;
+        double stride = 5;
+        std::optional<double> offset;
+        if (!threeKeywords(&flat, &zdir, &clip, where, error)) return false;
+        for (auto kw = flat.kwargs.begin(); kw != flat.kwargs.end();) {
+            const std::string& name = kw->first;
+            double n = 0;
+            if (name == "offset") {
+                if (!kw->second.isNull() && !readNumber(kw->second, &n)) return *error = where + ": offset must be a number", false;
+                if (!kw->second.isNull()) offset = n;
+            } else if (name == "extend3d" && !filled) {
+                extend = truthy(kw->second);
+            } else if (name == "stride" && !filled) {
+                if (!readFinite(kw->second, &stride) || !(stride > 0)) return *error = where + ": stride must be above 0", false;
+            } else {
+                ++kw;
+                continue;
+            }
+            kw = flat.kwargs.erase(kw);
+        }
+        std::array<std::vector<double>, 3> c;
+        std::array<Json, 3> given;
+        std::vector<Json> rest;
+        if (triangular) {
+            std::shared_ptr<tri::Triangulation> t;
+            std::size_t next = 0;
+            if (!triangulationOf(call, where, &t, &next, error)) return false;
+            const Json* z = keyword(call, "Z");
+            if (!z && call.args.size() > next) z = &call.args[next++];
+            if (!z || !numbers(*z, &c[2])) return *error = where + ": z must be a list of numbers", false;
+            c[0] = t->x(), c[1] = t->y();
+            given = {realList(c[0]), realList(c[1]), *z};
+            rest.assign(call.args.begin() + long(std::min(next, call.args.size())), call.args.end());
+            flat.kwargs.erase(std::remove_if(flat.kwargs.begin(), flat.kwargs.end(), [](const auto& kw) { return kw.first == "Z" || kw.first == "triangles" || kw.first == "mask"; }), flat.kwargs.end());
+            std::vector<Json> corners;
+            for (const auto& row : t->maskedTriangles()) corners.push_back(Json::array({Json::integer(row[0]), Json::integer(row[1]), Json::integer(row[2])}));
+            flat.kwargs.emplace_back("triangles", Json::array(std::move(corners)));
+        } else {
+            const char* const names[] = {"X", "Y", "Z"};
+            for (std::size_t i = 0; i < 3; ++i) {
+                const Json* v = argument(call, i, names[i]);
+                if (!v) return *error = where + ": missing a required argument: '" + names[i] + "'", false;
+                if (!threeNumbers(*v, &c[i])) return *error = where + ": X, Y and Z must be arrays of numbers", false;
+                given[i] = *v;
+            }
+            if (call.args.size() > 3) rest.assign(call.args.begin() + 3, call.args.end());
+            flat.kwargs.erase(std::remove_if(flat.kwargs.begin(), flat.kwargs.end(), [](const auto& kw) { return kw.first == "X" || kw.first == "Y" || kw.first == "Z"; }), flat.kwargs.end());
+        }
+        if (zdir == "x" || zdir == "-y") flat.args = {given[1], given[2], given[0]};  // rotate_axes
+        else if (zdir == "-x" || zdir == "y") flat.args = {given[2], given[0], given[1]};
+        else flat.args = {given[0], given[1], given[2]};
+        flat.args.insert(flat.args.end(), rest.begin(), rest.end());
+        const bool had = threeHasData(ax);
+        if (!axesCallOn(ax, flat, error)) return false;
+        const auto last = std::find_if(ax.children.rbegin(), ax.children.rend(), [](const auto& child) { return dynamic_cast<ContourSet*>(child.get()); });
+        ContourSet& set = static_cast<ContourSet&>(**last);
+        const std::vector<double>& levels = set.levels;
+        std::vector<double> heights = levels;
+        if (filled) {
+            heights.clear();
+            for (std::size_t i = 0; i + 1 < levels.size(); ++i) heights.push_back(levels[i] + (levels[i + 1] - levels[i]) / 2);
+            const std::size_t n = levels.size();
+            if (n > 1 && (set.extend == "min" || set.extend == "both")) heights.insert(heights.begin(), levels[0] - (levels[1] - levels[0]) / 2);
+            if (n > 1 && (set.extend == "max" || set.extend == "both")) heights.push_back(levels[n - 1] + (levels[n - 1] - levels[n - 2]) / 2);
+        }
+        if (extend) {
+            if (!threeRibbons(ax, set, stride, where, error)) return false;
+        } else {
+            set.groupName += "3D";
+            set.in3d = std::make_shared<Paths3D>(set, offset ? std::vector<double>{*offset} : heights, "-" + zdir);
+            set.in3d->clipToLimits = clip;
+        }
+        if (!filled) return ax.three->autoscaleApart(c, had), true;
+        proj3d::Vec3 low{}, high{};
+        for (std::size_t i = 0; i < 3; ++i) {
+            low[i] = std::numeric_limits<double>::infinity(), high[i] = -low[i];
+            for (const double v : zdir == std::string(1, "xyz"[i]) ? heights : c[i])
+                if (!std::isnan(v)) low[i] = std::min(low[i], v), high[i] = std::max(high[i], v);
+        }
+        return ax.three->autoscale({low, high}, had), true;
+    }
+
+    // Axes3D._3d_extend_contour: each line of the set as a ribbon from half a level below to half a level above; the set goes
+    bool threeRibbons(Axes& ax, ContourSet& set, double stride, const std::string& where, std::string* error) {
+        if (set.levels.size() < 2) return *error = where + ": index 1 is out of bounds for axis 0 with size " + std::to_string(set.levels.size()), false;
+        const double dz = (set.levels[1] - set.levels[0]) / 2;
+        set.mapNow();
+        const std::vector<colors::Rgba> edges = set.edgecolors();
+        Points3D faces;
+        std::vector<colors::Rgba> each;
+        for (std::size_t k = 0; k < set.levels.size() && k < set.paths.size(); ++k) {
+            // the first of the lines of the level
+            const Path& path = set.paths[k];
+            const auto& v = *path.vertices;
+            std::size_t n = v.size() / 2;
+            for (std::size_t i = 1; path.codes && i < n; ++i)
+                if ((*path.codes)[i] == MOVETO) n = i;
+            if (n == 0) continue;
+            if (k >= edges.size()) return *error = where + ": index " + std::to_string(k) + " is out of bounds for axis 0 with size " + std::to_string(edges.size()), false;
+            const double steps = std::max(std::nearbyint(double(n) / stride), 2.0), step = double(n - 1) / (steps - 1);
+            for (double i = 0; i < steps - 1; ++i) {
+                const std::size_t a = std::size_t(std::nearbyint(i * step)), b = std::size_t(std::nearbyint((i + 1) * step));
+                const double below = set.levels[k] - dz, above = set.levels[k] + dz;
+                faces.push_back({{v[2 * a], v[2 * a + 1], below}, {v[2 * b], v[2 * b + 1], below}, {v[2 * b], v[2 * b + 1], above}, {v[2 * a], v[2 * a + 1], above}});
+                each.push_back(edges[k]);
+            }
+        }
+        if (faces.empty()) return *error = where + ": tuple index out of range", false;
+        std::vector<proj3d::Vec3> points;
+        for (const auto& f : faces) points.insert(points.end(), f.begin(), f.end());
+        auto made = faces3d(std::move(faces), {nullptr, nullptr, nullptr, true}, false, {}, where, error, each, true);
+        if (!made) return false;
+        ax.three->autoscale(points, threeHasData(ax));
+        ax.addCollection(std::move(made), false);
+        const auto it = std::find_if(ax.children.begin(), ax.children.end(), [&](const auto& child) { return child.get() == &set; });
+        ax.detached.push_back(std::move(*it));
+        ax.children.erase(it);
+        return true;
+    }
+
+    // Axes3D.bar(left, height, zs=0, zdir='z', *args, axlim_clip=False, **kwargs)
+    bool threeBar(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        model::Call flat = call;
+        std::string zdir = "z";
+        bool clip = false;
+        for (const char* name : {"zdir", "zs"}) {  // (by position they are the fourth and the third)
+            const std::size_t at = name[1] == 'd' ? 3 : 2;
+            if (flat.args.size() <= at) continue;
+            if (keyword(call, name)) return *error = where + ": got multiple values for argument '" + name + "'", false;
+            flat.kwargs.emplace_back(name, flat.args[at]);
+            flat.args.erase(flat.args.begin() + long(at));
+        }
+        if (!threeKeywords(&flat, &zdir, &clip, where, error)) return false;
+        std::vector<double> zs{0};
+        for (auto kw = flat.kwargs.begin(); kw != flat.kwargs.end(); ++kw)
+            if (kw->first == "zs") {
+                if (!anyNumbers(kw->second, &zs)) return *error = where + ": zs must be a number or a list of numbers", false;
+                flat.kwargs.erase(kw);
+                break;
+            }
+        for (std::size_t i = 0; i < 2; ++i) {
+            const char* const names[] = {"left", "height"};
+            for (auto kw = flat.kwargs.begin(); kw != flat.kwargs.end(); ++kw)
+                if (kw->first == names[i]) {
+                    flat.args.insert(flat.args.begin() + long(std::min(i, flat.args.size())), kw->second);
+                    flat.kwargs.erase(kw);
+                    break;
+                }
+        }
+        if (flat.args.size() < 2) return *error = where + ": Axes3D.bar() needs left and height", false;
+        const Json* left = arrayData(flat.args[0]);
+        left = sequence(left ? *left : flat.args[0]);
+        if (!left) return *error = where + ": object of type 'int' has no len()", false;
+        if (zs.size() != 1 && zs.size() != left->size()) return *error = where + ": zs must be one height, or one for each bar", false;
+        const bool had = threeHasData(ax);
+        const std::size_t before = ax.children.size();
+        if (!axesCallOn(ax, flat, error)) return false;
+        std::vector<proj3d::Vec3> points;
+        std::size_t k = 0;
+        for (std::size_t i = before; i < ax.children.size(); ++i) {
+            auto* bar = dynamic_cast<Rectangle*>(ax.children[i].get());
+            if (!bar) return *error = where + ": error bars on the bars of 3D axes are not supported yet", false;
+            const double z = zs[zs.size() == 1 ? 0 : k];
+            ++k;
+            const std::vector<proj3d::Vec3> around = outlineOf(*bar, z, zdir);
+            points.insert(points.end(), around.begin(), around.end());
+            bar->in3d = std::make_shared<Outline3D>(around, nullptr);
+            bar->in3d->clipToLimits = clip;
+        }
+        return ax.three->autoscale(points, had), true;
+    }
+
+    // art3d._get_patch_verts of a patch of straight lines, at `z` across `zdir`: its first polygon, closed
+    static std::vector<proj3d::Vec3> outlineOf(const Patch& patch, double z, const std::string& zdir) {
+        const Path path = patch.path();
+        const transforms::Matrix m = patch.patchTransform()->matrix();
+        const auto& v = *path.vertices;
+        std::vector<proj3d::Vec3> out;
+        std::vector<std::array<double, 2>> around;
+        for (std::size_t i = 0; i < path.size(); ++i) {
+            if (path.codes && (*path.codes)[i] == CLOSEPOLY) break;
+            if (path.codes && i > 0 && (*path.codes)[i] == MOVETO) break;
+            const auto p = transforms::apply(m, v[2 * i], v[2 * i + 1]);
+            if (std::isfinite(p[0]) && std::isfinite(p[1])) around.push_back(p);
+        }
+        if (around.size() < 3) return out;
+        if (around.front() != around.back()) around.push_back(std::array<double, 2>(around.front()));
+        for (const auto& p : around) out.push_back(juggled(p[0], p[1], z, zdir));
+        return out;
+    }
+
+    // Axes3D.bar3d(x, y, z, dx, dy, dz, color=None, zsort='average', shade=True, lightsource=None, *args, axlim_clip=False, **kwargs)
+    bool threeBoxes(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        ThreeGiven given;
+        if (!threeGiven(call, {"x", "y", "z", "dx", "dy", "dz", "color", "zsort", "shade", "lightsource", "axlim_clip"}, 10, &given, where, error)) return false;
+        std::array<std::vector<double>, 6> c;
+        std::size_t n = 1, rows = 1;
+        const char* const names[] = {"x", "y", "z", "dx", "dy", "dz"};
+        for (std::size_t i = 0; i < 6; ++i) {
+            std::size_t first = 1;
+            if (!given[names[i]]) return *error = where + ": missing a required argument: '" + names[i] + "'", false;
+            if (!threeNumbers(*given[names[i]], &c[i], &first)) return *error = where + ": x, y, z, dx, dy and dz must be numbers", false;
+            if (c[i].size() != 1) n = c[i].size(), rows = first;
+        }
+        for (auto& v : c) {
+            if (v.size() == 1) v.assign(n, double(v[0]));
+            if (v.size() != n) return *error = where + ": shape mismatch: objects cannot be broadcast to a single shape", false;
+        }
+        if (n == 0) return *error = where + ": zero-size array to reduction operation minimum which has no identity", false;
+        const bool had = threeHasData(ax);
+        proj3d::Vec3 low{}, high{};
+        for (std::size_t k = 0; k < 3; ++k)
+            for (std::size_t i = 0; i < n; ++i) {
+                const double from = c[k][i], to = c[k][i] + c[k + 3][i];
+                low[k] = i == 0 || from < low[k] || std::isnan(from) ? from : low[k];
+                high[k] = i == 0 || to > high[k] || std::isnan(to) ? to : high[k];
+            }
+        static const double box[6][4][3] = {{{0, 0, 0}, {0, 1, 0}, {1, 1, 0}, {1, 0, 0}}, {{0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}}, {{0, 0, 0}, {1, 0, 0}, {1, 0, 1}, {0, 0, 1}},
+                                            {{0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}}, {{0, 0, 0}, {0, 0, 1}, {0, 1, 1}, {0, 1, 0}}, {{1, 0, 0}, {1, 1, 0}, {1, 1, 1}, {1, 0, 1}}};
+        Points3D faces;
+        for (std::size_t i = 0; i < n; ++i)
+            for (const auto& side : box) {
+                faces.emplace_back();
+                for (const auto& corner : side) {
+                    proj3d::Vec3 p{};
+                    for (std::size_t k = 0; k < 3; ++k) p[k] = c[k][i] + c[k + 3][i] * corner[k];
+                    faces.back().push_back(p);
+                }
+            }
+        std::vector<colors::Spec> specs;
+        const Json* colour = given["color"];
+        if (!colour || colour->isNull()) specs = {ax.nextPatchColor()};
+        else if (!colorList(*colour, &specs)) return *error = where + ": bad color", false;
+        std::vector<colors::Rgba> all, each;
+        for (const colors::Spec& one : specs) {
+            const auto rgba = colors::toRgba(one, std::nullopt, rc_, error);
+            if (!rgba) return false;
+            all.push_back(*rgba);
+        }
+        if (all.size() == rows) {
+            for (const colors::Rgba& one : all) each.insert(each.end(), 6, one);
+        } else if (all.size() < rows) {
+            for (std::size_t i = 0; i < 6 * rows; ++i) each.insert(each.end(), all.begin(), all.end());
+        } else {
+            each = all;
+        }
+        const bool clip = given["axlim_clip"] && truthy(*given["axlim_clip"]);
+        auto made = faces3d(std::move(faces), {given["zsort"], given["shade"], given["lightsource"], true}, clip, given.rest, where, error, each);
+        if (!made) return false;
+        ax.addCollection(std::move(made), false);
+        return ax.three->autoscale({low, high}, had), true;
+    }
+
+    // An array of three dimensions of numbers or booleans (`cells`: how many of each); a value alone, or a row, is spread
+    bool threeBlock(const Json& v, std::array<std::size_t, 3>* shape, std::vector<double>* out) {
+        const Json* data = arrayData(v);
+        const Json* planes = sequence(data ? *data : v);
+        if (!planes) return false;
+        *shape = {planes->size(), 0, 0};
+        for (const Json& plane : planes->items()) {
+            const Json* rows = sequence(plane);
+            if (!rows || ((*shape)[1] && rows->size() != (*shape)[1])) return false;
+            (*shape)[1] = rows->size();
+            for (const Json& row : rows->items()) {
+                const Json* cells = sequence(row);
+                if (!cells || ((*shape)[2] && cells->size() != (*shape)[2])) return false;
+                (*shape)[2] = cells->size();
+                for (const Json& cell : cells->items()) {
+                    double n = 0;
+                    if (cell.isBool()) n = cell.asBool() ? 1 : 0;
+                    else if (!readNumber(cell, &n)) return false;
+                    out->push_back(n);
+                }
+            }
+        }
+        return true;
+    }
+
+    // Axes3D.voxels([x, y, z], filled, facecolors=None, edgecolors=None, shade=True, lightsource=None, axlim_clip=False, **kwargs)
+    bool threeVoxels(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const bool placed = call.args.size() >= 3;
+        ThreeGiven given;
+        const std::vector<const char*> own = {"filled", "facecolors", "edgecolors", "shade", "lightsource", "axlim_clip"};
+        std::vector<const char*> names = own;
+        if (placed) names.insert(names.begin(), {"x", "y", "z"});
+        if (!threeGiven(call, names, placed ? 4 : 1, &given, where, error)) return false;
+        if (!given["filled"]) return *error = where + ": missing 1 required positional argument: 'filled'", false;
+        if (sequence(*given["filled"])) return *error = where + ": 'list' object has no attribute 'ndim'", false;
+        std::array<std::size_t, 3> size{};
+        std::vector<double> filled;
+        if (!threeBlock(*given["filled"], &size, &filled)) return *error = where + ": Argument filled must be 3-dimensional", false;
+        const std::array<std::size_t, 3> corners{size[0] + 1, size[1] + 1, size[2] + 1};
+        const auto cornerAt = [&](const std::array<std::size_t, 3>& i) { return (i[0] * corners[1] + i[1]) * corners[2] + i[2]; };
+        std::array<std::vector<double>, 3> places;
+        for (std::size_t k = 0; k < 3; ++k) {
+            std::array<std::size_t, 3> shape{};
+            std::vector<double> values;
+            double alone = 0;
+            const char* const letters[] = {"x", "y", "z"};
+            if (placed && readNumber(*given[letters[k]], &alone)) {
+                places[k].assign(corners[0] * corners[1] * corners[2], alone);
+                continue;
+            }
+            if (placed && !threeBlock(*given[letters[k]], &shape, &values)) return *error = where + ": x, y and z must be arrays of three dimensions", false;
+            for (std::size_t d = 0; placed && d < 3; ++d)
+                if (shape[d] != 1 && shape[d] != corners[d]) return *error = where + ": x, y and z must have one place more than filled each way", false;
+            std::array<std::size_t, 3> i{};
+            for (i[0] = 0; i[0] < corners[0]; ++i[0])
+                for (i[1] = 0; i[1] < corners[1]; ++i[1])
+                    for (i[2] = 0; i[2] < corners[2]; ++i[2]) {
+                        const auto in = [&](std::size_t d) { return shape[d] == 1 ? 0 : i[d]; };
+                        places[k].push_back(placed ? values[(in(0) * shape[1] + in(1)) * shape[2] + in(2)] : double(i[k]));
+                    }
+        }
+        // one colour, or an array of a colour for each voxel
+        const auto painted = [&](const char* name, std::vector<colors::Spec>* out) {
+            const Json* v = given[name];
+            if (!v || v->isNull()) return true;
+            colors::Spec one;
+            if (color(*v, &one)) return out->push_back(one), true;
+            const Json* data = arrayData(*v);
+            const Json* planes = data ? sequence(*data) : nullptr;
+            if (!planes || planes->size() != size[0]) return false;
+            for (const Json& plane : planes->items()) {
+                const Json* rows = sequence(plane);
+                if (!rows || rows->size() != size[1]) return false;
+                for (const Json& row : rows->items()) {
+                    const Json* cells = sequence(row);
+                    if (!cells || cells->size() != size[2]) return false;
+                    for (const Json& cell : cells->items()) {
+                        if (!color(cell, &one)) return false;
+                        out->push_back(one);
+                    }
+                }
+            }
+            return true;
+        };
+        std::vector<colors::Spec> faceColors, edgeColors;
+        if (!painted("facecolors", &faceColors)) return *error = where + ": When multidimensional, facecolors must match the shape of filled", false;
+        if (!painted("edgecolors", &edgeColors)) return *error = where + ": When multidimensional, edgecolors must match the shape of filled", false;
+        if (faceColors.empty()) faceColors = {ax.nextPatchColor()};
+        std::vector<proj3d::Vec3> all;
+        for (std::size_t i = 0; i < places[0].size(); ++i) all.push_back({places[0][i], places[1][i], places[2][i]});
+        ax.three->autoscale(all, false);
+        // the faces between a voxel that is filled and a place that is not, across each axis in turn
+        using Place = std::array<std::size_t, 3>;
+        const auto cellAt = [&](const Place& i) { return (i[0] * size[1] + i[1]) * size[2] + i[2]; };
+        std::vector<Place> order;  // the voxels in the order of their first face
+        std::map<Place, Points3D> faces;
+        for (std::size_t turn = 0; turn < 3; ++turn) {
+            // (p, q, r) go to the axes that the identity's rows, moved down `turn` times, say
+            const auto turned = [turn](const Place& v) { return Place{v[(3 - turn) % 3], v[(4 - turn) % 3], v[(5 - turn) % 3]}; };
+            Place counts{};
+            for (std::size_t k = 0; k < 3; ++k) counts[(k + 3 - turn) % 3] = size[k];
+            const auto add = [&](const Place& voxel, const Place& at, bool forward) {
+                static const Place square[] = {{0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0}};
+                std::vector<proj3d::Vec3> face;
+                for (std::size_t i = 0; i < 4; ++i) {
+                    const Place way = turned(square[forward ? i : 3 - i]);
+                    const std::size_t k = cornerAt({at[0] + way[0], at[1] + way[1], at[2] + way[2]});
+                    face.push_back({places[0][k], places[1][k], places[2][k]});
+                }
+                if (!faces.count(voxel)) order.push_back(voxel);
+                faces[voxel].push_back(std::move(face));
+            };
+            if (counts[2] == 0) {
+                if (counts[0] == 0 || counts[1] == 0) continue;
+                return *error = where + ": index 0 is out of bounds for axis " + std::to_string((5 - turn) % 3) + " with size 0", false;
+            }
+            for (std::size_t p = 0; p < counts[0]; ++p)
+                for (std::size_t q = 0; q < counts[1]; ++q) {
+                    const auto full = [&](std::size_t r) { return filled[cellAt(turned({p, q, r}))] != 0; };
+                    if (full(0)) add(turned({p, q, 0}), turned({p, q, 0}), false);
+                    for (std::size_t r = 0; r + 1 < counts[2]; ++r) {
+                        if (full(r) && !full(r + 1)) add(turned({p, q, r}), turned({p, q, r + 1}), true);
+                        else if (!full(r) && full(r + 1)) add(turned({p, q, r + 1}), turned({p, q, r + 1}), false);
+                    }
+                    if (full(counts[2] - 1)) add(turned({p, q, counts[2] - 1}), turned({p, q, counts[2]}), true);
+                }
+        }
+        const bool clip = given["axlim_clip"] && truthy(*given["axlim_clip"]);
+        for (const Place& voxel : order) {
+            const Json face = colorJson(faceColors[faceColors.size() == 1 ? 0 : cellAt(voxel)]), edge = edgeColors.empty() ? Json() : colorJson(edgeColors[edgeColors.size() == 1 ? 0 : cellAt(voxel)]);
+            Rest rest = given.rest;
+            rest.emplace_back("facecolors", &face);
+            rest.emplace_back("edgecolors", &edge);
+            std::vector<proj3d::Vec3> points;
+            for (const auto& f : faces[voxel]) points.insert(points.end(), f.begin(), f.end());
+            auto made = faces3d(std::move(faces[voxel]), {nullptr, given["shade"], given["lightsource"], true}, clip, rest, where, error);
+            if (!made) return false;
+            ax.three->autoscale(points, threeHasData(ax));
+            ax.addCollection(std::move(made), false);
+        }
+        return true;
+    }
+
+    // art3d.pathpatch_2d_to_3d(pathpatch, z=0, zdir='z') and patch_2d_to_3d(patch, z=0, zdir='z', axlim_clip=False): a patch of 3D axes
+    // goes to its place in space
+    bool patchToSpace(const model::Call& call, const std::string& where, std::string* error) {
+        const bool whole = call.method == "pathpatch_2d_to_3d";
+        ThreeGiven given;
+        if (!threeGiven(call, {whole ? "pathpatch" : "patch", "z", "zdir", "axlim_clip"}, whole ? 3 : 4, &given, where, error)) return false;
+        if (!given.rest.empty() || (whole && given["axlim_clip"])) return *error = where + ": got an unexpected keyword argument '" + (given.rest.empty() ? "axlim_clip" : given.rest[0].first) + "'", false;
+        const Json* v = given[whole ? "pathpatch" : "patch"];
+        const std::string* name = v ? referenceOf(*v) : nullptr;
+        Named n;
+        std::string why;
+        Patch* patch = name && resolve(*name, &n, &why) ? dynamic_cast<Patch*>(n.artist) : nullptr;
+        if (!patch || dynamic_cast<FancyArrowPatch*>(patch)) return *error = where + ": the patch must be one the figure file made, and no arrow of the FancyArrowPatch kind", false;
+        double z = 0;
+        if (given["z"] && !readNumber(*given["z"], &z)) return *error = where + ": z must be a number", false;
+        const std::string zdir = !given["zdir"] ? "z" : given["zdir"]->isString() ? given["zdir"]->asString() : "";
+        if (zdir != "x" && zdir != "y" && zdir != "z" && zdir != "-x" && zdir != "-y" && zdir != "-z") return *error = where + ": zdir must be 'x', 'y', 'z', '-x', '-y' or '-z'", false;
+        if (whole) {
+            const Path path = transformPathNonAffine(patch->path(), *patch->patchTransform());
+            const transforms::Matrix m = patch->patchTransform()->matrix();
+            std::vector<proj3d::Vec3> points;
+            for (std::size_t i = 0; i < path.size(); ++i) {
+                const auto p = transforms::apply(m, (*path.vertices)[2 * i], (*path.vertices)[2 * i + 1]);
+                points.push_back(juggled(p[0], p[1], z, zdir));
+            }
+            patch->in3d = std::make_shared<Outline3D>(std::move(points), path.codes);
+        } else {
+            const Path path = patch->path();
+            if (path.codes && std::any_of(path.codes->begin(), path.codes->end(), [](unsigned char c) { return c == CURVE3 || c == CURVE4; }))
+                return *error = where + ": a patch with curves is not supported yet: use pathpatch_2d_to_3d", false;
+            patch->in3d = std::make_shared<Outline3D>(outlineOf(*patch, z, zdir), nullptr);
+            patch->in3d->clipToLimits = given["axlim_clip"] && truthy(*given["axlim_clip"]);
+        }
+        return true;
+    }
+
+    // art3d.line_collection_2d_to_3d and poly_collection_2d_to_3d: lines or polygons of the plane at their heights
+    bool collectionToSpace(Collection& c, const Json* zsJson, const Json* zdirJson, bool clip, const std::string& where, std::string* error) {
+        const std::string zdir = !zdirJson ? "z" : zdirJson->isString() ? zdirJson->asString() : "";
+        if (zdir != "x" && zdir != "y" && zdir != "z" && zdir != "-x" && zdir != "-y" && zdir != "-z") return *error = where + ": zdir must be 'x', 'y', 'z', '-x', '-y' or '-z'", false;
+        std::vector<double> zs{0};
+        if (zsJson && !anyNumbers(*zsJson, &zs)) return *error = where + ": zs must be a number or a list of numbers", false;
+        const bool lines = c.groupName == "LineCollection", polygons = c.groupName == "PolyCollection";
+        if (!lines && !polygons) return *error = where + ": a " + c.groupName + " of the plane is not supported yet", false;
+        if (zsJson && !readNumberOrNull(*zsJson) && lines && zs.size() != c.paths.size()) return *error = where + ": Number of z-coordinates does not match paths.", false;
+        if (zs.size() != 1 && zs.size() != c.paths.size()) return *error = where + ": zs must be one height, or one for each polygon", false;
+        Points3D places;
+        for (std::size_t i = 0; i < c.paths.size(); ++i) {
+            const Path& path = c.paths[i];
+            places.emplace_back();
+            for (std::size_t k = 0; k < path.size(); ++k) {
+                if (path.codes && (*path.codes)[k] != MOVETO && (*path.codes)[k] != LINETO && !((*path.codes)[k] == CLOSEPOLY && k + 1 == path.size()))
+                    return *error = where + ": curves and several parts in one path are not supported yet", false;
+                const double x = (*path.vertices)[2 * k], y = (*path.vertices)[2 * k + 1];
+                if (!std::isfinite(x) || !std::isfinite(y)) return *error = where + ": vertices that are not finite are not supported yet", false;
+                places.back().push_back(juggled(x, y, zs[zs.size() == 1 ? 0 : i], zdir));
+            }
+        }
+        if (lines) {
+            c.in3d = std::make_shared<Segments3D>(std::move(places));
+        } else {
+            for (std::size_t i = 0; i < places.size(); ++i)
+                if (!c.paths[i].codes) return *error = where + ": polygons that are not closed are not supported yet", false;
+            auto faces = std::make_shared<Faces3D>(std::move(places), Faces3D::Depth::Average);
+            faces->sortPlace = zs.empty() ? 0 : *std::min_element(zs.begin(), zs.end());
+            faces->withCodes = true;
+            c.in3d = faces;
+            c.alphaOfFaces = true;
+        }
+        c.groupName = lines ? "Line3DCollection" : "Poly3DCollection";
+        c.in3d->clipToLimits = clip;
+        return true;
+    }
+    static bool readNumberOrNull(const Json& v) {
+        double n = 0;
+        return readNumber(v, &n);
+    }
+
     // Axes3D.add_collection3d(col, zs=0, zdir='z', autolim=True, *, axlim_clip=False)
     bool threeAddCollection(Axes& ax, const model::Call& call, std::string* error) {
         const std::string where = call.on + "." + call.method;
@@ -5162,7 +5667,7 @@ private:
         const bool had = threeHasData(ax);
         std::unique_ptr<Collection> c = takeArtist<Collection>(given["col"], where, &ax, error);
         if (!c) return false;
-        if (!c->in3d) return *error = where + ": a collection of the plane is not supported yet", false;
+        if (!c->in3d && !collectionToSpace(*c, given["zs"], given["zdir"], given["axlim_clip"] && truthy(*given["axlim_clip"]), where, error)) return false;
         std::vector<proj3d::Vec3> points;
         const auto* lines = dynamic_cast<const Segments3D*>(c->in3d.get());
         const auto* faces = dynamic_cast<const Faces3D*>(c->in3d.get());
@@ -19409,6 +19914,10 @@ private:
     bool art3dCall(const model::Call& call, std::string* error) {
         const std::string where = "art3d." + call.method;
         if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (call.method == "pathpatch_2d_to_3d" || call.method == "patch_2d_to_3d") {
+            if (!call.as.empty()) return *error = where + " returns nothing to name", false;
+            return patchToSpace(call, where, error);
+        }
         const bool lines = call.method == "Line3DCollection";
         if (!lines && call.method != "Poly3DCollection") return *error = where + " is not supported yet", false;
         std::map<std::string, const Json*> given;

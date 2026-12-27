@@ -81,7 +81,9 @@ public:
     void setHatchLinewidth(double w, bool integer) { hatchLinewidth_ = w, hatchLinewidthInt_ = integer; }
     virtual Path path() const = 0;
     virtual transforms::TransformPtr patchTransform() const { return std::make_shared<transforms::IdentityTransform>(); }
-    transforms::TransformPtr fullTransform() const { return transforms::compose(patchTransform(), transform); }  // get_transform
+    transforms::TransformPtr fullTransform() const { return onPane ? transform : transforms::compose(patchTransform(), transform); }  // get_transform
+    std::shared_ptr<const Path> onPane;                          // of a patch in space: its path as the view shows it, in the pane
+    Path shownPath() const { return onPane ? *onPane : path(); }
     void draw(Renderer& renderer) override;
     // _draw_paths_with_artist_properties: the paths (each with its transform and face, or none) drawn with
     // the patch's look, in one group

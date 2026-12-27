@@ -236,7 +236,7 @@ std::vector<std::array<double, 2>> itemPoints(Artist& artist, bool across) {
     } else if (const auto* patch = dynamic_cast<const Patch*>(&artist)) {
         const auto full = patch->fullTransform();
         const auto m = full->matrix();
-        out.push_back(middleOf(boxOf(transformPathNonAffine(patch->path(), *full), agg::trans_affine(m.sx, m.shy, m.shx, m.sy, m.tx, m.ty)), std::nullopt));
+        out.push_back(middleOf(boxOf(transformPathNonAffine(patch->shownPath(), *full), agg::trans_affine(m.sx, m.shy, m.shx, m.sy, m.tx, m.ty)), std::nullopt));
     } else if (const auto* image = dynamic_cast<const AxesImage*>(&artist)) {
         const auto e = image->getExtent();
         const int rows = image->data().rows, cols = image->data().cols;

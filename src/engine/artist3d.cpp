@@ -1,5 +1,5 @@
 // Derived from Matplotlib 3.11.2: lib/mpl_toolkits/mplot3d/art3d.py (Text3D, Line3D, Path3DCollection, _zalpha, _get_data_scale,
-// Line3DCollection, Poly3DCollection, _generate_normals, _shade_colors, _all_points_on_plane).
+// Line3DCollection, Poly3DCollection, Patch3D, PathPatch3D, Collection3D, _generate_normals, _shade_colors, _all_points_on_plane).
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #include "engine/artist3d.hpp"
@@ -216,7 +216,21 @@ double Faces3D::project(Artist& artist, Axes3DState& axes) {
         given[i].resize(most, {kNan, kNan});  // (all in one masked array)
         sorted.push_back(std::move(given[i]));
     }
-    static_cast<PolyCollection&>(artist).setVerts(sorted);
+    if (withCodes) {
+        Collection& c = static_cast<Collection&>(artist);
+        c.paths.clear();
+        for (std::size_t i = 0; i < sorted.size(); ++i) {
+            const std::size_t n = faces[order_[i]].size();
+            std::vector<double> v;
+            for (std::size_t j = 0; j < n; ++j) v.push_back(sorted[i][j][0]), v.push_back(sorted[i][j][1]);
+            std::vector<unsigned char> codes(n, LINETO);
+            if (n > 0) codes[0] = MOVETO, codes[n - 1] = CLOSEPOLY;
+            c.paths.push_back(Path::make(std::move(v), std::move(codes), artist.rc()));
+        }
+    } else {
+        static_cast<PolyCollection&>(artist).setVerts(sorted);
+    }
+    if (sortPlace) return axes.projected({0, 0, *sortPlace})[2];
     return nearest(shown, masked);
 }
 
@@ -237,6 +251,52 @@ void Faces3D::shade(const Artist&, std::vector<colors::Rgba>* faceColors, std::v
     };
     if (edgeColors->size() == all.size() && !edges.empty()) *edgeColors = sorted(edges);
     *faceColors = all.empty() ? all : sorted(all);
+}
+
+double Outline3D::project(Artist& artist, Axes3DState& axes) {
+    if (points.empty()) return support::noteRaised("not enough values to unpack (expected 3, got 0)"), kNan;
+    // (matplotlib 3.11.2 breaks when it has to mask a vertex)
+    for (const Vec3& p : points)
+        if (!axes.drawable(p) || (clipToLimits && !axes.inView(p))) support::noteRaised("float() argument must be a string or a real number, not 'zip'");
+    const std::vector<Vec3> shown = axes.inFront(points, clipToLimits);
+    std::vector<double> v;
+    for (const Vec3& p : shown) v.push_back(p[0]), v.push_back(p[1]);
+    static_cast<Patch&>(artist).onPane = std::make_shared<const Path>(Path::make(std::move(v), codes ? *codes : std::vector<unsigned char>{}, artist.rc()));
+    double least = shown[0][2];  // (min() of the values one by one: a first one that is masked stays)
+    for (const Vec3& p : shown)
+        if (p[2] < least) least = p[2];
+    return least;
+}
+
+Paths3D::Paths3D(const Collection& c, const std::vector<double>& zs, const std::string& direction) {
+    for (std::size_t i = 0; i < c.paths.size(); ++i) {
+        places.emplace_back();
+        const auto& v = *c.paths[i].vertices;
+        for (std::size_t k = 0; k + 1 < v.size(); k += 2) places.back().push_back(juggled(v[k], v[k + 1], zs[zs.size() == 1 ? 0 : i], direction));
+        codes.push_back(c.paths[i].codes);
+    }
+}
+
+double Paths3D::project(Artist& artist, Axes3DState& axes) {
+    Collection& c = static_cast<Collection&>(artist);
+    double least = 1e9;
+    bool some = false;
+    c.paths.clear();
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        std::vector<bool> masked;
+        const std::vector<Vec3> shown = together({places[i]}, axes, clipToLimits, &masked);
+        const std::string n = std::to_string(shown.size());
+        if (shown.size() != 1 && shown.size() != 3 && std::find(masked.begin(), masked.end(), true) != masked.end())  // (so breaks matplotlib 3.11.2)
+            support::noteRaised("operands could not be broadcast together with remapped shapes [original->remapped]: (" + n + ",)  and requested shape (" + n + ",3)");
+        std::vector<double> v;
+        for (std::size_t k = 0; k < shown.size(); ++k) {
+            v.push_back(masked[k] ? kNan : shown[k][0]), v.push_back(masked[k] ? kNan : shown[k][1]);
+            least = !some || shown[k][2] < least || std::isnan(shown[k][2]) ? shown[k][2] : least;  // (the masked ones count too)
+            some = true;
+        }
+        c.paths.push_back(Path::make(std::move(v), codes[i] ? *codes[i] : std::vector<unsigned char>{}, artist.rc()));
+    }
+    return least;
 }
 
 std::vector<Vec3> faceNormals(const Points3D& faces) {

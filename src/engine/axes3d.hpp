@@ -48,6 +48,7 @@ public:
     const proj3d::Matrix4& project();
     // the points of the data on the pane with their depth, through the scales (_scale_proj_transform_vectors)
     std::vector<proj3d::Vec3> onPane(const std::vector<proj3d::Vec3>& data);
+    proj3d::Vec3 projected(const proj3d::Vec3& at) const;  // of a point as the scales give it (_proj_transform_vec)
     // the same, of a line or of markers: NaN what the scales cannot take, what is outside the limits (`clip`) and, in
     // perspective, what is outside the view (_scale_proj_transform_clip)
     std::vector<proj3d::Vec3> inFront(const std::vector<proj3d::Vec3>& data, bool clip);
@@ -56,6 +57,7 @@ public:
     static double textAngle(double degrees);  // _norm_text_angle
     // auto_scale_xyz: the limits grow to these points; `had`: the Axes had data before
     void autoscale(const std::vector<proj3d::Vec3>& data, bool had);
+    void autoscaleApart(const std::array<std::vector<double>, 3>& data, bool had);  // x, y and z of other lengths
     // add_line: the smallest x above 0 of the lines, which the logarithmic and logit axes, of x, y and z, take for data that is not
     void lineAdded(const std::vector<double>& x, const std::vector<double>& y);
     // the artists on the pane, and those with a depth in its order (Axes3D.draw)

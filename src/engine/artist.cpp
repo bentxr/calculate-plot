@@ -208,10 +208,10 @@ void Patch::setDashPattern(double offset, const std::optional<std::vector<double
 void Patch::draw(Renderer& renderer) {
     if (!visible) return;
     // get_transform: the patch's own transform, then the artist's; all affine so far.
-    const auto t = transforms::compose(patchTransform(), transform);
+    const auto t = fullTransform();
     std::optional<std::vector<double>> face;
     if (facecolor_[3] != 0) face = std::vector<double>(facecolor_.begin(), facecolor_.end());
-    drawPaths(renderer, {{transformPathNonAffine(path(), *t), t->matrix(), face}});
+    drawPaths(renderer, {{transformPathNonAffine(shownPath(), *t), t->matrix(), face}});
 }
 
 std::optional<bool> Artist::drawnSnap(const Renderer& renderer) const {
@@ -261,7 +261,7 @@ void Patch::drawPaths(Renderer& renderer, const std::vector<DrawPathArgs>& args)
 bool Patch::containsPoint(double x, double y) const {
     const double radius = edgecolor_[3] == 0 ? 0 : linewidth_;
     const auto full = fullTransform();
-    const Path p = transformPathNonAffine(path(), *full);
+    const Path p = transformPathNonAffine(shownPath(), *full);
     const auto m = full->matrix();
     agg::trans_affine trans(m.sx, m.shy, m.shx, m.sy, m.tx, m.ty);
     // the subpaths: split before each MOVETO but the first
@@ -286,7 +286,7 @@ bool Patch::containsPoint(double x, double y) const {
 transforms::Bbox Patch::windowExtent() const {
     // Path.get_extents(transform): the path through the transform, then the ends of its segments (the
     // MOVETO and LINETO vertices of a path of straight lines; of curves, iter_bezier's extrema too)
-    const Path p = path();
+    const Path p = shownPath();
     const auto t = fullTransform();
     std::vector<std::array<double, 2>> xys;
     const bool curved = p.codes && std::any_of(p.codes->begin(), p.codes->end(),
