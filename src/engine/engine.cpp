@@ -11998,7 +11998,7 @@ private:
     // A 1-D or 2-D array of finite numbers (a grid's X or Y): rows x cols, row by row (a 1-D array is one row)
     bool gridArray(const Json& v, std::vector<std::vector<double>>* out) {
         out->clear();
-        const Json* seq = sequence(v);
+        const Json* seq = numberRows(v);
         if (!seq || seq->size() == 0) return false;
         const bool twoD = sequence((*seq)[0]) != nullptr;
         if (!twoD) {

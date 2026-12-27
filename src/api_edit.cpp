@@ -74,10 +74,9 @@ std::string close(const Document& d, const std::vector<Json>& calls, std::string
     return text;
 }
 
-// What a reference to a table says: {"table": name, ...} of {"$column": ...} and {"$expr": ...}, or nothing for another value
+// What a reference to a table says: {"table": name, ...} of {"$column": ...}, {"$expr": ...} and {"$grid": ...}, or nothing for another value
 const Json* referenceIn(const Json& value) {
-    if (!value.isObject() || value.members().empty() || (value.members()[0].first != "$column" && value.members()[0].first != "$expr")) return nullptr;
-    return &value.members()[0].second;
+    return model::isTableReference(value) ? &value.members()[0].second : nullptr;
 }
 
 std::string textIn(const Json& reference, const char* key) {
@@ -124,7 +123,8 @@ Refers toTable(const std::string& table) {
 // The columns of `table` that a reference to it names
 std::vector<std::string> columnsOf(const Json& reference, const Table& table) {
     std::vector<std::string> names;
-    if (const Json* column = reference.find("column")) names.push_back(column->asString());
+    for (const auto& [member, value] : reference.members())
+        if (model::namesAColumn(member)) names.push_back(value.asString());
     for (const char* key : {"expression", "subset"})
         for (const std::string& name : tables::namesIn(textIn(reference, key), table))
             if (table.column(name)) names.push_back(name);
@@ -439,8 +439,8 @@ std::vector<std::string> figureColumns(std::string_view figureFile, const Table&
 std::string renameColumn(std::string_view figureFile, const Table& table, const std::string& column, const std::string& name, std::string* error) {
     const support::CLocale cLocale;
     const Change change = [&](const std::string& key, const std::string& text) {
-        if (key == "table") return text;
-        if (key == "column") return text == column ? name : text;
+        if (key == "table" || key == "axis") return text;
+        if (model::namesAColumn(key)) return text == column ? name : text;
         return tables::withColumnRenamed(text, table, column, name);
     };
     return withChanged(figureFile, toColumn(table, column), change, error);

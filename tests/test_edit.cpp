@@ -355,3 +355,21 @@ TEST(EditLayers, AreMadeTwice) {
     EXPECT_TRUE(calls[2].as.empty());
     EXPECT_EQ(calls[1].as, (std::vector<std::string>{"dots"}));
 }
+
+// The columns of a grid are its table's, as those of other references are
+TEST(EditTables, GridsNameTheirColumns) {
+    cp::Table cells = cp::readText("a,b,v\n1,1,2\n2,1,3\n1,2,4\n2,2,5\n", cp::TextFormat(), nullptr);
+    cells.name = "cells";
+    const std::string file = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, {"on": "ax", "call": "pcolormesh", "args": [)"
+                             R"({"$grid": {"table": "cells", "x": "a", "y": "b", "axis": "x"}}, {"$grid": {"table": "cells", "x": "a", "y": "b", "axis": "y"}}, )"
+                             R"({"$grid": {"table": "cells", "x": "a", "y": "b", "z": "v", "subset": "v > 1"}}]}]})";
+    std::string error;
+    EXPECT_EQ(cp::figureTables(file, &error), std::vector<std::string>{"cells"});
+    EXPECT_EQ(cp::figureColumns(file, cells, &error), (std::vector<std::string>{"a", "b", "v"}));
+    const std::string renamed = cp::renameColumn(file, cells, "v", "x", &error);
+    EXPECT_NE(renamed.find(R"("z":"x","subset":"x > 1")"), std::string::npos) << renamed;
+    EXPECT_NE(cp::renameColumn(file, cells, "a", "y", &error).find(R"("x":"y","y":"b","axis":"x")"), std::string::npos);
+    EXPECT_NE(cp::renameTable(file, "cells", "z", &error).find(R"("table":"z","x":"a")"), std::string::npos);
+    EXPECT_EQ(cp::figureCalls(cp::removeColumn(file, cells, "b", &error), &error).size(), 1u);
+    EXPECT_EQ(cp::figureCalls(cp::removeTable(file, "cells", &error), &error).size(), 1u);
+}

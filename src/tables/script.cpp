@@ -373,6 +373,31 @@ std::string TableCode::column(const Table& table, const std::string& name, const
     return expression(table, "col(\"" + quoted + "\")", subset);
 }
 
+std::string TableCode::grid(const Table& table, const std::string& x, const std::string& y, const std::string& axis, const std::string& z, const std::string& subset) {
+    const std::string xs = column(table, x, ""), ys = column(table, y, ""), zs = z.empty() ? "" : column(table, z, "");
+    const auto indexed = [](const std::string& text, const std::string& rows) { return (isPlainName(text) || text.rfind("np.where(", 0) == 0 ? text : "(" + text + ")") + "[" + rows + "]"; };
+    const auto named = [&](const std::string& name, const std::string& text) {
+        const std::string variable = freeName(nameOf(name, "column") + "_grid", used(table).prefix);
+        lines_ += variable + " = " + text + "\n";
+        return variable;
+    };
+    const std::string chosen = subset.empty() ? "" : " & (" + finished(parsed(table, subset), "").text + ")";
+    Used::Grid& g = used(table).grids[{x, y, subset}];
+    if (g.rows.empty()) {
+        g.rows = freeName("on_grid", used(table).prefix);
+        lines_ += g.rows + " = np.isfinite(" + xs + ") & np.isfinite(" + ys + ")" + chosen + "\n";
+        g.x = named(x, "np.unique(" + indexed(xs, g.rows) + ")");
+        g.y = named(y, "np.unique(" + indexed(ys, g.rows) + ")");
+    }
+    if (!axis.empty()) return axis == "x" ? g.x : g.y;
+    std::string& matrix = g.matrices[z];
+    if (matrix.empty()) {
+        matrix = named(z, "np.full((" + g.y + ".size, " + g.x + ".size), np.nan)");
+        lines_ += matrix + "[np.searchsorted(" + g.y + ", " + indexed(ys, g.rows) + "), np.searchsorted(" + g.x + ", " + indexed(xs, g.rows) + ")] = " + indexed(zs, g.rows) + "\n";
+    }
+    return matrix;
+}
+
 std::string TableCode::expression(const Table& table, const std::string& text, const std::string& subset) {
     const Parsed e = parsed(table, text);
     Code out = finished(e, subset);

@@ -79,6 +79,19 @@ std::vector<Case> cases() {
     all.push_back({"texts",
                    figure({R"("pie", "args": [)" + column("odd name") + R"(], "kwargs": {"labels": )" + expression("np.where(ok, kind + '!', kind)") + "}"}),
                    {table("stars", kStars)}});
+    const auto grid = [](const std::string& of, const std::string& subset = "") {
+        return R"({"$grid": {"table": "cells", "x": "a", "y": "b", )" + of + (subset.empty() ? "" : R"(, "subset": ")" + subset + "\"") + "}}";
+    };
+    std::string cells = "a,b,v,n,hot\n,3,1,1,true\n12,,1,1,true\n";  // (rows without a place)
+    for (int i = 0; i < 48; ++i) {
+        const int at = i * 29 % 48, x = at % 8, y = at / 8;
+        cells += std::to_string(x * 2 + 10) + "," + std::to_string(y) + ".5," + (at == 20 ? "" : std::to_string((x - 3) * (x - 3) + y * y * 2) + ".25") + "," + std::to_string(at) + "," + (at % 3 ? "true" : "false") + "\n";
+    }
+    all.push_back({"grids",
+                   figure({R"("pcolormesh", "args": [)" + grid(R"("axis": "x")") + ", " + grid(R"("axis": "y")") + ", " + grid(R"("z": "v")") + "]",
+                           R"("contour", "args": [)" + grid(R"("axis": "x")", "n < 32") + ", " + grid(R"("axis": "y")", "n < 32") + ", " + grid(R"("z": "n")", "n < 32") + R"(], "kwargs": {"colors": "white"})",
+                           R"("imshow", "args": [)" + grid(R"("z": "hot")") + R"(], "kwargs": {"extent": [30, 45, 0, 6], "origin": "lower"})", R"("set_xlim", "args": [8, 46])"}),
+                   {table("cells", cells + "10,0.5,8,0,true\n")}});  // (a cell twice: the last counts)
     all.push_back({"two_tables",
                    figure({R"("boxplot", "args": [[)" + column("x", "", "first table") + ", " + column("x", "", "second") + ", " + column("fig", "", "second") + "]]",
                            R"("plot", "args": [)" + expression("np.arcsin(np.sin(x))", "", "second") + "]"}),

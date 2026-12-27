@@ -152,6 +152,16 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
                          "}, perhaps with \"subset\": a condition";
             return valid;
         }
+        if (v.members()[0].first == "$grid") {  // rows that are the cells of a grid (resolveTables)
+            const Json& r = v.members()[0].second;
+            const Json *axis = r.isObject() ? r.find("axis") : nullptr, *z = r.isObject() ? r.find("z") : nullptr;
+            bool valid = v.members().size() == 1 && r.isObject() && r.find("table") && r.find("x") && r.find("y") && !axis != !z;
+            for (const auto& [key, value] : r.members()) valid = valid && value.isString() && (key == "table" || key == "axis" || key == "subset" || (key != "column" && namesAColumn(key)));
+            valid = valid && (!axis || axis->asString() == "x" || axis->asString() == "y");
+            if (!valid && error)
+                *error = "{\"$grid\": ...} must be {\"table\": name, \"x\": name, \"y\": name} with \"z\": name or \"axis\": \"x\" or \"y\", perhaps with \"subset\": a condition";
+            return valid;
+        }
         if (v.members()[0].first == "$bytes") {
             // {"$bytes": base64}: a file kept in the figure file, as plt.imread takes it (io.BytesIO)
             const Json& text = v.members()[0].second;

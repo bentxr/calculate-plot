@@ -20,6 +20,8 @@ public:
     // is not empty). They are drawn as model::resolveTables' are; what it refuses must not be asked for.
     std::string column(const Table& table, const std::string& name, const std::string& subset);
     std::string expression(const Table& table, const std::string& text, const std::string& subset);
+    // The matrix of `z` over the grid of the columns x and y, or the positions along its `axis` ("x" or "y")
+    std::string grid(const Table& table, const std::string& x, const std::string& y, const std::string& axis, const std::string& z, const std::string& subset);
 
     // What the script needs before its calls: the modules csv and pathlib, matplotlib's Path, the lines that make the columns
     bool readsFiles() const { return !files.empty(); }
@@ -35,6 +37,11 @@ private:
         std::string variable;   // the dictionary of the file's columns
         std::string index;
         std::map<std::string, std::string> columns, missing, subsets;
+        struct Grid {
+            std::string rows, x, y;  // which rows are on it, and its positions
+            std::map<std::string, std::string> matrices;
+        };
+        std::map<std::vector<std::string>, Grid> grids;  // by x, y and subset
     };
     struct Parsed;  // an expression and what its parts are
 

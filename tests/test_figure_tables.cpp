@@ -108,6 +108,59 @@ TEST(FigureTables, WrongReferencesAreNoFigureFile) {
     EXPECT_EQ(refusal(plot + R"({"$expr": {"table": "stars", "column": "ra"}}])"), expressionForm);
 }
 
+// Rows that are the cells of a grid: a matrix, and the positions of its columns and rows
+namespace {
+
+std::string grid(const std::string& of, const std::string& more = "") { return R"({"$grid": {"table": "cells", "x": "a", "y": "b", )" + of + more + "}}"; }
+std::string matrix(const std::string& data) { return R"({"$array": {"dtype": "float64", "data": )" + data + "}}"; }
+
+// Two rows of three cells: one without a value, one not there, one twice, and rows that are nowhere on the grid
+std::vector<cp::Table> cells() {
+    cp::Table t = cp::readText("a,b,v,k,name\n30,0.5,3,7,p\n10,0.5,1,8,q\n20,0.5,,9,r\n10,2.5,4,1,s\n20,2.5,99,2,t\n20,2.5,5,3,u\n,2.5,77,4,v\n40,,78,5,w\n", cp::TextFormat(), nullptr);
+    t.name = "cells";
+    cp::ExpressionError error;
+    EXPECT_TRUE(t.addSubset("left", "a < 25", &error)) << error.message;
+    return {t};
+}
+
+}  // namespace
+
+TEST(FigureTables, Grids) {
+    const std::vector<cp::Table> given = cells();
+    const auto same = [&](const std::string& referring, const std::string& written) {
+        std::string error;
+        const std::string png = cp::drawPng(figure(referring), kFonts, &error, &given);
+        ASSERT_EQ(error, "") << referring;
+        EXPECT_TRUE(png == cp::drawPng(figure(written), kFonts, &error)) << referring;
+        EXPECT_EQ(error, "");
+        EXPECT_EQ(cp::exportPython(figure(referring), &error, &given), cp::exportPython(figure(written), &error));
+    };
+    const std::string nan = R"({"$float": "nan"})", x = grid(R"("axis": "x")"), y = grid(R"("axis": "y")"), z = grid(R"("z": "v")");
+    same(R"("call": "imshow", "args": [)" + z + "]", R"("call": "imshow", "args": [)" + matrix("[[1.0, " + nan + ", 3.0], [4.0, 5.0, " + nan + "]]") + "]");
+    same(R"("call": "pcolormesh", "args": [)" + x + ", " + y + ", " + z + "]",
+         R"("call": "pcolormesh", "args": [)" + matrix("[10.0, 20.0, 30.0]") + ", " + matrix("[0.5, 2.5]") + ", " + matrix("[[1.0, " + nan + ", 3.0], [4.0, 5.0, " + nan + "]]") + "]");
+    same(R"("call": "contourf", "args": [)" + grid(R"("axis": "x")", R"(, "subset": "left")") + ", " + grid(R"("axis": "y")", R"(, "subset": "left")") + ", " + grid(R"("z": "k")", R"(, "subset": "left")") + "]",
+         R"("call": "contourf", "args": [)" + matrix("[10.0, 20.0]") + ", " + matrix("[0.5, 2.5]") + ", " + matrix("[[8.0, 9.0], [1.0, 3.0]]") + "]");
+}
+
+TEST(FigureTables, GridsThatCannotBe) {
+    const std::vector<cp::Table> given = cells();
+    const auto why = [&](const std::string& value) { return refusal(R"("call": "imshow", "args": [)" + value + "]", &given); };
+    EXPECT_EQ(why(grid(R"("z": "w")")), "imshow: table 'cells' has no column 'w'");
+    EXPECT_EQ(why(grid(R"("z": "name")")), "imshow: table 'cells', column name: a grid is made of numbers, not of text");
+    EXPECT_EQ(why(grid(R"("z": "v")", R"(, "subset": "a > 100")")), "imshow: table 'cells': no row has a place on the grid of a and b");
+    const std::string form = "imshow: {\"$grid\": ...} must be {\"table\": name, \"x\": name, \"y\": name} with \"z\": name or \"axis\": \"x\" or \"y\", perhaps with \"subset\": a condition";
+    EXPECT_EQ(why(grid(R"("axis": "z")")), form);
+    EXPECT_EQ(why(grid(R"("axis": "x", "z": "v")")), form);
+    EXPECT_EQ(why(R"({"$grid": {"table": "cells", "x": "a", "z": "v"}})"), form);
+    // positions that are not those of a grid would make one of mostly empty cells
+    std::string scattered = "a,b,v\n";
+    for (int i = 0; i < 3000; ++i) scattered += std::to_string(i) + "," + std::to_string(i) + ",1\n";
+    std::vector<cp::Table> many = {cp::readText(scattered, cp::TextFormat(), nullptr)};
+    many[0].name = "cells";
+    EXPECT_EQ(refusal(R"("call": "imshow", "args": [)" + grid(R"("z": "v")") + "]", &many), "imshow: table 'cells': a grid of a and b would have 3000 x 3000 cells, more than 4000000");
+}
+
 // The file keeps its references when it is edited or a gesture moves its view
 TEST(FigureTables, EditsKeepTheReferences) {
     const std::string file = figure(R"("call": "plot", "args": [)" + column("ra") + ", " + column("odd name") + "]");

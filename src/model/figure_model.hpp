@@ -51,8 +51,13 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error);
 
 // The columns and expressions of tables that the figure's calls refer to, replaced by their values: {"$column": {"table":
 // name, "column": name}} and {"$expr": {"table": name, "expression": text}}, each perhaps with "subset": a condition (the
-// name of one, or an expression). False and why when one is not there or cannot be computed.
+// name of one, or an expression). A table whose rows are the cells of a grid gives a matrix, {"$grid": {"table": name, "x": name,
+// "y": name, "z": name}}, NaN where no row is, and the positions of its columns or rows, with "axis": "x" or "y" in the place of z. False and why when one is not there or cannot be computed.
 bool resolveTables(Figure* figure, const std::vector<Table>* tables, std::string* error);
+
+// The members of a reference that are names of columns
+bool namesAColumn(const std::string& member);
+bool isTableReference(const support::Json& value);
 
 // A plain Python script that draws the same figure with matplotlib.
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables = nullptr);

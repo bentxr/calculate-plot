@@ -32,7 +32,9 @@ std::vector<LicenceText> licenceTexts();
 //
 // An argument may be a column of a table or an expression over its columns (tables.hpp), of all its rows or of those
 // that meet a condition: {"$column": {"table": "stars", "column": "flux", "subset": "bright"}} and
-// {"$expr": {"table": "stars", "expression": "np.log10(flux)"}}. The tables are found by their names in `tables`.
+// {"$expr": {"table": "stars", "expression": "np.log10(flux)"}}. A table whose rows are the cells of a grid gives a matrix,
+// {"$grid": {"table": "cells", "x": "a", "y": "b", "z": "value"}}, NaN where no row is, and the positions of its columns or
+// rows, with "axis": "x" or "axis": "y" in the place of "z". The tables are found by their names in `tables`.
 //
 // Every function may be called from several threads at once, and gives the same answer whatever locale the
 // application set (numbers are read and written with a decimal point, as Python does).
