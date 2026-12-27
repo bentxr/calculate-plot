@@ -618,3 +618,6 @@ it comes from in its first lines. The changes, as a whole:
   collections.py's Collection.contains with its pick radius (0 for a QuadMesh), image.py's _ImageBase.contains, and _path.h's
   point_on_path and point_in_path_collection, translated to C++ (point_on_path as it is). Added: the test of the point against
   each path's box first, the nearest item of those that are hit, and the inside of markers and cells.
+- **Dividers** (src/engine/axes_divider.hpp, src/engine/axes_divider.cpp): mpl_toolkits/axes_grid1/axes_size.py and axes_divider.py (sizes,
+  Divider, HBoxDivider, VBoxDivider, AxesDivider, make_axes_locatable) in C++. A size is a function that gives its relative and its absolute
+  part, and a cell is kept as numbers in place of a partial function.

@@ -1,0 +1,215 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    1,
+    2
+   ],
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     [
+      5,
+      6,
+      7,
+      8,
+      9
+     ],
+     [
+      10,
+      11,
+      12,
+      13,
+      14
+     ],
+     [
+      15,
+      16,
+      17,
+      18,
+      19
+     ]
+    ]
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6,
+      7
+     ],
+     [
+      8,
+      9,
+      10,
+      11
+     ],
+     [
+      12,
+      13,
+      14,
+      15
+     ],
+     [
+      16,
+      17,
+      18,
+      19
+     ]
+    ]
+   ]
+  },
+  {
+   "on": "axes_size",
+   "call": "AxesX",
+   "args": [
+    {
+     "$ref": "axs[0]"
+    }
+   ],
+   "as": "x1"
+  },
+  {
+   "on": "axes_size",
+   "call": "AxesX",
+   "args": [
+    {
+     "$ref": "axs[1]"
+    }
+   ],
+   "as": "x2"
+  },
+  {
+   "on": "axes_size",
+   "call": "AxesY",
+   "args": [
+    {
+     "$ref": "axs[0]"
+    }
+   ],
+   "as": "y1"
+  },
+  {
+   "on": "axes_size",
+   "call": "AxesY",
+   "args": [
+    {
+     "$ref": "axs[1]"
+    }
+   ],
+   "as": "y2"
+  },
+  {
+   "on": "axes_size",
+   "call": "Fixed",
+   "args": [
+    0.5
+   ],
+   "as": "pad"
+  },
+  {
+   "on": "axes_size",
+   "call": "Scaled",
+   "args": [
+    1
+   ],
+   "as": "one"
+  },
+  {
+   "on": "axes_divider",
+   "call": "HBoxDivider",
+   "args": [
+    {
+     "$ref": "fig"
+    },
+    111
+   ],
+   "kwargs": {
+    "horizontal": [
+     {
+      "$ref": "x1"
+     },
+     {
+      "$ref": "pad"
+     },
+     {
+      "$ref": "x2"
+     }
+    ],
+    "vertical": [
+     {
+      "$ref": "y1"
+     },
+     {
+      "$ref": "one"
+     },
+     {
+      "$ref": "y2"
+     }
+    ]
+   },
+   "as": "box"
+  },
+  {
+   "on": "box",
+   "call": "new_locator",
+   "args": [
+    0
+   ],
+   "as": "l1"
+  },
+  {
+   "on": "box",
+   "call": "new_locator",
+   "kwargs": {
+    "nx": 2
+   },
+   "as": "l2"
+  },
+  {
+   "on": "axs[0]",
+   "call": "set_axes_locator",
+   "args": [
+    {
+     "$ref": "l1"
+    }
+   ]
+  },
+  {
+   "on": "axs[1]",
+   "call": "set_axes_locator",
+   "args": [
+    {
+     "$ref": "l2"
+    }
+   ]
+  }
+ ]
+}

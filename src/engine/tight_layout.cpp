@@ -178,8 +178,9 @@ std::optional<SubplotsAdjustment> tightLayoutParameters(Figure& figure, Renderer
     // the Axes without one are left out (matplotlib warns).
     std::vector<Group> groups;
     for (auto& ax : figure.axes) {
-        if (!ax->subplotSpec) continue;
-        const SubplotSpec ss = ax->subplotSpec->topmost();  // (a colorbar made beside an Axes shares its cell)
+        const std::optional<SubplotSpec> cells = ax->dividerCell ? ax->dividerSpec() : ax->subplotSpec;
+        if (!cells) continue;
+        const SubplotSpec ss = cells->topmost();  // (a colorbar made beside an Axes shares its cell)
         if (locallyModified(*ss.gridspec)) continue;
         auto g = std::find_if(groups.begin(), groups.end(), [&](const Group& x) {
             return x.spec.gridspec == ss.gridspec && x.spec.num1 == ss.num1 && x.spec.num2 == ss.num2;

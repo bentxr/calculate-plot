@@ -1,0 +1,138 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ],
+   "kwargs": {
+    "figsize": [
+     5.5,
+     5.5
+    ]
+   }
+  },
+  {
+   "on": "ax",
+   "call": "scatter",
+   "args": [
+    [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ],
+    [
+     2,
+     1,
+     4,
+     3,
+     6,
+     5
+    ]
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_aspect",
+   "args": [
+    1.0
+   ]
+  },
+  {
+   "on": "axes_grid1",
+   "call": "make_axes_locatable",
+   "args": [
+    {
+     "$ref": "ax"
+    }
+   ],
+   "as": "divider"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "top",
+    1.2
+   ],
+   "kwargs": {
+    "pad": 0.1,
+    "sharex": {
+     "$ref": "ax"
+    }
+   },
+   "as": "above"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "right",
+    1.2
+   ],
+   "kwargs": {
+    "pad": 0.1,
+    "sharey": {
+     "$ref": "ax"
+    }
+   },
+   "as": "beside"
+  },
+  {
+   "on": "above",
+   "call": "hist",
+   "args": [
+    [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   ],
+   "kwargs": {
+    "bins": 3
+   }
+  },
+  {
+   "on": "beside",
+   "call": "hist",
+   "args": [
+    [
+     2,
+     1,
+     4,
+     3,
+     6,
+     5
+    ]
+   ],
+   "kwargs": {
+    "bins": 3,
+    "orientation": "horizontal"
+   }
+  },
+  {
+   "on": "above",
+   "call": "tick_params",
+   "kwargs": {
+    "axis": "x",
+    "labelbottom": false
+   }
+  },
+  {
+   "on": "beside",
+   "call": "tick_params",
+   "kwargs": {
+    "axis": "y",
+    "labelleft": false
+   }
+  }
+ ]
+}

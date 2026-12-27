@@ -1,0 +1,102 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     3
+    ],
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "axes_grid1",
+   "call": "make_axes_locatable",
+   "args": [
+    {
+     "$ref": "ax"
+    }
+   ],
+   "as": "divider"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "left",
+    "20%"
+   ],
+   "as": "a0"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "bottom",
+    0.5
+   ],
+   "kwargs": {
+    "pad": 0.3
+   },
+   "as": "a1"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "right",
+    "10%"
+   ],
+   "kwargs": {
+    "pad": "5%"
+   },
+   "as": "a2"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "top",
+    "15%"
+   ],
+   "as": "a3"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "left",
+    0.2
+   ],
+   "kwargs": {
+    "pad": 0.4
+   },
+   "as": "a4"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "bottom",
+    "5%"
+   ],
+   "kwargs": {
+    "pad": 0
+   },
+   "as": "a5"
+  }
+ ]
+}

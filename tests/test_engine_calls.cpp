@@ -959,6 +959,43 @@ TEST(UnitCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(draw(kSubplots + twin + R"([["b", "a"], [1, 2]]})").error, "t.plot: categories other than those of an Axes that shares the axis are not supported yet");
 }
 
+// The dividers of mpl_toolkits.axes_grid1, their sizes and their cells
+TEST(DividerCalls, SayWhatTheyCannotTake) {
+    const auto on = [](const std::string& calls) {
+        return draw(kSubplots + R"({"on": "axes_grid1", "call": "make_axes_locatable", "args": [{"$ref": "axs[0]"}], "as": "d"}, {"on": "axes_size", "call": "Fixed", "args": [1], "as": "s"},
+            {"on": "axes_divider", "call": "HBoxDivider", "args": [{"$ref": "fig"}, 111], "kwargs": {"horizontal": [{"$ref": "s"}], "vertical": [{"$ref": "s"}]}, "as": "h"}, )" + calls).error;
+    };
+    const auto call = [&](const std::string& who, const std::string& name, const std::string& args, const std::string& kwargs = "{}") {
+        return on(R"({"on": ")" + who + R"(", "call": ")" + name + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + R"(, "as": "x"})");
+    };
+    EXPECT_EQ(call("d", "append_axes", R"(["right", "5%"])"), "");
+    EXPECT_EQ(call("d", "append_axes", R"(["middle", 1])"), "d.append_axes: 'middle' is not a valid value for position; supported values are 'left', 'right', 'bottom', 'top'");
+    for (const char* size : {R"("5")", R"("a%")", R"("%")", R"("")", "null", "[1]", R"({"$ref": "axs[0]"})"})
+        EXPECT_EQ(call("d", "append_axes", std::string(R"(["right", )") + size + "]"), "d.append_axes: a size must be a number of inches, a percentage such as \"5%\" or one that axes_size made") << size;
+    EXPECT_EQ(call("d", "append_axes", R"(["right"])"), "d.append_axes: missing required argument 'size'");
+    EXPECT_EQ(call("d", "append_axes", R"(["right", 1])", R"({"wobble": 1})"), "d.append_axes: unsupported keyword wobble");
+    EXPECT_EQ(call("h", "append_axes", R"(["right", 1])"), "h.append_axes is not supported yet");
+    EXPECT_EQ(call("d", "set_aspect", "[1]"), "d.set_aspect: aspect must be true or false");
+    EXPECT_EQ(call("d", "set_position", "[[0, 0, 1]]"), "d.set_position: pos must be four finite numbers: left, bottom, width, height");
+    EXPECT_EQ(call("d", "set_horizontal", "[[1]]"), "d.set_horizontal: the sizes must be a list of what axes_size made");
+    EXPECT_EQ(call("d", "new_locator", "[1, 0]"), "d.new_locator: nx must be the number of one of the divider's cells, from 0");
+    EXPECT_EQ(call("d", "new_locator", "[0]"), "d.new_locator: missing required argument: 'ny'");
+    EXPECT_EQ(call("h", "new_locator", "[0, 2]"), "h.new_locator: nx1 must be the number of one of the divider's cells, from 0");
+    EXPECT_EQ(call("axes_grid1", "make_axes_locatable", "[1]"), "axes_grid1.make_axes_locatable: axes must name an Axes ({\"$ref\": name})");
+    EXPECT_EQ(call("axes_grid1", "HBoxDivider", R"([{"$ref": "fig"}, 111])"), "axes_grid1.HBoxDivider is not supported yet");
+    EXPECT_EQ(call("axes_grid1", "Divider", "[1, 2]"), "axes_grid1.Divider: the first argument must name the figure ({\"$ref\": name})");
+    EXPECT_EQ(call("axes_size", "AxesX", R"([{"$ref": "axs[0]"}, "axes"])"), "axes_size.AxesX: ref_ax must be set when aspect='axes'");
+    EXPECT_EQ(call("axes_size", "Fraction", R"([0.5, 1])"), "axes_size.Fraction: ref_size must be a size that axes_size made ({\"$ref\": name})");
+    EXPECT_EQ(call("axes_size", "MaxWidth", "[[]]"), "axes_size.MaxWidth is not supported yet");
+    EXPECT_EQ(call("axs[0]", "set_axes_locator", "[1]"), "axs[0].set_axes_locator: locator must be null or what a divider's new_locator gave ({\"$ref\": name})");
+    // what is wrong only when the Axes are placed
+    const std::string placed = R"({"on": "h", "call": "new_locator", "args": [0], "as": "l"}, {"on": "axs[0]", "call": "set_axes_locator", "args": [{"$ref": "l"}]}, )";
+    EXPECT_NE(on(placed + R"({"on": "h", "call": "set_horizontal", "args": [[]]})"), "");
+    EXPECT_NE(on(placed + R"({"on": "h", "call": "set_vertical", "args": [[]]})"), "");
+    EXPECT_NE(on(placed + R"({"on": "h", "call": "set_vertical", "args": [[{"$ref": "s"}]]})"), "");  // (nothing that may grow)
+    EXPECT_EQ(on(placed + R"({"on": "h", "call": "set_vertical", "args": [[]]}, {"on": "axs[0]", "call": "set_axes_locator", "args": [null]})"), "");
+}
+
 // The boxes of matplotlib.offsetbox
 TEST(OffsetboxCalls, SayWhatTheyCannotTake) {
     const auto on = [](const std::string& calls) {

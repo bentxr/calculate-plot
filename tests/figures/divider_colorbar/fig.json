@@ -1,0 +1,89 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "as": [
+    "fig",
+    "ax"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      0,
+      3,
+      6,
+      9,
+      1,
+      4
+     ],
+     [
+      7,
+      10,
+      2,
+      5,
+      8,
+      0
+     ],
+     [
+      3,
+      6,
+      9,
+      1,
+      4,
+      7
+     ],
+     [
+      10,
+      2,
+      5,
+      8,
+      0,
+      3
+     ]
+    ]
+   ],
+   "as": "im"
+  },
+  {
+   "on": "axes_grid1",
+   "call": "make_axes_locatable",
+   "args": [
+    {
+     "$ref": "ax"
+    }
+   ],
+   "as": "divider"
+  },
+  {
+   "on": "divider",
+   "call": "append_axes",
+   "args": [
+    "right"
+   ],
+   "kwargs": {
+    "size": "5%",
+    "pad": 0.05
+   },
+   "as": "cax"
+  },
+  {
+   "on": "fig",
+   "call": "colorbar",
+   "args": [
+    {
+     "$ref": "im"
+    }
+   ],
+   "kwargs": {
+    "cax": {
+     "$ref": "cax"
+    }
+   }
+  }
+ ]
+}

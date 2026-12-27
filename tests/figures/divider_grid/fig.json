@@ -1,0 +1,187 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    1
+   ],
+   "as": "ax0"
+  },
+  {
+   "on": "ax0",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     2,
+     4
+    ]
+   ]
+  },
+  {
+   "on": "axes_size",
+   "call": "AxesX",
+   "args": [
+    {
+     "$ref": "ax0"
+    }
+   ],
+   "kwargs": {
+    "aspect": 2
+   },
+   "as": "x"
+  },
+  {
+   "on": "axes_size",
+   "call": "AxesY",
+   "args": [
+    {
+     "$ref": "ax0"
+    }
+   ],
+   "as": "y"
+  },
+  {
+   "on": "axes_size",
+   "call": "Fixed",
+   "args": [
+    0.2
+   ],
+   "as": "gap"
+  },
+  {
+   "on": "axes_grid1",
+   "call": "SubplotDivider",
+   "args": [
+    {
+     "$ref": "fig"
+    },
+    2,
+    2,
+    4
+   ],
+   "kwargs": {
+    "horizontal": [
+     {
+      "$ref": "x"
+     }
+    ],
+    "vertical": [
+     {
+      "$ref": "y"
+     }
+    ],
+    "aspect": true,
+    "anchor": "NW"
+   },
+   "as": "div"
+  },
+  {
+   "on": "div",
+   "call": "append_size",
+   "args": [
+    "left",
+    {
+     "$ref": "gap"
+    }
+   ]
+  },
+  {
+   "on": "div",
+   "call": "append_size",
+   "args": [
+    "top",
+    {
+     "$ref": "x"
+    }
+   ]
+  },
+  {
+   "on": "div",
+   "call": "new_locator",
+   "args": [
+    1,
+    0
+   ],
+   "as": "a"
+  },
+  {
+   "on": "div",
+   "call": "append_size",
+   "args": [
+    "left",
+    {
+     "$ref": "x"
+    }
+   ]
+  },
+  {
+   "on": "div",
+   "call": "new_locator",
+   "args": [
+    0,
+    0,
+    1,
+    2
+   ],
+   "as": "b"
+  },
+  {
+   "on": "div",
+   "call": "set_anchor",
+   "args": [
+    [
+     1,
+     0.25
+    ]
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    4
+   ],
+   "kwargs": {
+    "axes_locator": {
+     "$ref": "a"
+    }
+   },
+   "as": "ax1"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    [
+     0,
+     0,
+     1,
+     1
+    ]
+   ],
+   "kwargs": {
+    "axes_locator": {
+     "$ref": "b"
+    }
+   },
+   "as": "ax2"
+  },
+  {
+   "on": "fig",
+   "call": "tight_layout"
+  }
+ ]
+}

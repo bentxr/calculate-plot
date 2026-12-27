@@ -8,6 +8,7 @@
 #include "engine/annotation.hpp"
 #include "engine/arrows.hpp"
 #include "engine/axes.hpp"
+#include "engine/axes_divider.hpp"
 #include "engine/colorbar.hpp"
 #include "engine/contour_labels.hpp"
 #include "support/base64.hpp"
@@ -341,6 +342,9 @@ public:
         if (call.on == "mdates") return datesCall(call, error);
         if (call.on == "mtransforms" || call.on == "mtransforms.Affine2D") return transformsCall(call, error);
         if (call.on == "offsetbox") return offsetboxCall(call, error);
+        if (call.on == "axes_grid1" || call.on == "axes_divider") return axesGridCall(call, error);
+        if (call.on == "axes_size") return axesSizeCall(call, error);
+        if (dividers_.count(call.on)) return dividerCall(call, error);
         if (call.on == "patheffects") return effectsCall(call, error);
         if (call.on == "sankey" || sankeys_.count(call.on)) return sankeyCall(call, error);
         if (transforms_.count(call.on)) return transformObjectCall(call, error);
@@ -2394,7 +2398,7 @@ private:
         axes_.clear();
         figureNames_.clear();
         subfigures_.clear();
-        gridspecs_.clear();
+        gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear();
         current_ = nullptr;
         if (call.as.size() == 1) figureNames_.insert(call.as[0]);
         return true;
@@ -2576,7 +2580,7 @@ private:
         axes_.clear();
         figureNames_.clear();
         subfigures_.clear();
-        gridspecs_.clear();
+        gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear();
         forgetArtists();
         current_ = made.back();  // (each add_subplot makes its Axes the current one)
         if (call.as.empty()) return true;
@@ -2948,7 +2952,7 @@ private:
             axes_.clear();
             figureNames_.clear();
             subfigures_.clear();
-            gridspecs_.clear();
+            gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear();
             forgetArtists();
             axesArrays_.clear();
             current_ = nullptr;
@@ -3101,7 +3105,7 @@ private:
             axes_.clear();
             figureNames_.clear();
             subfigures_.clear();
-            gridspecs_.clear();
+            gridspecs_.clear(), dividers_.clear(), dividerCells_.clear(), sizes_.clear();
             current_ = nullptr;
         }
         return *figure_;
@@ -6947,6 +6951,7 @@ private:
             call.method == "set_subplotspec")
             return placeAxes(ax, call, error);
         if (call.method == "set_prop_cycle") return setPropCycle(ax, call, error);
+        if (call.method == "set_axes_locator") return setAxesLocator(ax, call, where, error);
         if (call.method == "clear" || call.method == "cla") {
             if (!noArguments(call, error)) return false;
             if (ax.polar || ax.secondary || ax.hasColorbar)
@@ -7292,7 +7297,7 @@ private:
                                                   "xbound", "ybound", "xinverted", "yinverted", "xticklabels", "yticklabels", "position",
                                                   "subplotspec", "prop_cycle", "adjustable", "autoscale_on", "autoscalex_on", "autoscaley_on", "visible", "zorder", "alpha",
                                                   "in_layout", "gid", "url", "snap", "sketch_params", "clip_on", "clip_box", "clip_path",
-                                                  "rasterized", "rasterization_zorder"};
+                                                  "rasterized", "rasterization_zorder", "axes_locator"};
         return setters;
     }
 
@@ -18754,6 +18759,290 @@ private:
             return boxAnchor(bbox, &anchored->anchor, where, error) && boxAnchorTransform(argument(call, 1, "transform"), &anchored->anchorTransform, where, error);
         }
         return *taken = false, true;
+    }
+
+    // A divider of axes_grid1: what divides the place, and of make_axes_locatable the Axes and its width and height, which the
+    // others are measured by
+    struct Divided {
+        std::shared_ptr<AxesDivider> divider;
+        std::function<std::optional<SubplotSpec>()> cells;  // get_subplotspec
+        Axes* axes = nullptr;
+        SizePtr width, height;
+        std::shared_ptr<std::optional<bool>> aspect = std::make_shared<std::optional<bool>>();  // as set; else whether the Axes has one
+    };
+    struct DividerCell {  // what new_locator gives
+        Divided of;
+        AxesDivider::Cell cell;
+    };
+    std::map<std::string, Divided> dividers_;
+    std::map<std::string, DividerCell> dividerCells_;
+    std::map<std::string, SizePtr> sizes_;  // axes_size.*
+
+    static void placeInCell(Axes* axes, const Divided& of, const AxesDivider::Cell& cell) {
+        axes->dividerCell = [divider = of.divider, cell] { return divider->locate(cell, nullptr); };
+        axes->dividerSpec = of.cells;
+    }
+    // ax.set_axes_locator(locator)
+    bool setAxesLocator(Axes& ax, const model::Call& call, const std::string& where, std::string* error) {
+        if (!onlyNamed(call, {"locator"}, where, error)) return false;
+        const Json* v = argument(call, 0, "locator");
+        if (!v) return *error = where + ": missing 1 required positional argument: 'locator'", false;
+        if (v->isNull()) return ax.locator.reset(), ax.dividerCell = nullptr, ax.dividerSpec = nullptr, true;
+        const auto it = dividerCells_.find(nameIn(*v));
+        if (it == dividerCells_.end()) return *error = where + ": locator must be null or what a divider's new_locator gave ({\"$ref\": name})", false;
+        placeInCell(&ax, it->second.of, it->second.cell);
+        return true;
+    }
+    static std::string nameIn(const Json& v) {
+        const std::string* name = referenceOf(v);
+        return name ? *name : std::string();
+    }
+    Figure* figureNamed(const std::string& name) {
+        const auto sub = subfigures_.find(name);
+        return sub != subfigures_.end() ? sub->second : figureNames_.count(name) ? &gcf() : nullptr;
+    }
+
+    // A size as a divider takes it: one that axes_size made or, of axes_size.from_any, inches or a part of `whole` ("5%")
+    bool dividerSize(const Json& v, const SizePtr& whole, const std::string& where, SizePtr* out, std::string* error) {
+        double number = 0;
+        if (const auto it = sizes_.find(nameIn(v)); it != sizes_.end()) return *out = it->second, true;
+        if (readFinite(v, &number)) return *out = fixedSize(number), true;
+        if (v.isString() && !v.asString().empty() && v.asString().back() == '%')
+            if (const auto part = support::pythonFloat(v.asString().substr(0, v.asString().size() - 1))) return *out = fractionOf(*part / 100, whole), true;
+        return *error = where + ": a size must be a number of inches, a percentage such as \"5%\" or one that axes_size made", false;
+    }
+    bool dividerSizes(const Json* v, const std::string& where, std::vector<SizePtr>* out, std::string* error) {
+        out->clear();
+        if (!v || v->isNull()) return true;
+        const Json* list = sequence(*v);
+        if (!list) return *error = where + ": the sizes must be a list of what axes_size made", false;
+        for (std::size_t i = 0; i < list->size(); ++i) {
+            const auto it = sizes_.find(nameIn((*list)[i]));
+            if (it == sizes_.end()) return *error = where + ": the sizes must be a list of what axes_size made", false;
+            out->push_back(it->second);
+        }
+        return true;
+    }
+
+    // axes_size.<Class>(...)
+    bool axesSizeCall(const model::Call& call, std::string* error) {
+        const std::string& m = call.method;
+        const std::string where = "axes_size." + m;
+        static const std::map<std::string, Constructor> classes = {
+            {"Fixed", {{"fixed_size"}, 1, {}}}, {"Scaled", {{"scalable_size"}, 1, {}}}, {"Scalable", {{"scalable_size"}, 1, {}}},
+            {"AxesX", {{"axes", "aspect", "ref_ax"}, 1, {}}}, {"AxesY", {{"axes", "aspect", "ref_ax"}, 1, {}}},
+            {"Fraction", {{"fraction", "ref_size"}, 2, {}}}, {"Add", {{"a", "b"}, 2, {}}}, {"from_any", {{"size", "fraction_ref"}, 1, {}}}};
+        const auto found = classes.find(m);
+        if (found == classes.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, found->second, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        const auto valued = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        const auto number = [&](const char* name, double* out) {
+            return (valued(name) && readFinite(*valued(name), out)) || (*error = where + ": " + name + " must be a finite number", false);
+        };
+        const auto size = [&](const char* name, SizePtr* out) {
+            const auto it = valued(name) ? sizes_.find(nameIn(*valued(name))) : sizes_.end();
+            if (it == sizes_.end()) return *error = where + ": " + name + " must be a size that axes_size made ({\"$ref\": name})", false;
+            return *out = it->second, true;
+        };
+        SizePtr made, a, b;
+        double value = 0;
+        if (m == "Fixed" || m[0] == 'S') {
+            if (!number(m == "Fixed" ? "fixed_size" : "scalable_size", &value)) return false;
+            made = m == "Fixed" ? fixedSize(value) : scaledSize(value);
+        } else if (m == "AxesX" || m == "AxesY") {
+            Axes* axes = valued("axes") ? axesOf(*valued("axes")) : nullptr;
+            Axes* reference = valued("ref_ax") ? axesOf(*valued("ref_ax")) : nullptr;
+            if (!axes || (valued("ref_ax") && !reference)) return *error = where + ": axes and ref_ax must name an Axes ({\"$ref\": name})", false;
+            std::optional<double> aspect = 1.0;
+            const Json* asked = valued("aspect");
+            if (asked && asked->isString() && asked->asString() == "axes") {
+                if (!reference) return *error = where + ": ref_ax must be set when aspect='axes'", false;
+                aspect.reset();
+            } else if (asked) {
+                if (!number("aspect", &value)) return false;
+                aspect = value;
+            }
+            made = axesSize(*axes, m == "AxesX", aspect, reference);
+        } else if (m == "Add") {
+            if (!size("a", &a) || !size("b", &b)) return false;
+            made = sumOf(a, b);
+        } else if (m == "Fraction") {
+            if (!number("fraction", &value) || (valued("ref_size") && !size("ref_size", &a))) return false;
+            made = fractionOf(value, a);
+        } else {
+            if (valued("fraction_ref") && !size("fraction_ref", &a)) return false;
+            if (!dividerSize(*given["size"], a, where, &made, error)) return false;
+        }
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (!call.as.empty()) sizes_[call.as[0]] = made;
+        return true;
+    }
+
+    // axes_grid1.* and axes_divider.*: make_axes_locatable(axes), Divider(fig, pos, horizontal, vertical, aspect=None, anchor='C') and
+    // SubplotDivider, HBoxDivider, VBoxDivider(fig, *args, horizontal=None, vertical=None, aspect=None, anchor='C')
+    bool axesGridCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        Divided made;
+        if (call.method == "make_axes_locatable") {
+            if (!onlyNamed(call, {"axes"}, where, error)) return false;
+            const Json* named = argument(call, 0, "axes");
+            Axes* axes = named ? axesOf(*named) : nullptr;
+            if (!axes) return *error = where + ": axes must name an Axes ({\"$ref\": name})", false;
+            made.axes = axes;
+            made.width = axesSize(*axes, true, 1.0, nullptr), made.height = axesSize(*axes, false, 1.0, nullptr);
+            made.divider = std::make_shared<AxesDivider>(axes->figure, AxesDivider::Kind::Cells);
+            made.divider->horizontal = {made.width}, made.divider->vertical = {made.height};
+            made.divider->position = [axes] { return boundsOf(axes->originalPosition->points()); };
+            made.divider->keepsAspect = [axes, set = made.aspect] { return set->value_or(axes->aspect.has_value()); };
+            made.cells = [axes] { return axes->subplotSpec; };
+            placeInCell(axes, made, made.divider->cell(0, 0));
+            if (!call.as.empty()) dividers_[call.as[0]] = std::move(made);
+            return true;
+        }
+        static const std::map<std::string, AxesDivider::Kind> kinds = {{"Divider", AxesDivider::Kind::Cells}, {"SubplotDivider", AxesDivider::Kind::Cells},
+                                                                       {"HBoxDivider", AxesDivider::Kind::HBox}, {"VBoxDivider", AxesDivider::Kind::VBox}};
+        const auto kind = kinds.find(call.method);
+        if (kind == kinds.end() || (call.on == "axes_grid1" && kind->second != AxesDivider::Kind::Cells)) return *error = where + " is not supported yet", false;
+        const bool free = call.method == "Divider";
+        Figure* figure = call.args.empty() ? nullptr : figureNamed(nameIn(call.args[0]));
+        if (!figure) return *error = where + ": the first argument must name the figure ({\"$ref\": name})", false;
+        const Json *across = keyword(call, "horizontal"), *up = keyword(call, "vertical"), *aspect = keyword(call, "aspect"), *anchor = keyword(call, "anchor");
+        for (const auto& kw : call.kwargs)
+            if (kw.first != "horizontal" && kw.first != "vertical" && kw.first != "aspect" && kw.first != "anchor" && !(free && kw.first == "pos"))
+                return *error = where + ": got an unexpected keyword argument '" + kw.first + "'", false;
+        made.divider = std::make_shared<AxesDivider>(*figure, kind->second);
+        made.divider->keepsAspect = [set = made.aspect] { return set->value_or(false); };
+        if (free) {
+            const std::pair<const Json**, std::size_t> places[] = {{&across, 2}, {&up, 3}, {&aspect, 4}, {&anchor, 5}};
+            if (call.args.size() > 6) return *error = where + ": too many positional arguments", false;
+            for (const auto& [to, at] : places)
+                if (call.args.size() > at) *to = &call.args[at];
+            if (!across || !up) return *error = where + ": horizontal and vertical are required", false;
+            const Json* pos = argument(call, 1, "pos");
+            if (!setDividerPosition(*made.divider, pos, where, error)) return false;
+            made.cells = [] { return std::optional<SubplotSpec>(); };
+        } else {
+            model::Call place;
+            place.on = call.on, place.method = call.method;
+            place.args.assign(call.args.begin() + 1, call.args.end());
+            int spec[4];
+            if (!subplotSpecOf(place, spec, error)) return false;
+            const SubplotSpec cells = figure->cellsOf(spec[0], spec[1], spec[2], spec[3]);
+            made.cells = [cells] { return std::optional<SubplotSpec>(cells); };
+            made.divider->position = [cells, figure] { return boundsOf(cells.position(figure->subplotpars)->points()); };
+        }
+        if (!dividerSizes(across, where, &made.divider->horizontal, error) || !dividerSizes(up, where, &made.divider->vertical, error) ||
+            (aspect && !aspect->isNull() && !setDividerAspect(made, *aspect, where, error)) || (anchor && !dividerAnchor(*anchor, &made.divider->anchor, where, error)))
+            return false;
+        if (!call.as.empty()) dividers_[call.as[0]] = std::move(made);
+        return true;
+    }
+    static std::array<double, 4> boundsOf(const std::array<double, 4>& p) { return {p[0], p[1], p[2] - p[0], p[3] - p[1]}; }
+    static bool setDividerAspect(const Divided& of, const Json& v, const std::string& where, std::string* error) {
+        if (!v.isBool()) return *error = where + ": aspect must be true or false", false;
+        return *of.aspect = v.asBool(), true;
+    }
+    // (a list of two numbers too, which set_anchor of an Axes does not take)
+    bool dividerAnchor(const Json& v, std::array<double, 2>* out, const std::string& where, std::string* error) { return readPair(v, out) || anchorOf(v, out, where, error); }
+    static bool setDividerPosition(AxesDivider& divider, const Json* v, const std::string& where, std::string* error) {
+        const Json* four = v ? sequence(*v) : nullptr;
+        std::array<double, 4> p{};
+        for (std::size_t i = 0; i < 4; ++i)
+            if (!four || four->size() != 4 || !readFinite((*four)[i], &p[i])) return *error = where + ": pos must be four finite numbers: left, bottom, width, height", false;
+        return divider.position = [p] { return p; }, true;
+    }
+
+    // A divider's own calls
+    bool dividerCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const std::string& m = call.method;
+        const Divided of = dividers_.at(call.on);
+        AxesDivider& divider = *of.divider;
+        if (m == "set_aspect") {
+            if (!onlyNamed(call, {"aspect"}, where, error)) return false;
+            const Json* v = argument(call, 0, "aspect");
+            return v ? setDividerAspect(of, *v, where, error) : (*of.aspect = false, true);
+        }
+        if (m == "set_anchor") {
+            const Json* v = argument(call, 0, "anchor");
+            if (!onlyNamed(call, {"anchor"}, where, error)) return false;
+            return v ? dividerAnchor(*v, &divider.anchor, where, error) : (*error = where + ": missing 1 required positional argument: 'anchor'", false);
+        }
+        if (m == "set_position") return onlyNamed(call, {"pos"}, where, error) && setDividerPosition(divider, argument(call, 0, "pos"), where, error);
+        if (m == "set_horizontal" || m == "set_vertical") {
+            const bool across = m == "set_horizontal";
+            return onlyNamed(call, {across ? "h" : "v"}, where, error) && dividerSizes(argument(call, 0, across ? "h" : "v"), where, across ? &divider.horizontal : &divider.vertical, error);
+        }
+        if (m == "new_locator") return newLocator(call, of, where, error);
+        const bool append = m == "append_size";
+        if (!append && (m != "append_axes" || !of.axes)) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, append ? Constructor{{"position", "size"}, 2, {}} : Constructor{{"position", "size", "pad"}, 2, {}}, where, &given, &rest, error)) return false;
+        static const std::map<std::string, AxesDivider::Side> sides = {
+            {"left", AxesDivider::Side::Left}, {"right", AxesDivider::Side::Right}, {"bottom", AxesDivider::Side::Bottom}, {"top", AxesDivider::Side::Top}};
+        const auto side = given["position"]->isString() ? sides.find(given["position"]->asString()) : sides.end();
+        if (side == sides.end())
+            return *error = where + ": " + repr(*given["position"]) + " is not a valid value for position; supported values are 'left', 'right', 'bottom', 'top'", false;
+        SizePtr size, pad;
+        if (append) {
+            const auto it = sizes_.find(nameIn(*given["size"]));
+            if (it == sizes_.end() || !rest.empty()) return *error = where + ": takes a side and a size that axes_size made", false;
+            return divider.appendSize(side->second, it->second), true;
+        }
+        const bool beside = side->second == AxesDivider::Side::Left || side->second == AxesDivider::Side::Right;
+        const bool first = side->second == AxesDivider::Side::Left || side->second == AxesDivider::Side::Bottom;
+        const SizePtr& whole = beside ? of.width : of.height;
+        const Json* space = given.count("pad") ? given["pad"] : nullptr;
+        double none = 1;
+        if (!space || space->isNull()) pad = fractionOf(of.axes->patch->rc().number(beside ? "figure.subplot.wspace" : "figure.subplot.hspace"), whole);
+        else if (!(readFinite(*space, &none) && none == 0) && !dividerSize(*space, whole, where, &pad, error)) return false;
+        if (!dividerSize(*given["size"], whole, where, &size, error)) return false;
+        if (pad) divider.appendSize(side->second, pad);
+        divider.appendSize(side->second, size);
+        const auto cell = beside ? divider.cell(first ? 0 : int(divider.horizontal.size()) - 1, divider.yReference())
+                                 : divider.cell(divider.xReference(), first ? 0 : int(divider.vertical.size()) - 1);
+        current_ = of.axes->figure.addAxesBox(of.axes->originalPosition->points(), of.axes->kind());
+        placeInCell(current_, of, cell);
+        return axesProperties(*current_, rest, where, error) && nameResult(call, current_, error);
+    }
+
+    // new_locator(nx, ny, nx1=None, ny1=None); of an HBoxDivider (nx, nx1=None), of a VBoxDivider (ny, ny1=None)
+    bool newLocator(const model::Call& call, const Divided& of, const std::string& where, std::string* error) {
+        const AxesDivider& divider = *of.divider;
+        const auto kind = divider.kind();
+        const std::vector<const char*> names = kind == AxesDivider::Kind::HBox ? std::vector<const char*>{"nx", "nx1"}
+                                             : kind == AxesDivider::Kind::VBox ? std::vector<const char*>{"ny", "ny1"} : std::vector<const char*>{"nx", "ny", "nx1", "ny1"};
+        if (!onlyNamed(call, names, where, error)) return false;
+        const std::size_t required = names.size() / 2;
+        std::optional<int> at[4];
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const Json* v = argument(call, i, names[i]);
+            if (!v || (i >= required && v->isNull())) {
+                if (i < required) return *error = where + ": missing required argument: '" + names[i] + "'", false;
+                continue;
+            }
+            // (an end may be the last offset, one more than there are sizes)
+            const bool across = names[i][1] == 'x';
+            const double most = double((across ? divider.horizontal : divider.vertical).size()) + (i < required ? -1 : 0);
+            if (!v->isNumber() || !v->isInteger() || v->isBool() || v->asNumber() < 0 || v->asNumber() > most)
+                return *error = where + ": " + names[i] + " must be the number of one of the divider's cells, from 0", false;
+            at[i] = int(v->asNumber());
+        }
+        DividerCell made{of, {}};
+        if (kind == AxesDivider::Kind::HBox) made.cell = divider.cell(*at[0], 0, at[1], 0);
+        else if (kind == AxesDivider::Kind::VBox) made.cell = divider.cell(0, *at[0], 0, at[1]);
+        else made.cell = divider.cell(*at[0], *at[1], at[2], at[3]);
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (!call.as.empty()) dividerCells_[call.as[0]] = std::move(made);
+        return true;
     }
 
     // offsetbox.<Class>(...)

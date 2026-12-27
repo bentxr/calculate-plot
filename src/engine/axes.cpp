@@ -2763,11 +2763,11 @@ void Axes::applyAspect() {
     if (secondary) setSecondaryLims();  // SecondaryAxis.apply_aspect: _set_lims first
     if (aspectFrozen) return;
     // apply_aspect(locator(self, renderer) if locator else None)
-    auto original = locator ? locatorPosition() : originalPosition->points();
+    auto original = dividerCell ? dividerCell() : locator ? locatorPosition() : originalPosition->points();
     if (colorbarLocator) original = colorbarLocator(original);
     // (the locator's box is read again for each twin: it may follow the position of one of them, just set)
     const auto settle = [&] {
-        if (!locator || !twinned || colorbarLocator) return setActivePosition(original);
+        if (!locator || dividerCell || !twinned || colorbarLocator) return setActivePosition(original);
         for (Axes* a : *twinned) a->position->setPoints(locatorPosition());
     };
     if (!aspect && !boxAspect) {  // 'auto': the original position

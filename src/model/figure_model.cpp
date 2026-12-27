@@ -408,7 +408,7 @@ void dropHidden(std::vector<Call>* calls, std::set<std::string>* gone) {
 }  // namespace
 
 const std::set<std::string>& callModules() {
-    static const std::set<std::string> all = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d"};
+    static const std::set<std::string> all = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size"};
     return all;
 }
 
@@ -444,7 +444,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     // the modules the script imports: calls may be on "colors" (matplotlib.colors), "mtri" (matplotlib.tri),
     // "mpatches" (matplotlib.patches), "mpath" and "mpath.Path" (matplotlib.path), "mcoll"
     // (matplotlib.collections), "mlines" (matplotlib.lines), "mtext" (matplotlib.text), "mticker" (matplotlib.ticker), and no result takes their names
-    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
+    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
     std::set<std::string> known = callModules();
     std::string why;
     const std::function<bool(const Json&, std::vector<Call>*)> read = [&](const Json& list, std::vector<Call>* out) {
@@ -555,7 +555,7 @@ bool holds(const Json& v, const char* key) {
 bool usesCycler(const Json& v) { return holds(v, "$cycler"); }
 
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
-    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, linesModule = false, textModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, art3dModule = false, mplModule = false, datesModule = false;
+    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, linesModule = false, textModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, axesGridModule = false, axesDividerModule = false, axesSizeModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, art3dModule = false, mplModule = false, datesModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
     std::function<bool(const Json&)> mlabUsed = [&](const Json& v) {
         if (v.isArray()) {
@@ -592,6 +592,9 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         transformsModule = transformsModule || call.on == "mtransforms" || call.on == "mtransforms.Affine2D";
         offsetboxModule = offsetboxModule || call.on == "offsetbox";
         effectsModule = effectsModule || call.on == "patheffects";
+        axesGridModule = axesGridModule || call.on == "axes_grid1";
+        axesDividerModule = axesDividerModule || call.on == "axes_divider";
+        axesSizeModule = axesSizeModule || call.on == "axes_size";
         sankeyModule = sankeyModule || call.on == "sankey";
         pathModule = pathModule || call.on == "mpath" || call.on == "mpath.Path";
         for (const auto& a : call.args) datetimes = datetimes || uses(a, true), numpy = numpy || uses(a, false);
@@ -622,6 +625,9 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
                       std::string(transformsModule ? "import matplotlib.transforms as mtransforms\n" : "") +
                       std::string(triModule ? "import matplotlib.tri as mtri\n" : "") + (tables ? tables->pathImport() : "") +
                       std::string(numpy ? "import numpy as np\n" : "") +
+                      std::string(axesGridModule ? "from mpl_toolkits import axes_grid1\n" : "") +
+                      std::string(axesDividerModule ? "from mpl_toolkits.axes_grid1 import axes_divider\n" : "") +
+                      std::string(axesSizeModule ? "from mpl_toolkits.axes_grid1 import axes_size\n" : "") +
                       std::string(art3dModule ? "from mpl_toolkits.mplot3d import art3d\n" : "") + "\n"
                       // HarfBuzz takes the language of a text that sets none from LC_CTYPE, the first
                       // time it shapes one; the measuring of a text never uses the text's own language,

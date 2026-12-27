@@ -513,6 +513,9 @@ public:
     };
     std::optional<Locator> locator;
     std::array<double, 4> locatorPosition() const;  // locator(self, renderer).get_points()
+    // The cell of a divider (axes_grid1) that the Axes is in: its corners; and the cells of a grid that it takes for the tight layout, if any
+    std::function<std::array<double, 4>()> dividerCell;
+    std::function<std::optional<SubplotSpec>()> dividerSpec;
     // inset_axes(bounds, zorder=5): a child Axes (drawn with this one's artists) at bounds in this Axes'
     // coordinates
     // (or what `within` gives)

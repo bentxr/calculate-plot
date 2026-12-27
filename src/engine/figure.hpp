@@ -145,11 +145,13 @@ public:
     // grid of that shape: the one an Axes of the figure already uses (GridSpec._check_gridspec_exists),
     // or a new one.
     // (`kind`: its projection)
+    // SubplotSpec._from_subplot_args: the cells of the grid of that shape that the figure has, or of a new one
+    SubplotSpec cellsOf(int nrows, int ncols, int num1, int num2);
     Axes* addSubplot(int nrows, int ncols, int num1, int num2, AxesKind kind = AxesKind::Rectilinear);
     Axes* addSubplot(const SubplotSpec& spec, AxesKind kind = AxesKind::Rectilinear);  // add_subplot(ss): another Axes in those cells
     // Figure.add_axes((left, bottom, width, height)): an Axes at that position, in figure fractions
     Axes* addAxes(double left, double bottom, double width, double height, AxesKind kind = AxesKind::Rectilinear);
-    Axes* addAxesBox(const std::array<double, 4>& points);  // add_axes(Bbox): the box itself as the position
+    Axes* addAxesBox(const std::array<double, 4>& points, AxesKind kind = AxesKind::Rectilinear);  // add_axes(Bbox): the box itself as the position
 
     // delaxes(ax): the Axes leaves the figure, kept for the names that calls gave it; false if it is not in it
     static bool remove(Axes& ax);

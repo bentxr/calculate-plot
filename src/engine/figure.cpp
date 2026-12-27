@@ -233,14 +233,18 @@ std::vector<Axes*> Figure::subplots(int nrows, int ncols, const std::string& sha
     return out;
 }
 
-Axes* Figure::addSubplot(int nrows, int ncols, int num1, int num2, AxesKind kind) {
+SubplotSpec Figure::cellsOf(int nrows, int ncols, int num1, int num2) {
     const GridSpec* gs = existingGrid(nrows, ncols);
     if (!gs) {
         gridspecs.push_back(std::make_unique<GridSpec>(nrows, ncols));
         gridspecs.back()->figure = this;
         gs = gridspecs.back().get();
     }
-    return adopt(std::make_unique<Axes>(rc_, *this, SubplotSpec{gs, num1, num2}, kind));
+    return SubplotSpec{gs, num1, num2};
+}
+
+Axes* Figure::addSubplot(int nrows, int ncols, int num1, int num2, AxesKind kind) {
+    return adopt(std::make_unique<Axes>(rc_, *this, cellsOf(nrows, ncols, num1, num2), kind));
 }
 
 Axes* Figure::addSubplot(const SubplotSpec& spec, AxesKind kind) {
@@ -251,8 +255,8 @@ Axes* Figure::addAxes(double left, double bottom, double width, double height, A
     return adopt(std::make_unique<Axes>(rc_, *this, transforms::Bbox::fromBounds(left, bottom, width, height), std::nullopt, kind));
 }
 
-Axes* Figure::addAxesBox(const std::array<double, 4>& points) {
-    return adopt(std::make_unique<Axes>(rc_, *this, std::make_shared<transforms::Bbox>(points), std::nullopt));
+Axes* Figure::addAxesBox(const std::array<double, 4>& points, AxesKind kind) {
+    return adopt(std::make_unique<Axes>(rc_, *this, std::make_shared<transforms::Bbox>(points), std::nullopt, kind));
 }
 
 void Figure::draw(Renderer& renderer) {

@@ -1,0 +1,241 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": [
+     5,
+     4
+    ]
+   },
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "axes_size",
+   "call": "Fixed",
+   "args": [
+    1.0
+   ],
+   "as": "s0"
+  },
+  {
+   "on": "axes_size",
+   "call": "Fixed",
+   "args": [
+    0.3
+   ],
+   "as": "s1"
+  },
+  {
+   "on": "axes_size",
+   "call": "Scaled",
+   "args": [
+    2.0
+   ],
+   "as": "s2"
+  },
+  {
+   "on": "axes_size",
+   "call": "from_any",
+   "args": [
+    "30%",
+    {
+     "$ref": "s0"
+    }
+   ],
+   "as": "s3"
+  },
+  {
+   "on": "axes_size",
+   "call": "Scalable",
+   "args": [
+    1.5
+   ],
+   "as": "v0"
+  },
+  {
+   "on": "axes_size",
+   "call": "Fraction",
+   "args": [
+    0.25,
+    {
+     "$ref": "s0"
+    }
+   ],
+   "as": "v1"
+  },
+  {
+   "on": "axes_size",
+   "call": "Add",
+   "args": [
+    {
+     "$ref": "v0"
+    },
+    {
+     "$ref": "s1"
+    }
+   ],
+   "as": "v2"
+  },
+  {
+   "on": "axes_grid1",
+   "call": "Divider",
+   "args": [
+    {
+     "$ref": "fig"
+    },
+    [
+     0.1,
+     0.1,
+     0.8,
+     0.8
+    ],
+    [
+     {
+      "$ref": "s0"
+     },
+     {
+      "$ref": "s1"
+     },
+     {
+      "$ref": "s2"
+     },
+     {
+      "$ref": "s3"
+     }
+    ],
+    [
+     {
+      "$ref": "v0"
+     },
+     {
+      "$ref": "v1"
+     },
+     {
+      "$ref": "v2"
+     }
+    ]
+   ],
+   "kwargs": {
+    "aspect": false
+   },
+   "as": "div"
+  },
+  {
+   "on": "div",
+   "call": "new_locator",
+   "kwargs": {
+    "nx": 0,
+    "ny": 0
+   },
+   "as": "a"
+  },
+  {
+   "on": "div",
+   "call": "new_locator",
+   "args": [
+    2,
+    0
+   ],
+   "as": "b"
+  },
+  {
+   "on": "div",
+   "call": "new_locator",
+   "args": [
+    0,
+    2
+   ],
+   "as": "c"
+  },
+  {
+   "on": "div",
+   "call": "new_locator",
+   "kwargs": {
+    "nx": 2,
+    "ny": 2,
+    "nx1": 4
+   },
+   "as": "d"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    [
+     0.1,
+     0.1,
+     0.8,
+     0.8
+    ]
+   ],
+   "kwargs": {
+    "label": "0",
+    "axes_locator": {
+     "$ref": "a"
+    }
+   },
+   "as": "axa"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    [
+     0.1,
+     0.1,
+     0.8,
+     0.8
+    ]
+   ],
+   "kwargs": {
+    "label": "1",
+    "axes_locator": {
+     "$ref": "b"
+    }
+   },
+   "as": "axb"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    [
+     0.1,
+     0.1,
+     0.8,
+     0.8
+    ]
+   ],
+   "kwargs": {
+    "label": "2",
+    "axes_locator": {
+     "$ref": "c"
+    }
+   },
+   "as": "axc"
+  },
+  {
+   "on": "fig",
+   "call": "add_axes",
+   "args": [
+    [
+     0.1,
+     0.1,
+     0.8,
+     0.8
+    ]
+   ],
+   "kwargs": {
+    "label": "3",
+    "axes_locator": {
+     "$ref": "d"
+    }
+   },
+   "as": "axd"
+  }
+ ]
+}
