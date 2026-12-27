@@ -9,6 +9,7 @@
  ],
  "own": [
   "README.md",
+  ".gitattributes",
   ".gitignore",
   "CMakeLists.txt",
   "CMakePresets.json",

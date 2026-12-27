@@ -235,6 +235,7 @@ struct ImportNote {
         LongRows,         // rows with more fields than names: "column N" holds them
         UnclosedQuote,    // the row's last field took the rest of the file
         Unread,           // `count` values of `column` are not of `type`, which the caller chose for it: they are missing
+        LeftOut,          // `column` is not in the table: it holds what no column can (`example` is its type in the file)
     } kind = Kind::MixedColumn;
     std::string column;
     ColumnType type = ColumnType::Text;
@@ -261,7 +262,9 @@ struct ReadOptions {
 // The same, with these choices; nothing when `progress` stopped it.
 std::optional<Table> readText(std::string_view bytes, const TextFormat& format, const ReadOptions& options, std::vector<ImportNote>* notes);
 
-// A table of a file that may hold several: a workbook (.xlsx), whose sheets are its tables.
+// A table of a file that may hold several: a workbook (.xlsx), whose sheets are its tables, or a FITS file.
+// (A column of FITS whose cells hold several values is a column for each: mags[0], mags[1]... The rest of its header is in the
+// table's parameters.)
 struct TableInFile {
     std::string name;
     bool hidden = false;  // the workbook does not show the sheet

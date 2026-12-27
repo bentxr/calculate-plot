@@ -325,6 +325,23 @@ TEST(Cli, TablesThatAreNotThere) {
     EXPECT_NE(cplot({"--help"}).out.find("--table NAME=FILE"), std::string::npos);
 }
 
+TEST(Cli, TablesOfWorkbooksAndFitsFiles) {
+    const TableFiles files;
+    const std::string oracle = std::string(CALCULATE_PLOT_SOURCE_DIR) + "/tests/oracle/";
+    std::ofstream(files.figure) << R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, {"on": "ax", "call": "plot", "args": [{"$column": {"table": "t", "column": "id"}}]}]})";
+    const auto draw = [&](const std::string& file) { return cplot({"draw", files.figure, files.in("out.png"), "--fonts", kFontDir, "--table", "t=" + file}); };
+    const std::string workbook = oracle + "workbooks/plain.xlsx", fits = oracle + "fits/binary.fits";
+    const Outcome one = draw(workbook);
+    EXPECT_EQ(one.status, 0);
+    EXPECT_EQ(one.err, "cplot: " + workbook + ": it has 4 tables; the first is read, 'stars & more'\n");
+    std::ofstream(files.figure) << R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, {"on": "ax", "call": "plot", "args": [{"$column": {"table": "t", "column": "last"}}]}]})";
+    const Outcome two = draw(fits);
+    EXPECT_EQ(two.status, 0);
+    EXPECT_NE(two.err.find("column 'complex' is left out: no column can hold its type, C\n"), std::string::npos) << two.err;
+    std::ofstream(files.in("bad.fits")) << "SIMPLE  =";
+    EXPECT_EQ(draw(files.in("bad.fits")).err, "cplot: " + files.in("bad.fits") + ": this file is cut short: a header has no end\n");
+}
+
 TEST(Cli, ExportPyWritesTheTables) {
     const TableFiles files;
     const Outcome r = cplot({"export-py", files.figure, files.in("fig.py"), "--table", "stars=" + files.data});

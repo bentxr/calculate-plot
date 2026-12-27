@@ -1,7 +1,6 @@
 // Excel workbooks (.xlsx: ECMA-376, a zip archive of XML documents).
-#include "calculate-plot/tables.hpp"
-#include "support/c_locale.hpp"
 #include "support/xml.hpp"
+#include "tables/file_tables.hpp"
 #include "tables/text_file.hpp"
 #include "tables/values.hpp"
 #include "tables/zip.hpp"
@@ -20,7 +19,6 @@ namespace {
 using support::XmlAttributes;
 using support::XmlHandler;
 
-constexpr std::size_t kSampleRows = 200;
 constexpr std::size_t kNoteRows = 10;
 constexpr std::size_t kProgressRows = 4096;
 constexpr std::uint64_t kMostCells = std::uint64_t(1) << 28;  // of a table, missing ones too
@@ -471,20 +469,9 @@ Table tableOf(const Sheet& sheet, std::optional<bool>* header, const ReadOptions
         ImportNote mixed, unread;
         Column column = columnFrom(cells, sheet, first, &mixed, &unread);
         mixed.column = unread.column = name;
-        if (choice.type && *choice.type != column.type()) {
-            Unconverted left;
-            if (auto converted = convertColumn(column, *choice.type, &left)) {
-                column = std::move(*converted);
-                mixed.count = 0;
-                if (left.count > 0) {
-                    unread.type = *choice.type;
-                    if (unread.count == 0) unread.example = left.example;
-                    unread.count += left.count;
-                    for (const std::size_t row : left.rows)
-                        if (unread.lines.size() < kNoteRows) unread.lines.push_back(sheet.rows[row + first]);
-                    std::sort(unread.lines.begin(), unread.lines.end());
-                }
-            }
+        if (choice.type && canConvert(column.type(), *choice.type)) {
+            mixed.count = 0;
+            tables::chooseType(&column, *choice.type, [&](std::size_t row) { return sheet.rows[row + first]; }, &unread);
         }
         if (mixed.count > 0) notes->push_back(std::move(mixed));
         if (unread.count > 0) notes->push_back(std::move(unread));
@@ -495,31 +482,22 @@ Table tableOf(const Sheet& sheet, std::optional<bool>* header, const ReadOptions
 
 }  // namespace
 
-bool holdsTables(std::string_view bytes) {
-    if (bytes.substr(0, 4) == "\xD0\xCF\x11\xE0") return true;  // (to say why it is refused)
-    tables::ZipReader archive;
-    std::string none;
-    std::uint64_t size = 0;
-    return bytes.substr(0, 4) == "PK\x03\x04" && archive.open(bytes, &none) && archive.size("[Content_Types].xml", &size);
-}
-
-std::optional<std::vector<TableInFile>> tablesIn(std::string_view bytes, const ReadOptions& options, std::string* error) {
-    const support::CLocale numbersWithAPoint;
+std::optional<std::vector<TableInFile>> tables::tablesInWorkbook(std::string_view bytes, std::size_t sampleRows, std::optional<bool> namesFirst, std::string* error) {
     Workbook book;
     if (!book.open(bytes)) return *error = book.why(), std::nullopt;
     std::vector<TableInFile> out;
     std::vector<ImportNote> none;
     for (std::size_t i = 0; i < book.sheets.size(); ++i) {
         Sheet sheet;
-        if (!book.sheet(i, kSampleRows + 1, nullptr, &sheet)) return *error = book.why(), std::nullopt;
+        if (!book.sheet(i, sampleRows + 1, nullptr, &sheet)) return *error = book.why(), std::nullopt;
         TableInFile t;
         t.name = book.sheets[i].name;
         t.hidden = book.sheets[i].hidden;
-        std::optional<bool> header = options.header;
+        std::optional<bool> header = namesFirst;
         t.sample = tableOf(sheet, &header, ReadOptions(), &none);
         t.header = *header;
-        t.more = sheet.more || t.sample.rows() > kSampleRows;
-        if (t.sample.rows() > kSampleRows) t.sample = t.sample.head(kSampleRows);
+        t.more = sheet.more || t.sample.rows() > sampleRows;
+        if (t.sample.rows() > sampleRows) t.sample = t.sample.head(sampleRows);
         t.sample.name = t.name;
         out.push_back(std::move(t));
     }
@@ -527,8 +505,7 @@ std::optional<std::vector<TableInFile>> tablesIn(std::string_view bytes, const R
     return out;
 }
 
-std::optional<Table> readTableIn(std::string_view bytes, std::size_t which, const ReadOptions& options, std::vector<ImportNote>* notes, std::string* error) {
-    const support::CLocale numbersWithAPoint;
+std::optional<Table> tables::readSheet(std::string_view bytes, std::size_t which, const ReadOptions& options, std::vector<ImportNote>* notes, std::string* error) {
     Workbook book;
     if (!book.open(bytes)) return *error = book.why(), std::nullopt;
     if (which >= book.sheets.size()) return *error = "the workbook has no such sheet", std::nullopt;

@@ -74,6 +74,7 @@ void tell(const std::string& path, const std::vector<ImportNote>& notes, std::os
         case ImportNote::Kind::LongRows: err << "rows with more fields than names"; break;
         case ImportNote::Kind::UnclosedQuote: err << "a quote that is not closed"; break;
         case ImportNote::Kind::Unread: err << column << " has values that are not of its type, left out"; break;
+        case ImportNote::Kind::LeftOut: err << column << " is left out: no column can hold its type, " << n.example << "\n"; continue;
         }
         err << ": " << n.count << (n.lines.size() > 1 ? " (lines " : " (line ");
         for (std::size_t i = 0; i < n.lines.size(); ++i) err << (i ? ", " : "") << n.lines[i];
@@ -102,7 +103,19 @@ int takeTables(std::vector<std::string>* args, std::vector<Table>* tables, std::
             return 1;
         }
         std::vector<ImportNote> notes;
-        tables->push_back(readText(*bytes, inspectText(*bytes).format, &notes));
+        if (holdsTables(*bytes)) {
+            std::string error;
+            const auto all = tablesIn(*bytes, {}, &error);
+            auto table = all ? readTableIn(*bytes, 0, {}, &notes, &error) : std::nullopt;
+            if (!table) {
+                err << "cplot: " << path << ": " << error << "\n";
+                return 1;
+            }
+            if (all->size() > 1) err << "cplot: " << path << ": it has " << all->size() << " tables; the first is read, '" << (*all)[0].name << "'\n";
+            tables->push_back(std::move(*table));
+        } else {
+            tables->push_back(readText(*bytes, inspectText(*bytes).format, &notes));
+        }
         tables->back().name = given.substr(0, equals);
         tell(path, notes, err);
     }
