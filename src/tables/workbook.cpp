@@ -461,9 +461,10 @@ Table tableOf(const Sheet& sheet, std::optional<bool>* header, const ReadOptions
     const std::vector<std::string> names = tables::columnNames({given.begin(), given.end()}, given.size());
     Table out;
     std::string none;
+    const ReadOptions::ColumnChoice asItIs;  // (for a column nobody chose anything for)
     std::size_t c = 0;
     for (const auto& [place, cells] : sheet.columns) {
-        const ReadOptions::ColumnChoice choice = c < options.columns.size() ? options.columns[c] : ReadOptions::ColumnChoice();
+        const ReadOptions::ColumnChoice& choice = c < options.columns.size() ? options.columns[c] : asItIs;
         const std::string& name = names[c++];
         if (choice.skip) continue;
         ImportNote mixed, unread;

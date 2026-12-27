@@ -161,6 +161,14 @@ TEST(Fits, WhatStandsForNothing) {
     EXPECT_EQ(notes[0].lines, std::vector<std::size_t>{2});
 }
 
+// Scaled numbers go another way than the plain ones, and bits are packed eight to a byte
+TEST(Fits, ScaledNumbersThatStandForNothingAndWholeBytesOfBits) {
+    const Table t = read(file({"TFIELDS = 4", "TFORM1  = 'I'", "TSCAL1  = 0.5", "TNULL1  = 7", "TFORM2  = '8X'", "TFORM3  = '9X'", "TFORM4  = 'B'", "TTYPE4  = 'last'"},
+                              {bytes({0, 7, 1, 2, 3, 5}), bytes({0, 8, 1, 2, 3, 6}), bytes({0, 0, 1, 2, 3, 7})}));
+    EXPECT_EQ(column(t, "column 1"), "-|4.0|0.0");
+    EXPECT_EQ(column(t, "last"), "5|6|7");
+}
+
 TEST(Fits, WholeNumbersOf64BitsWithoutSign) {
     const std::vector<std::string> cards = {"TFIELDS = 1", "TFORM1  = 'K'", "TZERO1  = 9223372036854775808"};
     std::vector<ImportNote> notes;

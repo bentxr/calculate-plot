@@ -403,7 +403,8 @@ std::optional<Table> tableOf(const FitsTable& t, std::size_t rows, const ReadOpt
             given.push_back(f.parts() == 1 || f.name.empty() ? f.name : f.name + "[" + std::to_string(part) + "]");
         }
     const std::vector<std::string> names = columnNames({given.begin(), given.end()}, given.size());
-    const auto choice = [&](std::size_t c) { return c < options.columns.size() ? options.columns[c] : ReadOptions::ColumnChoice(); };
+    const ReadOptions::ColumnChoice asItIs;  // (for a column nobody chose anything for)
+    const auto choice = [&](std::size_t c) -> const ReadOptions::ColumnChoice& { return c < options.columns.size() ? options.columns[c] : asItIs; };
     std::uint64_t wanted = 0, done = 0;
     for (std::size_t c = 0; c < parts.size(); ++c) wanted += !choice(c).skip && parts[c].field->readable;
     if (wanted * rows > kMostCells) return *error = "the table '" + t.header.text("EXTNAME") + "' is too large", std::nullopt;

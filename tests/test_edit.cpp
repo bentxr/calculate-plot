@@ -85,6 +85,17 @@ TEST(Edit, WhatWouldNotBeAFigureFileIsRefused) {
     std::string error;
     EXPECT_EQ(cp::setKeyword(kFigure, 7, "color", "1", {}, &error), "");
     EXPECT_EQ(error, "the figure file has no call 7");
+    // one past the last, of every call that takes a number
+    const std::size_t past = cp::figureCalls(kFigure, &error).size();
+    const std::string none = "the figure file has no call " + std::to_string(past);
+    EXPECT_EQ(cp::setKeyword(kFigure, past, "color", "1", {}, &error), "");
+    EXPECT_EQ(error, none);
+    EXPECT_EQ(cp::setArgument(kFigure, past, 0, "1", &(error = "")), "");
+    EXPECT_EQ(error, none);
+    EXPECT_EQ(cp::setArguments(kFigure, past, {"1"}, &(error = "")), "");
+    EXPECT_EQ(error, none);
+    EXPECT_EQ(cp::removeCall(kFigure, past, &(error = "")), "");
+    EXPECT_EQ(error, none);
     EXPECT_EQ(cp::setKeyword(kFigure, 1, "color", "[1, ", {}, &error), "");
     EXPECT_NE(error.find("not valid JSON"), std::string::npos) << error;
     EXPECT_EQ(cp::appendCall(kFigure, R"({"call": 3})", &error), "");
@@ -439,6 +450,9 @@ TEST(EditPanels, APanelKeepsItsPlace) {
     EXPECT_EQ(outline(panels(R"("args": [2, 2], "as": ["fig", "axs"])", calls, 3, 1)), "subplots=fig=axs axs[1].plot");
     EXPECT_EQ(outline(panels(R"("kwargs": {"nrows": 2, "ncols": 2}, "as": ["fig", "axs"])", calls, 2, 3)), "subplots=fig=axs axs[1, 0].plot");
     EXPECT_EQ(panels(R"("args": [2, 2], "as": ["fig", "axs"])", calls, 1, 2), "refused: the panel of row 2 and column 1 has something in it");
+    const std::string second = R"(, {"on": "axs[1]", "call": "plot", "args": [[1, 2]]})";
+    EXPECT_EQ(outline(panels(R"("args": [1, 2], "as": ["fig", "axs"])", second, 1, 3)), "subplots=fig=axs axs[1].plot");
+    EXPECT_EQ(outline(panels(R"("args": [2, 1], "as": ["fig", "axs"])", second, 2, 2)), "subplots=fig=axs axs[1, 0].plot");
     // the sizes of rows and columns that are no more
     EXPECT_EQ(panels(R"("args": [2, 1], "kwargs": {"height_ratios": [1, 2], "sharex": true}, "as": ["fig", "axs"])", "", 3, 1).find("height_ratios"), std::string::npos);
     EXPECT_NE(panels(R"("args": [2, 1], "kwargs": {"height_ratios": [1, 2]}, "as": ["fig", "axs"])", "", 2, 2).find("height_ratios"), std::string::npos);

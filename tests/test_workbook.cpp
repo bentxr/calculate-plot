@@ -88,7 +88,7 @@ std::string workbook(const std::string& rows, const std::string& properties = ""
                                        "Target='styles.xml'/><Relationship Id='r3' Type='http://x/sharedStrings' Target='/xl/shared.xml'/></Relationships>"},
         {"xl/styles.xml", "<styleSheet " + main + "><numFmts><numFmt numFmtId='164' formatCode='[$-409]d\\-mmm;@'/></numFmts><cellStyleXfs><xf numFmtId='14'/></cellStyleXfs>"
                           "<cellXfs><xf numFmtId='0'/><xf numFmtId='14'/><xf numFmtId='46'/><xf numFmtId='164'/></cellXfs><dxfs/></styleSheet>"},
-        {"xl/shared.xml", "<sst " + main + "><si><t>a</t></si><si><r><t>b</t></r><r><t xml:space='preserve'> c</t></r><rPh><t>aloud</t></rPh></si><si><t/></si><si><t>x_x000D__x0041_ _x_</t></si></sst>"},
+        {"xl/shared.xml", "<sst " + main + "><si><t>a</t></si><si><r><t>b</t></r><r><t xml:space='preserve'> c</t></r><rPh><t>aloud</t></rPh></si><si><t/></si><si><t>x_x000D__x0041_ _x_ _x00aA__x0080__x9Ff9__x1gF0_</t></si></sst>"},
         {"xl/sheets/1.xml", "<worksheet " + main + "><dimension ref='A1:B3'/><sheetData>" + rows + "</sheetData><other><row r='9'><c><v>1</v></c></row></other></worksheet>"}};
     tables::ZipWriter w;
     for (const auto& [name, text] : parts)
@@ -178,13 +178,16 @@ TEST(Workbooks, AsExcelWritesThem) {
     EXPECT_EQ(tables[0].name, "One");
     EXPECT_TRUE(tables[0].header);
     const Table t = read(bytes);
-    EXPECT_EQ(t.columnNames(), (std::vector<std::string>{"a", "b c", "x\rA _x_"}));  // without how it is read aloud
+    EXPECT_EQ(t.columnNames(), (std::vector<std::string>{"a", "b c", "x\rA _x_ \xC2\xAA\xC2\x80\xE9\xBF\xB9_x1gF0_"}));  // without how it is read aloud
     EXPECT_EQ(column(t, "a"), "2023-03-15T12:00:00|2023-03-16");
     EXPECT_EQ(column(t, "b c"), "1|2");
-    EXPECT_EQ(column(t, "x\rA _x_"), "-|z");  // an empty text is none
+    EXPECT_EQ(column(t, "x\rA _x_ \xC2\xAA\xC2\x80\xE9\xBF\xB9_x1gF0_"), "-|z");  // an empty text is none
     EXPECT_EQ(column(read(workbook("<row><c s='1'><v>0.5</v></c></row><row><c s='1'><v>1</v></c></row>", "date1904='1'")), "column 1"), "1904-01-01T12:00:00|1904-01-02");
     EXPECT_EQ(column(read(workbook("<row><c t='inlineStr'><is><t>b</t><rPh><t>aloud</t></rPh></is></c></row>")), "column 1"), "b");
     EXPECT_EQ(column(read(workbook("<row><c t='d'><v>2026-01-02T03:04:05</v></c></row><row><c t='d'><v>1900-01-05</v></c></row>")), "column 1"), "2026-01-02T03:04:05|1900-01-05");
+    // the same in the system of 1904, and around the 29th of February that 1900 did not have
+    EXPECT_EQ(column(read(workbook("<row><c t='d'><v>2026-01-02</v></c></row><row><c s='1'><v>1</v></c></row>", "date1904='1'")), "column 1"), "2026-01-02|1904-01-02");
+    EXPECT_EQ(column(read(workbook("<row><c t='d'><v>1900-02-28</v></c></row><row><c t='d'><v>1900-03-01</v></c></row>")), "column 1"), "1900-02-28|1900-03-01");
 }
 
 TEST(Workbooks, WhatTheCellsSayAndNotWhatTheyLookLike) {
@@ -244,6 +247,11 @@ TEST(Workbooks, ManyRows) {
     const auto tables = tablesOf(bytes);
     EXPECT_EQ(tables[0].sample.rows(), 200u);
     EXPECT_TRUE(tables[0].more);
+    // under a row of names the sample is as long as it may be, and there is more all the same
+    const auto named = tablesOf(workbook("<row r='1'><c r='C1' t='inlineStr'><is><t>n</t></is></c></row>" + rows.substr(rows.find("<row r='3'"))));
+    EXPECT_EQ(named[0].sample.columnNames(), std::vector<std::string>{"n"});
+    EXPECT_EQ(named[0].sample.rows(), 200u);
+    EXPECT_TRUE(named[0].more);
     int calls = 0;
     ReadOptions options;
     options.progress = [&](double done) { return ++calls, done > 0 && done <= 1; };

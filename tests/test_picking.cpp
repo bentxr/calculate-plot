@@ -176,6 +176,21 @@ TEST(Picking, InsideALargeMarkerToo) {
     EXPECT_EQ(at(figure, 3.3, 7.8), "2:t:1");
 }
 
+// Where two marks lie over the point, the one whose middle is nearer, whichever way they lie
+TEST(Picking, OfTwoMarksTheNearer) {
+    cp::Table t;
+    t.name = "t";
+    std::string why;
+    EXPECT_TRUE(t.addColumn("x", reals({5, 5}), &why));
+    EXPECT_TRUE(t.addColumn("y", reals({4, 6}), &why));
+    const std::string figure = figureOf(call("scatter", column("x") + ", " + column("y"), R"({"s": 40000})"));
+    EXPECT_EQ(at(figure, 5, 4.4, {t}), "2:t:0");
+    EXPECT_EQ(at(figure, 5, 5.6, {t}), "2:t:1");
+    const std::string across = figureOf(call("scatter", column("y") + ", " + column("x"), R"({"s": 40000})"));
+    EXPECT_EQ(at(across, 4.4, 5, {t}), "2:t:0");
+    EXPECT_EQ(at(across, 5.6, 5, {t}), "2:t:1");
+}
+
 TEST(Picking, TheTopmostLayerIsPicked) {
     const std::string dots = call("scatter", column("x") + ", " + column("y"), R"({"zorder": 5})"), bars = call("bar", column("x") + ", " + column("y"));
     EXPECT_EQ(at(figureOf(dots + ", " + bars), 3, 8), "2:t:1");     // by zorder
