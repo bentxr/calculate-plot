@@ -59,6 +59,7 @@ std::string writtenName(std::string_view name);
 std::vector<std::string> namesIn(std::string_view text, const Table& table);
 // The text with a column's name replaced by another wherever it stands; as it is when it is refused
 std::string withColumnRenamed(std::string_view text, const Table& table, std::string_view from, std::string_view to);
+std::string withSubsetRenamed(std::string_view text, const Table& table, std::string_view from, std::string_view to);
 
 // What a part of an expression is
 struct PartValue {

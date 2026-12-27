@@ -137,6 +137,15 @@ public:
     // true. Its name is a plain Python one, not taken by a column. False, with the reason in *error, when it cannot be.
     bool addSubset(const std::string& subsetName, const std::string& expression, ExpressionError* error);
     bool addSubset(const std::string& subsetName, const std::vector<bool>& rows, ExpressionError* error);
+    // Changes to a subset, which keep true the derived columns and the other subsets. Another condition, over the columns and the subsets that do not use this
+    // one, or other rows; another name, which the expressions follow; or none of it, unless something uses it. False, with the reason in
+    // *error, when it cannot be, and then nothing changes.
+    bool setSubset(const std::string& subsetName, const std::string& expression, ExpressionError* error);
+    bool setSubset(const std::string& subsetName, const std::vector<bool>& rows, ExpressionError* error);
+    bool renameSubset(const std::string& subsetName, const std::string& newName, ExpressionError* error);
+    bool removeSubset(const std::string& subsetName, std::string* error);
+    // The derived columns, then the subsets, whose expressions name it.
+    std::vector<std::string> subsetUsers(std::string_view subsetName) const;
     std::vector<std::string> subsetNames() const;
     // The subset of that exact name, or nullptr. It stays valid until one is added.
     const Subset* subset(std::string_view subsetName) const;
@@ -158,6 +167,8 @@ private:
     std::vector<Named> columns_;
     std::vector<Subset> subsets_;
     bool subsetNameIsFree(const std::string& subsetName, ExpressionError* error) const;
+    bool rowsAreAsMany(const std::vector<bool>& subsetRows, ExpressionError* error) const;
+    bool changeSubset(Subset changed, ExpressionError* error);  // for the one of its name
 };
 
 // A value as writeCsv writes it, without quotes: 0.1, True, 2026-01-02; "" where it is missing.

@@ -171,3 +171,96 @@ TEST(Regions, InExpressions) {
     EXPECT_EQ(rows(t, "Path([(0, 0)"), "something is missing here [12:12]");
     EXPECT_EQ(rows(t, "Path > 1"), "there is no column 'Path' [0:4]");
 }
+
+namespace {
+
+// "high" is x > 1, "both" is made of it, and "top" a column made of it
+Table made() {
+    Table t = small();
+    ExpressionError error;
+    EXPECT_TRUE(t.addSubset("high", "x > 1", &error)) << error.message;
+    EXPECT_TRUE(t.addSubset("both", "high & (name == \"a\")", &error)) << error.message;
+    EXPECT_TRUE(t.addDerivedColumn("top", "np.where(high, x, 0)", &error)) << error.message;
+    return t;
+}
+
+}  // namespace
+
+TEST(ChangedSubsets, WhatIsMadeOfOneFollowsItsCondition) {
+    Table t = made();
+    ExpressionError error;
+    ASSERT_TRUE(t.setSubset("high", "x > 2", &error)) << error.message;
+    EXPECT_EQ(rows(t, "both"), "00001");
+    EXPECT_EQ(t.column("top")->real(2), 0);
+    EXPECT_EQ(t.column("top")->real(4), 4);
+    ASSERT_TRUE(t.setSubset("high", std::vector<bool>{true, true, true, false, false}, &error)) << error.message;
+    EXPECT_EQ(t.subset("high")->expression, "");
+    EXPECT_EQ(rows(t, "both"), "10100");
+    EXPECT_EQ(t.column("top")->real(1), 1);
+    ASSERT_TRUE(t.setSubset("high", "x < 1", &error)) << error.message;  // a condition again
+    EXPECT_TRUE(t.subset("high")->rows.empty());
+    EXPECT_EQ(t.subsetNames(), (std::vector<std::string>{"high", "both"}));
+}
+
+TEST(ChangedSubsets, OneMayUseWhatCameAfterIt) {
+    Table t = made();
+    ExpressionError error;
+    ASSERT_TRUE(t.addSubset("late", "x < 4", &error));
+    ASSERT_TRUE(t.setSubset("high", "late & (x > 0)", &error)) << error.message;
+    EXPECT_EQ(rows(t, "both"), "00100");
+    EXPECT_EQ(t.subsetNames(), (std::vector<std::string>{"high", "both", "late"}));  // (where they were)
+    EXPECT_EQ(t.subset("late")->depth, 0);
+    EXPECT_EQ(t.subset("high")->depth, 1);
+    EXPECT_EQ(t.subset("both")->depth, 2);
+}
+
+TEST(ChangedSubsets, WhatCannotBeChangesNothing) {
+    Table t = made();
+    ExpressionError error;
+    std::string why;
+    const auto refused = [&](bool changed) {
+        EXPECT_FALSE(changed);
+        EXPECT_EQ(t.subset("high")->expression, "x > 1");
+        EXPECT_EQ(rows(t, "both"), "00101");
+        return error.message;
+    };
+    EXPECT_EQ(refused(t.setSubset("high", "high", &error)), "'high' would be made of itself");
+    EXPECT_EQ(refused(t.setSubset("high", "~both", &error)), "'high' would be made of itself");
+    EXPECT_EQ(refused(t.setSubset("high", "top > 1", &error)), "'high' would be made of itself");  // by way of a column
+    refused(t.setSubset("high", "x + 1", &error));
+    EXPECT_NE(refused(t.setSubset("high", "x > y", &error)), "");
+    EXPECT_EQ(error.begin, 4u);
+    refused(t.setSubset("high", std::vector<bool>{true}, &error));
+    EXPECT_EQ(refused(t.setSubset("none", "x > 1", &error)), "there is no subset 'none'");
+    refused(t.renameSubset("high", "both", &error));
+    refused(t.renameSubset("high", "x", &error));
+    refused(t.renameSubset("high", "two words", &error));
+    EXPECT_FALSE(t.removeSubset("high", &why));
+    EXPECT_EQ(why, "'high' is used by 'top', 'both'");
+    EXPECT_FALSE(t.removeSubset("none", &why));
+    EXPECT_EQ(t.subsetUsers("high"), (std::vector<std::string>{"top", "both"}));
+    // no more of them, one within another, than when they are added
+    std::string last = "both";
+    int count = 0;
+    for (; count < 100 && t.addSubset("s" + std::to_string(count), last + " & (x > 0)", &error); ++count) last = "s" + std::to_string(count);
+    EXPECT_LT(count, 100);
+    ASSERT_TRUE(t.addSubset("free", "x > 0", &error));
+    ASSERT_TRUE(t.addSubset("over", "free", &error));
+    refused(t.setSubset("high", "over", &error));
+}
+
+TEST(ChangedSubsets, AreRenamedAndRemoved) {
+    Table t = made();
+    ExpressionError error;
+    std::string why;
+    ASSERT_TRUE(t.renameSubset("high", "upper", &error)) << error.message;
+    EXPECT_EQ(t.subsetNames(), (std::vector<std::string>{"upper", "both"}));
+    EXPECT_EQ(t.subset("both")->expression, "upper & (name == \"a\")");
+    EXPECT_EQ(t.columnExpression("top"), "np.where(upper, x, 0)");
+    EXPECT_EQ(rows(t, "both"), "00101");
+    EXPECT_TRUE(t.renameSubset("upper", "upper", &error));
+    EXPECT_TRUE(t.removeSubset("both", &why)) << why;
+    EXPECT_TRUE(t.removeColumn("top", &why)) << why;
+    EXPECT_TRUE(t.removeSubset("upper", &why)) << why;
+    EXPECT_TRUE(t.subsetNames().empty());
+}

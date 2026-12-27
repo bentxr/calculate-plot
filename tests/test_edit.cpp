@@ -264,6 +264,30 @@ TEST(EditColumns, RemovesTheCallsThatUseAColumn) {
     EXPECT_EQ(cp::figureCalls(cp::removeColumn(kColumns, skyTable(), "mag", &error), &error).size(), 4u);
 }
 
+TEST(EditSubsets, FollowTheirNamesAndGo) {
+    std::string error;
+    EXPECT_EQ(cp::figureSubsets(kColumns, skyTable(), &error), std::vector<std::string>{"bright"});
+    const auto calls = cp::figureCalls(cp::renameSubset(kColumns, skyTable(), "bright", "lit", &error), &error);
+    ASSERT_EQ(error, "");
+    ASSERT_EQ(calls.size(), 4u);
+    EXPECT_EQ(calls[3].arguments[0], R"({"$column":{"table":"stars","column":"ra","subset":"lit"}})");
+    EXPECT_EQ(cp::figureCalls(cp::removeSubset(kColumns, skyTable(), "bright", &error), &error).size(), 3u);
+    EXPECT_EQ(cp::figureCalls(cp::removeSubset(kColumns, skyTable(), "none", &error), &error).size(), 4u);
+    // within a condition, an expression and a grid; not of another table, nor a text that reads the same
+    const std::string file = R"figure({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]},
+        {"on": "ax", "call": "plot", "args": [{"$expr": {"table": "stars", "expression": "np.where(bright, ra, 0)", "subset": "~bright & (ra > 1)"}}], "kwargs": {"label": "bright"}},
+        {"on": "ax", "call": "plot", "args": [{"$column": {"table": "gaia", "column": "ra", "subset": "bright"}}]},
+        {"on": "ax", "call": "pcolormesh", "args": [{"$grid": {"table": "stars", "x": "ra", "y": "dec", "z": "mag", "subset": "bright"}}]}]})figure";
+    const auto renamed = cp::figureCalls(cp::renameSubset(file, skyTable(), "bright", "lit", &error), &error);
+    ASSERT_EQ(renamed.size(), 4u) << error;
+    EXPECT_EQ(renamed[1].arguments[0], R"json({"$expr":{"table":"stars","expression":"np.where(lit, ra, 0)","subset":"~lit & (ra > 1)"}})json");
+    EXPECT_EQ(renamed[1].keywords[0].second, "\"bright\"");
+    EXPECT_EQ(renamed[2].arguments[0], R"({"$column":{"table":"gaia","column":"ra","subset":"bright"}})");
+    EXPECT_NE(renamed[3].arguments[0].find(R"("subset":"lit")"), std::string::npos);
+    EXPECT_EQ(cp::renameSubset("{", skyTable(), "bright", "x", &error), "");
+    EXPECT_NE(error, "");
+}
+
 TEST(Edit, SetsAllTheArguments) {
     std::string error;
     const std::string figure = R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, {"on": "ax", "call": "plot", "args": [[0, 1.0], [2, 3], "ro"], "as": "l"}]})";

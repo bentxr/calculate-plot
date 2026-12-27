@@ -141,6 +141,23 @@ Refers toColumn(const Table& table, const std::string& column) {
     };
 }
 
+// The subsets that a reference's expression and its condition name
+std::vector<std::string> subsetsOf(const Json& reference, const Table& table) {
+    std::vector<std::string> names;
+    for (const char* key : {"expression", "subset"})
+        for (const std::string& name : tables::namesIn(textIn(reference, key), table))
+            if (table.subset(name)) names.push_back(name);
+    return names;
+}
+
+Refers toSubset(const Table& table, const std::string& subset) {
+    return [&table, subset](const Json& r) {
+        if (textIn(r, "table") != table.name) return false;
+        const std::vector<std::string> names = subsetsOf(r, table);
+        return std::find(names.begin(), names.end(), subset) != names.end();
+    };
+}
+
 void addOnce(const std::string& name, std::vector<std::string>* names) {
     if (std::find(names->begin(), names->end(), name) == names->end()) names->push_back(name);
 }
@@ -577,6 +594,33 @@ std::string renameColumn(std::string_view figureFile, const Table& table, const 
 std::string removeColumn(std::string_view figureFile, const Table& table, const std::string& column, std::string* error) {
     const support::CLocale cLocale;
     return withoutReferences(figureFile, toColumn(table, column), error);
+}
+
+std::vector<std::string> figureSubsets(std::string_view figureFile, const Table& table, std::string* error) {
+    const support::CLocale cLocale;
+    std::vector<std::string> subsets;
+    const auto d = open(figureFile, error);
+    if (!d) return subsets;
+    error->clear();
+    for (const Json& call : d->calls)
+        visitReferences(call, [&](const Json& r) {
+            if (textIn(r, "table") != table.name) return;
+            for (const std::string& name : subsetsOf(r, table)) addOnce(name, &subsets);
+        });
+    return subsets;
+}
+
+std::string renameSubset(std::string_view figureFile, const Table& table, const std::string& subset, const std::string& name, std::string* error) {
+    const support::CLocale cLocale;
+    const Change change = [&](const std::string& key, const std::string& text) {
+        return key == "expression" || key == "subset" ? tables::withSubsetRenamed(text, table, subset, name) : text;
+    };
+    return withChanged(figureFile, toSubset(table, subset), change, error);
+}
+
+std::string removeSubset(std::string_view figureFile, const Table& table, const std::string& subset, std::string* error) {
+    const support::CLocale cLocale;
+    return withoutReferences(figureFile, toSubset(table, subset), error);
 }
 
 std::vector<std::pair<std::string, std::string>> rcDefaults() {

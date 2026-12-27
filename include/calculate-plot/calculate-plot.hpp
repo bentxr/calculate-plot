@@ -213,6 +213,10 @@ std::string tableValues(std::string_view reference, const std::vector<Table>& ta
 std::vector<std::string> figureColumns(std::string_view figureFile, const Table& table, std::string* error);
 std::string renameColumn(std::string_view figureFile, const Table& table, const std::string& column, const std::string& name, std::string* error);
 std::string removeColumn(std::string_view figureFile, const Table& table, const std::string& column, std::string* error);
+// And for its subsets: those that the calls' conditions name.
+std::vector<std::string> figureSubsets(std::string_view figureFile, const Table& table, std::string* error);
+std::string renameSubset(std::string_view figureFile, const Table& table, const std::string& subset, const std::string& name, std::string* error);
+std::string removeSubset(std::string_view figureFile, const Table& table, const std::string& subset, std::string* error);
 // The figure's Axes (Figure.axes, in order) by the names the file gives them ("" for an Axes it does not name).
 std::vector<std::string> axesNames(std::string_view figureFile, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 // matplotlib's bundled style sheets by name (without "default", the defaults themselves).

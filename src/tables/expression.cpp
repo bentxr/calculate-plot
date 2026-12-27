@@ -519,18 +519,30 @@ std::vector<std::string> namesIn(std::string_view text, const Table& table) {
     return names;
 }
 
-std::string withColumnRenamed(std::string_view text, const Table& table, std::string_view from, std::string_view to) {
+namespace {
+
+std::string withRenamed(Kind kind, std::string_view text, const Table& table, std::string_view from, std::string_view to) {
     ExpressionError ignored;
     const auto e = parseExpression(text, table, &ignored);
     std::string out;
     std::size_t done = 0;
     if (e)
-        for (const ExpressionNode& n : *e) {  // (the columns are in the order of the text: each is added as it is read)
-            if (n.kind != Kind::Column || n.text != from) continue;
+        for (const ExpressionNode& n : *e) {  // (the names are in the order of the text: each is added as it is read)
+            if (n.kind != kind || n.text != from) continue;
             out.append(text.substr(done, n.begin - done)).append(writtenName(to));
             done = n.end;
         }
     return out.append(text.substr(done));
+}
+
+}  // namespace
+
+std::string withColumnRenamed(std::string_view text, const Table& table, std::string_view from, std::string_view to) {
+    return withRenamed(Kind::Column, text, table, from, to);
+}
+
+std::string withSubsetRenamed(std::string_view text, const Table& table, std::string_view from, std::string_view to) {
+    return withRenamed(Kind::Subset, text, table, from, to);
 }
 
 }  // namespace tables
