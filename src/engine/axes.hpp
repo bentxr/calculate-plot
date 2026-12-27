@@ -549,7 +549,9 @@ public:
     Axes* parasiteTwin(TwinKind kind, const transforms::TransformPtr& aux);  // HostAxes.twinx / twiny / twin
     void removeParasite(Axes& parasite);
     void limitsChanged();                 // the host's xlim_changed and ylim_changed: ParasiteAxesBase._sync_lims
+    std::vector<std::shared_ptr<AxisLines>> clearedLines;
     std::shared_ptr<AxisLines> axisLines;  // of an axisartist.Axes: the axes it draws in place of its own
+    void toggleSide(const std::string& side, std::optional<bool> ticks, std::optional<bool> ticklabels, std::optional<bool> name);  // its toggle
     void showSide(const std::string& side, bool on);  // mpl_axes.SimpleAxisArtist.set_visible
     // secondary_xaxis / secondary_yaxis(location, functions): a child SecondaryAxis whose limits are the
     // parent's through the forward function, at `location` ('top' / 'bottom' or 'right' / 'left', or a

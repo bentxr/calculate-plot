@@ -1,0 +1,194 @@
+{
+ "version": 1,
+ "rc": {},
+ "calls": [
+  {
+   "call": "figure",
+   "kwargs": {
+    "figsize": [
+     7,
+     3
+    ]
+   },
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    121
+   ],
+   "kwargs": {
+    "figure": {
+     "$ref": "fig"
+    }
+   },
+   "as": "host"
+  },
+  {
+   "on": "host",
+   "call": "twinx",
+   "as": "p"
+  },
+  {
+   "on": "host",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "p",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     3,
+     2
+    ]
+   ],
+   "kwargs": {
+    "color": "C1"
+   }
+  },
+  {
+   "on": "host.axis[\"left\"].label",
+   "call": "set_color",
+   "args": [
+    "C0"
+   ]
+  },
+  {
+   "on": "host.axis[\"left\"]",
+   "call": "set_label",
+   "args": [
+    "left"
+   ]
+  },
+  {
+   "on": "host.axis[\"bottom\"]",
+   "call": "toggle",
+   "kwargs": {
+    "ticklabels": false
+   }
+  },
+  {
+   "on": "host.axis[\"top\"]",
+   "call": "toggle",
+   "kwargs": {
+    "all": true,
+    "label": false
+   }
+  },
+  {
+   "on": "p.axis[\"right\"]",
+   "call": "toggle",
+   "kwargs": {
+    "all": true
+   }
+  },
+  {
+   "on": "p.axis[\"right\"].label",
+   "call": "set_text",
+   "args": [
+    "right"
+   ]
+  },
+  {
+   "on": "p.axis[\"right\"].line",
+   "call": "set_color",
+   "args": [
+    "C1"
+   ]
+  },
+  {
+   "on": "axes_grid1",
+   "call": "ImageGrid",
+   "args": [
+    {
+     "$ref": "fig"
+    },
+    122,
+    {
+     "$tuple": [
+      1,
+      2
+     ]
+    }
+   ],
+   "kwargs": {
+    "axes_pad": 0.1
+   },
+   "as": "g"
+  },
+  {
+   "on": "g[0]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      1,
+      2
+     ],
+     [
+      3,
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "on": "g[1]",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      4,
+      2
+     ],
+     [
+      3,
+      4
+     ]
+    ]
+   ]
+  },
+  {
+   "on": "g[0].axis[\"top\"]",
+   "call": "set_visible",
+   "args": [
+    false
+   ]
+  },
+  {
+   "on": "g[0].axis[\"left\", \"bottom\"]",
+   "call": "set_visible",
+   "args": [
+    false
+   ]
+  },
+  {
+   "on": "g[1].axis[:]",
+   "call": "toggle",
+   "kwargs": {
+    "all": false
+   }
+  }
+ ]
+}

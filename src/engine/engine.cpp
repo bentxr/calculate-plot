@@ -355,6 +355,7 @@ public:
         if (call.on == "PolarAxes") return polarTransformCall(call, error);
         if (call.on == "axes_size") return axesSizeCall(call, error);
         if (dividers_.count(call.on)) return dividerCall(call, error);
+        if (curvedGrids_.count(call.on)) return helperAxisCall(*curvedGrids_.find(call.on), call, error);
         if (grids_.count(call.on)) return gridCall(call, error);
         if (call.on == "patheffects") return effectsCall(call, error);
         if (call.on == "sankey" || sankeys_.count(call.on)) return sankeyCall(call, error);
@@ -7018,13 +7019,13 @@ private:
             c.kwargs.emplace_back("location", Json::string(bar->second));
             return colorbar(c, error);
         }
-        if (ax.axisLines && (call.method == "clear" || call.method == "cla")) return *error = where + ": clearing an axisartist Axes is not supported yet", false;
         if ((call.method == "clear" || call.method == "cla") && (ax.host || !ax.parasites.empty())) return *error = where + ": clearing parasite Axes or their host is not supported yet", false;
         if (call.method == "clear" || call.method == "cla") {
             if (!noArguments(call, error)) return false;
             if (ax.polar || ax.secondary || ax.hasColorbar)
                 return *error = where + ": clearing a polar, secondary or colorbar Axes is not supported yet", false;
             if (ax.three) ax.three->clearAll();
+            else if (ax.axisLines) clearAxisLines(ax);
             else ax.clear();
             currentImages_.erase(&ax);
             return true;
@@ -17286,7 +17287,7 @@ private:
 
     // What a name of the figure file stands for besides an Axes or a figure
     struct Named {
-        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines, Lines, Chain, Sankey, Diagram, Colorbar };  // (Value: numbers, or None: nothing to call)
+        enum class Kind { Value, Artist, List, Container, Axes, Axis, Figure, Spines, Lines, Chain, Sankey, Diagram, Colorbar, Side, Helper };  // (Value: numbers, or None: nothing to call)
         Kind kind = Kind::Value;
         Artist* artist = nullptr;
         Axes* axes = nullptr;  // the artist's or the container's
@@ -17295,6 +17296,7 @@ private:
         LiveColorbar* bar = nullptr;
         std::size_t container = 0;  // where in Axes.containers
         std::vector<Named> items;   // a list's or a container's
+        std::string side;           // of ax.axis["left"], of an Axes that draws its own axes
         static Named of(Artist* a, Axes* ax) {
             Named n;
             if (a) n.kind = Kind::Artist, n.artist = a, n.axes = ax;
@@ -17383,7 +17385,7 @@ private:
                     if (!ax.containers[i].removed) all.push_back(containerOf(ax, i));
                 return *out = Named::list(all), true;
             }
-            if (name == "axis" && ax.axisLines) {
+            if (name == "axis" && (ax.axisLines || simpleAxes(ax))) {
                 *out = Named();
                 out->kind = Kind::Lines, out->axes = &ax;
                 return true;
@@ -17408,6 +17410,12 @@ private:
         }
         if (n.kind == Kind::Axis && name == "label") return *out = Named::of(&n.axis->label, n.axes), true;
         if (n.kind == Kind::Axis && name == "offsetText") return *out = Named::of(&n.axis->offsetText, n.axes), true;
+        if (n.kind == Kind::Side) {  // SimpleAxisArtist
+            if (name == "label") return *out = Named::of(&(n.side == "bottom" || n.side == "top" ? *n.axes->xaxis : *n.axes->yaxis).label, n.axes), true;
+            if (name == "line") return *out = Named::of(&n.axes->spine(n.side), n.axes), true;
+            return false;
+        }
+        if (n.kind == Kind::Lines && !n.axes->axisLines) return sideNamed(*n.axes, name, out);
         if (n.kind == Kind::Lines) {
             AxisArtist* line = n.axes->axisLines->find(name);
             return line && (*out = Named::of(line, n.axes), true);
@@ -17569,14 +17577,16 @@ private:
                 Named chain;
                 chain.kind = Named::Kind::Chain, chain.axes = out->axes;
                 if (reference.compare(end, 3, "[:]") == 0) {
-                    for (const auto& [name, line] : out->axes->axisLines->named) chain.items.push_back(Named::of(line, out->axes));
+                    if (out->axes->axisLines) {
+                        for (const auto& [name, line] : out->axes->axisLines->named) chain.items.push_back(Named::of(line, out->axes));
+                    } else {
+                        for (const char* side : {"bottom", "top", "left", "right"}) sideNamed(*out->axes, side, &chain.items.emplace_back());
+                    }
                 } else {
                     for (std::size_t at = reference.find_first_of("'\"", end); at < last;) {
                         const std::size_t stop = reference.find(reference[at], at + 1);
                         const std::string name = reference.substr(at + 1, stop - at - 1);
-                        AxisArtist* line = out->axes->axisLines->find(name);
-                        if (!line) return *why = reference.substr(0, end) + ": KeyError: '" + name + "'", false;
-                        chain.items.push_back(Named::of(line, out->axes));
+                        if (!attributeOf(*out, name, &chain.items.emplace_back())) return *why = reference.substr(0, end) + ": KeyError: '" + name + "'", false;
                         at = reference.find_first_of("'\"", stop + 1);
                     }
                 }
@@ -19661,6 +19671,81 @@ private:
         return made != nullptr;  // (named by its caller)
     }
 
+    // new_fixed_axis(loc, nth_coord=None, axis_direction=None, offset=None, axes=None) and new_floating_axis(nth_coord, value, axes=None,
+    // axis_direction='bottom') of a GridHelperCurveLinear: an axis of its grid in any axisartist Axes
+    bool helperAxisCall(const std::pair<const std::string, CurvedGridPtr>& helper, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const bool fixed = call.method == "new_fixed_axis";
+        if (!fixed && call.method != "new_floating_axis") return *error = where + " is not supported yet", false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const bool ranged = helper.second->range.has_value();
+        const Constructor floating{{"nth_coord", "value", "axes", "axis_direction"}, 2, {}};
+        const Constructor edge = ranged ? Constructor{{"loc", "nth_coord", "axis_direction", "offset", "axes"}, 1, {}} : Constructor{{"loc"}, 1, {"axis_direction", "offset", "axes", "nth_coord"}};
+        if (!bind(call, fixed ? edge : floating, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        Axes* ax = nullptr;
+        if (const Json* v = get("axes"); !v) return *error = where + ": give it axes, the Axes to draw it in", false;
+        else if (ax = axesOf(*v); !ax || !ax->axisLines) return *error = where + ": axes must be an axisartist Axes", false;
+        std::string side = "bottom", direction;
+        if (fixed && !sideOf(given["loc"], &side)) return *error = where + ": loc must be 'left', 'right', 'top' or 'bottom'", false;
+        direction = side;
+        if (const Json* v = get("axis_direction"); v && !sideOf(v, &direction)) return *error = where + ": axis_direction must be 'left', 'right', 'top' or 'bottom'", false;
+        std::optional<int> nth;
+        if (const Json* v = get("nth_coord")) {
+            if (!v->isNumber() || (v->asNumber() != 0 && v->asNumber() != 1)) return *error = where + ": nth_coord must be 0 or 1", false;
+            nth = int(v->asNumber());
+        }
+        double value = 0;
+        if (!fixed && !nth) return *error = where + ": nth_coord must be 0 or 1", false;
+        if (!fixed && !readFinite(*given["value"], &value)) return *error = where + ": value must be a finite number", false;
+        if (get("offset")) return *error = where + ": matplotlib leaves out the offset of an axis of a curvilinear grid; ask for none", false;
+        AxisArtist* made = fixed ? newFixedAxis(*ax, helper.second, side, nth, direction) : newFloatingAxis(*ax, helper.second, *nth, value);
+        return call.as.empty() || nameValue(call.as, Named::of(made, ax), where, error);
+    }
+
+    // mpl_axes.Axes, whose ax.axis["left"] is a SimpleAxisArtist: the Axes of a grid, a host and its parasites
+    bool simpleAxes(const Axes& ax) const {
+        if (ax.axisLines) return false;
+        if (ax.isHost || ax.host || barSides_.count(&ax)) return true;
+        for (const auto& [name, grid] : grids_)
+            if (std::find(grid.all.begin(), grid.all.end(), &ax) != grid.all.end()) return true;
+        return false;
+    }
+    static bool sideNamed(Axes& ax, const std::string& side, Named* out) {
+        if (side != "left" && side != "right" && side != "bottom" && side != "top") return false;
+        *out = Named();
+        out->kind = Named::Kind::Side, out->axes = &ax, out->side = side;
+        return true;
+    }
+    bool sideCall(Axes& ax, const std::string& side, const model::Call& call, const std::string& where, std::string* error) {
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const bool toggles = call.method == "toggle";
+        if (!toggles && call.method != "set_visible" && call.method != "set_label") return *error = where + " is not supported yet", false;
+        const Constructor signature = toggles ? Constructor{{"all", "ticks", "ticklabels", "label"}, 0, {}} : Constructor{{toggles ? "" : call.method == "set_label" ? "txt" : "b"}, 1, {}};
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": got an unexpected keyword argument '" + rest[0].first + "'", false;
+        if (toggles) {
+            const auto of = [&](const char* name) {
+                for (const char* one : {name, "all"})
+                    if (given.count(one) && !given[one]->isNull()) return std::optional<bool>(truthy(*given[one]));
+                return std::optional<bool>();
+            };
+            return ax.toggleSide(side, of("ticks"), of("ticklabels"), of("label")), true;
+        }
+        if (call.method == "set_visible") return ax.showSide(side, truthy(*given["b"])), true;
+        std::string words;
+        if (!textOf(given["txt"], &words)) return *error = where + ": the text must be a string", false;
+        (side == "bottom" || side == "top" ? *ax.xaxis : *ax.yaxis).label.text = words;
+        return true;
+    }
+
     // axisartist.Axes.grid, after that of any Axes
     bool gridOfLines(Axes& ax, const model::Call& call, std::string* error) {
         AxisLines& lines = *ax.axisLines;
@@ -21725,12 +21810,31 @@ private:
             const std::string* of = m == "__setitem__" && call.args.size() == 2 && call.kwargs.empty() && call.args[0].isString() ? referenceOf(call.args[1]) : nullptr;
             Named given;
             std::string why;
-            auto* line = of && resolve(*of, &given, &why) ? dynamic_cast<AxisArtist*>(given.artist) : nullptr;
+            auto* line = n.axes->axisLines && of && resolve(*of, &given, &why) ? dynamic_cast<AxisArtist*>(given.artist) : nullptr;
             if (!line || &line->axes() != n.axes) return *error = where + ": give __setitem__ a name and an axis of this Axes that new_fixed_axis or new_floating_axis made", false;
             return n.axes->axisLines->put(call.args[0].asString(), line), true;
         }
+        if (n.kind == Kind::Side) return sideCall(*n.axes, n.side, call, where, error);
+        if (n.kind == Kind::Helper) {
+            const auto at = [&](const char* name, std::size_t i, double none, double* v) {
+                const Json* given = argument(call, i, name);
+                return given && (given->isNull() ? (*v = none, true) : readFinite(*given, v));
+            };
+            if (m != "set_extremes") return *error = where + " is not supported yet", false;
+            double lo = 0, hi = 0;
+            if (!onlyNamed(call, {"e1", "e2"}, where, error)) return false;
+            if (!at("e1", 0, -HUGE_VAL, &lo) || !at("e2", 1, HUGE_VAL, &hi)) return *error = where + ": e1 and e2 must be finite numbers or None", false;
+            if (!static_cast<AxisArtist*>(n.artist)->helper().setExtremes(lo, hi)) return *error = where + ": only the floating axes of a curvilinear grid have extremes", false;
+            return true;
+        }
         if (auto* line = dynamic_cast<AxisArtist*>(n.artist)) {
             bool taken = false;
+            if (m == "get_helper") {
+                if (!noArguments(call, error)) return false;
+                Named helper = n;
+                helper.kind = Kind::Helper;
+                return nameValue(call.as, helper, where, error);
+            }
             if (!axisArtistCall(*line, call, where, &taken, error)) return false;
             if (taken) return true;
         }

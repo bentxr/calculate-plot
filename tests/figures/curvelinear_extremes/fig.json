@@ -1,0 +1,283 @@
+{
+ "version": 1,
+ "rc": {},
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "deg"
+  },
+  {
+   "on": "deg",
+   "call": "scale",
+   "args": [
+    0.017453292519943295,
+    1
+   ]
+  },
+  {
+   "on": "PolarAxes",
+   "call": "PolarTransform",
+   "as": "pol"
+  },
+  {
+   "on": "angle_helper",
+   "call": "ExtremeFinderCycle",
+   "args": [
+    20,
+    20
+   ],
+   "kwargs": {
+    "lon_cycle": 360,
+    "lat_cycle": null,
+    "lon_minmax": null,
+    "lat_minmax": [
+     0,
+     1000
+    ]
+   },
+   "as": "ef"
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorDMS",
+   "args": [
+    12
+   ],
+   "as": "l1"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterDMS",
+   "as": "f1"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    }
+   ],
+   "kwargs": {
+    "extreme_finder": {
+     "$ref": "ef"
+    },
+    "grid_locator1": {
+     "$ref": "l1"
+    },
+    "tick_formatter1": {
+     "$ref": "f1"
+    }
+   },
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.HostAxes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    }
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "clear"
+  },
+  {
+   "on": "ax",
+   "call": "set",
+   "kwargs": {
+    "aspect": 1,
+    "xlim": [
+     -5,
+     12
+    ],
+    "ylim": [
+     -5,
+     10
+    ]
+   }
+  },
+  {
+   "on": "ax",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "gh",
+   "call": "new_fixed_axis",
+   "args": [
+    "bottom"
+   ],
+   "kwargs": {
+    "nth_coord": 1,
+    "axes": {
+     "$ref": "ax"
+    }
+   },
+   "as": "b"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "bottom",
+    {
+     "$ref": "b"
+    }
+   ]
+  },
+  {
+   "on": "gh",
+   "call": "new_fixed_axis",
+   "args": [
+    "right"
+   ],
+   "kwargs": {
+    "nth_coord": 0,
+    "axes": {
+     "$ref": "ax"
+    },
+    "axis_direction": "right"
+   },
+   "as": "r"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "right",
+    {
+     "$ref": "r"
+    }
+   ]
+  },
+  {
+   "on": "gh",
+   "call": "new_floating_axis",
+   "args": [
+    0,
+    45
+   ],
+   "kwargs": {
+    "axes": {
+     "$ref": "ax"
+    }
+   },
+   "as": "lat"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "lat",
+    {
+     "$ref": "lat"
+    }
+   ]
+  },
+  {
+   "on": "lat.label",
+   "call": "set_text",
+   "args": [
+    "from 2 to 12"
+   ]
+  },
+  {
+   "on": "lat",
+   "call": "get_helper",
+   "as": "h1"
+  },
+  {
+   "on": "h1",
+   "call": "set_extremes",
+   "args": [
+    2,
+    12
+   ]
+  },
+  {
+   "on": "gh",
+   "call": "new_floating_axis",
+   "args": [
+    1,
+    6
+   ],
+   "kwargs": {
+    "axes": {
+     "$ref": "ax"
+    },
+    "axis_direction": "bottom"
+   },
+   "as": "lon"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "lon",
+    {
+     "$ref": "lon"
+    }
+   ]
+  },
+  {
+   "on": "lon.label",
+   "call": "set_text",
+   "args": [
+    "to 90"
+   ]
+  },
+  {
+   "on": "lon",
+   "call": "get_helper",
+   "as": "h2"
+  },
+  {
+   "on": "h2",
+   "call": "set_extremes",
+   "args": [
+    null,
+    90
+   ]
+  }
+ ]
+}

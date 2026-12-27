@@ -34,6 +34,7 @@ public:
     virtual ~AxisHelper() = default;
     int nth() const { return nth_; }  // the coordinate it is an axis of
     virtual void updateLim(Axes&) {}
+    virtual bool setExtremes(double, double) { return false; }  // set_extremes; false for the helpers without it
     virtual Path line(Axes& axes) const = 0;
     virtual transforms::TransformPtr lineTransform(Axes& axes) const = 0;
     virtual std::optional<LabelAt> label(Axes& axes) const = 0;
@@ -143,6 +144,7 @@ public:
     void setAxislineStyle(const LineStyle& style);
     void toggle(std::optional<bool> all, std::optional<bool> ticks, std::optional<bool> ticklabels, std::optional<bool> label);
     Axes& axes() const { return axes_; }
+    AxisHelper& helper() const { return *helper_; }  // get_helper
     Patch& line() const { return *line_; }
 
     std::unique_ptr<AxisTicks> majorTicks, minorTicks;
@@ -168,6 +170,8 @@ private:
 struct CurvedGrid;  // engine/grid_helper.hpp
 struct AxisLines {
     bool on = true;  // toggle_axisline
+    bool zero = false;  // of an AxesZero
+    std::unique_ptr<Patch> plainPatch;  // of a FloatingAxes: the rectangle whose place its patch took
     std::vector<std::pair<std::string, AxisArtist*>> named;
     std::vector<std::unique_ptr<AxisArtist>> own;
     std::unique_ptr<LineCollection> grid;
@@ -179,8 +183,12 @@ struct AxisLines {
 };
 void makeAxisLines(Axes& axes, bool zero, std::shared_ptr<const CurvedGrid> grid = nullptr);  // axisartist.Axes(...) and AxesZero(...), of an Axes just made
 void toggleAxisline(Axes& axes, bool on);
+void clearAxisLines(Axes& axes);  // clear of an axisartist.Axes
 void makeFloating(Axes& axes);  // floating_axes.FloatingAxes: the patch is the range of its grid
+// (with a grid, the axes of a grid helper that need not be that of the Axes: its new_fixed_axis and new_floating_axis)
 AxisArtist* newFixedAxis(Axes& axes, const std::string& side, std::optional<std::array<double, 2>> offset);
+AxisArtist* newFixedAxis(Axes& axes, std::shared_ptr<const CurvedGrid> grid, const std::string& side, std::optional<int> nthTicks, const std::string& direction);
 AxisArtist* newFloatingAxis(Axes& axes, int nth, double value, const std::string& side);
+AxisArtist* newFloatingAxis(Axes& axes, std::shared_ptr<const CurvedGrid> grid, int nth, double value);
 
 }  // namespace calculate_plot::engine

@@ -21,7 +21,7 @@ meet only within the test's tolerance).
 The baseline images are not in the wheel: --baselines names lib/matplotlib/tests/baseline_images of
 matplotlib 3.11.2's source distribution, linked into the venv's matplotlib/tests as baseline_images
 (matplotlib.tests does not load without them). The tests of mpl_toolkits.mplot3d are the modules test_axes3d and test_art3d, whose
-baselines are lib/mpl_toolkits/mplot3d/tests/baseline_images: a run of their own.
+baselines are lib/mpl_toolkits/mplot3d/tests/baseline_images: a run of their own; so are those of axes_grid1 and of axisartist.
 Results: build/conformance/results.json and a summary on standard output.
 """
 import argparse
@@ -71,6 +71,10 @@ def plain(v, names):
     from matplotlib.transforms import CompositeAffine2D, CompositeGenericTransform, Transform
     if id(v) in names and isinstance(v, (AbstractPathEffect, Artist, Colorbar, Container, list, Path, TickHelper, Transform, *made_on_use())):
         return {"$ref": names[id(v)]}
+    if id(v) in names and type(v).__module__.startswith("mpl_toolkits."):
+        return {"$ref": names[id(v)]}
+    if isinstance(v, type) and v in axes_classes():
+        return {"$ref": axes_classes()[v]}
     if registered_colormap(v):
         return v.name
     if type(v) is _ScalarMappable and id(v) in names:
@@ -86,6 +90,8 @@ def plain(v, names):
         raise NotRecorded("a container no recorded call made")
     if isinstance(v, dict) and all(isinstance(k, str) for k in v):
         return {"$dict": {k: plain(x, names) for k, x in v.items()}}
+    if isinstance(v, dict) and all(isinstance(k, (int, float)) for k in v):
+        return {"$dict": [[plain(k, names), plain(x, names)] for k, x in v.items()]}
     if v is None or isinstance(v, (bool, str)):
         return v
     if isinstance(v, (np.bool_,)):
@@ -140,6 +146,14 @@ def made_on_use():
     from matplotlib.gridspec import SubplotSpec
     from matplotlib.tri import Triangulation
     return Colormap, Normalize, SubplotSpec, Triangulation
+
+
+@functools.cache
+def axes_classes():
+    from mpl_toolkits import axisartist
+    from mpl_toolkits.axisartist import floating_axes
+    return {axisartist.Axes: "axisartist.Axes", axisartist.AxesZero: "axisartist.AxesZero", axisartist.HostAxes: "axisartist.HostAxes",
+            floating_axes.FloatingAxes: "floating_axes.FloatingAxes"}
 
 
 def registered_colormap(v):
@@ -258,6 +272,9 @@ class Recorder:
             elif isinstance(v, (mt.BlendedGenericTransform, mt.BlendedAffine2D)):
                 self.make_transforms([v._x, v._y])
                 method, args = "blended_transform_factory", [plain(v._x, self.names), plain(v._y, self.names)]
+            elif type(v).__name__ == "PolarTransform" and v._axis is None:
+                self.calls.append({"on": "PolarAxes", "call": "PolarTransform", "args": [], "kwargs": {}, "_as": self.name(v, "transform")})
+                continue
             elif type(v) is mt.ScaledTranslation:
                 self.make_transforms([v._scale_trans])
                 method, args = "ScaledTranslation", [*map(float, v._t), plain(v._scale_trans, self.names)]
@@ -385,6 +402,7 @@ class Recorder:
             kwargs = {k: kept(v) if k in ("x", "y", "u", "v", "linewidth", "color") else v for k, v in kwargs.items()}
         try:
             self.name_paths([*args, *kwargs.values()])
+            self.name_patches([*args, *kwargs.values()])
             self.make_transforms([*args, *kwargs.values()])
             self.make_objects([*args, *kwargs.values()])
             call["args"] = [plain(a, self.names) for a in args]
@@ -395,6 +413,14 @@ class Recorder:
         self.use_references([call["args"], call["kwargs"]])
         self.calls.append(call)
         return call
+
+    def name_patches(self, values):
+        """The patches that are parts of what has a name (ax.patch)."""
+        from matplotlib.patches import Patch
+        for v in values:
+            if isinstance(v, Patch) and id(v) not in self.names and (on := self.part_of_a_named_object(v)):
+                self.names[id(v)] = on
+                self.keep.append(v)
 
     def raised(self, call):
         """A call that raised (the test expects it) is not one of the figure's."""
@@ -419,6 +445,9 @@ class Recorder:
         from matplotlib.figure import Figure
         if id(obj) in self.names:
             return self.names[id(obj)]
+        if type(obj).__name__ == "AxisDict":  # (ax.axis of an axisartist Axes)
+            on = self.name_of(obj.axes)
+            return on and f"{on}.axis"
         on = self.part_of_a_named_object(obj)
         if on is None and type(obj) is Figure and getattr(obj, "number", None) is not None:  # (pyplot's: of several each is written alone)
             self.calls.append({"call": "gcf", "args": [], "kwargs": {}, "_as": self.name(obj, "fig"), "_fig": id(obj)})
@@ -456,6 +485,10 @@ class Recorder:
             paths = {"xaxis": owner.xaxis, "yaxis": owner.yaxis, "xaxis.label": owner.xaxis.label, "yaxis.label": owner.yaxis.label,
                      "xaxis.offsetText": owner.xaxis.offsetText, "yaxis.offsetText": owner.yaxis.offsetText,
                      **{f"spines.{k}": s for k, s in owner.spines.items()}, "title": owner.title, "patch": owner.patch, "legend_": owner.legend_}
+            for k, line in getattr(owner, "_axislines", {}).items():
+                if hasattr(line, "major_ticks"):
+                    paths[f'axis["{k}"]'] = line
+                    paths.update({f'axis["{k}"].{part}': getattr(line, part) for part in ("major_ticks", "minor_ticks", "major_ticklabels", "minor_ticklabels", "label", "line", "offsetText") if hasattr(line, part)})
             if owner.name == "3d":
                 paths.update({"zaxis": owner.zaxis, "zaxis.label": owner.zaxis.label, "zaxis.offsetText": owner.zaxis.offsetText})
             for kind in ("lines", "patches", "collections", "images", "texts"):
@@ -588,9 +621,23 @@ class Recorder:
                 self.name_transforms(result[index], self.names[id(result[index])])
             return n
         if isinstance(result, Artist):
-            return self.name(result, "artist")
+            n = self.name(result, "artist")
+            for part in ("drawing_area", "size_bar", "txt_label"):  # (of an anchored artist)
+                if hasattr(result, part):
+                    self.names.setdefault(id(getattr(result, part)), f"{n}.{part}")
+            return n
         if isinstance(result, TickHelper):
             return self.name(result, "ticker")
+        if type(result).__module__.startswith("mpl_toolkits."):
+            n = self.name(result, type(result).__name__.lower())
+            for i, a in enumerate(getattr(result, "axes_all", [])):  # (of a grid of Axes)
+                self.names.setdefault(id(a), f"{n}[{i}]")
+                self.keep.append(a)
+                self.name_transforms(a, self.names[id(a)])
+                if hasattr(a, "cax"):
+                    self.names.setdefault(id(a.cax), f"{n}.cbar_axes[{result.cbar_axes.index(a.cax)}]" if a.cax in result.cbar_axes else f"{n}[{i}].cax")
+                    self.keep.append(a.cax)
+            return n
         if isinstance(result, list) and result and all(isinstance(a, (Artist, Container, list)) for a in result):
             n = self.name(result, "artists")
             self.name_items(result, n)
@@ -643,6 +690,12 @@ def recorded(func, receiver_first, name=None):
         rec = ACTIVE
         if rec is None or getattr(_depth, "n", 0):
             return func(*args, **kwargs)
+        if name in ("add_subplot", "add_axes") and len(args) == 2 and type(args[1]) in axes_classes() and id(args[1]) in rec.names:
+            _depth.n = 1  # (its constructor was recorded so)
+            try:
+                return func(*args, **kwargs)
+            finally:
+                _depth.n = 0
         _depth.n = 1
         try:
             receiver, rest = (args[0], args[1:]) if receiver_first else (None, args)
@@ -662,10 +715,12 @@ def recorded(func, receiver_first, name=None):
 
 MODULES = {"matplotlib.patches": "mpatches", "matplotlib.collections": "mcoll", "matplotlib.ticker": "mticker",
            "matplotlib.patheffects": "patheffects", "matplotlib.offsetbox": "offsetbox", "matplotlib.colorbar": "mpl.colorbar",
-           "matplotlib.colorizer": "mpl.cm", "matplotlib.lines": "mlines", "matplotlib.text": "mtext", "mpl_toolkits.mplot3d.art3d": "art3d"}
+           "matplotlib.colorizer": "mpl.cm", "matplotlib.lines": "mlines", "matplotlib.text": "mtext", "mpl_toolkits.mplot3d.art3d": "art3d",
+           **{f"mpl_toolkits.axes_grid1.{name}": name for name in ("anchored_artists", "axes_divider", "axes_size", "axes_rgb")}, "mpl_toolkits.axes_grid1.axes_grid": "axes_grid1",
+           **{f"mpl_toolkits.axisartist.{name}": name for name in ("grid_finder", "angle_helper", "grid_helper_curvelinear", "floating_axes")}}
 
 
-MODULE_NAMES = {*MODULES.values(), "colors", "mtri", "mpath", "mtransforms", "mdates", "sankey"}
+MODULE_NAMES = {*MODULES.values(), "colors", "mtri", "mpath", "mtransforms", "mdates", "sankey", "inset_locator", "parasite_axes", "PolarAxes", "axisartist"}
 
 
 def recorded_constructor(cls):
@@ -755,6 +810,69 @@ def recorded_layout(func):
     return wrapper
 
 
+def install_toolkits():
+    """The functions and the classes of axes_grid1 and axisartist (before the classes of artists are listed: theirs are among them)."""
+    import inspect
+    import mpl_toolkits.axes_grid1 as grid1
+    from mpl_toolkits.axes_grid1 import anchored_artists, axes_divider, axes_grid, axes_rgb, axes_size, inset_locator, mpl_axes, parasite_axes
+    from mpl_toolkits import axisartist
+    from mpl_toolkits.axisartist import angle_helper, floating_axes, grid_finder, grid_helper_curvelinear
+    for module, names in ((inset_locator, ("inset_axes", "zoomed_inset_axes", "mark_inset")), (parasite_axes, ("host_subplot", "host_axes")),
+                          (axes_divider, ("make_axes_locatable",)), (axes_rgb, ("make_rgb_axes",))):
+        for name in names:
+            f = recorded_module_function(getattr(module, name), module.__name__.rsplit(".", 1)[1])
+            for place in (module, grid1):
+                if hasattr(place, name):
+                    setattr(place, name, f)
+    for module in (axes_divider, axes_grid, axes_rgb, axes_size, angle_helper, floating_axes, grid_finder, grid_helper_curvelinear):
+        for cls in list(vars(module).values()):
+            if not inspect.isclass(cls) or cls.__module__ != module.__name__ or issubclass(cls, artist_class()) or cls.__name__.startswith("_"):
+                continue
+            if "__init__" in vars(cls) or cls.__init__ is object.__init__:
+                cls.__init__ = recorded_constructor(cls)
+            for name, f in list(vars(cls).items()):
+                if inspect.isfunction(f) and not name.startswith("_") and name.startswith(("append_", "set_", "add_", "new_", "toggle_", "update_grid")):
+                    setattr(cls, name, recorded(f, True))
+    for cls in vars(anchored_artists).values():
+        if inspect.isclass(cls) and cls.__module__ == anchored_artists.__name__ and "__init__" in vars(cls):
+            cls.__init__ = recorded_constructor(cls)
+    # (bases of Axes classes that are no artists themselves)
+    for cls in (parasite_axes.HostAxesBase, parasite_axes.ParasiteAxesBase, floating_axes.FloatingAxesBase):
+        for name, f in list(vars(cls).items()):
+            if inspect.isfunction(f) and not name.startswith("_") and name not in ("draw", "get_tightbbox", "pick"):
+                setattr(cls, name, recorded(f, True))
+    axisartist.Axes.__init__ = recorded_toolkit_axes(axisartist.Axes.__init__)
+    kept_items = mpl_axes.Axes.AxisDict.__setitem__
+
+    def __setitem__(self, key, value):
+        return kept_items(self, key, value)
+    mpl_axes.Axes.AxisDict.__setitem__ = recorded(__setitem__, True)
+
+
+def recorded_toolkit_axes(func):
+    """axisartist.Axes(fig, 1, 1, 1): recorded as fig.add_subplot(1, 1, 1, axes_class=axisartist.Axes); the add_subplot(ax) that follows, not."""
+    @functools.wraps(func)
+    def wrapper(self, *args, **kwargs):
+        rec = ACTIVE
+        if rec is None or getattr(_depth, "n", 0) or type(self) not in axes_classes():
+            return func(self, *args, **kwargs)
+        _depth.n = 1
+        try:
+            place = args[1:]
+            method = "add_axes" if len(place) == 1 and isinstance(place[0], (list, tuple)) else "add_subplot"
+            call = rec.before(method, args[0], place, {"axes_class": type(self), **kwargs})
+            func(self, *args, **kwargs)
+            rec.after(call, self, args[0])
+        finally:
+            _depth.n = 0
+    return wrapper
+
+
+def artist_class():
+    from matplotlib.artist import Artist
+    return Artist
+
+
 def install_recorder():
     import inspect
     import matplotlib.pyplot as plt
@@ -763,6 +881,7 @@ def install_recorder():
     from matplotlib.axes import Axes
     from matplotlib.colorbar import Colorbar
     from mpl_toolkits.mplot3d import art3d
+    install_toolkits()
     for name in ("pathpatch_2d_to_3d", "patch_2d_to_3d", "line_2d_to_3d", "text_2d_to_3d", "line_collection_2d_to_3d", "poly_collection_2d_to_3d",
                  "patch_collection_2d_to_3d"):
         setattr(art3d, name, recorded_module_function(getattr(art3d, name), "art3d"))
@@ -982,10 +1101,11 @@ def remove_text_calls(rec, fig):
 
 
 def tests_of(module):
-    """The directory of a test module: matplotlib's, or mplot3d's."""
+    """The directory of a test module: matplotlib's, or a toolkit's."""
     import matplotlib
     tests = pathlib.Path(matplotlib.__file__).parent / "tests"
-    return tests if (tests / f"{module}.py").exists() else tests.parents[1] / "mpl_toolkits" / "mplot3d" / "tests"
+    toolkits = [tests.parents[1] / "mpl_toolkits" / name / "tests" for name in ("mplot3d", "axes_grid1", "axisartist")]
+    return next(d for d in (tests, *toolkits) if (d / f"{module}.py").exists())
 
 
 def phase1(module, out, baselines):

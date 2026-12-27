@@ -107,8 +107,12 @@ private:
 class CurvedFloating : public AxisHelper {
 public:
     CurvedFloating(CurvedGridPtr grid, int nth, double value, std::string side) : AxisHelper(nth), grid_(std::move(grid)), value_(value), side_(std::move(side)) {}
+    bool setExtremes(double lo, double hi) override {
+        if (!side_.empty()) return false;  // (matplotlib's takes them and does not look at them)
+        return limits_ = {lo, hi}, true;
+    }
     Path line(Axes& axes) const override {
-        const auto b = grid_->extremes(axes);
+        const auto b = extremes(axes);
         if (side_.empty()) return pathOf(grid_->finder.lines(nth_, {value_}, b)[0], axes.rc());
         const std::size_t i = side_ == "left" || side_ == "bottom" ? 0 : 1;
         return pathOf(grid_->finder.lines(nth_, {b[std::size_t(nth_) + 2 * i]}, b)[0], axes.rc());
@@ -117,7 +121,7 @@ public:
     TransformPtr labelTransform(Axes&) const override { return std::make_shared<transforms::Affine2D>(); }
     TransformPtr tickTransform(Axes&) const override { return std::make_shared<transforms::IdentityTransform>(); }
     std::optional<LabelAt> label(Axes& axes) const override {
-        const auto b = grid_->extremes(axes);
+        const auto b = extremes(axes);
         const double x = nth_ == 0 ? value_ : (b[0] + b[2]) / 2, y = nth_ == 0 ? (b[1] + b[3]) / 2 : value_;
         const Placed at = withAngles(*toPixels(axes), {x}, {y}, {b[0], b[2]}, {b[1], b[3]});
         const auto p = axes.transAxes->inverted()->transform(at.at[0][0], at.at[0][1]);
@@ -125,13 +129,13 @@ public:
         return LabelAt{at.at[0], (nth_ == 0 ? at.dy : at.dx)[0] * (180.0 / kPi)};
     }
     void ticks(Axes& axes, std::vector<TickAt>* major, std::vector<TickAt>*) const override {
-        const auto b = grid_->extremes(axes);
+        const auto b = extremes(axes);
         const std::size_t other = std::size_t(1 - nth_);
         const GridLevels levels = grid_->finder.locator[other](b[other], b[other + 2]);
         const std::vector<std::string> all = grid_->labels(int(other), levels);
         const std::vector<double> values = levels.values();
         const Range none{-kInf, kInf};
-        Range own = none, along = none;
+        Range own = none, along = limits_;
         if (!side_.empty()) {
             own = {std::min(b[std::size_t(nth_)], b[std::size_t(nth_) + 2]), std::max(b[std::size_t(nth_)], b[std::size_t(nth_) + 2])};
             along = {std::min(b[other], b[other + 2]), std::max(b[other], b[other + 2])};
@@ -141,7 +145,9 @@ public:
         for (std::size_t i = 0; i < values.size(); ++i)
             if (along[0] <= values[i] && values[i] <= along[1]) kept.push_back(values[i]), labels.push_back(all[i]);
         const std::vector<double> fixed(kept.size(), value_);
-        const Placed at = nth_ == 0 ? withAngles(*toPixels(axes), fixed, kept, own, along) : withAngles(*toPixels(axes), kept, fixed, along, own);
+        // (matplotlib gives the extremes of a floating axis as bounds of y, whichever coordinate they are of)
+        const Placed at = nth_ == 0 ? withAngles(*toPixels(axes), fixed, kept, own, along)
+                                    : withAngles(*toPixels(axes), kept, fixed, side_.empty() ? none : along, side_.empty() ? limits_ : own);
         const TransformPtr toAxes = axes.transAxes->inverted();
         for (std::size_t i = 0; i < kept.size(); ++i) {
             const auto p = toAxes->transform(at.at[i][0], at.at[i][1]);
@@ -150,6 +156,13 @@ public:
     }
 
 private:
+    std::array<double, 4> extremes(Axes& axes) const {  // those of the grid, and of the other coordinate no more than set_extremes says
+        auto b = grid_->extremes(axes);
+        double &lo = b[std::size_t(1 - nth_)], &hi = b[std::size_t(1 - nth_) + 2];
+        if (side_.empty()) lo = lo > limits_[0] ? lo : limits_[0], hi = hi < limits_[1] ? hi : limits_[1];
+        return b;
+    }
+    Range limits_{-kInf, kInf};
     TransformPtr toPixels(Axes& axes) const { return transforms::compose(grid_->finder.transform, axes.transData); }
     CurvedGridPtr grid_;
     double value_;

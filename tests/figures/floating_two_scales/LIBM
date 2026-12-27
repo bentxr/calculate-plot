@@ -1,0 +1,4 @@
+numbers-off-glibc: 1e-6
+The angles of the ticks on a curved axis are differences of the transform over steps of 1.5e-8
+(axisartist's _value_and_jac_angle), so the last bit of the C library's sin and cos becomes the sixth or seventh digit
+of an angle. musl (the WASM build) differs from glibc (the references) in that bit on some inputs. The pixels are equal.

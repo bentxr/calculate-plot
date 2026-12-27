@@ -1,0 +1,255 @@
+{
+ "version": 1,
+ "rc": {},
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "deg"
+  },
+  {
+   "on": "deg",
+   "call": "scale",
+   "args": [
+    0.017453292519943295,
+    1
+   ]
+  },
+  {
+   "on": "PolarAxes",
+   "call": "PolarTransform",
+   "as": "pol"
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorHMS",
+   "args": [
+    4
+   ],
+   "as": "l1"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterHMS",
+   "as": "f1"
+  },
+  {
+   "on": "grid_finder",
+   "call": "MaxNLocator",
+   "args": [
+    3
+   ],
+   "as": "l2"
+  },
+  {
+   "on": "floating_axes",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    }
+   ],
+   "kwargs": {
+    "extremes": [
+     120,
+     225,
+     0,
+     14000
+    ],
+    "grid_locator1": {
+     "$ref": "l1"
+    },
+    "grid_locator2": {
+     "$ref": "l2"
+    },
+    "tick_formatter1": {
+     "$ref": "f1"
+    },
+    "tick_formatter2": null
+   },
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "floating_axes.FloatingAxes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    }
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "clear"
+  },
+  {
+   "on": "ax",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "deg2"
+  },
+  {
+   "on": "deg2",
+   "call": "scale",
+   "args": [
+    0.017453292519943295,
+    1000
+   ]
+  },
+  {
+   "on": "grid_finder",
+   "call": "FixedLocator",
+   "args": [
+    [
+     3,
+     6,
+     9,
+     12
+    ]
+   ],
+   "as": "l3"
+  },
+  {
+   "on": "floating_axes",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg2"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    }
+   ],
+   "kwargs": {
+    "extremes": [
+     120,
+     225,
+     0,
+     14
+    ],
+    "grid_locator2": {
+     "$ref": "l3"
+    }
+   },
+   "as": "gh2"
+  },
+  {
+   "on": "gh2",
+   "call": "new_fixed_axis",
+   "args": [
+    "right"
+   ],
+   "kwargs": {
+    "axes": {
+     "$ref": "ax"
+    }
+   },
+   "as": "r"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "right",
+    {
+     "$ref": "r"
+    }
+   ]
+  },
+  {
+   "on": "r.label",
+   "call": "set_text",
+   "args": [
+    "thousands"
+   ]
+  },
+  {
+   "on": "gh",
+   "call": "new_floating_axis",
+   "args": [
+    1,
+    7000
+   ],
+   "kwargs": {
+    "axes": {
+     "$ref": "ax"
+    }
+   },
+   "as": "z"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "z",
+    {
+     "$ref": "z"
+    }
+   ]
+  },
+  {
+   "on": "z.label",
+   "call": "set_text",
+   "args": [
+    "z"
+   ]
+  },
+  {
+   "on": "z",
+   "call": "get_helper",
+   "as": "h"
+  },
+  {
+   "on": "h",
+   "call": "set_extremes",
+   "args": [
+    150,
+    200
+   ]
+  }
+ ]
+}

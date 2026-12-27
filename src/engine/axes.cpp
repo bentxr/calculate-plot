@@ -2512,16 +2512,20 @@ void Axes::showSide(const std::string& side, bool on) {
         axisLines->find(side)->visible = on;
         return;
     }
-    const bool x = side == "bottom" || side == "top", second = side == "top" || side == "right";
-    Axis& axis = x ? *xaxis : *yaxis;
-    TickParams p;
-    (second ? p.tick2On : p.tick1On) = on;
-    (second ? p.label2On : p.label1On) = on;
-    axis.setTickParams("major", false, p);
-    if (on) axis.label.visible = true, axis.setLabelPosition(side, nullptr);
-    else if (axis.labelPosition == side) axis.label.visible = false;
+    toggleSide(side, on, on, on);
     spine(side).visible = on;
-    axis.visible = true;
+    (side == "bottom" || side == "top" ? *xaxis : *yaxis).visible = true;
+}
+
+void Axes::toggleSide(const std::string& side, std::optional<bool> ticks, std::optional<bool> ticklabels, std::optional<bool> name) {
+    const bool second = side == "top" || side == "right";
+    Axis& axis = side == "bottom" || side == "top" ? *xaxis : *yaxis;
+    TickParams p;
+    if (ticks) (second ? p.tick2On : p.tick1On) = *ticks;
+    if (ticklabels) (second ? p.label2On : p.label1On) = *ticklabels;
+    if (ticks || ticklabels) axis.setTickParams("major", false, p);
+    if (name && *name) axis.label.visible = true, axis.setLabelPosition(side, nullptr);
+    else if (name && axis.labelPosition == side) axis.label.visible = false;
 }
 
 Axes* Axes::parasiteTwin(TwinKind kind, const transforms::TransformPtr& aux) {

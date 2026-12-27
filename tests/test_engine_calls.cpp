@@ -1181,7 +1181,10 @@ TEST(AxisArtistCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(then(R"({"on": "ax", "call": "new_fixed_axis", "args": ["middle"]})"), "ax.new_fixed_axis: loc must be 'left', 'right', 'top' or 'bottom'");
     EXPECT_EQ(then(R"({"on": "ax", "call": "new_floating_axis", "args": [2, 0]})"), "ax.new_floating_axis: nth_coord must be 0 or 1");
     EXPECT_EQ(then(R"({"on": "ax", "call": "new_floating_axis", "args": [0, null]})"), "ax.new_floating_axis: value must be a finite number");
-    EXPECT_EQ(then(R"({"on": "ax", "call": "clear"})"), "ax.clear: clearing an axisartist Axes is not supported yet");
+    EXPECT_EQ(then(R"({"on": "ax", "call": "clear"})"), "");
+    EXPECT_EQ(then(R"({"on": "ax", "call": "clear", "args": [1]})"), then(R"({"on": "ax", "call": "cla", "args": [1]})").replace(0, 6, "ax.clear"));
+    EXPECT_EQ(then(R"({"on": "ax", "call": "new_floating_axis", "args": [0, 1], "as": "f"}, {"on": "f", "call": "get_helper", "as": "h"}, {"on": "h", "call": "set_extremes", "args": [0, 1]})"),
+              "h.set_extremes: only the floating axes of a curvilinear grid have extremes");
     // ax.axis["name"] = an axis
     const std::string floating = R"({"on": "ax", "call": "new_floating_axis", "args": [0, 0.5], "as": "f"}, )";
     EXPECT_EQ(then(floating + R"({"on": "ax.axis", "call": "__setitem__", "args": ["left", {"$ref": "f"}]}, {"on": "f.label", "call": "set_text", "args": ["a"]})"), "");
@@ -1190,6 +1193,55 @@ TEST(AxisArtistCalls, SayWhatTheyCannotTake) {
 }
 
 // The grids of mpl_toolkits.axisartist: grid_finder, angle_helper, grid_helper_curvelinear and floating_axes
+// The axes that a grid helper makes, and the extremes of a floating one
+TEST(CurvedGridCalls, OfAGridHelperSayWhatTheyCannotTake) {
+    const auto then = [](const std::string& calls) {
+        return draw(R"({"call": "figure", "as": ["fig"]}, {"on": "mtransforms", "call": "Affine2D", "as": "t"}, {"on": "grid_helper_curvelinear", "call": "GridHelperCurveLinear", "args": [{"$ref": "t"}], "as": "gh"},
+            {"on": "fig", "call": "add_subplot", "args": [121], "kwargs": {"axes_class": {"$ref": "axisartist.Axes"}, "grid_helper": {"$ref": "gh"}}, "as": "ax"}, {"on": "fig", "call": "add_subplot", "args": [122], "as": "bx"}, )" + calls).error;
+    };
+    const auto made = [&](const std::string& call, const std::string& args, const std::string& kwargs) {
+        return then(R"({"on": "gh", "call": ")" + call + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + R"(, "as": "a"})");
+    };
+    const std::string in = R"({"axes": {"$ref": "ax"}})", fixed = "gh.new_fixed_axis: ", floating = "gh.new_floating_axis: ";
+    EXPECT_EQ(made("new_fixed_axis", R"(["left"])", in), "");
+    EXPECT_EQ(made("new_floating_axis", "[0, 0.5]", in), "");
+    EXPECT_EQ(made("new_other", "[]", in), "gh.new_other is not supported yet");
+    EXPECT_EQ(made("new_fixed_axis", R"(["left"])", "{}"), fixed + "give it axes, the Axes to draw it in");
+    EXPECT_EQ(made("new_fixed_axis", R"(["left"])", R"({"axes": {"$ref": "bx"}})"), fixed + "axes must be an axisartist Axes");
+    EXPECT_EQ(made("new_fixed_axis", R"(["left"])", R"({"axes": 3})"), fixed + "axes must be an axisartist Axes");
+    EXPECT_EQ(made("new_fixed_axis", R"(["middle"])", in), fixed + "loc must be 'left', 'right', 'top' or 'bottom'");
+    EXPECT_EQ(made("new_fixed_axis", R"(["left"])", R"({"axes": {"$ref": "ax"}, "axis_direction": 1})"), fixed + "axis_direction must be 'left', 'right', 'top' or 'bottom'");
+    EXPECT_EQ(made("new_fixed_axis", R"(["left"])", R"({"axes": {"$ref": "ax"}, "nth_coord": 2})"), fixed + "nth_coord must be 0 or 1");
+    EXPECT_NE(made("new_fixed_axis", R"(["left"])", R"({"axes": {"$ref": "ax"}, "offset": [1, 1]})"), "");
+    EXPECT_EQ(made("new_fixed_axis", R"(["left"])", R"({"axes": {"$ref": "ax"}, "other": 1})"), fixed + "got an unexpected keyword argument 'other'");
+    EXPECT_EQ(made("new_floating_axis", "[null, 0.5]", in), floating + "nth_coord must be 0 or 1");
+    EXPECT_EQ(made("new_floating_axis", R"([1, "a"])", in), floating + "value must be a finite number");
+    const auto helper = [&](const std::string& on, const std::string& call, const std::string& args) {
+        return then(R"({"on": "ax", "call": "new_floating_axis", "args": [0, 0.5], "as": "f"}, {"on": ")" + on + R"(", "call": "get_helper", "as": "h"}, {"on": "h", "call": ")" + call + R"(", "args": )" + args + "}");
+    };
+    EXPECT_EQ(helper("f", "set_extremes", "[null, 0.5]"), "");
+    EXPECT_EQ(helper("f", "set_extremes", "[0]"), "h.set_extremes: e1 and e2 must be finite numbers or None");
+    EXPECT_EQ(helper("f", "set_extremes", R"(["a", 1])"), "h.set_extremes: e1 and e2 must be finite numbers or None");
+    EXPECT_EQ(helper("f", "update_lim", "[]"), "h.update_lim is not supported yet");
+    EXPECT_EQ(helper("ax.axis['left']", "set_extremes", "[0, 1]"), "h.set_extremes: only the floating axes of a curvilinear grid have extremes");
+}
+
+// ax.axis of the Axes of axes_grid1: its sides
+TEST(AxisSideCalls, SayWhatTheyCannotTake) {
+    const auto then = [](const std::string& on, const std::string& call, const std::string& args) {
+        return draw(R"({"on": "parasite_axes", "call": "host_subplot", "args": [121], "as": "host"}, {"call": "subplot", "args": [122], "as": "plain"}, {"on": ")" + on + R"(", "call": ")" + call + R"(", "args": )" + args + "}").error;
+    };
+    EXPECT_EQ(then("host.axis['left']", "toggle", "[false]"), "");
+    EXPECT_EQ(then("host.axis['left']", "toggle", "[1, 2, 3, 4, 5]").empty(), false);
+    EXPECT_EQ(then("host.axis[:]", "set_visible", "[false]"), "");
+    EXPECT_EQ(then("host.axis['left']", "set_label", "[[1]]"), "host.axis['left'].set_label: the text must be a string");
+    EXPECT_EQ(then("host.axis['left']", "set_zorder", "[1]"), "host.axis['left'].set_zorder is not supported yet");
+    EXPECT_NE(then("host.axis['middle']", "toggle", "[]"), "");
+    EXPECT_NE(then("host.axis['left'].major_ticks", "set_color", R"(["r"])"), "");
+    EXPECT_NE(then("host.axis", "__setitem__", R"(["left", {"$ref": "host"}])"), "");
+    EXPECT_NE(then("plain.axis['left']", "toggle", "[false]"), "");
+}
+
 TEST(CurvedGridCalls, SayWhatTheyCannotTake) {
     const auto then = [](const std::string& calls) {
         return draw(R"({"call": "figure", "as": ["fig"]}, {"on": "mtransforms", "call": "Affine2D", "as": "t"}, {"on": "grid_finder", "call": "MaxNLocator", "args": [4], "as": "l"}, {"on": "grid_finder", "call": "FormatterPrettyPrint", "as": "p"}, )" + calls).error;
