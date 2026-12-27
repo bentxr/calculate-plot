@@ -272,6 +272,12 @@ struct TableInFile {
     Table sample;         // its first 200 rows, as they would be read by themselves
     bool more = false;    // it has others
 };
+// Whether these bytes are a file compressed with gzip (survey.fits.gz, data.csv.gz), by how they begin
+bool isCompressed(std::string_view bytes);
+// What it holds, checked against its checksum: of all its parts, when it is several one after another. Nothing, with the reason in
+// *error, when it is damaged, cut short, or longer than 1 GiB (`most`).
+std::optional<std::string> decompress(std::string_view bytes, std::string* error, std::size_t most = std::size_t(1) << 30);
+
 // Whether tablesIn and readTableIn are for these bytes, by how they begin (a project file is not one of theirs)
 bool holdsTables(std::string_view bytes);
 // What such a file holds, in its order, or nothing, with the reason in *error. (Of the options, only the header is used.)

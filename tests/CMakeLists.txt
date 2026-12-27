@@ -48,6 +48,7 @@ add_executable(calculate-plot-tests
     test_fits.cpp
     test_workbook.cpp
     test_xml.cpp
+    test_gzip.cpp
     test_zip.cpp
     test_statistics.cpp
     test_subsets.cpp

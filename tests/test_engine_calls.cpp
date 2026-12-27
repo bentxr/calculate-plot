@@ -2639,8 +2639,7 @@ TEST(TickCalls, ArgumentsAreReadAsMatplotlibReadsThem) {
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_yticks", "args": [[1, 2], ["a", "b"]], "kwargs": {"ha": "middle"}})"), "axs[0].set_yticks: ha is not an alignment: middle");
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_yticks", "args": [[1, 2], [["a"], "b"]]})"),
               "axs[0].set_yticks: labels must be strings, numbers, True, False or None (others are not supported yet)");
-    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_yscale", "args": ["symlog"]}, {"on": "axs[0]", "call": "set_yticks", "args": [[1, 2]], "kwargs": {"minor": true}})"),
-              "axs[0].set_yticks: minor ticks set on a symlog scale are not supported yet");
+    EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_yscale", "args": ["symlog"]}, {"on": "axs[0]", "call": "set_yticks", "args": [[1, 2]], "kwargs": {"minor": true}})"), "");
     EXPECT_EQ(error(R"({"on": "axs[0]", "call": "set_frame_on", "args": [0]})"), "");
 }
 

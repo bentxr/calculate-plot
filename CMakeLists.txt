@@ -124,6 +124,7 @@ add_library(calculate-plot STATIC
     src/tables/file_tables.cpp
     src/tables/fits.cpp
     src/tables/workbook.cpp
+    src/tables/gzip.cpp
     src/tables/zip.cpp
     src/tri/delaunay.cpp
     src/tri/triangulation.cpp

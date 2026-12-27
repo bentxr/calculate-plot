@@ -4575,8 +4575,6 @@ private:
                 labelKeywords.emplace_back(name, &value);
             }
             Axis& axis = call.method == "set_xticks" ? *ax.xaxis : *ax.yaxis;
-            if (minor && (axis.scale() == "symlog" || axis.scale() == "logit"))
-                return *error = where + ": minor ticks set on a " + axis.scale() + " scale are not supported yet", false;
             if (!axis.setTicks(ticks, labels, error, minor)) return *error = where + ": " + *error, false;
             if (!minor) axis.tickerAxis().fixedIntegers = integerList(*ticksJson);
             // set_ticklabels(labels, minor=, **kwargs): the keywords go to both labels of each tick there is for the
