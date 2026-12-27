@@ -408,7 +408,7 @@ void dropHidden(std::vector<Call>* calls, std::set<std::string>* gone) {
 }  // namespace
 
 const std::set<std::string>& callModules() {
-    static const std::set<std::string> all = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "inset_locator", "anchored_artists"};
+    static const std::set<std::string> all = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "inset_locator", "anchored_artists", "parasite_axes", "axes_rgb"};
     return all;
 }
 
@@ -444,7 +444,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     // the modules the script imports: calls may be on "colors" (matplotlib.colors), "mtri" (matplotlib.tri),
     // "mpatches" (matplotlib.patches), "mpath" and "mpath.Path" (matplotlib.path), "mcoll"
     // (matplotlib.collections), "mlines" (matplotlib.lines), "mtext" (matplotlib.text), "mticker" (matplotlib.ticker), and no result takes their names
-    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "inset_locator", "anchored_artists", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
+    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "inset_locator", "anchored_artists", "parasite_axes", "axes_rgb", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
     std::set<std::string> known = callModules();
     std::string why;
     const std::function<bool(const Json&, std::vector<Call>*)> read = [&](const Json& list, std::vector<Call>* out) {
@@ -555,7 +555,7 @@ bool holds(const Json& v, const char* key) {
 bool usesCycler(const Json& v) { return holds(v, "$cycler"); }
 
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
-    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, linesModule = false, textModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, axesGridModule = false, axesDividerModule = false, insetModule = false, anchoredModule = false, axesSizeModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, art3dModule = false, mplModule = false, datesModule = false;
+    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, linesModule = false, textModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, axesGridModule = false, axesDividerModule = false, insetModule = false, anchoredModule = false, parasiteModule = false, rgbModule = false, axesSizeModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, art3dModule = false, mplModule = false, datesModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
     std::function<bool(const Json&)> mlabUsed = [&](const Json& v) {
         if (v.isArray()) {
@@ -596,6 +596,8 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         axesDividerModule = axesDividerModule || call.on == "axes_divider";
         insetModule = insetModule || call.on == "inset_locator";
         anchoredModule = anchoredModule || call.on == "anchored_artists";
+        parasiteModule = parasiteModule || call.on == "parasite_axes";
+        rgbModule = rgbModule || call.on == "axes_rgb";
         axesSizeModule = axesSizeModule || call.on == "axes_size";
         sankeyModule = sankeyModule || call.on == "sankey";
         pathModule = pathModule || call.on == "mpath" || call.on == "mpath.Path";
@@ -628,6 +630,8 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
                       std::string(triModule ? "import matplotlib.tri as mtri\n" : "") + (tables ? tables->pathImport() : "") +
                       std::string(numpy ? "import numpy as np\n" : "") +
                       std::string(axesGridModule ? "from mpl_toolkits import axes_grid1\n" : "") +
+                      std::string(parasiteModule ? "from mpl_toolkits.axes_grid1 import parasite_axes\n" : "") +
+                      std::string(rgbModule ? "from mpl_toolkits.axes_grid1 import axes_rgb\n" : "") +
                       std::string(anchoredModule ? "from mpl_toolkits.axes_grid1 import anchored_artists\n" : "") +
                       std::string(insetModule ? "from mpl_toolkits.axes_grid1 import inset_locator\n" : "") +
                       std::string(axesDividerModule ? "from mpl_toolkits.axes_grid1 import axes_divider\n" : "") +

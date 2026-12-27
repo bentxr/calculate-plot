@@ -622,9 +622,11 @@ void Axis::setLim(double v0, double v1, std::optional<bool> autoscale, bool emit
     const std::vector<Axes*>& siblings = axes_.shared(isX_).members;
     for (Axes* ax : siblings) ax->clearStale(isX_);  // _stale_viewlims[name] = False
     if (autoscale) autoscaleOn = *autoscale;
-    if (emit)
+    if (emit) {
+        axes_.limitsChanged();
         for (Axes* other : siblings)
-            if (other != &axes_) (isX_ ? *other->xaxis : *other->yaxis).setLim(v0, v1, autoscale, false);
+            if (other != &axes_) (isX_ ? *other->xaxis : *other->yaxis).setLim(v0, v1, autoscale, false), other->limitsChanged();
+    }
 }
 
 Axis& Axis::tickerAxis() const { return *axes_.shared(isX_).tickerAxis; }
@@ -1700,9 +1702,10 @@ Axes::Axes(const rc::Params& rc, Figure& fig, const SubplotSpec& spec, AxesKind 
     : Axes(rc, fig, spec.position(fig.root().subplotpars), spec, kind) {}
 
 Axes::Axes(const rc::Params& rc, Figure& fig, std::shared_ptr<transforms::Bbox> pos, const std::optional<SubplotSpec>& spec,
-           AxesKind kind)
+           AxesKind kind, Axes* hostAxes, transforms::TransformPtr aux)
     : Artist(rc), figure(fig), xmargin(rc.number("axes.xmargin")), ymargin(rc.number("axes.ymargin")), propCycle_(rc.propCycle()) {
     if (kind == AxesKind::Polar) polar = std::make_unique<PolarAxesState>();
+    host = hostAxes, transAux = std::move(aux);
     subplotSpec = spec;
     position = std::move(pos);
     originalPosition = std::make_shared<transforms::Bbox>(position->points());
@@ -2137,7 +2140,8 @@ Artist& Axes::addOtherArtist(std::unique_ptr<Artist> a) {
 
 void Axes::setPropCycle(const std::optional<support::Json>& cycler) {
     propCycle_ = cycler ? rc::cycleEntries(*cycler) : rc_.propCycle();
-    cycleIndex_ = patchCycleIndex_ = 0;
+    lineCycle_ = std::make_shared<LineCycle>(LineCycle{propCycle_, 0});
+    patchCycleIndex_ = 0;
 }
 
 std::vector<std::pair<std::string, support::Json>> Axes::patchDefaults(const std::vector<std::string>& given,
@@ -2157,11 +2161,11 @@ std::vector<std::pair<std::string, support::Json>> Axes::patchDefaults(const std
 
 std::vector<std::pair<std::string, support::Json>> Axes::lineDefaults(const std::vector<std::string>& given) {
     // _PropCycle.getdefaults(kw): the next entry, when the keywords leave some property of it unset
-    const auto& cycle = propCycle_;
-    const auto& entry = cycle[cycleIndex_];
+    const auto& cycle = lineCycle_->entries;
+    const auto& entry = cycle[lineCycle_->index];
     const auto isGiven = [&](const std::string& property) { return std::find(given.begin(), given.end(), property) != given.end(); };
     if (std::all_of(entry.begin(), entry.end(), [&](const auto& p) { return isGiven(p.first); })) return {};
-    cycleIndex_ = (cycleIndex_ + 1) % cycle.size();
+    lineCycle_->index = (lineCycle_->index + 1) % cycle.size();
     // _setdefaults: only what the keywords do not say
     std::vector<std::pair<std::string, support::Json>> out;
     for (const auto& p : entry)
@@ -2169,9 +2173,8 @@ std::vector<std::pair<std::string, support::Json>> Axes::lineDefaults(const std:
     return out;
 }
 
-colors::Spec Axes::nextColor(std::size_t* index) {
+colors::Spec Axes::nextColor(const rc::CycleEntries& cycle, std::size_t* index) {
     // _PropCycle.get_next_color(): the colour of the next entry; black, and the cycle stays, without one
-    const auto& cycle = propCycle_;
     for (const auto& [property, value] : cycle[*index]) {
         if (property != "color") continue;
         *index = (*index + 1) % cycle.size();
@@ -2452,6 +2455,93 @@ Axes* Axes::twin(bool x, std::string* error) {
     return t;
 }
 
+Axes* Axes::addParasite(const transforms::TransformPtr& aux, ViewlimMode mode) {
+    // ParasiteAxesBase(parent, aux_transform, viewlim_mode=mode, frameon=False)
+    const auto at = position->points();
+    auto made = std::make_unique<Axes>(rc_, figure, std::make_shared<transforms::Bbox>(at), std::nullopt, AxesKind::Rectilinear, this, aux);
+    made->viewlimMode = mode;
+    made->frameOn = false;
+    made->lineCycle_ = lineCycle_;
+    made->xaxis->visible = made->yaxis->visible = made->patch->visible = false;
+    for (auto& s : made->spines) s->visible = false;
+    for (Text* t : {made->title.get(), made->leftTitle.get(), made->rightTitle.get()}) t->visible = false;
+    parasites.push_back(std::move(made));
+    return parasites.back().get();
+}
+
+void Axes::limitsChanged() {
+    for (const auto& p : parasites) {
+        if (p->viewlimMode == ViewlimMode::None) continue;
+        unstaleViewLim();
+        auto v = viewLim->points();
+        if (p->viewlimMode == ViewlimMode::Transform) {  // Bbox.transformed(transAux.inverted())
+            const auto back = p->transAux->inverted();
+            const auto ll = back->transform(v[0], v[1]), ul = back->transform(v[0], v[3]), lr = back->transform(v[2], v[1]);
+            v = {ll[0], ll[1], lr[0], ul[1]};
+        }
+        p->unstaleViewLim();
+        p->viewLim->setPoints(v);
+    }
+}
+
+void Axes::showSide(const std::string& side, bool on) {
+    const bool x = side == "bottom" || side == "top", second = side == "top" || side == "right";
+    Axis& axis = x ? *xaxis : *yaxis;
+    TickParams p;
+    (second ? p.tick2On : p.tick1On) = on;
+    (second ? p.label2On : p.label1On) = on;
+    axis.setTickParams("major", false, p);
+    if (on) axis.label.visible = true, axis.setLabelPosition(side, nullptr);
+    else if (axis.labelPosition == side) axis.label.visible = false;
+    spine(side).visible = on;
+    axis.visible = true;
+}
+
+Axes* Axes::parasiteTwin(TwinKind kind, const transforms::TransformPtr& aux) {
+    Axes* t = kind == TwinKind::Both ? addParasite(aux, ViewlimMode::Transform) : addParasite(nullptr, ViewlimMode::None);
+    if (kind != TwinKind::Both) {  // sharex=self / sharey=self
+        const bool x = kind == TwinKind::X;
+        Axis &mine = x ? *xaxis : *yaxis, &theirs = x ? *t->xaxis : *t->yaxis;
+        t->share(x, *this);
+        const auto lim = mine.viewInterval();
+        theirs.setScale(mine.scale(), mine.scaleOptions());
+        t->updateTransScale();
+        theirs.setLim(lim[0], lim[1], mine.autoscaleOn, false);
+    }
+    const bool top = kind != TwinKind::X, right = kind != TwinKind::Y;
+    if (top) showSide("top", false);
+    if (right) showSide("right", false);
+    if (top) t->showSide("top", true);
+    if (right) t->showSide("right", true);
+    for (const char* side : {"left", "right", "top", "bottom"}) {
+        const std::string s = side;
+        if (!(s == "top" && top) && !(s == "right" && right)) t->showSide(s, false);
+    }
+    return t;
+}
+
+void Axes::removeParasite(Axes& parasite) {
+    const auto it = std::find_if(parasites.begin(), parasites.end(), [&](const auto& p) { return p.get() == &parasite; });
+    if (it == parasites.end()) return;
+    removedParasites.push_back(std::move(*it));  // (it shares its axis still, and calls may name it)
+    parasites.erase(it);
+    if (parasite.viewlimMode == ViewlimMode::Equal) return;  // (of get_aux_axes)
+    for (const char* side : {"top", "right"}) {  // _remove_any_twin
+        const bool x = std::string(side) == "top";
+        if (parasite.sharedWith[x ? 0 : 1]) continue;
+        showSide(side, true);
+    }
+    for (const char* side : {"top", "right"}) {
+        const bool x = std::string(side) == "top";
+        if (parasite.sharedWith[x ? 0 : 1]) continue;
+        TickParams p;
+        p.label2On = false;
+        Axis& axis = x ? *xaxis : *yaxis;
+        axis.setTickParams("major", false, p);
+        if (axis.labelPosition == side) axis.label.visible = false;
+    }
+}
+
 void Axes::updateTwinnedPatchVisibility() {
     if (!twinned) return;
     std::vector<Axes*> order = *twinned;
@@ -2564,6 +2654,15 @@ Spine& Axes::spine(const std::string& name) {
 
 void Axes::setLimAndTransforms() {
     if (polar) return setPolarLimAndTransforms(*this);
+    if (transAux) {  // (its scales and limits place nothing: only its ticks read them)
+        transAxes = host->transAxes;
+        transScale = std::make_shared<transforms::TransformWrapper>(std::make_shared<transforms::IdentityTransform>());
+        transLimits = std::make_shared<transforms::BboxTransformFrom>(std::make_shared<transforms::TransformedBbox>(viewLim, transScale));
+        transData = transforms::compose(transAux, host->transData);
+        xaxisTransform = transforms::blend(transData, transAxes);
+        yaxisTransform = transforms::blend(transAxes, transData);
+        return;
+    }
     transAxes = std::make_shared<transforms::BboxTransformTo>(bbox);
     transScale = std::make_shared<transforms::TransformWrapper>(std::make_shared<transforms::IdentityTransform>());
     transLimits = std::make_shared<transforms::BboxTransformFrom>(
@@ -2763,6 +2862,7 @@ void Axes::applyAspect() {
     if (secondary) setSecondaryLims();  // SecondaryAxis.apply_aspect: _set_lims first
     if (aspectFrozen) return;
     // apply_aspect(locator(self, renderer) if locator else None)
+    if (host && !aspect && !boxAspect) return setActivePosition(host->position->points());  // (its host has been placed)
     auto original = dividerCell ? dividerCell() : locator ? locatorPosition() : originalPosition->points();
     if (colorbarLocator) original = colorbarLocator(original);
     // (the locator's box is read again for each twin: it may follow the position of one of them, just set)
@@ -2906,8 +3006,11 @@ std::optional<transforms::Bbox> childExtent(Artist& a, Renderer& renderer) {
 
 std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayoutOnly) {
     if (!visible) return std::nullopt;
+    if (isHost) forLayoutOnly = false;  // (HostAxesBase.get_tightbbox has no such keyword)
     applyAspect();
     std::vector<transforms::Bbox> bb;
+    for (const auto& p : parasites)
+        if (const auto b = p->tightbbox(renderer, false)) bb.push_back(*b);
     if (axisOn)
         for (Axis* axis : {xaxis.get(), yaxis.get()})
             if (axis->visible)
@@ -3058,6 +3161,15 @@ void Axes::draw(Renderer& renderer) {
     // get_children without the patch: children, spines, axes, titles; sorted by zorder (stable)
     std::vector<Artist*> artists;
     for (auto& c : children) artists.push_back(c.get());
+    for (const auto& p : parasites) {  // HostAxesBase.draw: get_children of each, after the host's own
+        p->applyAspect();
+        for (auto& c : p->children) artists.push_back(c.get());
+        for (auto& s : p->spines) artists.push_back(s.get());
+        for (auto& s : p->extraSpines) artists.push_back(s.get());
+        for (Artist* a : {static_cast<Artist*>(p->xaxis.get()), static_cast<Artist*>(p->yaxis.get()), static_cast<Artist*>(p->title.get()), static_cast<Artist*>(p->leftTitle.get()), static_cast<Artist*>(p->rightTitle.get())}) artists.push_back(a);
+        for (auto& child : p->childAxes) artists.push_back(child.get());
+        if (p->legend) artists.push_back(p->legend.get());
+    }
     if (axisOn && frameOn) {
         for (auto& s : spines) artists.push_back(s.get());
         for (auto& s : extraSpines) artists.push_back(s.get());

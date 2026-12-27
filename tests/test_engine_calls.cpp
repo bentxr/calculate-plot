@@ -1098,6 +1098,43 @@ TEST(AnchoredArtistsCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(made("AnchoredSizeBar", data + ", 0.1, \"m\", 1", "{}", added + R"(, {"on": "anchored_artists", "call": "AnchoredSizeBar", "args": [)" + data + R"(, 0.2, "n", 2], "as": "a"})" + added), "");
 }
 
+// The Axes that share a host's place (mpl_toolkits.axes_grid1.parasite_axes) and the three of axes_rgb
+TEST(ParasiteCalls, SayWhatTheyCannotTake) {
+    const auto host = [](const std::string& args, const std::string& kwargs = "{}", const std::string& more = "") {
+        return draw(R"({"call": "figure", "as": ["fig"]}, {"on": "parasite_axes", "call": "host_subplot", "args": [)" + args + R"(], "kwargs": )" + kwargs + R"(, "as": "h"})" + more).error;
+    };
+    const auto then = [&](const std::string& calls) { return host("111", "{}", ", " + calls); };
+    EXPECT_EQ(host("111"), "");
+    EXPECT_EQ(host("[0.1, 0.1, 0.5, 0.5]", R"({"figure": {"$ref": "fig"}})"), "");
+    EXPECT_EQ(draw(R"({"on": "parasite_axes", "call": "host_axes", "args": [111], "as": "h"})").error.find("parasite_axes.host_axes: this") , std::string::npos);
+    EXPECT_EQ(host("114").find("parasite_axes.host_subplot"), 0u);
+    EXPECT_EQ(host("111", R"({"axes_class": 1})"), "parasite_axes.host_subplot: axes_class is not supported yet");
+    EXPECT_EQ(host("111", R"({"figure": 1})"), "parasite_axes.host_subplot: figure must name the figure ({\"$ref\": name})");
+    EXPECT_EQ(host("111", R"({"projection": "polar"})"), "parasite_axes.host_subplot: got an unexpected keyword argument 'projection'");
+    EXPECT_EQ(then(R"({"on": "parasite_axes", "call": "HostAxes"})"), "parasite_axes.HostAxes is not supported yet");
+    EXPECT_NE(then(R"({"on": "h", "call": "twin", "args": [3]})"), "");
+    EXPECT_EQ(then(R"({"on": "h", "call": "twinx", "kwargs": {"axes_class": 1}})"), "h.twinx: axes_class is not supported yet");
+    EXPECT_EQ(then(R"({"on": "h", "call": "get_aux_axes", "kwargs": {"viewlim_mode": "same"}})").find("h.get_aux_axes: 'same' is not a valid value for mode"), 0u);
+    EXPECT_EQ(then(R"({"on": "h", "call": "get_aux_axes", "kwargs": {"viewlim_mode": "transform"}})"), "h.get_aux_axes: viewlim_mode 'transform' needs a transform");
+    EXPECT_EQ(then(R"({"on": "h", "call": "twinx", "as": "p"}, {"on": "p", "call": "twinx"})"), "p.twinx: a twin of a parasite Axes is not supported yet");
+    EXPECT_EQ(then(R"({"on": "h", "call": "twinx", "as": "p"}, {"on": "h", "call": "clear"})"), "h.clear: clearing parasite Axes or their host is not supported yet");
+    // one that was removed can still be called, and removed again
+    EXPECT_EQ(then(R"({"on": "h", "call": "twin", "as": "p"}, {"on": "p", "call": "remove"}, {"on": "p", "call": "plot", "args": [[1, 2]]}, {"on": "h", "call": "set_xlim", "args": [0, 3]}, {"on": "p", "call": "remove"})"), "");
+    EXPECT_EQ(then(R"({"on": "h", "call": "twinx", "as": "p"}, {"on": "fig", "call": "delaxes", "args": [{"$ref": "h"}]}, {"on": "p", "call": "plot", "args": [[1, 2]]})"), "");
+    // a transform that cannot be inverted
+    EXPECT_NO_FATAL_FAILURE(then(R"({"on": "mtransforms", "call": "Affine2D", "as": "t"}, {"on": "t", "call": "scale", "args": [0]}, {"on": "h", "call": "twin", "args": [{"$ref": "t"}]}, {"on": "h", "call": "set_xlim", "args": [0, 3]})"));
+}
+TEST(RgbAxesCalls, SayWhatTheyCannotTake) {
+    const auto after = [](const std::string& call) { return draw(R"({"call": "subplots", "as": ["fig", "ax"]}, )" + call).error; };
+    EXPECT_EQ(after(R"({"on": "axes_rgb", "call": "make_rgb_axes", "args": [{"$ref": "ax"}], "as": ["r", "g", "b"]})"), "");
+    EXPECT_EQ(after(R"({"on": "axes_rgb", "call": "make_rgb_axes", "args": [{"$ref": "ax"}], "as": "r"})"), "axes_rgb.make_rgb_axes returns three Axes: name none or three");
+    EXPECT_EQ(after(R"({"on": "axes_rgb", "call": "make_rgb_axes", "args": [1]})"), "axes_rgb.make_rgb_axes: ax must name an Axes ({\"$ref\": name})");
+    EXPECT_EQ(after(R"({"on": "axes_rgb", "call": "make_rgb_axes", "args": [{"$ref": "ax"}, "a"]})"), "axes_rgb.make_rgb_axes: pad must be a finite number");
+    EXPECT_NE(after(R"({"on": "axes_rgb", "call": "RGBAxes", "args": [{"$ref": "fig"}, [0, 1]]})"), "");
+    EXPECT_EQ(after(R"({"on": "axes_rgb", "call": "RGBAxes", "args": [{"$ref": "fig"}, 111], "kwargs": {"axes_class": null}})"), "axes_rgb.RGBAxes: axes_class is not supported yet");
+    EXPECT_NE(after(R"({"on": "axes_rgb", "call": "RGBAxes", "args": [{"$ref": "fig"}, 111], "as": "rgb"}, {"on": "rgb", "call": "imshow_rgb", "args": [[[1]], [[1]], [[1]]]})"), "");
+}
+
 // The boxes of matplotlib.offsetbox
 TEST(OffsetboxCalls, SayWhatTheyCannotTake) {
     const auto on = [](const std::string& calls) {

@@ -346,6 +346,8 @@ public:
         if (call.on == "axes_grid1" || call.on == "axes_divider") return axesGridCall(call, error);
         if (call.on == "inset_locator") return insetLocatorCall(call, error);
         if (call.on == "anchored_artists") return anchoredArtistsCall(call, error);
+        if (call.on == "parasite_axes") return hostCall(call, error);
+        if (call.on == "axes_rgb") return rgbCall(call, error);
         if (call.on == "axes_size") return axesSizeCall(call, error);
         if (dividers_.count(call.on)) return dividerCall(call, error);
         if (grids_.count(call.on)) return gridCall(call, error);
@@ -6907,6 +6909,8 @@ private:
             }
             return nameResult(call, ax.secondaryAxis(x, loc->isString() ? loc->asString() : std::string(), pos, forward, inverse, within), error);
         }
+        if (ax.isHost && (call.method == "twinx" || call.method == "twiny" || call.method == "twin" || call.method == "get_aux_axes")) return parasiteCall(ax, call, where, error);
+        if (ax.host && (call.method == "twinx" || call.method == "twiny")) return *error = where + ": a twin of a parasite Axes is not supported yet", false;
         if (call.method == "twinx" || call.method == "twiny") {
             for (const auto& [name, value] : call.kwargs)
                 if (!(name == "delta_zorder" && value.isNumber() && value.asNumber() == 0) && !(name == "axes_class" && value.isNull()))
@@ -6963,6 +6967,7 @@ private:
             c.kwargs.emplace_back("location", Json::string(bar->second));
             return colorbar(c, error);
         }
+        if ((call.method == "clear" || call.method == "cla") && (ax.host || !ax.parasites.empty())) return *error = where + ": clearing parasite Axes or their host is not supported yet", false;
         if (call.method == "clear" || call.method == "cla") {
             if (!noArguments(call, error)) return false;
             if (ax.polar || ax.secondary || ax.hasColorbar)
@@ -6974,6 +6979,7 @@ private:
         }
         if (call.method == "remove") {
             if (!noArguments(call, error)) return false;
+            if (ax.host) return ax.host->removeParasite(ax), true;
             return removeAxes(ax, where, error);
         }
         if (call.method == "set_rasterization_zorder") {
@@ -8915,6 +8921,11 @@ private:
             for (const auto& child : a->children) entry(child.get(), nullptr, child->label);
             for (const auto& c : a->containers)
                 if (!c.removed) entry(nullptr, &c, c.label);
+            for (const auto& p : a->parasites) {
+                for (const auto& child : p->children) entry(child.get(), nullptr, child->label);
+                for (const auto& c : p->containers)
+                    if (!c.removed) entry(nullptr, &c, c.label);
+            }
         }
         return true;
     }
@@ -19082,6 +19093,7 @@ private:
         Axes* made = figure.addAxes(place[0], place[1], place[2], place[3]);
         current_ = made;
         if (!asked.empty() && !axesProperties(*made, asked, call.as.empty() ? "ax" : call.as[0], error)) return false;
+        made->isHost = true;
         made->dividerSpec = [] { return std::optional<SubplotSpec>(); };
         // AnchoredLocatorBase.__call__: the box at its place in pixels, in fractions of the figure
         made->dividerCell = [=, &figure]() -> std::array<double, 4> {
@@ -19301,6 +19313,126 @@ private:
             put("box", name);
         }
         return around("box", 0.4, 0.4, false, valued("loc"), nullptr);
+    }
+
+    // parasite_axes.host_subplot(*args, axes_class=Axes, figure=None, **kwargs) and host_axes, the same: an Axes that can have parasites
+    bool hostCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (call.method != "host_subplot" && call.method != "host_axes") return *error = where + " is not supported yet", false;
+        model::Call c = call;
+        c.kwargs.clear();
+        std::string name = figureNames_.empty() ? std::string() : *figureNames_.begin();
+        for (const auto& [key, v] : call.kwargs) {
+            if (key == "axes_class") return *error = where + ": axes_class is not supported yet", false;
+            if (key == "projection" || key == "polar") return *error = where + ": got an unexpected keyword argument '" + key + "'", false;
+            if (key != "figure") c.kwargs.emplace_back(key, v);
+            else if (!v.isNull() && !figureNamed(name = nameIn(v))) return *error = where + ": figure must name the figure ({\"$ref\": name})", false;
+        }
+        c.on = name.empty() ? std::string("fig") : name;
+        const Json* box = call.args.size() == 1 ? sequence(call.args[0]) : nullptr;
+        c.method = box && box->size() == 4 ? "add_axes" : "add_subplot";
+        Axes* const before = current_ ? &*current_ : nullptr;
+        if (!figureCall(c, error)) {
+            const std::string inner = c.on + "." + c.method;
+            if (error->compare(0, inner.size(), inner) == 0) *error = where + error->substr(inner.size());
+            return false;
+        }
+        Axes* made = current_ ? &*current_ : nullptr;
+        if (!made || made == before) return *error = where + ": the Axes could not be made", false;
+        return made->isHost = true;
+    }
+
+    // twinx(), twiny(), twin(aux_trans=None) and get_aux_axes(tr=None, viewlim_mode='equal') of a host
+    bool parasiteCall(Axes& ax, const model::Call& call, const std::string& where, std::string* error) {
+        const bool any = call.method == "get_aux_axes", both = call.method == "twin";
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const Constructor signature = any ? Constructor{{"tr", "viewlim_mode", "axes_class"}, 0, {}} : both ? Constructor{{"aux_trans", "axes_class"}, 0, {}} : Constructor{{"axes_class"}, 0, {}};
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": " + rest[0].first + " is not supported yet", false;
+        if (given.count("axes_class") && !given["axes_class"]->isNull()) return *error = where + ": axes_class is not supported yet", false;
+        if (ax.polar || ax.three) return *error = where + ": of these Axes is not supported yet", false;
+        const char* const name = any ? "tr" : "aux_trans";
+        transforms::TransformPtr aux;
+        if (given.count(name) && !given[name]->isNull()) {
+            aux = transformNamed(*given[name]);
+            if (!aux) return noTransform(where, name, error);
+        }
+        if (!any) {
+            if (both && !aux) aux = std::make_shared<transforms::IdentityTransform>();
+            return nameResult(call, ax.parasiteTwin(both ? Axes::TwinKind::Both : call.method == "twinx" ? Axes::TwinKind::X : Axes::TwinKind::Y, aux), error);
+        }
+        Axes::ViewlimMode mode = Axes::ViewlimMode::Equal;
+        if (const auto it = given.find("viewlim_mode"); it != given.end()) {
+            const Json& v = *it->second;
+            if (v.isNull()) mode = Axes::ViewlimMode::None;
+            else if (v.isString() && v.asString() == "transform") mode = Axes::ViewlimMode::Transform;
+            else if (!v.isString() || v.asString() != "equal") return *error = where + ": " + repr(v) + " is not a valid value for mode; supported values are None, 'equal', 'transform'", false;
+        }
+        if (mode == Axes::ViewlimMode::Transform && !aux) return *error = where + ": viewlim_mode 'transform' needs a transform", false;
+        return nameResult(call, ax.addParasite(aux, mode), error);
+    }
+
+    // axes_rgb.make_rgb_axes(ax, pad=0.01) and RGBAxes(fig, rect, pad=0): three small Axes beside one, that share its axes
+    bool rgbCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const bool whole = call.method == "RGBAxes";
+        if (!whole && call.method != "make_rgb_axes") return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const Constructor signature = whole ? Constructor{{"fig", "rect"}, 2, {"pad"}} : Constructor{{"ax", "pad"}, 1, {}};
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return *error = where + ": " + rest[0].first + " is not supported yet", false;
+        double pad = whole ? 0 : 0.01;
+        if (given.count("pad") && !readFinite(*given["pad"], &pad)) return *error = where + ": pad must be a finite number", false;
+        if (whole ? call.as.size() > 1 : !call.as.empty() && call.as.size() != 3) return *error = where + (whole ? " returns one object: name it once" : " returns three Axes: name none or three"), false;
+        Axes* ax = nullptr;
+        if (whole) {
+            const std::string figure = nameIn(*given["fig"]);
+            if (!figureNamed(figure)) return *error = where + ": fig must name the figure ({\"$ref\": name})", false;
+            model::Call c;
+            const Json* box = sequence(*given["rect"]);
+            c.on = figure, c.method = box ? "add_axes" : "add_subplot", c.args = {*given["rect"]};
+            Axes* const before = current_ ? &*current_ : nullptr;
+            if (!figureCall(c, error)) return *error = where + ": " + *error, false;
+            ax = current_ ? &*current_ : nullptr;
+            if (!ax || ax == before) return *error = where + ": the Axes could not be made", false;
+        } else if (!(ax = axesOf(*given["ax"]))) {
+            return *error = where + ": ax must name an Axes ({\"$ref\": name})", false;
+        }
+        if (ax->polar || ax->three || ax->secondary) return *error = where + ": of these Axes is not supported yet", false;
+        Divided made;
+        made.axes = ax;
+        made.width = axesSize(*ax, true, 1.0, nullptr), made.height = axesSize(*ax, false, 1.0, nullptr);
+        made.divider = std::make_shared<AxesDivider>(ax->figure, AxesDivider::Kind::Cells);
+        made.divider->position = [ax] { return boundsOf(ax->originalPosition->points()); };
+        made.divider->keepsAspect = [ax] { return ax->aspect.has_value(); };
+        made.cells = [ax] { return ax->subplotSpec; };
+        const SizePtr away = fractionOf(pad, made.height), wide = fractionOf((1 - 2 * pad) / 3, made.width), tall = fractionOf((1 - 2 * pad) / 3, made.height);
+        made.divider->horizontal = {made.width, away, wide}, made.divider->vertical = {tall, away, tall, away, tall};
+        placeInCell(ax, made, made.divider->cell(0, 0, {}, int(made.divider->vertical.size())));
+        const auto place = boundsOf(ax->originalPosition->points());
+        std::vector<Axes*> all{ax};
+        for (const int up : {4, 2, 0}) {
+            Axes* small = ax->figure.addAxes(place[0], place[1], place[2], place[3]);
+            small->shareAfter(true, *ax), small->shareAfter(false, *ax);
+            placeInCell(small, made, made.divider->cell(2, up));
+            TickParams none;
+            none.label1On = none.label2On = false;
+            small->xaxis->setTickParams("major", false, none), small->yaxis->setTickParams("major", false, none);
+            all.push_back(small);
+        }
+        current_ = all.back();
+        if (whole) {
+            for (Axes* one : all) {
+                for (Axis* axis : {one->xaxis.get(), one->yaxis.get()}) axis->setTickEdges(std::string("w"));
+                for (const char* side : {"left", "right", "bottom", "top"}) one->spine(side).setEdgecolor(colors::Spec(std::string("w")));
+            }
+            const char* const names[] = {".RGB", ".R", ".G", ".B"};
+            for (std::size_t i = 0; !call.as.empty() && i < 4; ++i) axes_[call.as[0] + names[i]] = all[i];
+        }
+        for (std::size_t i = 0; !whole && i < call.as.size(); ++i) named_.erase(call.as[i]), axes_[call.as[i]] = all[i + 1];
+        return true;
     }
 
     // axes_grid1.Grid and ImageGrid: Axes in rows and columns, whose sizes a divider keeps in the proportions of their data

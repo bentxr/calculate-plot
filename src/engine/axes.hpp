@@ -332,6 +332,13 @@ private:
     std::string tickPosition_ = "bottom";  // XAxis._tick_position: where the offset text goes
     TickSwitches majorTickKw_, minorTickKw_;
     std::vector<std::unique_ptr<Tick>> majorTicks_, minorTicks_;
+
+public:
+    void setTickEdges(const colors::Spec& color) {  // major_ticks.set_markeredgecolor: of the ticks there are, which the new ones copy
+        for (auto& tick : majorTicks_) tick->tick1line.markeredgecolor = tick->tick2line.markeredgecolor = color;
+    }
+
+private:
 };
 
 // The Axes sharing one direction's view limits (Axes._shared_axes[name].get_siblings), in the order
@@ -347,7 +354,8 @@ public:
     Axes(const rc::Params& rc, Figure& figure, const SubplotSpec& spec, AxesKind kind = AxesKind::Rectilinear);
     // Axes(fig, rect): at a position of its own (Figure.add_axes), with no subplot spec when `spec` is unset
     Axes(const rc::Params& rc, Figure& figure, std::shared_ptr<transforms::Bbox> position,
-         const std::optional<SubplotSpec>& spec, AxesKind kind = AxesKind::Rectilinear);
+         const std::optional<SubplotSpec>& spec, AxesKind kind = AxesKind::Rectilinear, Axes* host = nullptr,
+         transforms::TransformPtr aux = nullptr);
     void draw(Renderer& renderer) override;
 
     Figure& figure;
@@ -410,9 +418,9 @@ public:
     // lines' and the patches' start again
     void setPropCycle(const std::optional<support::Json>& cycler);
     // The patches' own cycle (_get_patches_for_fill.get_next_color), used by scatter and fills.
-    colors::Spec nextPatchColor() { return nextColor(&patchCycleIndex_); }
+    colors::Spec nextPatchColor() { return nextColor(propCycle_, &patchCycleIndex_); }
     // The lines' cycle (_get_lines.get_next_color), used by hist.
-    colors::Spec nextLineColor() { return nextColor(&cycleIndex_); }
+    colors::Spec nextLineColor() { return nextColor(lineCycle_->entries, &lineCycle_->index); }
     // Axes.add_collection(autolim=True): a pending autoscale runs first, then the data limits grow
     // by the collection's and an autoscale is requested.
     Collection& addCollection(std::unique_ptr<Collection> collection, bool autolim = true, bool autoscale = true);
@@ -523,6 +531,20 @@ public:
     // the points through what is left of `t` before transData, when any part of it is in data coordinates
     void toDataCoordinates(const transforms::TransformPtr& t, std::vector<std::array<double, 2>>* points) const;
     std::vector<std::unique_ptr<Axes>> childAxes;
+    // axes_grid1.parasite_axes: a HostAxes draws what its parasites have among its own artists; a ParasiteAxes is where its
+    // host is, takes its colours from the host's cycle, and has nothing visible at first
+    bool isHost = false;
+    std::vector<std::unique_ptr<Axes>> parasites, removedParasites;
+    Axes* host = nullptr;                 // _parent_axes
+    transforms::TransformPtr transAux;    // before the host's transData, in place of limits of its own
+    enum class ViewlimMode { None, Equal, Transform };
+    ViewlimMode viewlimMode = ViewlimMode::None;
+    Axes* addParasite(const transforms::TransformPtr& aux, ViewlimMode mode);
+    enum class TwinKind { X, Y, Both };
+    Axes* parasiteTwin(TwinKind kind, const transforms::TransformPtr& aux);  // HostAxes.twinx / twiny / twin
+    void removeParasite(Axes& parasite);
+    void limitsChanged();                 // the host's xlim_changed and ylim_changed: ParasiteAxesBase._sync_lims
+    void showSide(const std::string& side, bool on);  // mpl_axes.SimpleAxisArtist.set_visible
     // secondary_xaxis / secondary_yaxis(location, functions): a child SecondaryAxis whose limits are the
     // parent's through the forward function, at `location` ('top' / 'bottom' or 'right' / 'left', or a
     // fraction of the parent's height or width); the functions are (forward, inverse)
@@ -559,8 +581,13 @@ private:
     bool staleX_ = false, staleY_ = false;
     std::shared_ptr<SharedAxes> shared_[2];  // x, y
     rc::CycleEntries propCycle_;  // the cycle in use
-    std::size_t cycleIndex_ = 0, patchCycleIndex_ = 0;
-    colors::Spec nextColor(std::size_t* index);
+    std::size_t patchCycleIndex_ = 0;
+    struct LineCycle {  // _get_lines, which a parasite has of its host
+        rc::CycleEntries entries;
+        std::size_t index = 0;
+    };
+    std::shared_ptr<LineCycle> lineCycle_ = std::make_shared<LineCycle>(LineCycle{propCycle_, 0});
+    static colors::Spec nextColor(const rc::CycleEntries& cycle, std::size_t* index);
     void updateFromPath(const std::vector<double>& xy, bool updatex, bool updatey);
     void updateLimits(Line2D& line);  // _update_line_limits, _update_patch_limits, _update_collection_limits
     void updateLimits(const Patch& p);

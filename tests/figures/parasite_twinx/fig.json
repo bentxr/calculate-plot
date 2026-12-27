@@ -1,0 +1,102 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    111
+   ],
+   "as": "h"
+  },
+  {
+   "on": "h",
+   "call": "twinx",
+   "as": "p"
+  },
+  {
+   "on": "h",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "Density"
+   }
+  },
+  {
+   "on": "p",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     3,
+     2
+    ]
+   ],
+   "kwargs": {
+    "label": "Temperature"
+   }
+  },
+  {
+   "on": "h",
+   "call": "set_xlabel",
+   "args": [
+    "Distance"
+   ]
+  },
+  {
+   "on": "h",
+   "call": "set_ylabel",
+   "args": [
+    "Density"
+   ]
+  },
+  {
+   "on": "p",
+   "call": "set_ylabel",
+   "args": [
+    "Temperature"
+   ]
+  },
+  {
+   "on": "h",
+   "call": "legend"
+  },
+  {
+   "on": "p",
+   "call": "set_ylim",
+   "args": [
+    1,
+    4
+   ]
+  },
+  {
+   "on": "h",
+   "call": "set_title",
+   "args": [
+    "a host"
+   ]
+  }
+ ]
+}

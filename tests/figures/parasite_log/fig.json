@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "xscale": "log",
+    "xlim": [
+     1,
+     1000
+    ]
+   },
+   "as": "h"
+  },
+  {
+   "on": "h",
+   "call": "twinx",
+   "as": "p"
+  },
+  {
+   "on": "h",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     10,
+     500
+    ],
+    [
+     1,
+     2,
+     3
+    ]
+   ]
+  },
+  {
+   "on": "p",
+   "call": "semilogy",
+   "args": [
+    [
+     1,
+     10,
+     500
+    ],
+    [
+     10,
+     200,
+     3000
+    ],
+    "g"
+   ]
+  },
+  {
+   "on": "h",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  }
+ ]
+}

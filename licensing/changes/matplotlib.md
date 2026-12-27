@@ -624,3 +624,6 @@ it comes from in its first lines. The changes, as a whole:
 - **Grids, insets and anchored artists** (src/engine/engine.cpp, src/engine/patches.hpp): mpl_toolkits/axes_grid1/axes_grid.py (Grid, ImageGrid),
   inset_locator.py (inset_axes, zoomed_inset_axes, mark_inset with its BboxPatch and BboxConnector) and anchored_artists.py in C++, as calls on the
   divider and on the boxes of offsetbox.py. The Axes of a grid are plain ones, and the marks are patches that ask for their path at each draw.
+- **Parasite Axes** (src/engine/axes.hpp, src/engine/axes.cpp, src/engine/engine.cpp): mpl_toolkits/axes_grid1/parasite_axes.py (HostAxes, ParasiteAxes,
+  host_subplot), what mpl_axes.py's SimpleAxisArtist does for them, and axes_rgb.py (make_rgb_axes, RGBAxes without imshow_rgb) in C++. Any Axes can be
+  a host in place of a class of its own, and the limits are passed on by a call where matplotlib has a callback.

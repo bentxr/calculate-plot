@@ -1,0 +1,197 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     8,
+     6
+    ]
+   }
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    2,
+    3,
+    1
+   ],
+   "as": "h0"
+  },
+  {
+   "on": "h0",
+   "call": "twinx",
+   "as": "t0"
+  },
+  {
+   "on": "h0",
+   "call": "text",
+   "args": [
+    0.5,
+    0.5,
+    "twinx"
+   ],
+   "kwargs": {
+    "ha": "center",
+    "va": "center"
+   }
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    2,
+    3,
+    2
+   ],
+   "as": "h1"
+  },
+  {
+   "on": "h1",
+   "call": "twiny",
+   "as": "t1"
+  },
+  {
+   "on": "h1",
+   "call": "text",
+   "args": [
+    0.5,
+    0.5,
+    "twiny"
+   ],
+   "kwargs": {
+    "ha": "center",
+    "va": "center"
+   }
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    2,
+    3,
+    3
+   ],
+   "as": "h2"
+  },
+  {
+   "on": "h2",
+   "call": "twin",
+   "as": "t2"
+  },
+  {
+   "on": "h2",
+   "call": "text",
+   "args": [
+    0.5,
+    0.5,
+    "twin"
+   ],
+   "kwargs": {
+    "ha": "center",
+    "va": "center"
+   }
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    2,
+    3,
+    4
+   ],
+   "as": "h3"
+  },
+  {
+   "on": "h3",
+   "call": "twinx",
+   "as": "t3"
+  },
+  {
+   "on": "h3",
+   "call": "text",
+   "args": [
+    0.5,
+    0.5,
+    "twinx"
+   ],
+   "kwargs": {
+    "ha": "center",
+    "va": "center"
+   }
+  },
+  {
+   "on": "t3",
+   "call": "remove"
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    2,
+    3,
+    5
+   ],
+   "as": "h4"
+  },
+  {
+   "on": "h4",
+   "call": "twiny",
+   "as": "t4"
+  },
+  {
+   "on": "h4",
+   "call": "text",
+   "args": [
+    0.5,
+    0.5,
+    "twiny"
+   ],
+   "kwargs": {
+    "ha": "center",
+    "va": "center"
+   }
+  },
+  {
+   "on": "t4",
+   "call": "remove"
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    2,
+    3,
+    6
+   ],
+   "as": "h5"
+  },
+  {
+   "on": "h5",
+   "call": "twin",
+   "as": "t5"
+  },
+  {
+   "on": "h5",
+   "call": "text",
+   "args": [
+    0.5,
+    0.5,
+    "twin"
+   ],
+   "kwargs": {
+    "ha": "center",
+    "va": "center"
+   }
+  },
+  {
+   "on": "t5",
+   "call": "remove"
+  }
+ ]
+}

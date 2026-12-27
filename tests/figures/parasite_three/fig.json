@@ -1,0 +1,155 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "figure": {
+     "$ref": "fig"
+    }
+   },
+   "as": "h"
+  },
+  {
+   "on": "fig",
+   "call": "subplots_adjust",
+   "kwargs": {
+    "right": 0.75
+   }
+  },
+  {
+   "on": "h",
+   "call": "twinx",
+   "as": "p1"
+  },
+  {
+   "on": "h",
+   "call": "twinx",
+   "as": "p2"
+  },
+  {
+   "on": "p2.spines.right",
+   "call": "set_position",
+   "args": [
+    [
+     "outward",
+     60
+    ]
+   ]
+  },
+  {
+   "on": "h",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     1,
+     2
+    ]
+   ],
+   "as": [
+    "l1"
+   ]
+  },
+  {
+   "on": "p1",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     0,
+     3,
+     2
+    ]
+   ],
+   "as": [
+    "l2"
+   ]
+  },
+  {
+   "on": "p2",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     1,
+     2
+    ],
+    [
+     50,
+     30,
+     15
+    ]
+   ],
+   "as": [
+    "l3"
+   ]
+  },
+  {
+   "on": "h",
+   "call": "set_xlim",
+   "args": [
+    0,
+    2
+   ]
+  },
+  {
+   "on": "h",
+   "call": "set_ylim",
+   "args": [
+    0,
+    2
+   ]
+  },
+  {
+   "on": "p1",
+   "call": "set_ylim",
+   "args": [
+    0,
+    4
+   ]
+  },
+  {
+   "on": "p2",
+   "call": "set_ylim",
+   "args": [
+    1,
+    65
+   ]
+  },
+  {
+   "on": "p1",
+   "call": "tick_params",
+   "kwargs": {
+    "axis": "y",
+    "colors": "r"
+   }
+  },
+  {
+   "on": "p2",
+   "call": "set_ylabel",
+   "args": [
+    "Velocity"
+   ]
+  }
+ ]
+}

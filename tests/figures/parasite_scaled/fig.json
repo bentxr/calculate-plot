@@ -1,0 +1,108 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "layout": "tight"
+   }
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    1,
+    2,
+    1
+   ],
+   "as": "h"
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "t"
+  },
+  {
+   "on": "t",
+   "call": "scale",
+   "args": [
+    2,
+    0.5
+   ]
+  },
+  {
+   "on": "h",
+   "call": "twin",
+   "args": [
+    {
+     "$ref": "t"
+    }
+   ],
+   "as": "p"
+  },
+  {
+   "on": "h",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     4
+    ],
+    [
+     1,
+     9
+    ]
+   ]
+  },
+  {
+   "on": "p",
+   "call": "plot",
+   "args": [
+    [
+     1,
+     1.5
+    ],
+    [
+     4,
+     12
+    ],
+    "r--"
+   ]
+  },
+  {
+   "on": "h",
+   "call": "set_xlim",
+   "args": [
+    0,
+    6
+   ]
+  },
+  {
+   "on": "p",
+   "call": "set_ylabel",
+   "args": [
+    "scaled"
+   ]
+  },
+  {
+   "on": "p",
+   "call": "set_xlabel",
+   "args": [
+    "above"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    1,
+    2,
+    2
+   ],
+   "as": "b"
+  }
+ ]
+}
