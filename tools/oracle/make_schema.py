@@ -160,6 +160,7 @@ ROLES = {
     "axhline": [("y", "one")], "axvline": [("x", "one")],
     "axhspan": [("ymin", "one"), ("ymax", "one")], "axvspan": [("xmin", "one"), ("xmax", "one")],
     "axline": [("xy1", "point"), ("xy2", "point")],
+    "annotate": [("text", "one"), ("xy", "point"), ("xytext", "point", "?")],
     "text": [("x", "one"), ("y", "one"), ("s", "one")], "arrow": [("x", "one"), ("y", "one"), ("dx", "one"), ("dy", "one")],
 }
 # Properties no editor can set from a figure file (objects, callbacks, internal state)

@@ -3349,8 +3349,24 @@ INSTANTIATE_TEST_SUITE_P(
         Refusal{R"({"on": "axs[0]", "call": "streamplot", "args": [[0, 1, 2], [0, 1, 2], )" UV33 ", " UV33 R"(], "kwargs": {"num_arrows": -1}})",
                 "axs[0].streamplot: The value of num_arrows must be >= 0, got num_arrows=-1"},
         Refusal{R"({"on": "axs[0]", "call": "streamplot", "args": [[0, 1, 2], [0, 1, 2], )" UV33 ", " UV33 R"(], "kwargs": {"start_points": [[10, 2]]}})",
-                "axs[0].streamplot: Starting point (10.0, 2.0) outside of data boundaries"}));
+                "axs[0].streamplot: Starting point (10.0, 2.0) outside of data boundaries"},
+        Refusal{R"({"on": "axs[0]", "call": "streamplot", "args": [[], [0, 1, 2], )" UV33 ", " UV33 "]}", "axs[0].streamplot: list index out of range"},
+        Refusal{R"({"on": "axs[0]", "call": "streamplot", "args": [[0, 1, 2], [], )" UV33 ", " UV33 "]}", "axs[0].streamplot: list index out of range"},
+        Refusal{R"({"on": "axs[0]", "call": "streamplot", "args": [[0, 1, 2], [[], []], )" UV33 ", " UV33 "]}",
+                "axs[0].streamplot: index 0 is out of bounds for axis 0 with size 0"}));
 #undef UV33
+
+// Data without values, and hexbin's as an array, which says its own type
+TEST(EmptyData, IsRefusedAsMatplotlibRefusesIt) {
+    for (const char* call : {"pcolor", "pcolormesh"})
+        EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": ")" + call + R"(", "args": [[[], []], [[], []], [[], []]]})").error,
+                  std::string("axs[0].") + call + ": For X (0) and Y (3) with flat shading, A should have shape (2, -1, 3) or (2, -1, 4) or (2, -1) or (-2,), not (2, 0)");
+    EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "broken_barh", "args": [[[0, 1]], {"$array": {"dtype": "float64", "data": [1, 2]}}]})").error, "");
+    const std::string none = R"({"$array": {"dtype": "float64", "data": []}})";
+    EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "hexbin", "args": [)" + none + ", " + none + ", " + none + "]}").error, "");
+    for (const char* dtype : {"float64", "int64"})
+        EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "hexbin", "args": [[1, 2, 3], [3, 1, 2], {"$array": {"dtype": ")" + dtype + R"(", "data": [1, 2, 3]}}]})").error, "");
+}
 
 // contour lines never look at hatches, whatever they are
 TEST(ContourCalls, LinesIgnoreHatches) {

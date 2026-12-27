@@ -3611,6 +3611,28 @@
      "default": null
     }
    ],
+   "roles": [
+    {
+     "name": "text",
+     "shape": "one",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "xy",
+     "shape": "point",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "xytext",
+     "shape": "point",
+     "keyword": true,
+     "position": 2
+    }
+   ],
    "artist": "Annotation",
    "properties": [
     {
@@ -9437,7 +9459,7 @@
      "positional": false,
      "valid": "callable, default: `numpy.mean`",
      "kind": "other",
-     "default": "<function mean at 0x7f64e4909830>"
+     "default": "<function mean at 0x7fb7db301730>"
     },
     {
      "name": "mincnt",
@@ -11661,7 +11683,7 @@
      "positional": false,
      "valid": "callable, default: `.mlab.detrend_none` (no detrending)",
      "kind": "other",
-     "default": "<function detrend_none at 0x7f64e45e6e50>"
+     "default": "<function detrend_none at 0x7fb7d9be2e50>"
     },
     {
      "name": "usevlines",
@@ -12510,14 +12532,14 @@
       "mean",
       "linear"
      ],
-     "default": "<function detrend_none at 0x7f64e45e6e50>"
+     "default": "<function detrend_none at 0x7fb7d9be2e50>"
     },
     {
      "name": "window",
      "positional": false,
      "valid": "callable or ndarray, default: `.window_hanning`",
      "kind": "other",
-     "default": "<function window_hanning at 0x7f64e45e64b0>"
+     "default": "<function window_hanning at 0x7fb7d9be24b0>"
     },
     {
      "name": "noverlap",

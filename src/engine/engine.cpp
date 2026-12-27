@@ -9105,7 +9105,8 @@ private:
         }
         double y0 = yv[0], y1 = 0;
         // Axes._convert_dx: (y0 + height) - y0, unless y0 has units
-        const double dy = units::number((*sequence(*yr))[0]) ? yv[1] : (yv[0] + yv[1]) - yv[0];
+        const Json* range = sequence(*yr);  // (an array of numbers has none)
+        const double dy = range && units::number((*range)[0]) ? yv[1] : (yv[0] + yv[1]) - yv[0];
         if (align == "bottom") {
             y1 = y0 + dy;
         } else if (align == "center") {
@@ -12130,6 +12131,10 @@ private:
                 return *error = where + ": Dimensions of C are incompatible with X (" + std::to_string(Nx) + ") and/or Y (" +
                                 std::to_string(Ny) + "); see help(" + funcname + ")", false;
             if (shading == "nearest") {
+                if (Nx == 0)  // (no corner is halfway between none)
+                    return *error = where + ": For X (0) and Y (" + std::to_string(Ny + 1) + ") with flat shading, A should have shape (" + std::to_string(Ny) + ", -1, 3) or (" +
+                                    std::to_string(Ny) + ", -1, 4) or (" + std::to_string(Ny) + ", -1) or (-" + std::to_string(Ny) + ",), not (" + std::to_string(Ny) + ", 0)",
+                           false;
                 // the corners halfway between the centres (_interp_grid along rows, then along columns)
                 const auto interp = [](const std::vector<std::vector<double>>& g) {
                     std::vector<std::vector<double>> out;
@@ -12588,8 +12593,13 @@ private:
         bool cInteger = false;
         if (cJson) {
             if (!numbers(*cJson, &C) || C.size() != x.size()) return *error = where + ": C must be a list of numbers, one per point", false;
-            cInteger = true;
-            for (const Json& v : sequence(*cJson)->items()) cInteger = cInteger && v.isInteger() && !v.isBool();
+            if (const Json* list = sequence(*cJson)) {
+                cInteger = std::all_of(list->items().begin(), list->items().end(), [](const Json& v) { return v.isInteger() && !v.isBool(); });
+            } else {  // an array says its type
+                const Json* array = cJson->find("$array");
+                const Json* dtype = array ? array->find("dtype") : nullptr;
+                cInteger = dtype && dtype->isString() && dtype->asString().find("int") != std::string::npos;
+            }
         }
         // cbook.delete_masked_points: the points where x, y or C is not finite left out
         {
@@ -13093,6 +13103,7 @@ private:
             std::vector<double> flat;
             std::size_t rows = 0, cols = 0;
             if (!raveled(value, &flat, &rows, &cols)) return *error = where + ": x and y must be arrays of numbers", false;
+            if (flat.empty()) return *error = where + ": " + (rows > 1 && !isX ? "index 0 is out of bounds for axis 0 with size 0" : "list index out of range"), false;
             const bool twoD = sequence(isArray(value) ? *value.members()[0].second.find("data") : value) &&
                               sequence((*sequence(isArray(value) ? *value.members()[0].second.find("data") : value))[0]);
             if (!twoD) return *out = flat, true;
