@@ -539,6 +539,7 @@ public:
     // axes_grid1.parasite_axes: a HostAxes draws what its parasites have among its own artists; a ParasiteAxes is where its
     // host is, takes its colours from the host's cycle, and has nothing visible at first
     bool isHost = false;
+    bool placedAlone = false;  // of a parasite, while its tight box is asked
     std::vector<std::unique_ptr<Axes>> parasites, removedParasites;
     Axes* host = nullptr;                 // _parent_axes
     transforms::TransformPtr transAux;    // before the host's transData, in place of limits of its own

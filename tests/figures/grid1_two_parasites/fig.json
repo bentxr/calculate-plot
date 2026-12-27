@@ -1,0 +1,115 @@
+{
+ "version": 1,
+ "rc": {
+  "savefig.bbox": "tight"
+ },
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "parasite_axes",
+   "call": "host_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "figure": {
+     "$ref": "fig"
+    },
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    }
+   },
+   "as": "h"
+  },
+  {
+   "on": "h",
+   "call": "imshow",
+   "args": [
+    [
+     [
+      1,
+      2,
+      3
+     ],
+     [
+      4,
+      5,
+      6
+     ]
+    ]
+   ]
+  },
+  {
+   "on": "h",
+   "call": "twiny",
+   "as": "p"
+  },
+  {
+   "on": "p",
+   "call": "plot",
+   "args": [
+    [
+     -4,
+     2,
+     4
+    ],
+    [
+     -3,
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "on": "p",
+   "call": "set_ylim",
+   "args": [
+    -1,
+    1.9
+   ]
+  },
+  {
+   "on": "p.axis[\"left\"]",
+   "call": "toggle",
+   "kwargs": {
+    "all": true
+   }
+  },
+  {
+   "on": "h",
+   "call": "twiny",
+   "as": "q"
+  },
+  {
+   "on": "q",
+   "call": "plot",
+   "args": [
+    [
+     -4,
+     0,
+     5
+    ],
+    [
+     4,
+     3,
+     -3
+    ]
+   ],
+   "kwargs": {
+    "color": "g"
+   }
+  },
+  {
+   "on": "q.axis[\"bottom\"]",
+   "call": "toggle",
+   "kwargs": {
+    "all": false
+   }
+  }
+ ]
+}

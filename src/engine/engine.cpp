@@ -19490,6 +19490,7 @@ private:
             if (!tickerCall(inner, error)) return *error = where + error->substr(std::min(error->size(), std::string("mticker.MaxNLocator").size())), false;
             locator = std::get<axes::MaxNLocator>(locators_.at(" grid")->kind);
             locators_.erase(" grid");
+            locator.roundNumbers = rc_.text("axes.autolimit_mode") == "round_numbers";
             part.locator = gridMaxNLocator(locator);
         } else if (m == "FixedLocator") {
             std::vector<double> locs;
@@ -19584,6 +19585,7 @@ private:
         const auto k = f.transform->matrix();
         if (k.sx * k.sy - k.shx * k.shy == 0) return refuse("Singular matrix");
         axes::MaxNLocator most;
+        most.roundNumbers = rc_.text("axes.autolimit_mode") == "round_numbers";
         most.steps.clear();
         f.extremes = simpleExtremes(20, 20);
         for (int i = 0; i < 2; ++i) {
@@ -19957,6 +19959,7 @@ private:
             TickParams none;
             none.label1On = none.label2On = false;
             small->xaxis->setTickParams("major", false, none), small->yaxis->setTickParams("major", false, none);
+            small->xaxis->offsetText.visible = small->yaxis->offsetText.visible = true;  // (matplotlib hides the labels one by one, and not this text)
             all.push_back(small);
         }
         current_ = all.back();
@@ -20263,10 +20266,10 @@ private:
                 if (i < required) return *error = where + ": missing required argument: '" + names[i] + "'", false;
                 continue;
             }
-            // (an end may be the last offset, one more than there are sizes)
+            // (an end may be the last offset, one more than there are sizes, or -1 for it)
             const bool across = names[i][1] == 'x';
             const double most = double((across ? divider.horizontal : divider.vertical).size()) + (i < required ? -1 : 0);
-            if (!v->isNumber() || !v->isInteger() || v->isBool() || v->asNumber() < 0 || v->asNumber() > most)
+            if (!v->isNumber() || !v->isInteger() || v->isBool() || v->asNumber() < (i < required ? 0 : -1) || v->asNumber() > most)
                 return *error = where + ": " + names[i] + " must be the number of one of the divider's cells, from 0", false;
             at[i] = int(v->asNumber());
         }

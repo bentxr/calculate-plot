@@ -2897,7 +2897,11 @@ void Axes::applyAspect() {
     if (secondary) setSecondaryLims();  // SecondaryAxis.apply_aspect: _set_lims first
     if (aspectFrozen) return;
     // apply_aspect(locator(self, renderer) if locator else None)
-    if (host && !aspect && !boxAspect) return setActivePosition(host->position->points());  // (its host has been placed)
+    if (host && !aspect && !boxAspect) {
+        if (!placedAlone) return setActivePosition(host->position->points());  // (its host has been placed)
+        // get_tightbbox of a parasite: where its host was when it was made, or its host's locator now
+        return setActivePosition(host->dividerCell ? host->dividerCell() : host->locator ? host->locatorPosition() : originalPosition->points());
+    }
     auto original = dividerCell ? dividerCell() : locator ? locatorPosition() : originalPosition->points();
     if (colorbarLocator) original = colorbarLocator(original);
     // (the locator's box is read again for each twin: it may follow the position of one of them, just set)
@@ -3044,8 +3048,12 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
     if (isHost) forLayoutOnly = false;  // (HostAxesBase.get_tightbbox has no such keyword)
     applyAspect();
     std::vector<transforms::Bbox> bb;
-    for (const auto& p : parasites)
-        if (const auto b = p->tightbbox(renderer, false)) bb.push_back(*b);
+    for (const auto& p : parasites) {
+        p->placedAlone = true;
+        const auto b = p->tightbbox(renderer, false);
+        p->placedAlone = false;
+        if (b) bb.push_back(*b);
+    }
     if (axisOn)
         for (Axis* axis : {xaxis.get(), yaxis.get()})
             if (axis->visible)
@@ -3203,6 +3211,7 @@ void Axes::draw(Renderer& renderer) {
     const auto addLines = [&](Axes& of) {  // axisartist.Axes.get_children: before the rest
         if (!of.axisLines || !of.axisLines->on) return;
         for (const auto& [name, line] : of.axisLines->named) artists.push_back(line);
+        of.unstaleViewLim();  // (GridlinesCollection.draw asks for the limits, hidden or not)
         if (of.axisLines->grid->visible) of.axisLines->updateGrid(of);
         artists.push_back(of.axisLines->grid.get());
     };

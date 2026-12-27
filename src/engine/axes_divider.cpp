@@ -145,14 +145,16 @@ AxesDivider::Cell AxesDivider::cell(int x, int y, std::optional<int> x1, std::op
 
 std::array<double, 4> AxesDivider::locate(const Cell& cell, Renderer* renderer) const {
     // (the lists may have been changed since the cell was named)
-    const auto within = [](int i, std::size_t sizes) { return i >= 0 && std::size_t(i) <= sizes; };
+    const auto within = [](int i, std::size_t sizes) { return i >= -1 && i <= int(sizes); };
     const bool across = kind_ != Kind::VBox, up = kind_ != Kind::HBox;
     if ((across && (!within(cell.x + xref_, horizontal.size()) || !within(cell.x1 + xref_, horizontal.size()))) ||
         (up && (!within(cell.y + yref_, vertical.size()) || !within(cell.y1 + yref_, vertical.size()))))
         return support::noteRaised("a divider's cell is outside its sizes"), std::array<double, 4>{0, 0, 1, 1};
     if (kind_ != Kind::Cells && (horizontal.empty() || horizontal.size() != vertical.size()))
         return support::noteRaised("a box divider needs as many horizontal as vertical sizes"), std::array<double, 4>{0, 0, 1, 1};
-    const int nx = cell.x + xref_, nx1 = cell.x1 + xref_, ny = cell.y + yref_, ny1 = cell.y1 + yref_;
+    // (an end of -1 is the last offset, as Python counts)
+    const auto end = [](int i, std::size_t sizes) { return i < 0 ? int(sizes) : i; };
+    const int nx = cell.x + xref_, nx1 = end(cell.x1 + xref_, horizontal.size()), ny = cell.y + yref_, ny1 = end(cell.y1 + yref_, vertical.size());
     const auto f = figure_.bbox->points();
     const double figW = (f[2] - f[0]) / figure_.dpi, figH = (f[3] - f[1]) / figure_.dpi;
     const std::array<double, 4> p = position();

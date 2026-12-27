@@ -1,0 +1,80 @@
+{
+ "version": 1,
+ "rc": {
+  "axes.autolimit_mode": "round_numbers"
+ },
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "deg"
+  },
+  {
+   "on": "deg",
+   "call": "scale",
+   "args": [
+    0.017453292519943295,
+    1
+   ]
+  },
+  {
+   "on": "PolarAxes",
+   "call": "PolarTransform",
+   "as": "pol"
+  },
+  {
+   "on": "floating_axes",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    }
+   ],
+   "kwargs": {
+    "extremes": [
+     0,
+     200,
+     0.5,
+     30.5
+    ]
+   },
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "floating_axes.FloatingAxes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    }
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  }
+ ]
+}
