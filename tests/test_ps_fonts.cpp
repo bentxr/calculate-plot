@@ -8,6 +8,7 @@
 #include <gtest/gtest.h>
 
 #include FT_OUTLINE_H
+#include FT_TRUETYPE_TABLES_H
 
 #include <algorithm>
 #include <filesystem>
@@ -52,6 +53,19 @@ TEST(TrueTypeSubset, HasTheGlyphsOfItsFont) {
         if (const unsigned accented = FT_Get_Char_Index(face, 0xE9)) glyphs.push_back(accented);
         const auto subset = calculate_plot::text::trueTypeSubset(face, glyphs);
         ASSERT_FALSE(subset.data.empty()) << name;
+        // its directory: how many tables, the largest power of two in that (times 16) and its exponent, and what is left
+        const auto at = [&](std::size_t i) { return unsigned(static_cast<unsigned char>(subset.data[i])) << 8 | static_cast<unsigned char>(subset.data[i + 1]); };
+        const unsigned tables = at(4);
+        unsigned power = 1, exponent = 0;
+        for (; power * 2 <= tables; power *= 2) ++exponent;
+        EXPECT_EQ(at(6), power * 16) << name;
+        EXPECT_EQ(at(8), exponent) << name;
+        EXPECT_EQ(at(10), tables * 16 - power * 16) << name;
+        for (const char* tag : {"cvt ", "fpgm", "prep"}) {  // the hinting programs, when the font has them
+            FT_ULong size = 0;
+            const bool has = FT_Load_Sfnt_Table(face, FT_MAKE_TAG(tag[0], tag[1], tag[2], tag[3]), 0, nullptr, &size) == 0 && size > 0;
+            EXPECT_EQ(subset.data.substr(12, 16 * tables).find(tag) != std::string::npos, has) << name << " " << tag;
+        }
         FT_Face again = nullptr;
         ASSERT_EQ(FT_New_Memory_Face(ft.library, reinterpret_cast<const FT_Byte*>(subset.data.data()), FT_Long(subset.data.size()), 0, &again), 0)
             << name;
@@ -107,6 +121,10 @@ TEST(PsFonts, Type42FontsAreWritten) {
     EXPECT_NE(file.ps.find("/FontName /DejaVuSans-Oblique-0 def"), std::string::npos);
     EXPECT_NE(file.ps.find("/FullName (DejaVu Sans) def"), std::string::npos);
     EXPECT_NE(file.ps.find("/eacute glyphshow"), std::string::npos);
+    // what the font says of itself, as matplotlib writes it (its FontBBox is in the font's units there, and in the font's own space here)
+    for (const char* said : {"%!PS-TrueTypeFont-1.0-2.3499908\n", "/FullName (DejaVu Sans Oblique) def\n/FamilyName (DejaVu Sans) def\n/Version (Version 2.35) def\n/ItalicAngle -11.0 def\n/isFixedPitch false def",
+                             "/UnderlinePosition -130 def\n/UnderlineThickness 90 def\n", "/FontBBox [-1.021 -0.463 1.793 1.232] def\n"})
+        EXPECT_NE(file.ps.find(said), std::string::npos) << said;
     // every string of the font's bytes is short enough, of whole bytes, and ends with a zero
     std::size_t strings = 0;
     for (std::size_t at = file.ps.find("/sfnts["); at != std::string::npos; at = file.ps.find("/sfnts[", at + 1)) {
