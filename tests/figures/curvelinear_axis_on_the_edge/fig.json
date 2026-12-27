@@ -1,0 +1,19 @@
+{"version": 1, "calls": [
+  {"call": "figure", "as": ["fig"]},
+  {"on": "mtransforms", "call": "Affine2D", "as": "t"},
+  {"on": "grid_helper_curvelinear", "call": "GridHelperCurveLinear", "args": [{"$ref": "t"}], "as": "gh"},
+  {"on": "fig", "call": "add_axes", "args": [[0.25, 0.25, 0.5, 0.5]], "kwargs": {"axes_class": {"$ref": "axisartist.Axes"}, "grid_helper": {"$ref": "gh"}}, "as": "ax"},
+  {"on": "ax", "call": "set", "kwargs": {"xlim": [0, 4], "ylim": [0, 8]}},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 0], "as": "west"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["west", {"$ref": "west"}]},
+  {"on": "ax.axis[\"west\"].label", "call": "set_text", "args": ["west"]},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 4], "as": "east"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["east", {"$ref": "east"}]},
+  {"on": "ax.axis[\"east\"].label", "call": "set_text", "args": ["east"]},
+  {"on": "ax", "call": "new_floating_axis", "args": [1, 0], "as": "south"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["south", {"$ref": "south"}]},
+  {"on": "ax.axis[\"south\"].label", "call": "set_text", "args": ["south"]},
+  {"on": "ax", "call": "new_floating_axis", "args": [1, 8], "as": "north"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["north", {"$ref": "north"}]},
+  {"on": "ax.axis[\"north\"].label", "call": "set_text", "args": ["north"]}
+]}

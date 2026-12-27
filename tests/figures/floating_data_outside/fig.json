@@ -1,0 +1,8 @@
+{"version": 1, "calls": [
+  {"call": "figure", "as": ["fig"]},
+  {"on": "mtransforms", "call": "Affine2D", "as": "t"},
+  {"on": "t", "call": "rotate_deg", "args": [20]},
+  {"on": "floating_axes", "call": "GridHelperCurveLinear", "args": [{"$ref": "t"}], "kwargs": {"extremes": [0, 4, 0, 3]}, "as": "gh"},
+  {"on": "fig", "call": "add_subplot", "args": [111], "kwargs": {"axes_class": {"$ref": "floating_axes.FloatingAxes"}, "grid_helper": {"$ref": "gh"}}, "as": "ax"},
+  {"on": "ax", "call": "plot", "args": [[-9, 1, 9], [-8, 2, 12]]}
+]}

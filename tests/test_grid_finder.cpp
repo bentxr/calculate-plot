@@ -2,6 +2,7 @@
 // tools/oracle/make_angles.py), and the ranges its extreme finders give.
 #include "engine/grid_finder.hpp"
 #include "support/json.hpp"
+#include "support/raised.hpp"
 
 #include <gtest/gtest.h>
 
@@ -11,6 +12,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -45,6 +47,19 @@ TEST(GridFinder, AnglesHaveMatplotlibsLevelsAndLabels) {
     EXPECT_EQ(wrong, 0);
 }
 
+// A step that the tables do not have is an IndexError in matplotlib
+TEST(GridFinder, ARangeTooWideForTheTablesIsRefused) {
+    const auto why = [](engine::AngleUnit unit, double width) {
+        calculate_plot::support::raised().clear();
+        engine::angleLocator(unit, 1, true, 3600)(0, width);
+        return std::exchange(calculate_plot::support::raised(), {});
+    };
+    EXPECT_EQ(why(engine::AngleUnit::Degrees, 520), "");
+    EXPECT_EQ(why(engine::AngleUnit::Degrees, 520.5), "list index out of range");
+    EXPECT_EQ(why(engine::AngleUnit::Hours, 36 * 15), "");
+    EXPECT_EQ(why(engine::AngleUnit::Hours, 36.5 * 15), "list index out of range");
+}
+
 TEST(GridFinder, FixedLevelsAreThoseWithinTheRange) {
     const auto locator = engine::gridFixedLocator({0, 1, 2, 3, 4});
     EXPECT_EQ(locator(1, 3).levels, (std::vector<double>{1, 2, 3}));  // (its ends too)
@@ -70,6 +85,9 @@ TEST(GridFinder, TheRangeIsThatOfTheFinitePoints) {
     const auto whole = engine::simpleExtremes(10, 4)(transforms::IdentityTransform(), box);
     const std::array<double, 4> want{-0.9, -2.25, 9.9, 11.25};  // wider by 2 / 10 and by 2 / 4
     for (std::size_t i = 0; i < 4; ++i) EXPECT_NEAR(whole[i], want[i], 1e-12) << i;
+    const auto wide = engine::simpleExtremes(10, 4)(transforms::IdentityTransform(), {0, 20, 9, 30});
+    const std::array<double, 4> other{-0.9, 17.5, 9.9, 32.5};
+    for (std::size_t i = 0; i < 4; ++i) EXPECT_NEAR(wide[i], other[i], 1e-12) << i;
     // a point with one coordinate at infinity counts for neither: x to 7 and y to 7 (of 0, 1, ... 9)
     const auto cut = engine::simpleExtremes(10, 10)(Holes(), box);
     const std::array<double, 4> finite{-0.7, -0.7, 7.7, 7.7};

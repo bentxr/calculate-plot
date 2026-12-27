@@ -21,12 +21,14 @@ for kind, (unit, threshold) in KINDS.items():
     ranges = []
     for part in {1, 60, threshold}:
         for limit in LIMITS:
-            for by in (0.99, 1, 1.01):
+            for by in (0.99, 1, 1.002, 1.01):
                 ranges.append((1, 0.0, limit * by * unit / part))
     for _ in range(90):
         start, width = random.uniform(-400, 400), 10 ** random.uniform(-5.5, 2.9)
         ranges.append((random.randint(1, 12), start, start + width))
         ranges.append((random.randint(1, 12), start, start - width))
+    for width in (0.0004, 0.003, 0.02, 0.3, 2, 40):  # up to zero, and across it
+        ranges += [(4, -width * unit, 0.0), (4, -width * unit, width * unit / 3)]
     for nbins, v1, v2 in ranges:
         for last in (True, False):
             locator = getattr(ah, "Locator" + kind)(nbins, last)

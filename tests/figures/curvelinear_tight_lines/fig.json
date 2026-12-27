@@ -1,0 +1,21 @@
+{"version": 1, "calls": [
+  {"call": "figure", "kwargs": {"figsize": [6, 5]}, "as": ["fig"]},
+  {"on": "mtransforms", "call": "Affine2D", "as": "deg"},
+  {"on": "deg", "call": "scale", "args": [0.017453292519943295, 1]},
+  {"on": "PolarAxes", "call": "PolarTransform", "as": "pol"},
+  {"on": "angle_helper", "call": "ExtremeFinderCycle", "args": [20, 20], "kwargs": {"lon_cycle": 360, "lat_cycle": null, "lon_minmax": null, "lat_minmax": [0, 1000]}, "as": "ef"},
+  {"on": "grid_helper_curvelinear", "call": "GridHelperCurveLinear", "args": [{"$add": [{"$ref": "deg"}, {"$ref": "pol"}]}], "kwargs": {"extreme_finder": {"$ref": "ef"}}, "as": "gh"},
+  {"on": "fig", "call": "add_axes", "args": [[0.3, 0.3, 0.35, 0.3]], "kwargs": {"axes_class": {"$ref": "axisartist.HostAxes"}, "grid_helper": {"$ref": "gh"}}, "as": "ax"},
+  {"on": "ax", "call": "set", "kwargs": {"xlim": [-3, 2], "ylim": [-2, 4]}},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 10], "as": "x10"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["x10", {"$ref": "x10"}]},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 100], "as": "x100"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["x100", {"$ref": "x100"}]},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 190], "as": "x190"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["x190", {"$ref": "x190"}]},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 280], "as": "x280"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["x280", {"$ref": "x280"}]},
+  {"on": "ax", "call": "new_floating_axis", "args": [1, 3], "as": "r"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["r", {"$ref": "r"}]},
+  {"on": "fig", "call": "savefig", "args": ["figure"], "kwargs": {"bbox_inches": "tight"}}
+]}

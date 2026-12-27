@@ -1,0 +1,21 @@
+{"version": 1, "calls": [
+  {"call": "figure", "as": ["fig"]},
+  {"on": "mtransforms", "call": "Affine2D", "args": [{"$array": {"dtype": "float64", "data": [[0, 0.017453292519943295, 0], [1, 0, 0], [0, 0, 1]]}}], "as": "swap"},
+  {"on": "PolarAxes", "call": "PolarTransform", "as": "pol"},
+  {"on": "angle_helper", "call": "ExtremeFinderCycle", "args": [20, 20], "kwargs": {"lon_cycle": null, "lat_cycle": 360, "lon_minmax": [0, 1000], "lat_minmax": null}, "as": "ef"},
+  {"on": "angle_helper", "call": "LocatorDMS", "args": [8], "as": "l"},
+  {"on": "angle_helper", "call": "FormatterDMS", "as": "f"},
+  {"on": "grid_helper_curvelinear", "call": "GridHelperCurveLinear", "args": [{"$add": [{"$ref": "swap"}, {"$ref": "pol"}]}], "kwargs": {"extreme_finder": {"$ref": "ef"}, "grid_locator2": {"$ref": "l"}, "tick_formatter2": {"$ref": "f"}}, "as": "gh"},
+  {"on": "fig", "call": "add_subplot", "args": [111], "kwargs": {"axes_class": {"$ref": "axisartist.Axes"}, "grid_helper": {"$ref": "gh"}}, "as": "ax"},
+  {"on": "ax", "call": "set", "kwargs": {"xlim": [-3, 5], "ylim": [-4, 6], "aspect": 1}},
+  {"on": "ax", "call": "grid", "args": [true]},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 0], "as": "centre"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["centre", {"$ref": "centre"}]},
+  {"on": "ax.axis[\"centre\"].label", "call": "set_text", "args": ["centre"]},
+  {"on": "ax", "call": "new_floating_axis", "args": [0, 2], "as": "two"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["two", {"$ref": "two"}]},
+  {"on": "ax.axis[\"two\"].label", "call": "set_text", "args": ["two"]},
+  {"on": "ax", "call": "new_floating_axis", "args": [1, 60], "as": "sixty"},
+  {"on": "ax.axis", "call": "__setitem__", "args": ["sixty", {"$ref": "sixty"}]},
+  {"on": "ax.axis[\"sixty\"].label", "call": "set_text", "args": ["sixty"]}
+]}
