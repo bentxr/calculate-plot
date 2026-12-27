@@ -211,6 +211,8 @@ private:
 
 }  // namespace
 
+bool resolveTables(Json* value, const std::vector<Table>& tables, std::string* error) { return Resolver(&tables).replace(value, error); }
+
 bool resolveTables(Figure* figure, const std::vector<Table>* tables, std::string* error) {
     Resolver resolver(tables);
     return replaceInCalls(&figure->calls, [&](Json* v, std::string* why) { return resolver.replace(v, why); }, error);

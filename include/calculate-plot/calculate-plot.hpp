@@ -165,6 +165,8 @@ std::vector<std::string> figureTables(std::string_view figureFile, std::string* 
 // use an object those calls made.
 std::string renameTable(std::string_view figureFile, const std::string& table, const std::string& name, std::string* error);
 std::string removeTable(std::string_view figureFile, const std::string& table, std::string* error);
+// The values that a reference stands for, {"$column": ...}, {"$expr": ...} or {"$grid": ...}, as a figure file would write them.
+std::string tableValues(std::string_view reference, const std::vector<Table>& tables, std::string* error);
 // The same for the columns of `table`, as it is before the change: those that its calls name, in expressions and conditions
 // too; under another name; without the calls that name one.
 std::vector<std::string> figureColumns(std::string_view figureFile, const Table& table, std::string* error);

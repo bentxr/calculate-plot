@@ -143,6 +143,21 @@ TEST(FigureTables, Grids) {
          R"("call": "contourf", "args": [)" + matrix("[10.0, 20.0]") + ", " + matrix("[0.5, 2.5]") + ", " + matrix("[[8.0, 9.0], [1.0, 3.0]]") + "]");
 }
 
+// What a reference stands for, as a figure file writes it
+TEST(FigureTables, ValuesOfAReference) {
+    std::string error;
+    EXPECT_EQ(cp::tableValues(column("n"), tables(), &error), R"([1.0,2.0,{"$float":"nan"},4.0])");
+    EXPECT_EQ(cp::tableValues(expression("ra * 2", kBright), tables(), &error), "[5.0,9.0]");
+    EXPECT_EQ(cp::tableValues(grid(R"("z": "v")", R"(, "subset": "left")"), cells(), &error), R"({"$array":{"dtype":"float64","data":[[1.0,{"$float":"nan"}],[4.0,5.0]]}})");
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(cp::tableValues(column("dec"), tables(), &error), "");
+    EXPECT_EQ(error, "table 'stars' has no column 'dec'");
+    EXPECT_EQ(cp::tableValues("[1, 2]", tables(), &error), "");
+    EXPECT_EQ(error, "the value refers to no table");
+    EXPECT_EQ(cp::tableValues(R"({"$column": 1})", tables(), &error), "");
+    EXPECT_NE(error, "");
+}
+
 TEST(FigureTables, GridsThatCannotBe) {
     const std::vector<cp::Table> given = cells();
     const auto why = [&](const std::string& value) { return refusal(R"("call": "imshow", "args": [)" + value + "]", &given); };

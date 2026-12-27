@@ -358,6 +358,8 @@ std::string python(const Json& v) {
 
 }  // namespace
 
+bool isValue(const Json& value, std::string* error) { return validValue(value, {}, error); }
+
 std::string rootName(const std::string& on) { return on.substr(0, on.find_first_of("[.")); }
 
 void namesIn(const Json& value, std::vector<std::string>* names) {

@@ -422,6 +422,16 @@ std::string removeTable(std::string_view figureFile, const std::string& table, s
     return withoutReferences(figureFile, toTable(table), error);
 }
 
+std::string tableValues(std::string_view reference, const std::vector<Table>& tables, std::string* error) {
+    const support::CLocale cLocale;
+    error->clear();
+    auto value = parseValue(std::string(reference), error);
+    if (!value) return std::string();
+    if (!model::isTableReference(*value)) return *error = "the value refers to no table", std::string();
+    if (!model::isValue(*value, error) || !model::resolveTables(&*value, tables, error)) return std::string();
+    return support::toJsonText(*value);
+}
+
 std::vector<std::string> figureColumns(std::string_view figureFile, const Table& table, std::string* error) {
     const support::CLocale cLocale;
     std::vector<std::string> columns;
