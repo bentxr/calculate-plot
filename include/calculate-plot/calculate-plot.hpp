@@ -227,6 +227,7 @@ struct FigureCall {
     std::vector<std::pair<std::string, std::string>> keywords;
     std::vector<std::string> as;
     bool hidden = false;  // ("hidden": true) kept in the file, but not made, nor what uses an object it would make
+    bool solid = false;   // it is on 3D axes, which take other data for some calls (the "3d" ones of the schema)
 };
 std::vector<FigureCall> figureCalls(std::string_view figureFile, std::string* error);
 // Call `call`'s keyword `name` set to `value` (in the place of an alias of the same property, else last), or removed

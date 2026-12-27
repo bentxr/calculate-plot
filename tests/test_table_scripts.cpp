@@ -93,6 +93,10 @@ std::vector<Case> cases() {
                            R"("contour", "args": [)" + grid(R"("axis": "x")", "n < 32") + ", " + grid(R"("axis": "y")", "n < 32") + ", " + grid(R"("z": "n")", "n < 32") + R"(], "kwargs": {"colors": "white"})",
                            R"("imshow", "args": [)" + grid(R"("z": "hot")") + R"(], "kwargs": {"extent": [30, 45, 0, 6], "origin": "lower"})", R"("set_xlim", "args": [8, 46])"}),
                    {table("cells", cells + "10,0.5,8,0,true\n")}});  // (a cell twice: the last counts)
+    all.push_back({"surface",
+                   R"({"version": 1, "calls": [{"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"projection": "3d"}}}, "as": ["fig", "ax"]}, {"on": "ax", "call": "plot_surface", "args": [)" +
+                       grid(R"("mesh": "x")") + ", " + grid(R"("mesh": "y")") + ", " + grid(R"("z": "n")") + R"(], "kwargs": {"cmap": "viridis"}}]})",
+                   {table("cells", cells)}});
     const auto fit = [](const std::string& x, const std::string& y, int degree) {
         const std::string of = R"({"$fit": {"x": )" + x + R"(, "y": )" + y + R"(, "degree": )" + std::to_string(degree) + R"(, "axis": )";
         return of + R"("x"}}, )" + of + R"("y"}})";

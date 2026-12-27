@@ -231,10 +231,10 @@ private:
         return true;
     }
 
-    // The matrix that the rows are the cells of, or the positions of its columns or rows. Of two rows for one cell the last counts, as in NumPy.
+    // The matrix that the rows are the cells of, or the positions of its columns or rows, or those of each cell. Of two rows for one cell the last counts, as in NumPy.
     static bool grid(const Table& table, const std::vector<bool>* mask, const Json& reference, Json* out, std::string* error) {
         const std::string x = reference.find("x")->asString(), y = reference.find("y")->asString();
-        const Json *axis = reference.find("axis"), *z = reference.find("z");
+        const Json *axis = reference.find("axis"), *z = reference.find("z"), *mesh = reference.find("mesh");
         GridOf g;
         if (!gridOf(table, mask, x, y, &g, error)) return false;
         std::vector<double> zs;
@@ -245,6 +245,7 @@ private:
             for (const double v : axis->asString() == "x" ? columns : rows) data.push_back(Json::real(v));
         } else {
             std::vector<double> values(rows.size() * columns.size(), std::nan(""));
+            for (std::size_t i = 0; mesh && i < values.size(); ++i) values[i] = mesh->asString() == "x" ? columns[i % columns.size()] : rows[i / columns.size()];
             for (std::size_t row = 0; row < zs.size(); ++row)
                 if (const auto cell = g.cellOf(row)) values[*cell] = zs[row];
             for (std::size_t i = 0; i < rows.size(); ++i) {
@@ -385,6 +386,12 @@ tables::TableCode codeOfTables(Figure* figure, const std::vector<Table>& tables,
         const std::string subset = reference.find("subset") ? reference.find("subset")->asString() : "";
         if (const Json* x = reference.find("x")) {
             const Json *axis = reference.find("axis"), *z = reference.find("z");
+            if (const Json* mesh = reference.find("mesh")) {
+                const auto along = [&](const char* one) { return code.grid(table, x->asString(), reference.find("y")->asString(), one, "", subset); };
+                const std::string across = along("x"), up = along("y");
+                *v = Json::object({{"$ref", Json::string("np.meshgrid(" + across + ", " + up + ")[" + (mesh->asString() == "x" ? "0]" : "1]"))}});
+                return true;
+            }
             *v = Json::object({{"$ref", Json::string(code.grid(table, x->asString(), reference.find("y")->asString(), axis ? axis->asString() : "", z ? z->asString() : "", subset))}});
             return true;
         }

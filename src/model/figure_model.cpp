@@ -155,12 +155,12 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
         }
         if (v.members()[0].first == "$grid") {  // rows that are the cells of a grid (resolveTables)
             const Json& r = v.members()[0].second;
-            const Json *axis = r.isObject() ? r.find("axis") : nullptr, *z = r.isObject() ? r.find("z") : nullptr;
-            bool valid = v.members().size() == 1 && r.isObject() && r.find("table") && r.find("x") && r.find("y") && !axis != !z;
-            for (const auto& [key, value] : r.members()) valid = valid && value.isString() && (key == "table" || key == "axis" || key == "subset" || (key != "column" && namesAColumn(key)));
-            valid = valid && (!axis || axis->asString() == "x" || axis->asString() == "y");
+            const Json *axis = r.isObject() ? r.find("axis") : nullptr, *z = r.isObject() ? r.find("z") : nullptr, *mesh = r.isObject() ? r.find("mesh") : nullptr;
+            bool valid = v.members().size() == 1 && r.isObject() && r.find("table") && r.find("x") && r.find("y") && (axis ? 1 : 0) + (z ? 1 : 0) + (mesh ? 1 : 0) == 1;
+            for (const auto& [key, value] : r.members()) valid = valid && value.isString() && (key == "table" || key == "axis" || key == "mesh" || key == "subset" || (key != "column" && namesAColumn(key)));
+            for (const Json* along : {axis, mesh}) valid = valid && (!along || along->asString() == "x" || along->asString() == "y");
             if (!valid && error)
-                *error = "{\"$grid\": ...} must be {\"table\": name, \"x\": name, \"y\": name} with \"z\": name or \"axis\": \"x\" or \"y\", perhaps with \"subset\": a condition";
+                *error = "{\"$grid\": ...} must be {\"table\": name, \"x\": name, \"y\": name} with \"z\": name or \"axis\" or \"mesh\": \"x\" or \"y\", perhaps with \"subset\": a condition";
             return valid;
         }
         if (v.members()[0].first == "$fit") {  // the polynomial that is fitted to points (resolveTables)

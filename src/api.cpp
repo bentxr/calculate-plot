@@ -197,7 +197,7 @@ std::string roleValue(const std::string& shape, const std::string& type, std::si
     if (shape == "edges") return list(kRows + 1, 0);
     if (shape == "pairs") return "[" + list(2, 0) + ", " + list(2, 0) + "]";
     if (shape == "samples") return "[" + rows + "]";
-    if (shape == "matrix") {
+    if (shape == "matrix" || shape == "mesh") {
         std::string out;
         for (std::size_t k = 0; k < kRows; ++k) out += (k ? ", " : "") + list(kRows, k % 4);
         return R"({"$array": {"dtype": ")" + std::string(type == "boolean" ? "bool" : "float64") + R"(", "data": [)" + out + "]}}";

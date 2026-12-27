@@ -37,6 +37,23 @@ TEST(Edit, TheCallsOfAFigure) {
     EXPECT_NE(error, "");
 }
 
+// Which calls are on 3D axes, that take other data: by the name that the axes were given last
+TEST(Edit, TheCallsOn3DAxes) {
+    std::string error;
+    const auto solid = [&](const std::string& calls) {
+        std::string out;
+        for (const cp::FigureCall& c : cp::figureCalls(R"({"version": 1, "calls": [)" + calls + "]}", &error)) out += c.solid ? '3' : '2';
+        EXPECT_EQ(error, "") << calls;
+        return out;
+    };
+    const std::string on = R"(, {"on": ")", plot = R"(", "call": "plot", "args": [[1, 2]]})", panels = R"({"call": "subplots", "args": [1, 2], "kwargs": {"subplot_kw": )";
+    EXPECT_EQ(solid(R"({"call": "figure", "as": "fig"}, {"on": "fig", "call": "add_subplot", "kwargs": {"projection": "3d"}, "as": "ax"}, {"on": "fig", "call": "add_subplot", "as": "bx"})" +
+                    on + "ax" + plot + on + "bx" + plot + on + "ax.zaxis" + plot), "222323");
+    EXPECT_EQ(solid(panels + R"({"$dict": {"projection": "3d"}}}, "as": ["fig", "axs"]})" + on + "axs[1]" + plot + on + "fig" + R"(", "call": "suptitle", "args": ["a"]})"), "232");
+    EXPECT_EQ(solid(panels + R"({"$dict": {"projection": "polar"}}}, "as": ["fig", "axs"]})" + on + "axs[0]" + plot), "22");
+    EXPECT_EQ(solid(R"({"call": "axes", "kwargs": {"projection": "3d"}, "as": "ax"})" + on + "ax" + plot + R"(, {"call": "axes", "as": "ax"})" + on + "ax" + plot), "2322");
+}
+
 TEST(Edit, AKeywordIsSetReplacingItsAliasesAndKeepingTheRest) {
     std::string error;
     // color replaces c (an alias of the same property), in its place

@@ -153,6 +153,14 @@ TEST(FigureTables, Grids) {
          R"("call": "contourf", "args": [)" + matrix("[10.0, 20.0]") + ", " + matrix("[0.5, 2.5]") + ", " + matrix("[[8.0, 9.0], [1.0, 3.0]]") + "]");
 }
 
+// The places of each cell, as np.meshgrid gives them: what a surface of 3D axes takes
+TEST(FigureTables, TheMeshOfAGrid) {
+    std::string error;
+    EXPECT_EQ(cp::tableValues(grid(R"("mesh": "x")"), cells(), &error), R"({"$array":{"dtype":"float64","data":[[10.0,20.0,30.0],[10.0,20.0,30.0]]}})");
+    EXPECT_EQ(cp::tableValues(grid(R"("mesh": "y")", R"(, "subset": "left")"), cells(), &error), R"({"$array":{"dtype":"float64","data":[[0.5,0.5],[2.5,2.5]]}})");
+    EXPECT_EQ(error, "");
+}
+
 // What a reference stands for, as a figure file writes it
 TEST(FigureTables, ValuesOfAReference) {
     std::string error;
@@ -174,9 +182,11 @@ TEST(FigureTables, GridsThatCannotBe) {
     EXPECT_EQ(why(grid(R"("z": "w")")), "imshow: table 'cells' has no column 'w'");
     EXPECT_EQ(why(grid(R"("z": "name")")), "imshow: table 'cells', column name: a grid is made of numbers, not of text");
     EXPECT_EQ(why(grid(R"("z": "v")", R"(, "subset": "a > 100")")), "imshow: table 'cells': no row has a place on the grid of a and b");
-    const std::string form = "imshow: {\"$grid\": ...} must be {\"table\": name, \"x\": name, \"y\": name} with \"z\": name or \"axis\": \"x\" or \"y\", perhaps with \"subset\": a condition";
+    const std::string form = "imshow: {\"$grid\": ...} must be {\"table\": name, \"x\": name, \"y\": name} with \"z\": name or \"axis\" or \"mesh\": \"x\" or \"y\", perhaps with \"subset\": a condition";
     EXPECT_EQ(why(grid(R"("axis": "z")")), form);
     EXPECT_EQ(why(grid(R"("axis": "x", "z": "v")")), form);
+    EXPECT_EQ(why(grid(R"("axis": "x", "mesh": "x")")), form);
+    EXPECT_EQ(why(grid(R"("mesh": "z")")), form);
     EXPECT_EQ(why(R"({"$grid": {"table": "cells", "x": "a", "z": "v"}})"), form);
     // positions that are not those of a grid would make one of mostly empty cells
     std::string scattered = "a,b,v\n";

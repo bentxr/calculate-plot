@@ -180,14 +180,31 @@ Json withMember(const Json& call, const std::string& key, std::optional<Json> va
 
 }  // namespace
 
+namespace {
+
+// Whether a call makes 3D axes: projection="3d", or the same for each panel of plt.subplots
+bool makesSolid(const Json& call) {
+    const auto isSolid = [](const Json* kwargs) {
+        const Json* projection = kwargs ? kwargs->find("projection") : nullptr;
+        return projection && projection->isString() && projection->asString() == "3d";
+    };
+    const Json* kwargs = call.find("kwargs");
+    const Json* panels = kwargs ? kwargs->find("subplot_kw") : nullptr;
+    const Json* dict = panels ? panels->find("$dict") : nullptr;
+    return isSolid(kwargs) || isSolid(dict);
+}
+
+}  // namespace
+
 std::vector<FigureCall> figureCalls(std::string_view figureFile, std::string* error) {
     const support::CLocale cLocale;
     const auto d = open(figureFile, error);
     if (!d) return {};
     std::vector<FigureCall> out;
+    std::set<std::string> solid;  // the names of 3D axes
     for (const Json& c : d->calls) {
         FigureCall f;
-        if (const Json* on = c.find("on")) f.on = on->asString();
+        if (const Json* on = c.find("on")) f.on = on->asString(), f.solid = solid.count(model::rootName(f.on)) > 0;
         f.method = c.find("call")->asString();
         if (const Json* a = c.find("args"))
             for (const Json& x : a->items()) f.arguments.push_back(support::toJsonText(x));
@@ -198,6 +215,10 @@ std::vector<FigureCall> figureCalls(std::string_view figureFile, std::string* er
             for (const Json& n : as->items()) f.as.push_back(n.asString());
         }
         if (const Json* hidden = c.find("hidden")) f.hidden = hidden->asBool();
+        for (std::size_t i = 0; i < f.as.size(); ++i) {
+            if (makesSolid(c) && (i > 0 || f.method != "subplots" || !f.on.empty())) solid.insert(f.as[i]);  // (plt.subplots gives the figure first)
+            else solid.erase(f.as[i]);
+        }
         out.push_back(std::move(f));
     }
     error->clear();

@@ -18883,14 +18883,14 @@
    "roles": [
     {
      "name": "X",
-     "shape": "matrix",
+     "shape": "mesh",
      "keyword": true,
      "position": 0,
      "required": true
     },
     {
      "name": "Y",
-     "shape": "matrix",
+     "shape": "mesh",
      "keyword": true,
      "position": 1,
      "required": true
@@ -19083,14 +19083,14 @@
    "roles": [
     {
      "name": "X",
-     "shape": "matrix",
+     "shape": "mesh",
      "keyword": true,
      "position": 0,
      "required": true
     },
     {
      "name": "Y",
-     "shape": "matrix",
+     "shape": "mesh",
      "keyword": true,
      "position": 1,
      "required": true
@@ -19648,14 +19648,14 @@
    "roles": [
     {
      "name": "X",
-     "shape": "matrix",
+     "shape": "mesh",
      "keyword": true,
      "position": 0,
      "required": true
     },
     {
      "name": "Y",
-     "shape": "matrix",
+     "shape": "mesh",
      "keyword": true,
      "position": 1,
      "required": true
@@ -19850,14 +19850,14 @@
    "roles": [
     {
      "name": "X",
-     "shape": "matrix",
+     "shape": "mesh",
      "keyword": true,
      "position": 0,
      "required": true
     },
     {
      "name": "Y",
-     "shape": "matrix",
+     "shape": "mesh",
      "keyword": true,
      "position": 1,
      "required": true

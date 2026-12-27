@@ -226,7 +226,7 @@ HANDED_ON_3D = {
 }
 # What each call draws, argument by argument: what an editor fills with a column, an expression or typed values.
 # (name, what it is: "rows", a value for each row; "sample", values of any number; "samples", one or more of those, in a list;
-# "each", a value for each of the samples; "edges", one more than the rows; "matrix"; "pairs"; "point", two values; "one", a single value.) The names of *args are the docstring's. "?": may be left out; "<": may be left out, and those
+# "each", a value for each of the samples; "edges", one more than the rows; "matrix"; "mesh", a matrix with the place of each cell of one; "pairs"; "point", two values; "one", a single value.) The names of *args are the docstring's. "?": may be left out; "<": may be left out, and those
 # after it then move to its place, as X and Y in contour([X, Y,] Z); "*": may be left out, and is one of the *args.
 XY = [("x", "rows"), ("y", "rows")]
 CURVE = [("x", "rows", "<"), ("y", "rows")]
@@ -272,7 +272,7 @@ ROLES = {
     "text": [("x", "one"), ("y", "one"), ("s", "one")], "arrow": [("x", "one"), ("y", "one"), ("dx", "one"), ("dy", "one")],
 }
 XYZ = [("x", "rows"), ("y", "rows"), ("z", "rows")]
-MESH = [("X", "matrix"), ("Y", "matrix"), ("Z", "matrix")]
+MESH = [("X", "mesh"), ("Y", "mesh"), ("Z", "matrix")]
 ROLES_3D = {
     "plot": [("xs", "rows"), ("ys", "rows"), ("zs", "rows")],
     "scatter": [("xs", "rows"), ("ys", "rows"), ("zs", "rows", "?"), ("s", "rows", "?"), ("c", "rows", "?")],

@@ -164,4 +164,5 @@ TEST(Schema, CallsSayTheRolesOfTheirData) {
     EXPECT_NE(all.find("contour: X Y Z\n"), std::string::npos) << all;
     EXPECT_NE(all.find("3d.scatter: xs ys zs s c\n"), std::string::npos) << all;
     EXPECT_NE(all.find("3d.quiver: X Y Z U V W\n"), std::string::npos) << all;
+    EXPECT_NE(all.find("3d.plot_surface: X Y Z\n"), std::string::npos) << all;
 }
