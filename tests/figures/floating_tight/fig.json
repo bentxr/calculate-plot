@@ -1,0 +1,86 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "layout": "tight"
+   }
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "deg"
+  },
+  {
+   "on": "deg",
+   "call": "scale",
+   "args": [
+    0.017453292519943295,
+    1
+   ]
+  },
+  {
+   "on": "PolarAxes",
+   "call": "PolarTransform",
+   "as": "pol"
+  },
+  {
+   "on": "floating_axes",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    },
+    [
+     0,
+     90,
+     1,
+     2
+    ]
+   ],
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "floating_axes.FloatingAxes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    },
+    "facecolor": "0.9"
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax.axis[\"left\"].label",
+   "call": "set_text",
+   "args": [
+    "r"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set_title",
+   "args": [
+    "quarter"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,685 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     14,
+     9
+    ]
+   }
+  },
+  {
+   "on": "angle_helper",
+   "call": "ExtremeFinderCycle",
+   "args": [
+    20,
+    20
+   ],
+   "as": "ef"
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "t"
+  },
+  {
+   "on": "t",
+   "call": "skew_deg",
+   "args": [
+    0,
+    4
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorDMS",
+   "args": [
+    4
+   ],
+   "as": "la"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterDMS",
+   "as": "fa"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "la"
+    },
+    {
+     "$ref": "la"
+    },
+    {
+     "$ref": "fa"
+    },
+    {
+     "$ref": "fa"
+    }
+   ],
+   "as": "ga"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    1
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "ga"
+    },
+    "xlim": [
+     10,
+     10.02
+    ],
+    "ylim": [
+     -0.01,
+     0.02
+    ]
+   },
+   "as": "a"
+  },
+  {
+   "on": "a",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorHMS",
+   "args": [
+    4
+   ],
+   "as": "lb"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterHMS",
+   "as": "fb"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "lb"
+    },
+    {
+     "$ref": "lb"
+    },
+    {
+     "$ref": "fb"
+    },
+    {
+     "$ref": "fb"
+    }
+   ],
+   "as": "gb"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    2
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gb"
+    },
+    "xlim": [
+     20,
+     20.8
+    ],
+    "ylim": [
+     -3,
+     -1
+    ]
+   },
+   "as": "b"
+  },
+  {
+   "on": "b",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorDM",
+   "args": [
+    5
+   ],
+   "as": "lc"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterDMS",
+   "as": "fc"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "lc"
+    },
+    {
+     "$ref": "lc"
+    },
+    {
+     "$ref": "fc"
+    },
+    {
+     "$ref": "fc"
+    }
+   ],
+   "as": "gc"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    3
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gc"
+    },
+    "xlim": [
+     5,
+     5.5
+    ],
+    "ylim": [
+     -0.7,
+     0.7
+    ]
+   },
+   "as": "c"
+  },
+  {
+   "on": "c",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorDMS",
+   "args": [
+    3
+   ],
+   "as": "ld"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterDMS",
+   "as": "fd"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "ld"
+    },
+    {
+     "$ref": "ld"
+    },
+    {
+     "$ref": "fd"
+    },
+    {
+     "$ref": "fd"
+    }
+   ],
+   "as": "gd"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    4
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gd"
+    },
+    "xlim": [
+     10,
+     10.0004
+    ],
+    "ylim": [
+     -0.0005,
+     -0.0001
+    ]
+   },
+   "as": "d"
+  },
+  {
+   "on": "d",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorHMS",
+   "args": [
+    3
+   ],
+   "as": "le"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterHMS",
+   "as": "fe"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "le"
+    },
+    {
+     "$ref": "le"
+    },
+    {
+     "$ref": "fe"
+    },
+    {
+     "$ref": "fe"
+    }
+   ],
+   "as": "ge"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    5
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "ge"
+    },
+    "xlim": [
+     30,
+     30.003
+    ],
+    "ylim": [
+     0.001,
+     0.002
+    ]
+   },
+   "as": "e"
+  },
+  {
+   "on": "e",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorD",
+   "args": [
+    4
+   ],
+   "as": "lf"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterDMS",
+   "as": "ff"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "lf"
+    },
+    {
+     "$ref": "lf"
+    },
+    {
+     "$ref": "ff"
+    },
+    {
+     "$ref": "ff"
+    }
+   ],
+   "as": "gf"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    6
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gf"
+    },
+    "xlim": [
+     -200,
+     200
+    ],
+    "ylim": [
+     -80,
+     80
+    ]
+   },
+   "as": "f"
+  },
+  {
+   "on": "f",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorH",
+   "args": [
+    6
+   ],
+   "as": "lg"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterHMS",
+   "as": "fg"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "lg"
+    },
+    {
+     "$ref": "lg"
+    },
+    {
+     "$ref": "fg"
+    },
+    {
+     "$ref": "fg"
+    }
+   ],
+   "as": "gg"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    7
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gg"
+    },
+    "xlim": [
+     0,
+     300
+    ],
+    "ylim": [
+     -60,
+     60
+    ]
+   },
+   "as": "g"
+  },
+  {
+   "on": "g",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorD",
+   "args": [
+    4
+   ],
+   "as": "lh"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterDMS",
+   "as": "fh"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "lh"
+    },
+    {
+     "$ref": "lh"
+    },
+    {
+     "$ref": "fh"
+    },
+    {
+     "$ref": "fh"
+    }
+   ],
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    8
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    },
+    "xlim": [
+     3,
+     3.6
+    ],
+    "ylim": [
+     1,
+     1.2
+    ]
+   },
+   "as": "h"
+  },
+  {
+   "on": "h",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorHM",
+   "args": [
+    4
+   ],
+   "as": "li"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterHMS",
+   "as": "fi"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    {
+     "$ref": "ef"
+    },
+    {
+     "$ref": "li"
+    },
+    {
+     "$ref": "li"
+    },
+    {
+     "$ref": "fi"
+    },
+    {
+     "$ref": "fi"
+    }
+   ],
+   "as": "gi"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    9
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gi"
+    },
+    "xlim": [
+     1,
+     1.05
+    ],
+    "ylim": [
+     -9,
+     -8.2
+    ]
+   },
+   "as": "i"
+  },
+  {
+   "on": "i",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "subplots_adjust",
+   "kwargs": {
+    "wspace": 0.6
+   }
+  }
+ ]
+}

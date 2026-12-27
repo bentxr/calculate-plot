@@ -10,6 +10,7 @@
 #include "engine/axes.hpp"
 #include "engine/axes_divider.hpp"
 #include "engine/axis_artist.hpp"
+#include "engine/grid_helper.hpp"
 #include "engine/colorbar.hpp"
 #include "engine/contour_labels.hpp"
 #include "support/base64.hpp"
@@ -349,6 +350,9 @@ public:
         if (call.on == "anchored_artists") return anchoredArtistsCall(call, error);
         if (call.on == "parasite_axes") return hostCall(call, error);
         if (call.on == "axes_rgb") return rgbCall(call, error);
+        if (call.on == "grid_finder" || call.on == "angle_helper") return gridPartCall(call, error);
+        if (call.on == "grid_helper_curvelinear" || call.on == "floating_axes") return curvedGridCall(call, error);
+        if (call.on == "PolarAxes") return polarTransformCall(call, error);
         if (call.on == "axes_size") return axesSizeCall(call, error);
         if (dividers_.count(call.on)) return dividerCall(call, error);
         if (grids_.count(call.on)) return gridCall(call, error);
@@ -3512,17 +3516,40 @@ private:
 
     // Figure.add_axes(rect): (left, bottom, width, height), finite, not negative in size; the new Axes is current
     // axes_class={"$ref": "axisartist.Axes"}: matplotlib's own Axes (None), or one of axisartist's
-    enum class AxesClass { Plain, Lines, Zero };
-    bool axesClassOf(const Json* v, const std::string& where, AxesClass* out, std::string* error) {
-        *out = AxesClass::Plain;
+    enum class AxesKindOf { Plain, Lines, Zero, Host, Floating };
+    struct AxesClass {
+        AxesKindOf kind = AxesKindOf::Plain;
+        CurvedGridPtr grid;  // grid_helper
+        bool plain() const { return kind == AxesKindOf::Plain; }
+    };
+    bool axesClassOf(const model::Call& call, const std::string& where, AxesClass* out, std::string* error) {
+        *out = AxesClass();
+        if (!axesClassNamed(keyword(call, "axes_class"), where, &out->kind, error)) return false;
+        const Json* helper = keyword(call, "grid_helper");
+        if (helper && !helper->isNull()) {
+            const std::string* name = referenceOf(*helper);
+            const auto it = name ? curvedGrids_.find(*name) : curvedGrids_.end();
+            if (it == curvedGrids_.end()) return *error = where + ": grid_helper must be a GridHelperCurveLinear the figure file made", false;
+            if (out->plain()) return *error = where + ": Axes.set() got an unexpected keyword argument 'grid_helper'", false;
+            out->grid = it->second;
+        }
+        if (out->kind == AxesKindOf::Floating && (!out->grid || !out->grid->range)) return *error = where + ": FloatingAxes takes a grid_helper made by floating_axes.GridHelperCurveLinear", false;
+        return true;
+    }
+    bool axesClassNamed(const Json* v, const std::string& where, AxesKindOf* out, std::string* error) {
         if (!v || v->isNull()) return true;
         const std::string* name = referenceOf(*v);
-        if (name && (*name == "axisartist.Axes" || *name == "axisartist.Subplot")) return *out = AxesClass::Lines, true;
-        if (name && (*name == "axisartist.AxesZero" || *name == "axisartist.SubplotZero")) return *out = AxesClass::Zero, true;
-        return *error = where + ": axes_class must be one of axisartist's: Axes, Subplot, AxesZero or SubplotZero", false;
+        if (name && (*name == "axisartist.Axes" || *name == "axisartist.Subplot")) return *out = AxesKindOf::Lines, true;
+        if (name && (*name == "axisartist.AxesZero" || *name == "axisartist.SubplotZero")) return *out = AxesKindOf::Zero, true;
+        if (name && *name == "axisartist.HostAxes") return *out = AxesKindOf::Host, true;
+        if (name && (*name == "floating_axes.FloatingAxes" || *name == "floating_axes.FloatingSubplot")) return *out = AxesKindOf::Floating, true;
+        return *error = where + ": axes_class must be one of axisartist's (Axes, Subplot, AxesZero, SubplotZero, HostAxes) or floating_axes.FloatingAxes", false;
     }
-    static void becomes(Axes& ax, AxesClass of) {
-        if (of != AxesClass::Plain) makeAxisLines(ax, of == AxesClass::Zero);
+    static void becomes(Axes& ax, const AxesClass& of) {
+        if (of.plain()) return;
+        makeAxisLines(ax, of.kind == AxesKindOf::Zero, of.grid);
+        ax.isHost = of.kind == AxesKindOf::Host || of.kind == AxesKindOf::Floating;
+        if (of.kind == AxesKindOf::Floating) makeFloating(ax);
     }
 
     bool addAxes(const model::Call& call, const Json* rect, std::string* error) {
@@ -3541,12 +3568,12 @@ private:
         for (double v : r)
             if (!std::isfinite(v)) return *error = where + "all entries in rect must be finite not " + repr(*rect), false;
         if (r[2] < 0 || r[3] < 0) return *error = where + "Width and height specified must be non-negative", false;
-        AxesClass of = AxesClass::Plain;
-        if (!axesClassOf(keyword(call, "axes_class"), where.substr(0, where.size() - 2), &of, error)) return false;
-        if (of != AxesClass::Plain && projected != AxesKind::Rectilinear) return *error = where + "Cannot combine 'axes_class' and 'projection'", false;
+        AxesClass of;
+        if (!axesClassOf(call, where.substr(0, where.size() - 2), &of, error)) return false;
+        if (!of.plain() && projected != AxesKind::Rectilinear) return *error = where + "Cannot combine 'axes_class' and 'projection'", false;
         current_ = fig().addAxes(r[0], r[1], r[2], r[3], projected);
         becomes(*current_, of);
-        return axesProperties(*current_, axesKeywords(call, {"projection", "polar", "rect", "arg", "position", "axes_class"}), where.substr(0, where.size() - 2), error) &&
+        return axesProperties(*current_, axesKeywords(call, {"projection", "polar", "rect", "arg", "position", "axes_class", "grid_helper"}), where.substr(0, where.size() - 2), error) &&
                nameResult(call, current_, error);
     }
 
@@ -3614,10 +3641,10 @@ private:
         if (call.method == "add_subplot") {
             AxesKind projected = AxesKind::Rectilinear;
             if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where, &projected, error)) return false;
-            const AxesKeywords others = axesKeywords(call, {"projection", "polar", "axes_class"});
-            AxesClass of = AxesClass::Plain;
-            if (!axesClassOf(keyword(call, "axes_class"), where, &of, error)) return false;
-            if (of != AxesClass::Plain && projected != AxesKind::Rectilinear) return *error = where + ": Cannot combine 'axes_class' and 'projection'", false;
+            const AxesKeywords others = axesKeywords(call, {"projection", "polar", "axes_class", "grid_helper"});
+            AxesClass of;
+            if (!axesClassOf(call, where, &of, error)) return false;
+            if (!of.plain() && projected != AxesKind::Rectilinear) return *error = where + ": Cannot combine 'axes_class' and 'projection'", false;
             std::optional<SubplotSpec> ss;
             if (subplotSpecArgument(call, &ss, where, error)) {  // add_subplot(gs[...])
                 if (!ss || !gridParamsValid(*ss->gridspec, where, error)) return false;
@@ -19393,6 +19420,206 @@ private:
         return around("box", 0.4, 0.4, false, valued("loc"), nullptr);
     }
 
+    // --- axisartist's grids: grid_finder, angle_helper, grid_helper_curvelinear and floating_axes -----------------------
+
+    struct GridPart {  // one of these, made by grid_finder or angle_helper
+        GridLocator locator;
+        GridFormatter formatter;
+        ExtremeFinder extremes;
+    };
+
+    // A pair of numbers, or nothing for None
+    static bool readRange(const Json* v, std::optional<std::array<double, 2>>* out) {
+        if (!v) return true;
+        if (v->isNull()) return out->reset(), true;
+        std::array<double, 2> pair{};
+        return readPair(*v, &pair) && (*out = pair, true);
+    }
+
+    // grid_finder.<Class>(...) and angle_helper.<Class>(...): a locator, a formatter or what finds the extremes of a grid
+    bool gridPartCall(const model::Call& call, std::string* error) {
+        const std::string& m = call.method;
+        const std::string where = call.on + "." + m;
+        const auto refuse = [&](const std::string& why) { return *error = where + ": " + why, false; };
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        static const std::map<std::string, Constructor> finder = {{"MaxNLocator", {{"nbins", "steps", "trim", "integer", "symmetric", "prune"}, 0, {}}},
+                                                                  {"FixedLocator", {{"locs"}, 1, {}}},
+                                                                  {"FormatterPrettyPrint", {{"useMathText"}, 0, {}}},
+                                                                  {"DictFormatter", {{"format_dict", "formatter"}, 1, {}}},
+                                                                  {"ExtremeFinderSimple", {{"nx", "ny"}, 2, {}}}};
+        static const std::map<std::string, Constructor> angles = {{"FormatterDMS", {{}, 0, {}}},
+                                                                  {"FormatterHMS", {{}, 0, {}}},
+                                                                  {"ExtremeFinderSimple", {{"nx", "ny"}, 2, {}}},
+                                                                  {"ExtremeFinderCycle", {{"nx", "ny", "lon_cycle", "lat_cycle", "lon_minmax", "lat_minmax"}, 2, {}}}};
+        static const std::map<std::string, std::pair<AngleUnit, double>> locators = {{"LocatorDMS", {AngleUnit::Degrees, 3600}}, {"LocatorDM", {AngleUnit::Degrees, 60}}, {"LocatorD", {AngleUnit::Degrees, 1}},
+                                                                                     {"LocatorHMS", {AngleUnit::Hours, 3600}},   {"LocatorHM", {AngleUnit::Hours, 60}},   {"LocatorH", {AngleUnit::Hours, 1}}};
+        const bool ofAngles = call.on == "angle_helper";
+        const auto& classes = ofAngles ? angles : finder;
+        const auto found = classes.find(m);
+        const auto angle = ofAngles ? locators.find(m) : locators.end();
+        if (found == classes.end() && angle == locators.end()) return *error = where + " is not supported yet", false;
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        if (!bind(call, angle != locators.end() ? Constructor{{"nbins", "include_last"}, 1, {}} : found->second, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return refuse("got an unexpected keyword argument '" + rest[0].first + "'");
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() ? nullptr : it->second;
+        };
+        GridPart part;
+        if (angle != locators.end()) {
+            double nbins = 0;
+            if (!readFinite(*given["nbins"], &nbins) || !(nbins > 0)) return refuse("nbins must be a number above 0");
+            part.locator = angleLocator(angle->second.first, nbins, !get("include_last") || truthy(*get("include_last")), angle->second.second);
+        } else if (m == "MaxNLocator") {
+            axes::MaxNLocator locator;  // (as mticker's, checked by the same code)
+            model::Call inner = call;
+            inner.on = "mticker", inner.args.clear(), inner.kwargs.clear(), inner.as = {" grid"};
+            for (const auto& [name, v] : given)
+                if (name != "trim") inner.kwargs.emplace_back(name, *v);
+            if (!tickerCall(inner, error)) return *error = where + error->substr(std::min(error->size(), std::string("mticker.MaxNLocator").size())), false;
+            locator = std::get<axes::MaxNLocator>(locators_.at(" grid")->kind);
+            locators_.erase(" grid");
+            part.locator = gridMaxNLocator(locator);
+        } else if (m == "FixedLocator") {
+            std::vector<double> locs;
+            if (!numbers(*given["locs"], &locs)) return refuse("locs must be a list of numbers");
+            part.locator = gridFixedLocator(locs);
+        } else if (m == "FormatterPrettyPrint") {
+            part.formatter = prettyFormatter(gridNumbers(!get("useMathText") || truthy(*get("useMathText"))));
+        } else if (m == "DictFormatter") {
+            const Json& pairs = *given["format_dict"];
+            const Json* list = pairs.isObject() && pairs.members().size() == 1 && pairs.members()[0].first == "$dict" ? &pairs.members()[0].second : nullptr;
+            std::vector<std::pair<double, std::string>> labels;
+            if (!list || !list->isArray()) return refuse("format_dict must hold a label for each level ({\"$dict\": [[0, \"zero\"], ...]})");
+            for (const Json& pair : list->items()) {
+                double level = 0;
+                if (!readFinite(pair[0], &level) || !pair[1].isString()) return refuse("format_dict must hold a label, a string, for each level, a number");
+                labels.emplace_back(level, pair[1].asString());
+            }
+            GridFormatter fallback;
+            if (const Json* v = get("formatter"); v && !v->isNull() && !gridPart(*v, &GridPart::formatter, &fallback)) return refuse("formatter must be one that grid_finder or angle_helper made");
+            part.formatter = dictFormatter(std::move(labels), std::move(fallback));
+        } else if (m == "FormatterDMS" || m == "FormatterHMS") {
+            part.formatter = angleFormatter(m == "FormatterDMS" ? AngleUnit::Degrees : AngleUnit::Hours);
+        } else {
+            int nx = 0, ny = 0;
+            if (!wholeNumber(*given["nx"], &nx) || !wholeNumber(*given["ny"], &ny) || nx < 1 || ny < 1 || nx > 1000 || ny > 1000) return refuse("nx and ny must be whole numbers from 1 to 1000");
+            if (m == "ExtremeFinderSimple") {
+                part.extremes = simpleExtremes(nx, ny);
+            } else {
+                CycleLimits limits;
+                for (const auto& [name, out] : {std::pair<const char*, std::optional<double>*>{"lon_cycle", &limits.lonCycle}, {"lat_cycle", &limits.latCycle}}) {
+                    const Json* v = get(name);
+                    double cycle = 0;
+                    if (!v) continue;
+                    if (v->isNull()) out->reset();
+                    else if (readFinite(*v, &cycle)) *out = cycle;
+                    else return refuse(std::string(name) + " must be a finite number or None");
+                }
+                if (!readRange(get("lon_minmax"), &limits.lonMinMax) || !readRange(get("lat_minmax"), &limits.latMinMax)) return refuse("lon_minmax and lat_minmax must be pairs of numbers or None");
+                part.extremes = cycleExtremes(nx, ny, limits);
+            }
+        }
+        if (!call.as.empty()) named_.erase(call.as[0]), gridParts_[call.as[0]] = std::move(part);
+        return true;
+    }
+
+    axes::ScalarFormatter::Settings gridNumbers(bool mathText) const {  // FormatterPrettyPrint's ScalarFormatter
+        axes::ScalarFormatter::Settings settings;
+        settings.useOffset = false, settings.useMathText = mathText;
+        settings.offsetThreshold = int(rc_.number("axes.formatter.offset_threshold"));
+        const auto limits = rc_.numbers("axes.formatter.limits");
+        settings.powerLimits = {int(limits[0]), int(limits[1])};
+        settings.unicodeMinus = rc_.boolean("axes.unicode_minus");
+        return settings;
+    }
+
+    template <class T>
+    bool gridPart(const Json& v, T GridPart::*of, T* out) const {
+        const std::string* name = referenceOf(v);
+        const auto it = name ? gridParts_.find(*name) : gridParts_.end();
+        if (it == gridParts_.end() || !(it->second.*of)) return false;
+        return *out = it->second.*of, true;
+    }
+
+    // grid_helper_curvelinear.GridHelperCurveLinear(aux_trans, extreme_finder, grid_locator1, ...) and floating_axes.GridHelperCurveLinear(aux_trans, extremes, ...)
+    bool curvedGridCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        const auto refuse = [&](const std::string& why) { return *error = where + ": " + why, false; };
+        if (call.method != "GridHelperCurveLinear") return *error = where + " is not supported yet", false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        const bool floating = call.on == "floating_axes";
+        std::map<std::string, const Json*> given;
+        std::vector<std::pair<std::string, const Json*>> rest;
+        const Constructor signature{{"aux_trans", floating ? "extremes" : "extreme_finder", "grid_locator1", "grid_locator2", "tick_formatter1", "tick_formatter2"}, floating ? 2u : 1u, {}};
+        if (!bind(call, signature, where, &given, &rest, error)) return false;
+        if (!rest.empty()) return refuse("got an unexpected keyword argument '" + rest[0].first + "'");
+        const auto get = [&](const char* name) -> const Json* {
+            const auto it = given.find(name);
+            return it == given.end() || it->second->isNull() ? nullptr : it->second;
+        };
+        auto grid = std::make_shared<CurvedGrid>();
+        GridFinder& f = grid->finder;
+        if (const Json* pair = sequence(*given["aux_trans"])) {
+            if (pair->size() != 2) return refuse("'aux_trans' must be either a Transform instance or a pair of callables");
+            FunctionPairTransform::Pair ways[2];
+            for (std::size_t i = 0; i < 2; ++i)
+                if (!functionOfTwo((*pair)[i], &ways[i], where, error)) return false;
+            f.transform = std::make_shared<FunctionPairTransform>(ways[0], ways[1]);
+        } else {
+            f.transform = transformNamed(*given["aux_trans"]);
+        }
+        if (!f.transform) return noTransform(where, "aux_trans", error);
+        const auto k = f.transform->matrix();
+        if (k.sx * k.sy - k.shx * k.shy == 0) return refuse("Singular matrix");
+        axes::MaxNLocator most;
+        most.steps.clear();
+        f.extremes = simpleExtremes(20, 20);
+        for (int i = 0; i < 2; ++i) {
+            f.locator[i] = gridMaxNLocator(most), f.formatter[i] = prettyFormatter(gridNumbers(true));
+            const char* const locator = i == 0 ? "grid_locator1" : "grid_locator2";
+            const char* const formatter = i == 0 ? "tick_formatter1" : "tick_formatter2";
+            if (const Json* v = get(locator); v && !gridPart(*v, &GridPart::locator, &f.locator[i])) return refuse(std::string(locator) + " must be a locator that grid_finder or angle_helper made");
+            if (const Json* v = get(formatter); v && !gridPart(*v, &GridPart::formatter, &f.formatter[i])) return refuse(std::string(formatter) + " must be a formatter that grid_finder or angle_helper made");
+        }
+        if (floating) {
+            const Json* four = sequence(*given["extremes"]);
+            std::vector<double> e;
+            if (!four || !numbers(*four, &e) || e.size() != 4 || !std::all_of(e.begin(), e.end(), [](double v) { return std::isfinite(v); })) return refuse("extremes must be four numbers: x0, x1, y0, y1");
+            grid->range = std::array<double, 4>{e[0], e[2], e[1], e[3]};
+        } else if (const Json* v = get("extreme_finder"); v && !gridPart(*v, &GridPart::extremes, &f.extremes)) {
+            return refuse("extreme_finder must be one that grid_finder or angle_helper made");
+        }
+        if (!call.as.empty()) named_.erase(call.as[0]), curvedGrids_[call.as[0]] = grid;
+        return true;
+    }
+
+    // {"$lambda": ["x", "y - x"]}: a function of x and y with two values
+    static bool functionOfTwo(const Json& v, FunctionPairTransform::Pair* out, const std::string& where, std::string* error) {
+        const Json* parts = v.isObject() && v.members().size() == 1 && v.members()[0].first == "$lambda" && v.members()[0].second.isArray() ? &v.members()[0].second : nullptr;
+        if (!parts || parts->size() != 2) return *error = where + ": each function must take x and y and give two values ({\"$lambda\": [\"x\", \"y - x\"]})", false;
+        for (std::size_t i = 0; i < 2; ++i) {
+            std::string why;
+            auto f = (*parts)[i].isString() ? support::PyLambda::parse((*parts)[i].asString(), &why, true) : std::nullopt;
+            const std::vector<double> one{1.0};
+            std::vector<double> unused;
+            if (!f || !f->apply(one, &unused, &why, false, &one)) return *error = where + ": " + why, false;
+            (*out)[i] = std::make_shared<const support::PyLambda>(std::move(*f));
+        }
+        return true;
+    }
+
+    // PolarAxes.PolarTransform(axis=None, use_rmin=True): without an axis, the radius is counted from 0
+    bool polarTransformCall(const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        if (call.method != "PolarTransform") return *error = where + " is not supported yet", false;
+        if (call.as.size() > 1) return *error = where + " returns one object: name it once", false;
+        if (!noArguments(call, error)) return false;
+        keepTransform(call.as, std::make_shared<PolarTransform>(nullptr, std::make_shared<transforms::IdentityTransform>(), true, rc_));
+        return true;
+    }
+
     // --- axisartist ------------------------------------------------------------------------------------------------
 
     static bool sideOf(const Json* v, std::string* out) {
@@ -19422,6 +19649,7 @@ private:
         if (fixed) {
             std::array<double, 2> offset{0, 0};
             if (given.count("offset") && !given["offset"]->isNull() && !readPair(*given["offset"], &offset)) return *error = where + ": offset must be a pair of numbers", false;
+            if (ax.axisLines->curved && (offset[0] != 0 || offset[1] != 0)) return *error = where + ": matplotlib leaves out the offset of an axis of a curvilinear grid; ask for none", false;
             made = newFixedAxis(ax, side, offset);
         } else {
             const Json& nth = *given["nth_coord"];
@@ -21693,6 +21921,8 @@ private:
     std::map<std::string, Axes*> axes_;
     // The patches and collections made by their constructors, by the names the figure file gave them, until an Axes or
     // a figure takes them
+    std::map<std::string, GridPart> gridParts_;
+    std::map<std::string, CurvedGridPtr> curvedGrids_;
     std::map<std::string, std::shared_ptr<TickLocator>> locators_;      // the locators and formatters by their names
     std::map<std::string, std::shared_ptr<TickFormatter>> formatters_;  // (none: a NullFormatter)
     std::map<std::string, std::unique_ptr<Artist>> patches_;

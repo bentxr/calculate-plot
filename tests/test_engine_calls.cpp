@@ -1108,7 +1108,7 @@ TEST(ParasiteCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(host("[0.1, 0.1, 0.5, 0.5]", R"({"figure": {"$ref": "fig"}})"), "");
     EXPECT_EQ(draw(R"({"on": "parasite_axes", "call": "host_axes", "args": [111], "as": "h"})").error.find("parasite_axes.host_axes: this") , std::string::npos);
     EXPECT_EQ(host("114").find("parasite_axes.host_subplot"), 0u);
-    EXPECT_EQ(host("111", R"({"axes_class": 1})"), "parasite_axes.host_subplot: axes_class must be one of axisartist's: Axes, Subplot, AxesZero or SubplotZero");
+    EXPECT_EQ(host("111", R"({"axes_class": 1})"), "parasite_axes.host_subplot: axes_class must be one of axisartist's (Axes, Subplot, AxesZero, SubplotZero, HostAxes) or floating_axes.FloatingAxes");
     EXPECT_EQ(host("111", R"({"figure": 1})"), "parasite_axes.host_subplot: figure must name the figure ({\"$ref\": name})");
     EXPECT_EQ(host("111", R"({"projection": "polar"})"), "parasite_axes.host_subplot: got an unexpected keyword argument 'projection'");
     EXPECT_EQ(then(R"({"on": "parasite_axes", "call": "HostAxes"})"), "parasite_axes.HostAxes is not supported yet");
@@ -1140,7 +1140,7 @@ TEST(AxisArtistCalls, SayWhatTheyCannotTake) {
     const auto made = [](const std::string& cls, const std::string& calls = "") {
         return draw(R"({"call": "figure", "as": ["fig"]}, {"on": "fig", "call": "add_subplot", "args": [111], "kwargs": {"axes_class": )" + cls + R"(}, "as": "ax"})" + (calls.empty() ? "" : ", " + calls)).error;
     };
-    const std::string lines = R"({"$ref": "axisartist.Axes"})", not_ = "axes_class must be one of axisartist's: Axes, Subplot, AxesZero or SubplotZero";
+    const std::string lines = R"({"$ref": "axisartist.Axes"})", not_ = "axes_class must be one of axisartist's (Axes, Subplot, AxesZero, SubplotZero, HostAxes) or floating_axes.FloatingAxes";
     for (const char* cls : {"Axes", "Subplot", "AxesZero", "SubplotZero"}) EXPECT_EQ(made(R"({"$ref": "axisartist.)" + std::string(cls) + "\"}"), "") << cls;
     EXPECT_EQ(made("null", R"({"on": "ax", "call": "plot", "args": [[1, 2]]})"), "");
     EXPECT_EQ(made("1"), "fig.add_subplot: " + not_);
@@ -1151,7 +1151,7 @@ TEST(AxisArtistCalls, SayWhatTheyCannotTake) {
         const auto figure = calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"call": "subplots", "as": ["fig", "ax"]}, )" + call + "]}", &why);
         return figure ? std::string() : why;
     };
-    EXPECT_NE(read(R"({"on": "fig", "call": "add_subplot", "kwargs": {"axes_class": {"$ref": "axisartist.HostAxes"}}})"), "");
+    EXPECT_NE(read(R"({"on": "fig", "call": "add_subplot", "kwargs": {"axes_class": {"$ref": "axisartist.OtherAxes"}}})"), "");
     EXPECT_NE(read(R"({"on": "ax.axis['left' 'top']", "call": "toggle"})"), "");
     EXPECT_NE(read(R"({"on": "ax.axis['left\"]", "call": "toggle"})"), "");
     EXPECT_NE(read(R"({"on": "ax.axis[]", "call": "toggle"})"), "");
@@ -1187,6 +1187,68 @@ TEST(AxisArtistCalls, SayWhatTheyCannotTake) {
     EXPECT_EQ(then(floating + R"({"on": "ax.axis", "call": "__setitem__", "args": ["left", {"$ref": "f"}]}, {"on": "f.label", "call": "set_text", "args": ["a"]})"), "");
     EXPECT_NE(then(R"({"on": "ax.axis", "call": "__setitem__", "args": ["a", {"$ref": "ax"}]})"), "");
     EXPECT_NE(then(R"({"on": "ax", "call": "__setitem__", "args": ["a", 1]})"), "");
+}
+
+// The grids of mpl_toolkits.axisartist: grid_finder, angle_helper, grid_helper_curvelinear and floating_axes
+TEST(CurvedGridCalls, SayWhatTheyCannotTake) {
+    const auto then = [](const std::string& calls) {
+        return draw(R"({"call": "figure", "as": ["fig"]}, {"on": "mtransforms", "call": "Affine2D", "as": "t"}, {"on": "grid_finder", "call": "MaxNLocator", "args": [4], "as": "l"}, {"on": "grid_finder", "call": "FormatterPrettyPrint", "as": "p"}, )" + calls).error;
+    };
+    const auto part = [&](const std::string& on, const std::string& call, const std::string& args, const std::string& kwargs = "{}") {
+        return then(R"({"on": ")" + on + R"(", "call": ")" + call + R"(", "args": )" + args + R"(, "kwargs": )" + kwargs + R"(, "as": "a"})");
+    };
+    EXPECT_EQ(part("grid_finder", "MaxNLocator", "[]", R"({"steps": [1, 2, 5, 10], "prune": "both", "trim": false})"), "");
+    EXPECT_EQ(part("grid_finder", "MaxNLocator", "[]", R"({"other": 1})"), "grid_finder.MaxNLocator: got an unexpected keyword argument 'other'");
+    EXPECT_NE(part("grid_finder", "MaxNLocator", R"(["many"])"), "");
+    EXPECT_EQ(part("grid_finder", "FixedLocator", R"(["a"])"), "grid_finder.FixedLocator: locs must be a list of numbers");
+    EXPECT_NE(part("grid_finder", "FixedLocator", "[]"), "");
+    EXPECT_EQ(part("grid_finder", "GridFinder", "[]"), "grid_finder.GridFinder is not supported yet");
+    EXPECT_EQ(part("grid_finder", "DictFormatter", R"([{"$dict": [[1, "one"]]}])", R"({"formatter": {"$ref": "p"}})"), "");
+    EXPECT_EQ(part("grid_finder", "DictFormatter", R"([{"$dict": [[1, "one"]]}])", R"({"formatter": {"$ref": "l"}})"), "grid_finder.DictFormatter: formatter must be one that grid_finder or angle_helper made");
+    EXPECT_NE(part("grid_finder", "DictFormatter", R"([{"$dict": {"a": "one"}}])"), "");
+    EXPECT_NE(part("grid_finder", "DictFormatter", R"([{"$dict": [[1, 2]]}])"), "");
+    EXPECT_EQ(part("angle_helper", "LocatorDMS", "[0]"), "angle_helper.LocatorDMS: nbins must be a number above 0");
+    EXPECT_EQ(part("angle_helper", "LocatorHM", "[4, false]"), "");
+    EXPECT_EQ(part("angle_helper", "ExtremeFinderCycle", "[0, 5]"), "angle_helper.ExtremeFinderCycle: nx and ny must be whole numbers from 1 to 1000");
+    EXPECT_EQ(part("angle_helper", "ExtremeFinderCycle", "[5, 5]", R"({"lon_cycle": "a"})"), "angle_helper.ExtremeFinderCycle: lon_cycle must be a finite number or None");
+    EXPECT_NE(part("angle_helper", "ExtremeFinderCycle", "[5, 5]", R"({"lat_minmax": 3})"), "");
+    EXPECT_EQ(part("PolarAxes", "PolarTransform", "[]"), "");
+    EXPECT_EQ(part("PolarAxes", "PolarAffine", "[]"), "PolarAxes.PolarAffine is not supported yet");
+    // the grids
+    const std::string curved = "grid_helper_curvelinear", floating = "floating_axes", make = "GridHelperCurveLinear";
+    EXPECT_NE(part(curved, make, "[1]"), "");
+    EXPECT_EQ(part(curved, make, R"([{"$ref": "t"}, {"$ref": "l"}])"), curved + "." + make + ": extreme_finder must be one that grid_finder or angle_helper made");
+    EXPECT_EQ(part(curved, make, R"([{"$ref": "t"}])", R"({"grid_locator2": {"$ref": "p"}})"), curved + "." + make + ": grid_locator2 must be a locator that grid_finder or angle_helper made");
+    EXPECT_EQ(part(curved, make, R"([{"$ref": "t"}])", R"({"tick_formatter1": {"$ref": "l"}})"), curved + "." + make + ": tick_formatter1 must be a formatter that grid_finder or angle_helper made");
+    EXPECT_EQ(part(curved, make, R"([[{"$lambda": ["x", "y"]}]])"), curved + "." + make + ": 'aux_trans' must be either a Transform instance or a pair of callables");
+    EXPECT_NE(part(curved, make, R"([[{"$lambda": "x"}, {"$lambda": "x"}]])"), "");
+    EXPECT_NE(part(curved, make, R"([[{"$lambda": ["x", "y + 1 / 0"]}, {"$lambda": ["x", "y"]}]])").find("division by zero"), std::string::npos);
+    EXPECT_EQ(then(R"({"on": "t", "call": "scale", "args": [0]}, {"on": "grid_helper_curvelinear", "call": "GridHelperCurveLinear", "args": [{"$ref": "t"}]})"), curved + "." + make + ": Singular matrix");
+    EXPECT_NE(part(floating, make, R"([{"$ref": "t"}])"), "");
+    EXPECT_EQ(part(floating, make, R"([{"$ref": "t"}, [0, 1, 2]])"), floating + "." + make + ": extremes must be four numbers: x0, x1, y0, y1");
+    // the Axes that take them
+    const auto axes = [&](const std::string& kwargs, const std::string& more = "") {
+        return then(R"({"on": "grid_helper_curvelinear", "call": "GridHelperCurveLinear", "args": [{"$ref": "t"}], "as": "g"}, {"on": "floating_axes", "call": "GridHelperCurveLinear", "args": [{"$ref": "t"}, [0, 1, 0, 1]], "as": "f"}, {"on": "fig", "call": "add_subplot", "kwargs": )" + kwargs + R"(, "as": "ax"})" + more);
+    };
+    EXPECT_NE(axes(R"({"grid_helper": {"$ref": "g"}})"), "");
+    EXPECT_NE(axes(R"({"axes_class": {"$ref": "axisartist.Axes"}, "grid_helper": {"$ref": "t"}})"), "");
+    EXPECT_NE(axes(R"({"axes_class": {"$ref": "floating_axes.FloatingAxes"}})"), "");
+    EXPECT_NE(axes(R"({"axes_class": {"$ref": "floating_axes.FloatingAxes"}, "grid_helper": {"$ref": "g"}})"), "");
+    EXPECT_EQ(axes(R"({"axes_class": {"$ref": "floating_axes.FloatingAxes"}, "grid_helper": {"$ref": "f"}})"), "");
+    EXPECT_EQ(axes(R"({"axes_class": {"$ref": "axisartist.Axes"}, "grid_helper": {"$ref": "g"}})", R"(, {"on": "ax", "call": "new_fixed_axis", "args": ["left"], "kwargs": {"offset": [10, 0]}})"),
+              "ax.new_fixed_axis: matplotlib leaves out the offset of an axis of a curvilinear grid; ask for none");
+    // refused as the file is read
+    const auto read = [](const std::string& value) {
+        std::string why;
+        const auto figure = calculate_plot::model::parseFigure(R"({"version": 1, "calls": [{"on": "grid_finder", "call": "DictFormatter", "args": [)" + value + "]}]}", &why);
+        return figure ? std::string() : why;
+    };
+    EXPECT_NE(read(R"({"$dict": [["a", "one"]]})"), "");
+    EXPECT_NE(read(R"({"$dict": [[1, "one", 2]]})"), "");
+    EXPECT_NE(read(R"({"$lambda": ["x"]})"), "");
+    EXPECT_NE(read(R"({"$lambda": ["x", "z"]})"), "");
+    EXPECT_NE(read(R"({"$lambda": ["x", "2"]})"), "");
+    EXPECT_NE(read(R"({"$lambda": "x + y"})"), "");
 }
 
 // The boxes of matplotlib.offsetbox

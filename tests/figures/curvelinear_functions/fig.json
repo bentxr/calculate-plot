@@ -1,0 +1,154 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    [
+     {
+      "$lambda": [
+       "x",
+       "y - x"
+      ]
+     },
+     {
+      "$lambda": [
+       "x",
+       "y + x"
+      ]
+     }
+    ]
+   ],
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    121
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.HostAxes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    },
+    "xlim": [
+     0,
+     10
+    ],
+    "ylim": [
+     0,
+     10
+    ],
+    "aspect": 1
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "new_floating_axis",
+   "args": [
+    1,
+    -2
+   ],
+   "as": "f"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "f",
+    {
+     "$ref": "f"
+    }
+   ]
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    [
+     {
+      "$lambda": [
+       "np.sqrt(x) * 2",
+       "y ** 3 / 10"
+      ]
+     },
+     {
+      "$lambda": [
+       "(x / 2) ** 2",
+       "np.cbrt(y * 10)"
+      ]
+     }
+    ]
+   ],
+   "as": "g2"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    122
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "g2"
+    },
+    "xlim": [
+     0.5,
+     4
+    ],
+    "ylim": [
+     -5,
+     8
+    ]
+   },
+   "as": "b"
+  },
+  {
+   "on": "b",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "b",
+   "call": "new_floating_axis",
+   "args": [
+    0,
+    2
+   ],
+   "as": "h"
+  },
+  {
+   "on": "b.axis",
+   "call": "__setitem__",
+   "args": [
+    "h",
+    {
+     "$ref": "h"
+    }
+   ]
+  }
+ ]
+}

@@ -165,18 +165,21 @@ private:
 };
 
 // What axisartist.Axes has beside an Axes: the axes it draws, by their names, and its grid
+struct CurvedGrid;  // engine/grid_helper.hpp
 struct AxisLines {
     bool on = true;  // toggle_axisline
     std::vector<std::pair<std::string, AxisArtist*>> named;
     std::vector<std::unique_ptr<AxisArtist>> own;
     std::unique_ptr<LineCollection> grid;
     std::string gridWhich = "major", gridAxis = "both";
+    std::shared_ptr<const CurvedGrid> curved;  // grid_helper: none, that of straight axes
     AxisArtist* find(const std::string& name) const;
     void put(const std::string& name, AxisArtist* artist);
     void updateGrid(Axes& axes);  // GridlinesCollection.draw: its segments
 };
-void makeAxisLines(Axes& axes, bool zero);  // axisartist.Axes(...) and AxesZero(...), of an Axes just made
+void makeAxisLines(Axes& axes, bool zero, std::shared_ptr<const CurvedGrid> grid = nullptr);  // axisartist.Axes(...) and AxesZero(...), of an Axes just made
 void toggleAxisline(Axes& axes, bool on);
+void makeFloating(Axes& axes);  // floating_axes.FloatingAxes: the patch is the range of its grid
 AxisArtist* newFixedAxis(Axes& axes, const std::string& side, std::optional<std::array<double, 2>> offset);
 AxisArtist* newFloatingAxis(Axes& axes, int nth, double value, const std::string& side);
 

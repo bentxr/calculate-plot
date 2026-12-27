@@ -1,0 +1,233 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "deg"
+  },
+  {
+   "on": "deg",
+   "call": "scale",
+   "args": [
+    0.017453292519943295,
+    1
+   ]
+  },
+  {
+   "on": "PolarAxes",
+   "call": "PolarTransform",
+   "as": "pol"
+  },
+  {
+   "on": "angle_helper",
+   "call": "ExtremeFinderCycle",
+   "args": [
+    20,
+    20
+   ],
+   "kwargs": {
+    "lon_cycle": 360,
+    "lat_cycle": null,
+    "lon_minmax": null,
+    "lat_minmax": [
+     0,
+     1000
+    ]
+   },
+   "as": "ef"
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorDMS",
+   "args": [
+    12
+   ],
+   "as": "l1"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterDMS",
+   "as": "f1"
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    }
+   ],
+   "kwargs": {
+    "extreme_finder": {
+     "$ref": "ef"
+    },
+    "grid_locator1": {
+     "$ref": "l1"
+    },
+    "tick_formatter1": {
+     "$ref": "f1"
+    }
+   },
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    111
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.HostAxes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    }
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax.axis[\"right\"].major_ticklabels",
+   "call": "set_visible",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "ax.axis[\"top\"].major_ticklabels",
+   "call": "set_visible",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "set",
+   "kwargs": {
+    "aspect": 1,
+    "xlim": [
+     -5,
+     12
+    ],
+    "ylim": [
+     -5,
+     10
+    ]
+   }
+  },
+  {
+   "on": "ax",
+   "call": "grid",
+   "args": [
+    true
+   ],
+   "kwargs": {
+    "zorder": 0
+   }
+  },
+  {
+   "on": "ax",
+   "call": "new_floating_axis",
+   "args": [
+    0,
+    60
+   ],
+   "as": "lat"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "lat",
+    {
+     "$ref": "lat"
+    }
+   ]
+  },
+  {
+   "on": "ax.axis[\"lat\"].label",
+   "call": "set_text",
+   "args": [
+    "sixty"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "new_floating_axis",
+   "args": [
+    1,
+    6
+   ],
+   "as": "lon"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "lon",
+    {
+     "$ref": "lon"
+    }
+   ]
+  },
+  {
+   "on": "ax.axis[\"lon\"].label",
+   "call": "set_text",
+   "args": [
+    "six"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "get_aux_axes",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    }
+   ],
+   "as": "aux"
+  },
+  {
+   "on": "aux",
+   "call": "plot",
+   "args": [
+    [
+     0,
+     30,
+     90,
+     120
+    ],
+    [
+     10,
+     5,
+     8,
+     3
+    ]
+   ],
+   "kwargs": {
+    "linewidth": 2
+   }
+  }
+ ]
+}

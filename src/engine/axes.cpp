@@ -2484,7 +2484,7 @@ Axes* Axes::addParasite(const transforms::TransformPtr& aux, ViewlimMode mode) {
     for (auto& s : made->spines) s->visible = false;
     for (Text* t : {made->title.get(), made->leftTitle.get(), made->rightTitle.get()}) t->visible = false;
     if (axisLines) {  // (the class of the host's)
-        makeAxisLines(*made, false);
+        makeAxisLines(*made, false);  // (its grid is straight: the grid_helper is the host's alone)
         for (auto& [name, line] : made->axisLines->named) line->visible = false;
         made->axisLines->grid->visible = false;
     }
@@ -3151,7 +3151,9 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
     for (auto& child : childAxes)  // (the child Axes come before the legend in get_children)
         if (child->visible && child->inLayout) extra(child->tightbbox(renderer, false));
     if (legend && legend->visible && legend->inLayout) extra(static_cast<Legend&>(*legend).tightbbox(renderer));
-    if (patch->visible && patch->inLayout) {
+    if (patch->visible && patch->inLayout && !patch->fullTransform()->isAffine()) {
+        extra(patch->windowExtent());
+    } else if (patch->visible && patch->inLayout) {
         // Patch.get_window_extent: the path's extents (its MOVETO and LINETO vertices) through its transform
         const Path path = patch->path();
         const auto m = patch->fullTransform()->matrix();

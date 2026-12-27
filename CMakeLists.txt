@@ -75,6 +75,8 @@ add_library(calculate-plot STATIC
     src/engine/axes.cpp
     src/engine/axes_divider.cpp
     src/engine/axis_artist.cpp
+    src/engine/grid_finder.cpp
+    src/engine/grid_helper.cpp
     src/engine/collections.cpp
     src/engine/engine.cpp
     src/engine/figure.cpp

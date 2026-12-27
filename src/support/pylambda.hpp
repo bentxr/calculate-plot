@@ -21,13 +21,14 @@ namespace calculate_plot::support {
 // where Python raises one), NumPy's elementwise arithmetic for the rest.
 class PyLambda {
 public:
-    // false and why when the text is not of that form
-    static std::optional<PyLambda> parse(const std::string& text, std::string* error);
+    // false and why when the text is not of that form. `two`: a function of x and y, `lambda x, y: <text>`
+    static std::optional<PyLambda> parse(const std::string& text, std::string* error, bool two = false);
     // f(x) for an array x; false and Python's error where Python raises one. `masked`: x is a masked array
     // whose non-finite values are masked (scatter's offsets): NumPy's masked arithmetic then masks the
     // non-finite results of divisions and powers and the domains of sqrt, log, log2, log10, tan, arcsin, arccos
     // and arctanh; what is masked comes out as NaN.
-    bool apply(const std::vector<double>& x, std::vector<double>* out, std::string* error, bool masked = false) const;
+    bool apply(const std::vector<double>& x, std::vector<double>* out, std::string* error, bool masked = false,
+               const std::vector<double>* y = nullptr) const;
     const std::string& text() const { return text_; }
     bool usesNumpy() const { return usesNumpy_; }
 

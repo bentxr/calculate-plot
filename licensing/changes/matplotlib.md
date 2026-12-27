@@ -630,3 +630,6 @@ it comes from in its first lines. The changes, as a whole:
 - **Axis artists** (src/engine/axis_artist.hpp, src/engine/axis_artist.cpp): mpl_toolkits/axisartist/axis_artist.py (Ticks, AxisLabel, TickLabels,
   GridlinesCollection, AxisArtist), axislines.py (the helpers of straight axes, GridHelperRectlinear, Axes, AxesZero) and axisline_style.py in C++. What
   copies its look from the axis has flags in place of the value "auto", and what the class Axes adds is a part that any Axes may have.
+- **Curvilinear grids** (src/engine/grid_finder.hpp, src/engine/grid_finder.cpp, src/engine/grid_helper.hpp, src/engine/grid_helper.cpp):
+  mpl_toolkits/axisartist/grid_finder.py, angle_helper.py, grid_helper_curvelinear.py and floating_axes.py in C++. What a grid finds is computed when it
+  is asked for instead of kept, and the locators and formatters are functions.

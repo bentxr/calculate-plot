@@ -83,24 +83,26 @@ protected:
     }
 };
 
+// A case whose pixels depend on the last bits of the C library's atan2, sin or cos (glibc's are the references;
+// musl's differ on some inputs, see the decision on libms) carries a LIBM file of what may differ with another C
+// library: "pixels-off-glibc: N", how many pixels; "numbers-off-glibc: X", by how much (relative) the numbers of the
+// draw calls, whose SVG and PDF files are then not compared there. With glibc all is equal.
+double allowedOffGlibc(const std::string& name, const std::string& key) {
+    if (calculate_plot::testing_support::kReferenceLibm) return 0;
+    std::istringstream lines(readFile(figures() / name / "LIBM"));
+    for (std::string line; std::getline(lines, line);)
+        if (line.rfind(key + ": ", 0) == 0) return std::strtod(line.c_str() + key.size() + 2, nullptr);
+    return 0;
+}
+double numbersTolerance(const std::string& name) { return std::max(1e-12, allowedOffGlibc(name, "numbers-off-glibc")); }
+
 TEST_P(Figures, DrawCallsEqualMatplotlibs) {
     const std::string mine = drawnTrace(GetParam());
     const auto got = calculate_plot::support::parseJson(mine, nullptr);
     ASSERT_TRUE(got.has_value()) << mine;
     const auto want = calculate_plot::support::parseJson(readFile(figures() / GetParam() / "trace.json"), nullptr);
     ASSERT_TRUE(want.has_value());
-    EXPECT_EQ(firstDifference(*got, *want, "trace"), "");
-}
-
-// A case whose pixels depend on the last bits of the C library's atan2, sin or cos (glibc's are the references;
-// musl's differ on some inputs, see the decision on libms) carries a LIBM file: its first line "pixels-off-glibc: N"
-// is how many pixels may differ with another C library. With glibc they are all equal.
-long pixelsAllowedOffGlibc(const std::string& name) {
-    const fs::path libm = figures() / name / "LIBM";
-    if (calculate_plot::testing_support::kReferenceLibm || !fs::exists(libm)) return 0;
-    const std::string text = readFile(libm);
-    const std::string key = "pixels-off-glibc: ";
-    return text.rfind(key, 0) == 0 ? std::strtol(text.c_str() + key.size(), nullptr, 10) : 0;
+    EXPECT_EQ(firstDifference(*got, *want, "trace", {}, numbersTolerance(GetParam())), "");
 }
 
 TEST_P(Figures, PixelsEqualMatplotlibs) {
@@ -113,7 +115,7 @@ TEST_P(Figures, PixelsEqualMatplotlibs) {
     const auto want = calculate_plot::png::decodePng(readFile(figures() / GetParam() / "ref.png"), &error);
     ASSERT_TRUE(want.has_value()) << error;
     const std::string difference = pixelDifference(result.image, *want);
-    if (const long allowed = pixelsAllowedOffGlibc(GetParam()); allowed && !difference.empty() && difference.find(" pixels differ") != std::string::npos) {
+    if (const long allowed = long(allowedOffGlibc(GetParam(), "pixels-off-glibc")); allowed && !difference.empty() && difference.find(" pixels differ") != std::string::npos) {
         EXPECT_LE(std::strtol(difference.c_str(), nullptr, 10), allowed) << difference;
         return;
     }
@@ -138,10 +140,11 @@ TEST_P(Figures, SvgDrawCallsEqualMatplotlibs) {
     ASSERT_TRUE(got.has_value()) << mine;
     const auto want = calculate_plot::support::parseJson(readFile(figures() / GetParam() / "svg-trace.json"), nullptr);
     ASSERT_TRUE(want.has_value());
-    EXPECT_EQ(firstDifference(*got, *want, "svg-trace", {"ids"}), "");
+    EXPECT_EQ(firstDifference(*got, *want, "svg-trace", {"ids"}, numbersTolerance(GetParam())), "");
 }
 
 TEST_P(Figures, SvgBytesEqualMatplotlibs) {
+    if (allowedOffGlibc(GetParam(), "numbers-off-glibc") > 0) GTEST_SKIP() << "another C library";
     const auto result = calculate_plot::render::replaySvgTrace(drawnSvgTrace(GetParam()),
                                                                std::string(CALCULATE_PLOT_SOURCE_DIR) + "/fonts/ttf");
     ASSERT_TRUE(result.error.empty()) << result.error;
@@ -150,6 +153,7 @@ TEST_P(Figures, SvgBytesEqualMatplotlibs) {
 
 // The PDF file of every case has the SHA-256 of matplotlib's (tests/pdf_hashes.txt, by tools/oracle/make_figures.py).
 TEST_P(Figures, PdfFilesHashAsMatplotlibs) {
+    if (allowedOffGlibc(GetParam(), "numbers-off-glibc") > 0) GTEST_SKIP() << "another C library";
     static const std::map<std::string, std::string> hashes = [] {
         std::map<std::string, std::string> out;
         std::istringstream list(readFile(figures().parent_path() / "pdf_hashes.txt"));

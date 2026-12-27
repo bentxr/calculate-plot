@@ -1,0 +1,306 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "deg"
+  },
+  {
+   "on": "deg",
+   "call": "scale",
+   "args": [
+    0.017453292519943295,
+    1
+   ]
+  },
+  {
+   "on": "PolarAxes",
+   "call": "PolarTransform",
+   "as": "pol"
+  },
+  {
+   "on": "angle_helper",
+   "call": "LocatorHMS",
+   "args": [
+    4
+   ],
+   "as": "l1"
+  },
+  {
+   "on": "angle_helper",
+   "call": "FormatterHMS",
+   "as": "f1"
+  },
+  {
+   "on": "grid_finder",
+   "call": "MaxNLocator",
+   "args": [
+    3
+   ],
+   "as": "l2"
+  },
+  {
+   "on": "floating_axes",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    }
+   ],
+   "kwargs": {
+    "extremes": [
+     120,
+     225,
+     0,
+     14000
+    ],
+    "grid_locator1": {
+     "$ref": "l1"
+    },
+    "grid_locator2": {
+     "$ref": "l2"
+    },
+    "tick_formatter1": {
+     "$ref": "f1"
+    },
+    "tick_formatter2": null
+   },
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    121
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "floating_axes.FloatingAxes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    }
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax.axis[\"left\"]",
+   "call": "set_axis_direction",
+   "args": [
+    "bottom"
+   ]
+  },
+  {
+   "on": "ax.axis[\"right\"]",
+   "call": "set_axis_direction",
+   "args": [
+    "top"
+   ]
+  },
+  {
+   "on": "ax.axis[\"bottom\"]",
+   "call": "set_visible",
+   "args": [
+    false
+   ]
+  },
+  {
+   "on": "ax.axis[\"top\"]",
+   "call": "set_axis_direction",
+   "args": [
+    "bottom"
+   ]
+  },
+  {
+   "on": "ax.axis[\"top\"]",
+   "call": "toggle",
+   "kwargs": {
+    "ticklabels": true,
+    "label": true
+   }
+  },
+  {
+   "on": "ax.axis[\"top\"].major_ticklabels",
+   "call": "set_axis_direction",
+   "args": [
+    "top"
+   ]
+  },
+  {
+   "on": "ax.axis[\"top\"].label",
+   "call": "set_axis_direction",
+   "args": [
+    "top"
+   ]
+  },
+  {
+   "on": "ax.axis[\"left\"].label",
+   "call": "set_text",
+   "args": [
+    "cz"
+   ]
+  },
+  {
+   "on": "ax.axis[\"top\"].label",
+   "call": "set_text",
+   "args": [
+    "hours"
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "get_aux_axes",
+   "args": [
+    {
+     "$add": [
+      {
+       "$ref": "deg"
+      },
+      {
+       "$ref": "pol"
+      }
+     ]
+    }
+   ],
+   "as": "aux"
+  },
+  {
+   "on": "aux",
+   "call": "scatter",
+   "args": [
+    [
+     130,
+     180,
+     220,
+     240
+    ],
+    [
+     3000,
+     9000,
+     13000,
+     8000
+    ]
+   ]
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "t"
+  },
+  {
+   "on": "t",
+   "call": "scale",
+   "args": [
+    2,
+    1
+   ]
+  },
+  {
+   "on": "t",
+   "call": "rotate_deg",
+   "args": [
+    30
+   ]
+  },
+  {
+   "on": "floating_axes",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    },
+    [
+     -0.5,
+     3.5,
+     0,
+     4
+    ]
+   ],
+   "as": "g2"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    122
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "floating_axes.FloatingSubplot"
+    },
+    "grid_helper": {
+     "$ref": "g2"
+    }
+   },
+   "as": "b"
+  },
+  {
+   "on": "b",
+   "call": "get_aux_axes",
+   "args": [
+    {
+     "$ref": "t"
+    }
+   ],
+   "as": "baux"
+  },
+  {
+   "on": "baux",
+   "call": "bar",
+   "args": [
+    [
+     0,
+     1,
+     2,
+     3
+    ],
+    [
+     3,
+     2,
+     1,
+     3
+    ]
+   ]
+  },
+  {
+   "on": "b",
+   "call": "new_floating_axis",
+   "args": [
+    1,
+    2
+   ],
+   "as": "mid"
+  },
+  {
+   "on": "b.axis",
+   "call": "__setitem__",
+   "args": [
+    "mid",
+    {
+     "$ref": "mid"
+    }
+   ]
+  }
+ ]
+}

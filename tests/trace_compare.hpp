@@ -31,11 +31,11 @@ inline constexpr bool kReferenceGlibc = true;
 inline constexpr bool kReferenceGlibc = false;
 #endif
 
-// Equal with the sign of zero; within 1e-12 (relative) when the libm is not the reference (`exact` false).
-inline bool sameNumber(double a, double b, bool exact = kReferenceLibm) {
+// Equal with the sign of zero; within `off` (relative, 1e-12 unless a case says otherwise) when the libm is not the reference (`exact` false).
+inline bool sameNumber(double a, double b, bool exact = kReferenceLibm, double off = 1e-12) {
     if (a == b) return std::signbit(a) == std::signbit(b);
     if (exact) return false;
-    return std::fabs(a - b) <= 1e-12 * std::max({1.0, std::fabs(a), std::fabs(b)});
+    return std::fabs(a - b) <= off * std::max({1.0, std::fabs(a), std::fabs(b)});
 }
 
 inline std::string describe(const Json& v) {
@@ -54,20 +54,20 @@ inline std::string describe(const Json& v) {
 // Numbers compare as doubles, the sign of zero included (it reaches the SVG).
 // `ignored` names object members left out of the comparison.
 inline std::string firstDifference(const Json& got, const Json& want, const std::string& where,
-                            const std::vector<std::string>& ignored = {}) {
+                            const std::vector<std::string>& ignored = {}, double off = 1e-12) {
     if (got.type() != want.type()) return where + ": " + describe(got) + " instead of " + describe(want);
     switch (want.type()) {
         case Json::Type::Null: return {};
         case Json::Type::Bool:
             return got.asBool() == want.asBool() ? std::string() : where + ": " + describe(got) + " instead of " + describe(want);
         case Json::Type::Number:
-            if (sameNumber(got.asNumber(), want.asNumber())) return {};
+            if (sameNumber(got.asNumber(), want.asNumber(), kReferenceLibm, off)) return {};
             return where + ": " + describe(got) + " instead of " + describe(want);
         case Json::Type::String:
             return got.asString() == want.asString() ? std::string() : where + ": " + describe(got) + " instead of " + describe(want);
         case Json::Type::Array:
             for (std::size_t i = 0; i < std::min(got.size(), want.size()); ++i) {
-                const std::string d = firstDifference(got[i], want[i], where + "[" + std::to_string(i) + "]", ignored);
+                const std::string d = firstDifference(got[i], want[i], where + "[" + std::to_string(i) + "]", ignored, off);
                 if (!d.empty()) return d;
             }
             if (got.size() != want.size())
@@ -78,7 +78,7 @@ inline std::string firstDifference(const Json& got, const Json& want, const std:
                 if (std::find(ignored.begin(), ignored.end(), key) != ignored.end()) continue;
                 const Json* mine = got.find(key);
                 if (!mine) return where + "." + key + ": missing";
-                const std::string d = firstDifference(*mine, value, where + "." + key, ignored);
+                const std::string d = firstDifference(*mine, value, where + "." + key, ignored, off);
                 if (!d.empty()) return d;
             }
             for (const auto& [key, value] : got.members())

@@ -4,8 +4,10 @@
 #include "engine/axis_artist.hpp"
 
 #include "engine/figure.hpp"
+#include "engine/grid_helper.hpp"
 #include "engine/renderer.hpp"
 #include "support/raised.hpp"
+#include "engine/text_path.hpp"
 #include "text/font_manager.hpp"
 
 #include <algorithm>
@@ -492,6 +494,7 @@ void AxisLines::put(const std::string& name, AxisArtist* artist) {
 }
 
 void AxisLines::updateGrid(Axes& axes) {  // GridHelperRectlinear.get_gridlines
+    if (curved) return grid->setSegments(curved->gridLines(axes, gridAxis));
     std::vector<std::vector<std::array<double, 2>>> lines;
     if (gridAxis != "y") {
         const auto y = axes.yaxis->viewInterval();
@@ -520,21 +523,59 @@ void toggleAxisline(Axes& axes, bool on) {
 }
 
 AxisArtist* newFixedAxis(Axes& axes, const std::string& side, std::optional<std::array<double, 2>> offset) {
-    axes.axisLines->own.push_back(std::make_unique<AxisArtist>(axes.rc(), axes, fixedAxisHelper(side), offset, side));
-    return axes.axisLines->own.back().get();
+    AxisLines& lines = *axes.axisLines;
+    if (!lines.curved) {
+        lines.own.push_back(std::make_unique<AxisArtist>(axes.rc(), axes, fixedAxisHelper(side), offset, side));
+        return lines.own.back().get();
+    }
+    lines.own.push_back(std::make_unique<AxisArtist>(axes.rc(), axes, curvedFixedHelper(lines.curved, side, std::nullopt), std::nullopt, side));  // (without the offset)
+    AxisArtist* made = lines.own.back().get();
+    if (lines.curved->range) made->line().clipOn = true, made->line().clipBox = axes.bbox;
+    return made;
 }
 
 AxisArtist* newFloatingAxis(Axes& axes, int nth, double value, const std::string& side) {
-    axes.axisLines->own.push_back(std::make_unique<AxisArtist>(axes.rc(), axes, floatingAxisHelper(nth, value), std::nullopt, side));
+    const CurvedGridPtr grid = axes.axisLines->curved;  // (its axes have the direction of a bottom one, whatever is asked)
+    axes.axisLines->own.push_back(std::make_unique<AxisArtist>(axes.rc(), axes, grid ? curvedFloatingHelper(grid, nth, value) : floatingAxisHelper(nth, value), std::nullopt, grid ? "bottom" : side));
     AxisArtist* made = axes.axisLines->own.back().get();
     made->line().clipOn = true, made->line().clipBox = axes.bbox;
     return made;
 }
 
-void makeAxisLines(Axes& axes, bool zero) {
+void makeFloating(Axes& axes) {
+    const CurvedGrid& grid = *axes.axisLines->curved;
+    const auto r = *grid.range;
+    Path path = Path::make({r[0], r[1], r[2], r[1], r[2], r[3], r[0], r[3], r[0], r[1]}, {MOVETO, LINETO, LINETO, LINETO, CLOSEPOLY}, axes.rc());
+    path.interpolationSteps = 100;
+    auto patch = std::make_unique<PathPatch>(axes.rc(), path);
+    patch->setFacecolor(axes.rc().text("axes.facecolor"));
+    patch->setEdgecolor("none");
+    patch->setLinewidth(0.0);
+    patch->zorder = axes.patch->zorder;
+    patch->transform = transforms::compose(grid.finder.transform, axes.transData), patch->transformSet = true;
+    axes.clipToPatch(*patch);  // (the box of the patch it takes the place of)
+    axes.clipToPatch(*axes.axisLines->grid);
+    axes.patch = std::move(patch);
+    // adjust_axes_lim
+    Path placed = transformPathNonAffine(path, *grid.finder.transform);
+    std::vector<double> v = *placed.vertices;
+    for (std::size_t i = 0; i + 1 < v.size(); i += 2) {
+        const auto p = transforms::apply(grid.finder.transform->matrix(), v[i], v[i + 1]);
+        v[i] = p[0], v[i + 1] = p[1];
+    }
+    placed.vertices = std::make_shared<std::vector<double>>(std::move(v));
+    const auto b = pathExtents(placed);
+    const double width = b[2] - b[0], height = b[3] - b[1], dw = (1.02 * width - width) / 2.0, dh = (1.02 * height - height) / 2.0;
+    axes.xaxis->setLim(b[0] - dw, b[2] + dw, false);
+    axes.yaxis->setLim(b[1] - dh, b[3] + dh, false);
+    axes.aspect = 1.0;
+}
+
+void makeAxisLines(Axes& axes, bool zero, std::shared_ptr<const CurvedGrid> curved) {
     const rc::Params& rc = axes.rc();
     axes.axisLines = std::make_shared<AxisLines>();
     AxisLines& lines = *axes.axisLines;
+    lines.curved = std::move(curved);
     lines.grid = std::make_unique<LineCollection>(rc, std::vector<std::vector<std::array<double, 2>>>{});
     lines.grid->setEdgecolor(ColorArg::of(colors::Spec(rc.text("grid.color"))));
     lines.grid->setLinestyles({rc.text("grid.linestyle")});

@@ -1,0 +1,189 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ]
+  },
+  {
+   "on": "grid_finder",
+   "call": "FixedLocator",
+   "args": [
+    [
+     -1,
+     0,
+     2,
+     4.5,
+     7
+    ]
+   ],
+   "as": "fl"
+  },
+  {
+   "on": "grid_finder",
+   "call": "DictFormatter",
+   "args": [
+    {
+     "$dict": [
+      [
+       0,
+       "zero"
+      ],
+      [
+       2,
+       "two"
+      ],
+      [
+       4.5,
+       "$4\\frac{1}{2}$"
+      ]
+     ]
+    }
+   ],
+   "as": "df"
+  },
+  {
+   "on": "mtransforms",
+   "call": "Affine2D",
+   "as": "t"
+  },
+  {
+   "on": "t",
+   "call": "skew_deg",
+   "args": [
+    0,
+    30
+   ]
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    }
+   ],
+   "as": "gh"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    121
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gh"
+    },
+    "xlim": [
+     0,
+     10
+    ],
+    "ylim": [
+     0,
+     10
+    ],
+    "aspect": 1
+   },
+   "as": "ax"
+  },
+  {
+   "on": "ax",
+   "call": "grid",
+   "args": [
+    true
+   ]
+  },
+  {
+   "on": "ax",
+   "call": "new_floating_axis",
+   "args": [
+    0,
+    3
+   ],
+   "as": "t1"
+  },
+  {
+   "on": "ax.axis",
+   "call": "__setitem__",
+   "args": [
+    "t",
+    {
+     "$ref": "t1"
+    }
+   ]
+  },
+  {
+   "on": "ax.axis[\"t\"].label",
+   "call": "set_text",
+   "args": [
+    "$t=3$"
+   ]
+  },
+  {
+   "on": "grid_helper_curvelinear",
+   "call": "GridHelperCurveLinear",
+   "args": [
+    {
+     "$ref": "t"
+    }
+   ],
+   "kwargs": {
+    "grid_locator1": {
+     "$ref": "fl"
+    },
+    "tick_formatter1": {
+     "$ref": "df"
+    }
+   },
+   "as": "gi"
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    122
+   ],
+   "kwargs": {
+    "axes_class": {
+     "$ref": "axisartist.Axes"
+    },
+    "grid_helper": {
+     "$ref": "gi"
+    },
+    "xlim": [
+     8,
+     -2
+    ],
+    "ylim": [
+     -3,
+     5
+    ]
+   },
+   "as": "b"
+  },
+  {
+   "on": "b",
+   "call": "grid",
+   "args": [
+    true
+   ],
+   "kwargs": {
+    "axis": "x",
+    "color": "g"
+   }
+  },
+  {
+   "on": "b.axis[\"right\"].major_ticklabels",
+   "call": "set_visible",
+   "args": [
+    true
+   ]
+  }
+ ]
+}

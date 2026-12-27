@@ -130,15 +130,15 @@ namespace {
 
 // The classes that axes_class may name: {"$ref": "axisartist.Axes"}
 const std::set<std::string>& axesClasses() {
-    static const std::set<std::string> names = {"axisartist.Axes", "axisartist.Subplot", "axisartist.AxesZero", "axisartist.SubplotZero"};
+    static const std::set<std::string> names = {"axisartist.Axes", "axisartist.Subplot", "axisartist.AxesZero", "axisartist.SubplotZero", "axisartist.HostAxes", "floating_axes.FloatingAxes", "floating_axes.FloatingSubplot"};
     return names;
 }
 
-bool mentionsAxesClass(const Json& v) {
-    if (v.isArray()) return std::any_of(v.items().begin(), v.items().end(), mentionsAxesClass);
+bool mentionsAxesClass(const Json& v, const std::string& module) {
+    if (v.isArray()) return std::any_of(v.items().begin(), v.items().end(), [&](const Json& one) { return mentionsAxesClass(one, module); });
     if (!v.isObject()) return false;
-    return std::any_of(v.members().begin(), v.members().end(), [](const auto& m) {
-        return (m.first == "$ref" && m.second.isString() && axesClasses().count(m.second.asString())) || mentionsAxesClass(m.second);
+    return std::any_of(v.members().begin(), v.members().end(), [&](const auto& m) {
+        return (m.first == "$ref" && m.second.isString() && axesClasses().count(m.second.asString()) && m.second.asString().compare(0, module.size() + 1, module + ".") == 0) || mentionsAxesClass(m.second, module);
     });
 }
 
@@ -263,6 +263,13 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
         if (v.members()[0].first == "$lambda") {
             const Json& body = v.members()[0].second;
             std::string why = "it must be text";
+            if (v.members().size() == 1 && body.isArray()) {  // ["x", "y - x"]: lambda x, y: (x, y - x)
+                bool valid = body.size() == 2;
+                for (const Json& part : body.items()) valid = valid && part.isString() && support::PyLambda::parse(part.asString(), &why, true);
+                if (valid) return true;
+                if (error) *error = "{\"$lambda\": [...]} must hold the two values of a function of x and y (" + why + ")";
+                return false;
+            }
             if (v.members().size() == 1 && body.isString() && support::PyLambda::parse(body.asString(), &why)) return true;
             if (error) *error = "{\"$lambda\": ...} must be the body of a function of x (" + why + ")";
             return false;
@@ -303,6 +310,16 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
         }
         if (v.members()[0].first == "$dict") {
             const Json& d = v.members()[0].second;
+            if (v.members().size() == 1 && d.isArray()) {  // [[0, "zero"], ...]: a dict whose keys are numbers
+                for (const Json& pair : d.items()) {
+                    if (!pair.isArray() || pair.size() != 2 || !pair[0].isNumber()) {
+                        if (error) *error = "{\"$dict\": [...]} must hold pairs of a number and a value";
+                        return false;
+                    }
+                    if (!validValue(pair[1], known, error)) return false;
+                }
+                return true;
+            }
             if (v.members().size() != 1 || !d.isObject()) {
                 if (error) *error = "{\"$dict\": ...} must hold one JSON object, and nothing else";
                 return false;
@@ -355,6 +372,8 @@ std::string python(const Json& v) {
             }
             return out;
         }
+        if (v.members()[0].first == "$lambda" && v.members()[0].second.isArray())
+            return "lambda x, y: (" + v.members()[0].second[0].asString() + ", " + v.members()[0].second[1].asString() + ")";
         if (v.members()[0].first == "$lambda") return "lambda x: " + v.members()[0].second.asString();
         if (v.members()[0].first == "$func") return v.members()[0].second.asString();
         if (v.members()[0].first == "$slice") {
@@ -388,6 +407,10 @@ std::string python(const Json& v) {
         if (v.members()[0].first == "$dict") {
             std::string out = "{";
             bool first = true;
+            if (v.members()[0].second.isArray()) {
+                for (const Json& pair : v.members()[0].second.items()) out += (out.size() > 1 ? ", " : "") + python(pair[0]) + ": " + python(pair[1]);
+                return out + "}";
+            }
             for (const auto& [key, value] : v.members()[0].second.members()) {
                 out += (first ? "" : ", ") + svg::pythonStrRepr(key) + ": " + python(value);
                 first = false;
@@ -444,7 +467,7 @@ void dropHidden(std::vector<Call>* calls, std::set<std::string>* gone) {
 }  // namespace
 
 const std::set<std::string>& callModules() {
-    static const std::set<std::string> all = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "inset_locator", "anchored_artists", "parasite_axes", "axes_rgb"};
+    static const std::set<std::string> all = {"mpl", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "inset_locator", "anchored_artists", "parasite_axes", "axes_rgb", "grid_finder", "angle_helper", "grid_helper_curvelinear", "floating_axes", "PolarAxes"};
     return all;
 }
 
@@ -480,7 +503,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
     // the modules the script imports: calls may be on "colors" (matplotlib.colors), "mtri" (matplotlib.tri),
     // "mpatches" (matplotlib.patches), "mpath" and "mpath.Path" (matplotlib.path), "mcoll"
     // (matplotlib.collections), "mlines" (matplotlib.lines), "mtext" (matplotlib.text), "mticker" (matplotlib.ticker), and no result takes their names
-    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "inset_locator", "anchored_artists", "parasite_axes", "axes_rgb", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
+    static const std::set<std::string> modules = {"plt", "mpl", "np", "colors", "mtri", "mpatches", "mpath", "mcoll", "mlines", "mtext", "mticker", "mdates", "mtransforms", "offsetbox", "patheffects", "sankey", "art3d", "axes_grid1", "axes_divider", "axes_size", "inset_locator", "anchored_artists", "parasite_axes", "axes_rgb", "grid_finder", "angle_helper", "grid_helper_curvelinear", "floating_axes", "PolarAxes", "mlab", "locale", "datetime", "cycler", "BytesIO", "b64decode"};
     std::set<std::string> known = callModules();
     std::string why;
     const std::function<bool(const Json&, std::vector<Call>*)> read = [&](const Json& list, std::vector<Call>* out) {
@@ -568,6 +591,11 @@ bool uses(const Json& v, bool datetime) {
         if (datetime && (key == "$datetime" || key == "$timedelta")) return true;
         if (!datetime && key == "$array") return true;
         if (!datetime && key == "$func" && value.isString() && value.asString().rfind("np.", 0) == 0) return true;
+        if (!datetime && key == "$lambda" && value.isArray()) {
+            std::string unused;
+            for (const Json& part : value.items())
+                if (const auto f = part.isString() ? support::PyLambda::parse(part.asString(), &unused, true) : std::nullopt; f && f->usesNumpy()) return true;
+        }
         if (!datetime && key == "$lambda" && value.isString()) {
             std::string why;
             const auto f = support::PyLambda::parse(value.asString(), &why);
@@ -592,7 +620,8 @@ bool holds(const Json& v, const char* key) {
 bool usesCycler(const Json& v) { return holds(v, "$cycler"); }
 
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables) {
-    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, linesModule = false, textModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, axesGridModule = false, axesDividerModule = false, insetModule = false, anchoredModule = false, parasiteModule = false, rgbModule = false, axisartistModule = false, axesSizeModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, art3dModule = false, mplModule = false, datesModule = false;
+    std::set<std::string> gridModules;  // of mpl_toolkits.axisartist
+    bool datetimes = false, numpy = false, colorsModule = false, triModule = false, patchesModule = false, pathModule = false, collectionsModule = false, linesModule = false, textModule = false, tickerModule = false, transformsModule = false, offsetboxModule = false, axesGridModule = false, axesDividerModule = false, insetModule = false, anchoredModule = false, parasiteModule = false, rgbModule = false, axisartistModule = false, polarModule = false, axesSizeModule = false, effectsModule = false, sankeyModule = false, mlabModule = false, art3dModule = false, mplModule = false, datesModule = false;
     // a function of matplotlib.mlab named anywhere in the calls ({"$func": "mlab...."})
     std::function<bool(const Json&)> mlabUsed = [&](const Json& v) {
         if (v.isArray()) {
@@ -635,7 +664,13 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
         anchoredModule = anchoredModule || call.on == "anchored_artists";
         parasiteModule = parasiteModule || call.on == "parasite_axes";
         rgbModule = rgbModule || call.on == "axes_rgb";
-        for (const auto& kw : call.kwargs) axisartistModule = axisartistModule || mentionsAxesClass(kw.second);
+        for (const auto& kw : call.kwargs) axisartistModule = axisartistModule || mentionsAxesClass(kw.second, "axisartist");
+        for (const char* module : {"angle_helper", "floating_axes", "grid_finder", "grid_helper_curvelinear"}) {
+            bool used = call.on == module;
+            for (const auto& kw : call.kwargs) used = used || mentionsAxesClass(kw.second, module);
+            if (used) gridModules.insert(module);
+        }
+        polarModule = polarModule || call.on == "PolarAxes";
         axesSizeModule = axesSizeModule || call.on == "axes_size";
         sankeyModule = sankeyModule || call.on == "sankey";
         pathModule = pathModule || call.on == "mpath" || call.on == "mpath.Path";
@@ -647,6 +682,9 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
     const std::string columns = tables ? tables->lines() : "";
     const bool files = tables && tables->readsFiles();
     numpy = numpy || !columns.empty();
+    std::string gridImport;
+    for (const std::string& module : gridModules) gridImport += (gridImport.empty() ? "from mpl_toolkits.axisartist import " : ", ") + module;
+    if (!gridImport.empty()) gridImport += "\n";
     std::string out = "# Written by calculate-plot " + std::string(version) +
                       ": this script draws the same figure with Matplotlib 3.11.2.\n" +
                       std::string(files ? "import csv\n" : "") + std::string(datetimes ? "import datetime\n" : "") +
@@ -669,7 +707,9 @@ std::string exportPython(const Figure& figure, std::string_view version, const t
                       std::string(numpy ? "import numpy as np\n" : "") +
                       std::string(axesGridModule ? "from mpl_toolkits import axes_grid1\n" : "") +
                       std::string(parasiteModule ? "from mpl_toolkits.axes_grid1 import parasite_axes\n" : "") +
+                      std::string(polarModule ? "from matplotlib.projections import PolarAxes\n" : "") +
                       std::string(axisartistModule ? "from mpl_toolkits import axisartist\n" : "") +
+                      gridImport +
                       std::string(rgbModule ? "from mpl_toolkits.axes_grid1 import axes_rgb\n" : "") +
                       std::string(anchoredModule ? "from mpl_toolkits.axes_grid1 import anchored_artists\n" : "") +
                       std::string(insetModule ? "from mpl_toolkits.axes_grid1 import inset_locator\n" : "") +

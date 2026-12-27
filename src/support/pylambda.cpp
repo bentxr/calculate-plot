@@ -16,7 +16,7 @@
 namespace calculate_plot::support {
 
 struct PyLambda::Node {
-    enum class Kind { Int, Float, X, Constant, Negate, Plus, Add, Subtract, Multiply, Divide, Power, Function };
+    enum class Kind { Int, Float, X, Y, Constant, Negate, Plus, Add, Subtract, Multiply, Divide, Power, Function };
     Kind kind;
     long long integer = 0;
     double number = 0;
@@ -59,7 +59,7 @@ const std::map<std::string, Fn>& functions() {
 
 class Parser {
 public:
-    explicit Parser(const std::string& text) : s_(text) {}
+    Parser(const std::string& text, bool two) : s_(text), two_(two) {}
 
     std::shared_ptr<const Node> parse(std::string* error, bool* numpy) {
         auto node = sum();
@@ -70,7 +70,7 @@ public:
             return nullptr;
         }
         if (!usesX_) {
-            *error = "the function does not use x";
+            *error = two_ ? "the function uses neither x nor y" : "the function does not use x";
             return nullptr;
         }
         *numpy = numpy_;
@@ -81,7 +81,7 @@ private:
     const std::string& s_;
     std::size_t at_ = 0;
     std::string error_;
-    bool usesX_ = false, numpy_ = false;
+    bool two_, usesX_ = false, numpy_ = false;
 
     std::shared_ptr<const Node> fail(const std::string& why) {
         if (error_.empty()) error_ = why;
@@ -174,7 +174,11 @@ private:
                 usesX_ = true;
                 return make(Kind::X);
             }
-            if (name != "np") return fail("unknown name " + name + " (the variable is x; NumPy is np)");
+            if (two_ && name == "y") {
+                usesX_ = true;
+                return make(Kind::Y);
+            }
+            if (name != "np") return fail("unknown name " + name + (two_ ? " (the variables are x and y; NumPy is np)" : " (the variable is x; NumPy is np)"));
             if (!take(".")) return fail("np must be followed by one of its functions or constants");
             skip();
             end = at_;
@@ -384,7 +388,7 @@ bool binary(Kind op, const Value& a, const Value& b, Value* out, std::string* er
     return true;
 }
 
-bool evaluate(const Node& n, const std::vector<double>& x, bool masked, Value* out, std::string* error) {
+bool evaluate(const Node& n, const std::vector<double>& x, const std::vector<double>* y, bool masked, Value* out, std::string* error) {
     switch (n.kind) {
     case Kind::Int:
         out->kind = VK::Int;
@@ -393,8 +397,9 @@ bool evaluate(const Node& n, const std::vector<double>& x, bool masked, Value* o
     case Kind::Float:
     case Kind::Constant: *out = floatValue(n.number); return true;
     case Kind::X:
+    case Kind::Y:
         out->kind = VK::Array;
-        out->array = x;
+        out->array = n.kind == Kind::X || !y ? x : *y;
         if (masked) {  // (np.ma.masked_invalid)
             out->mask.resize(x.size());
             for (std::size_t i = 0; i < x.size(); ++i) out->mask[i] = !std::isfinite(x[i]);
@@ -403,7 +408,7 @@ bool evaluate(const Node& n, const std::vector<double>& x, bool masked, Value* o
     case Kind::Negate:
     case Kind::Plus: {
         Value a;
-        if (!evaluate(*n.a, x, masked, &a, error)) return false;
+        if (!evaluate(*n.a, x, y, masked, &a, error)) return false;
         if (n.kind == Kind::Negate) {
             if (a.kind == VK::Int) a.integer = -a.integer;
             else if (a.kind == VK::Array)
@@ -415,7 +420,7 @@ bool evaluate(const Node& n, const std::vector<double>& x, bool masked, Value* o
     }
     case Kind::Function: {
         Value a;
-        if (!evaluate(*n.a, x, masked, &a, error)) return false;
+        if (!evaluate(*n.a, x, y, masked, &a, error)) return false;
         const Fn f = functions().at(n.name);
         if (a.isScalar()) {
             *out = floatValue(f(a.scalar()), VK::NpFloat);
@@ -440,7 +445,7 @@ bool evaluate(const Node& n, const std::vector<double>& x, bool masked, Value* o
     }
     default: {
         Value a, b;
-        if (!evaluate(*n.a, x, masked, &a, error) || !evaluate(*n.b, x, masked, &b, error)) return false;
+        if (!evaluate(*n.a, x, y, masked, &a, error) || !evaluate(*n.b, x, y, masked, &b, error)) return false;
         return binary(n.kind, a, b, out, error);
     }
     }
@@ -477,9 +482,9 @@ bool pythonFloatPower(double v, double w, double* out, std::string* error) {
     return *out = negate ? -r : r, true;
 }
 
-std::optional<PyLambda> PyLambda::parse(const std::string& text, std::string* error) {
+std::optional<PyLambda> PyLambda::parse(const std::string& text, std::string* error, bool two) {
     if (text.find_first_of("\n\r") != std::string::npos) return *error = "the function must be on one line", std::nullopt;
-    Parser p(text);
+    Parser p(text, two);
     PyLambda f;
     std::string why;
     f.root_ = p.parse(&why, &f.usesNumpy_);
@@ -488,9 +493,9 @@ std::optional<PyLambda> PyLambda::parse(const std::string& text, std::string* er
     return f;
 }
 
-bool PyLambda::apply(const std::vector<double>& x, std::vector<double>* out, std::string* error, bool masked) const {
+bool PyLambda::apply(const std::vector<double>& x, std::vector<double>* out, std::string* error, bool masked, const std::vector<double>* y) const {
     Value v;
-    if (!evaluate(*root_, x, masked, &v, error)) return false;
+    if (!evaluate(*root_, x, y, masked, &v, error)) return false;
     if (v.isScalar()) return *error = "the function does not use x", false;  // (parse refuses those)
     for (std::size_t i = 0; i < v.mask.size(); ++i)
         if (v.mask[i]) v.array[i] = std::numeric_limits<double>::quiet_NaN();  // filled(np.nan)
