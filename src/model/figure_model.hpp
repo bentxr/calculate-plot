@@ -33,6 +33,7 @@ struct Call {
     std::vector<Call> calls;  // the calls of a with block
     bool hidden = false;      // kept in the file, not made: parseFigure leaves it out, with what uses what it makes
     bool with = false;        // it has them (plt.xkcd is a call or a block)
+    std::size_t number = 0;   // its place among the calls of the file, the hidden ones counted (of a block: among its own)
     bool isBlock() const { return method == "rc_context" || (on == "plt.style" && method == "context") || (with && on.empty() && method == "xkcd"); }
 };
 
@@ -59,6 +60,24 @@ const std::set<std::string>& callModules();
 // The same for one value, which must be one that a figure file may hold (isValue).
 bool isValue(const support::Json& value, std::string* error);
 bool resolveTables(support::Json* value, const std::vector<Table>& tables, std::string* error);
+
+// The table that a call's data refer to first, and how many points, markers, bars or cells it draws of it, one for each row of the
+// reference's subset or each cell of its grid; and, of each row that has one, which. Nothing for a call that draws no one
+// thing for each value it is given, or refers to no table.
+struct CallRows {
+    std::string table;
+    std::size_t count = 0;
+    std::vector<std::pair<std::size_t, std::size_t>> items;  // row and item, in the order of the rows
+};
+std::optional<CallRows> rowsOf(const Call& call, const std::vector<Table>& tables);
+
+// The row that item `index` of the `count` that a call draws is: of the table that its data refer to first, which must have
+// that many rows in the reference's subset, or that many cells in the grid. The table's name alone when there is no such row.
+struct TableRow {
+    std::string table;
+    std::optional<std::size_t> row;
+};
+std::optional<TableRow> rowOf(const Call& call, const std::vector<Table>& tables, std::optional<std::size_t> index, std::size_t count);
 
 // The members of a reference that are names of columns
 bool namesAColumn(const std::string& member);

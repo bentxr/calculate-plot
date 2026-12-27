@@ -48,6 +48,46 @@ struct PointerTexts {
 PointerTexts pointerTexts(const model::Figure& figure, double ratio, std::array<double, 2> size,
                           const std::vector<std::array<double, 2>>& points, const DrawOptions& options);
 
+// What contains a point of the figure on that screen and canvas (Artist.contains of the lines, collections, patches and
+// images of every Axes): the Axes and the child by their order, and the indices matplotlib gives.
+struct Contained {
+    std::size_t axes = 0, child = 0;
+    std::vector<int> indices;
+};
+struct ContainedAt {
+    std::vector<std::vector<Contained>> points;
+    std::string error;
+};
+ContainedAt contained(const model::Figure& figure, double ratio, std::array<double, 2> size, const std::vector<std::array<double, 2>>& points,
+                      const DrawOptions& options);
+
+// Path(corners).contains_points: which points are inside; one that is not finite is not.
+std::vector<bool> pointsInRegion(const std::vector<std::pair<double, double>>& corners, const std::vector<double>& x, const std::vector<double>& y);
+
+// The topmost layer under a point, in the topmost Axes there: the number of its call in the file; the index, the nearest one, of
+// the point, marker, bar or cell under it (those of an image or a mesh row by row), and how many of them the layer has.
+struct Picked {
+    bool any = false;
+    std::size_t call = 0;
+    std::optional<std::size_t> index;
+    std::size_t count = 0;
+    std::string error;
+};
+// Where the items of the layers of some calls (by number) are, in logical pixels from the top-left; NaN outside the view of their
+// Axes. A layer for each of a call's lines, or for the first thing it draws that has `count` items.
+struct LayerItems {
+    std::size_t call = 0;
+    std::string axes;  // its name in the file
+    std::vector<std::array<double, 2>> at;
+};
+struct LayersItems {
+    std::vector<LayerItems> layers;
+    std::string error;
+};
+LayersItems layerItems(const model::Figure& figure, double ratio, std::array<double, 2> size, const std::map<std::size_t, std::size_t>& counts,
+                       const DrawOptions& options);
+Picked pick(const model::Figure& figure, double ratio, std::array<double, 2> size, std::array<double, 2> point, const DrawOptions& options);
+
 // The names the figure file gives the figure's Axes, in Figure.axes' order ("" for an unnamed one).
 std::vector<std::string> axesNames(const model::Figure& figure, const DrawOptions& options, std::string* error);
 

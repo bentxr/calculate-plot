@@ -213,15 +213,13 @@ std::vector<LimitChange> zoom(const std::vector<Axes*>& axes, double sx, double 
 
 }  // namespace
 
-namespace {
-
-// The event's position in device pixels from the bottom-left as mouseEventCoords gives it (LocationEvent finds
-// inaxes and xdata, ydata from it before it keeps int() of it as x, y)
 std::array<double, 2> eventPosition(const Figure& figure, double ratio, double x, double y) {
     const auto p = figure.bbox->points();
     const double height = double(static_cast<long long>(std::max(p[1], p[3]) / ratio));
     return {x * ratio, (height - y) * ratio};
 }
+
+namespace {
 
 // PolarAxes.format_coord(theta, r): theta in half turns and degrees and r, each to the precision a pixel gives (the
 // largest change over the 3 x 3 pixels around); nothing where matplotlib raises

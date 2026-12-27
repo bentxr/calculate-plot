@@ -692,6 +692,11 @@ void Line2D::recache() {
     invalid_ = false;
 }
 
+const Path& Line2D::drawnPath() {
+    if (invalid_) recache();
+    return linePath_;
+}
+
 void Line2D::setInterpolationSteps(int steps) {
     if (invalid_) recache();  // get_path()
     path_.interpolationSteps = linePath_.interpolationSteps = steps;

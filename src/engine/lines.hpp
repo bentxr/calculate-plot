@@ -93,6 +93,7 @@ public:
     const std::vector<double>& xdata() const { return x_; }
     const std::vector<double>& ydata() const { return y_; }
     const Path& path();  // the data path (recached if the data changed)
+    const Path& drawnPath();  // the one the line is drawn with: its draw style's, which path() is not once markers are drawn
     const std::string& linestyle() const { return linestyle_; }
     void draw(Renderer& renderer) override;
     transforms::Bbox windowExtent(double dpi);  // get_window_extent: its finite points, and half a marker around them

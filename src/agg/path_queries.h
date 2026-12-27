@@ -1,6 +1,6 @@
 // Derived from Matplotlib 3.11.2: src/_path.h (path_intersects_rectangle,
 // segment_intersects_rectangle, count_bboxes_overlapping_bbox, point_in_path_impl, points_in_path and
-// point_in_path, for one point).
+// point_in_path, point_on_path, for one point).
 // Copyright (c) 2012- Matplotlib Development Team; All Rights Reserved
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 
@@ -12,6 +12,7 @@
 
 #include "agg_conv_contour.h"
 #include "agg_conv_curve.h"
+#include "agg_conv_stroke.h"
 #include "agg_conv_transform.h"
 #include "agg_trans_affine.h"
 
@@ -176,6 +177,18 @@ inline bool point_in_path(double x, double y, const double r, PathIterator &path
         return point_in_path_impl(x, y, contoured_path);
     }
     return point_in_path_impl(x, y, curved_path);
+}
+
+// point_on_path(x, y, r, path, trans): whether the point is on the path through `trans`, within a stroke of width 2 r
+template <class PathIterator>
+inline bool point_on_path(double x, double y, const double r, PathIterator &path, agg::trans_affine &trans)
+{
+    auto trans_path = agg::conv_transform{path, trans};
+    auto nan_removed_path = PathNanRemover{trans_path, true, path.has_codes()};
+    auto curved_path = agg::conv_curve{nan_removed_path};
+    auto stroked_path = agg::conv_stroke{curved_path};
+    stroked_path.width(r * 2.0);
+    return point_in_path_impl(x, y, stroked_path);
 }
 
 }  // namespace mpl

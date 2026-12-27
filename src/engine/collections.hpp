@@ -284,6 +284,9 @@ public:
     DataLim dataLim(const transforms::TransformPtr& transData) const override;
 
     // The rows and columns of values: one per cell, or per corner with gouraud shading
+    std::size_t cells() const { return std::size_t(rows_ - 1) * std::size_t(cols_ - 1); }
+    // get_paths: the four corners of each cell, row by row
+    std::vector<Path> cellPaths() const;
     std::pair<int, int> valuesShape() const { return gouraud_ ? std::make_pair(rows_, cols_) : std::make_pair(rows_ - 1, cols_ - 1); }
 
 private:

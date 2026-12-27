@@ -624,6 +624,7 @@
     "src/engine/text.hpp",
     "src/engine/path_effects.cpp",
     "src/engine/path_effects.hpp",
+    "src/engine/picking.cpp",
     "src/engine/text_path.cpp",
     "src/engine/text_path.hpp",
     "src/engine/tight_layout.cpp",

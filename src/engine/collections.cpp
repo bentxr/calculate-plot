@@ -805,6 +805,17 @@ QuadMesh::QuadMesh(const rc::Params& rc, int rows, int cols, std::vector<std::ar
     withoutOffsets();
 }
 
+std::vector<Path> QuadMesh::cellPaths() const {
+    std::vector<Path> out;
+    for (int r = 0; r + 1 < rows_; ++r)
+        for (int c = 0; c + 1 < cols_; ++c) {
+            const auto &a = coordinates_[std::size_t(r * cols_ + c)], &b = coordinates_[std::size_t(r * cols_ + c + 1)];
+            const auto &d = coordinates_[std::size_t((r + 1) * cols_ + c)], &e = coordinates_[std::size_t((r + 1) * cols_ + c + 1)];
+            out.push_back(Path::make({a[0], a[1], b[0], b[1], e[0], e[1], d[0], d[1], a[0], a[1]}, {}, rc_));
+        }
+    return out;
+}
+
 Collection::DataLim QuadMesh::dataLim(const transforms::TransformPtr& transData) const {
     // (get_transform() - transData).transform_bbox(_bbox), the box of the corners; it has no minpos
     DataLim d;

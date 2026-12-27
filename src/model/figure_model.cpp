@@ -495,6 +495,7 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error) {
                                              : "\"calls\" goes with rc_context, plt.style.context and xkcd only");
             if (block && !call.as.empty()) return refuse(call.method + " returns nothing to name");
             if (block && !read(*block, &call.calls)) return false;
+            call.number = out->size();
             out->push_back(std::move(call));
         }
         return true;

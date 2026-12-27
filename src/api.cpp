@@ -463,6 +463,89 @@ std::vector<std::string> pointerTexts(std::string_view figureFile, const Canvas&
     return std::move(result.texts);
 }
 
+std::optional<Picked> pick(std::string_view figureFile, const Canvas& canvas, double x, double y, const std::string& fontDirectory,
+                           std::string* error, const std::vector<Table>* tables) {
+    const support::CLocale cLocale;
+    std::string why;
+    const auto figure = parsed(figureFile, tables, &why);
+    if (!figure) return *error = why, std::nullopt;
+    const double ratio = canvas.devicePixelRatio;
+    if (!(ratio > 0) || ratio > 16) return *error = "the device pixel ratio must be above 0 and at most 16", std::nullopt;
+    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
+        return *error = "the canvas size must be positive and finite", std::nullopt;
+    if (!std::isfinite(x) || !std::isfinite(y)) return *error = "the point must be finite", std::nullopt;
+    engine::DrawOptions options;
+    options.fontDirectory = fontDirectory;
+    const auto hit = engine::pick(*figure, ratio, {canvas.width, canvas.height}, {x, y}, options);
+    *error = hit.error;
+    if (!hit.any) return std::nullopt;
+    Picked out;
+    out.call = hit.call;
+    const auto written = tables ? model::parseFigure(figureFile, &why) : std::nullopt;  // (with its references)
+    if (written)
+        for (const model::Call& call : written->calls)
+            if (call.number == hit.call)
+                if (auto of = model::rowOf(call, *tables, hit.index, hit.count)) out.table = std::move(of->table), out.row = of->row;
+    return out;
+}
+
+std::vector<LayerRows> layerRows(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error,
+                                 const std::vector<Table>& tables) {
+    const support::CLocale cLocale;
+    std::string why;
+    const auto written = model::parseFigure(figureFile, &why);  // (with its references)
+    const auto figure = parsed(figureFile, &tables, &why);
+    if (!figure || !written) return *error = why, std::vector<LayerRows>();
+    if (!(canvas.devicePixelRatio > 0) || canvas.devicePixelRatio > 16)
+        return *error = "the device pixel ratio must be above 0 and at most 16", std::vector<LayerRows>();
+    if (!(canvas.width > 0) || !(canvas.height > 0) || !std::isfinite(canvas.width) || !std::isfinite(canvas.height))
+        return *error = "the canvas size must be positive and finite", std::vector<LayerRows>();
+    std::map<std::size_t, model::CallRows> rows;
+    std::map<std::size_t, std::size_t> counts;
+    for (const model::Call& call : written->calls)
+        if (auto of = model::rowsOf(call, tables)) counts[call.number] = of->count, rows[call.number] = std::move(*of);
+    error->clear();
+    std::vector<LayerRows> out;
+    if (rows.empty()) return out;
+    engine::DrawOptions options;
+    options.fontDirectory = fontDirectory;
+    auto items = engine::layerItems(*figure, canvas.devicePixelRatio, {canvas.width, canvas.height}, counts, options);
+    if (!items.error.empty()) return *error = items.error, std::vector<LayerRows>();
+    for (engine::LayerItems& layer : items.layers) {
+        const model::CallRows& of = rows[layer.call];
+        LayerRows made;
+        made.call = layer.call;
+        made.axes = std::move(layer.axes);
+        made.table = of.table;
+        for (const auto& [row, item] : of.items) {
+            made.rows.push_back(row);
+            made.x.push_back(layer.at[item][0]);
+            made.y.push_back(layer.at[item][1]);
+        }
+        out.push_back(std::move(made));
+    }
+    return out;
+}
+
+std::vector<bool> inRegion(const std::vector<std::pair<double, double>>& corners, const std::vector<double>& x, const std::vector<double>& y) {
+    return engine::pointsInRegion(corners, x, y);
+}
+
+std::vector<LayerRows> regionRows(const std::vector<LayerRows>& layers, const std::vector<std::pair<double, double>>& corners) {
+    std::vector<LayerRows> out;
+    for (const LayerRows& layer : layers) {
+        const std::vector<bool> in = engine::pointsInRegion(corners, layer.x, layer.y);
+        LayerRows some;
+        some.call = layer.call;
+        some.axes = layer.axes;
+        some.table = layer.table;
+        for (std::size_t i = 0; i < in.size(); ++i)
+            if (in[i]) some.rows.push_back(layer.rows[i]), some.x.push_back(layer.x[i]), some.y.push_back(layer.y[i]);
+        out.push_back(std::move(some));
+    }
+    return out;
+}
+
 Image drawCanvas(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables) {
     const support::CLocale cLocale;
     std::string why;

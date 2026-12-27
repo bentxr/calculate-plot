@@ -42,4 +42,8 @@ std::vector<LimitChange> navigate(Figure& figure, double ratio, const Navigation
 // raises while formatting).
 std::string pointerText(Figure& figure, double ratio, double x, double y);
 
+// A pointer's position, logical pixels from the top-left, in device pixels from the bottom-left as mouseEventCoords gives it
+// (LocationEvent finds inaxes and xdata, ydata from it before it keeps int() of it as x, y)
+std::array<double, 2> eventPosition(const Figure& figure, double ratio, double x, double y);
+
 }  // namespace calculate_plot::engine

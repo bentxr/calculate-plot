@@ -7,6 +7,7 @@
 #include <cmath>
 #include <functional>
 #include <map>
+#include <set>
 
 namespace calculate_plot::model {
 
@@ -70,6 +71,34 @@ class Resolver {
 public:
     explicit Resolver(const std::vector<Table>* tables) : tables_(tables) {}
 
+    // The rows and the items of the data of this reference
+    std::optional<CallRows> rowsOf(const Json& v) {
+        const Json& reference = v.members()[0].second;
+        const Table* table = tableNamed(reference.find("table")->asString(), tables_);
+        if (!table) return std::nullopt;
+        std::vector<bool> mask(table->rows(), true);
+        if (const Json* subset = reference.find("subset")) {
+            ExpressionError why;
+            auto rows = subsetRows(*table, subset->asString(), &why);
+            if (!rows) return std::nullopt;
+            mask = std::move(*rows);
+        }
+        CallRows out;
+        out.table = table->name;
+        if (v.members()[0].first == "$grid") {
+            GridOf g;
+            std::string error;
+            if (!gridOf(*table, &mask, reference.find("x")->asString(), reference.find("y")->asString(), &g, &error)) return std::nullopt;
+            out.count = g.columns.size() * g.rows.size();
+            for (std::size_t row = 0; row < mask.size(); ++row)
+                if (const auto cell = g.cellOf(row)) out.items.emplace_back(row, *cell);
+            return out;
+        }
+        for (std::size_t row = 0; row < mask.size(); ++row)
+            if (mask[row]) out.items.emplace_back(row, out.count++);
+        return out;
+    }
+
 private:
     const std::vector<Table>* tables_;
     std::map<std::pair<std::string, std::string>, std::vector<bool>> rows_;  // by table and subset
@@ -116,43 +145,63 @@ private:
         return std::isfinite(v) ? Json::real(v) : Json::object({{"$float", Json::string(std::isnan(v) ? "nan" : v > 0 ? "inf" : "-inf")}});
     }
 
-    // The matrix that the rows are the cells of, or the positions of its columns or rows. Of two rows for one cell the last counts, as in NumPy.
-    static bool grid(const Table& table, const std::vector<bool>* mask, const Json& reference, Json* out, std::string* error) {
-        const std::string x = reference.find("x")->asString(), y = reference.find("y")->asString();
-        const Json *axis = reference.find("axis"), *z = reference.find("z");
-        std::vector<double> xs, ys, zs;
-        const auto read = [&](const std::string& name, std::vector<double>* to) {
-            const Column* c = table.column(name);
-            if (!c) return *error = "table '" + table.name + "' has no column '" + name + "'", false;
-            if (c->type() == ColumnType::Text || c->type() == ColumnType::Time)
-                return *error = "table '" + table.name + "', column " + name + ": a grid is made of numbers, not of " + (c->type() == ColumnType::Text ? "text" : "times"), false;
-            for (std::size_t row = 0; row < c->size(); ++row)
-                to->push_back(c->missing(row) ? std::nan("") : c->type() == ColumnType::Integer ? double(c->integer(row)) : c->type() == ColumnType::Real ? c->real(row) : double(c->boolean(row)));
-            return true;
-        };
-        if (!read(x, &xs) || !read(y, &ys) || (z && !read(z->asString(), &zs))) return false;
-        const auto placed = [&](std::size_t row) { return (!mask || (*mask)[row]) && std::isfinite(xs[row]) && std::isfinite(ys[row]); };
+    static bool numbersOf(const Table& table, const std::string& name, std::vector<double>* to, std::string* error) {
+        const Column* c = table.column(name);
+        if (!c) return *error = "table '" + table.name + "' has no column '" + name + "'", false;
+        if (c->type() == ColumnType::Text || c->type() == ColumnType::Time)
+            return *error = "table '" + table.name + "', column " + name + ": a grid is made of numbers, not of " + (c->type() == ColumnType::Text ? "text" : "times"), false;
+        for (std::size_t row = 0; row < c->size(); ++row)
+            to->push_back(c->missing(row) ? std::nan("") : c->type() == ColumnType::Integer ? double(c->integer(row)) : c->type() == ColumnType::Real ? c->real(row) : double(c->boolean(row)));
+        return true;
+    }
+
+    // The grid that the rows are the cells of: each row's place, and the positions of its columns and rows
+    struct GridOf {
+        std::vector<double> xs, ys, columns, rows;
+        std::vector<bool> placed;
+        // the cell of a row of the table, counted row by row
+        std::optional<std::size_t> cellOf(std::size_t row) const {
+            if (!placed[row]) return std::nullopt;
+            const auto place = [](const std::vector<double>& all, double v) { return std::size_t(std::lower_bound(all.begin(), all.end(), v) - all.begin()); };
+            return place(rows, ys[row]) * columns.size() + place(columns, xs[row]);
+        }
+    };
+    static bool gridOf(const Table& table, const std::vector<bool>* mask, const std::string& x, const std::string& y, GridOf* g, std::string* error) {
+        if (!numbersOf(table, x, &g->xs, error) || !numbersOf(table, y, &g->ys, error)) return false;
+        for (std::size_t row = 0; row < g->xs.size(); ++row) g->placed.push_back((!mask || (*mask)[row]) && std::isfinite(g->xs[row]) && std::isfinite(g->ys[row]));
         const auto positions = [&](const std::vector<double>& of) {
             std::vector<double> all;
             for (std::size_t row = 0; row < of.size(); ++row)
-                if (placed(row)) all.push_back(of[row]);
+                if (g->placed[row]) all.push_back(of[row]);
             std::sort(all.begin(), all.end());
             all.erase(std::unique(all.begin(), all.end()), all.end());
             return all;
         };
-        const std::vector<double> columns = positions(xs), rows = positions(ys);
+        g->columns = positions(g->xs), g->rows = positions(g->ys);
+        const std::vector<double>&columns = g->columns, &rows = g->rows;
         const std::string where = "table '" + table.name + "': ";
         if (columns.empty()) return *error = where + "no row has a place on the grid of " + x + " and " + y, false;
         if (columns.size() > kCells / rows.size())
             return *error = where + "a grid of " + x + " and " + y + " would have " + std::to_string(rows.size()) + " x " + std::to_string(columns.size()) + " cells, more than " + std::to_string(kCells), false;
+        return true;
+    }
+
+    // The matrix that the rows are the cells of, or the positions of its columns or rows. Of two rows for one cell the last counts, as in NumPy.
+    static bool grid(const Table& table, const std::vector<bool>* mask, const Json& reference, Json* out, std::string* error) {
+        const std::string x = reference.find("x")->asString(), y = reference.find("y")->asString();
+        const Json *axis = reference.find("axis"), *z = reference.find("z");
+        GridOf g;
+        if (!gridOf(table, mask, x, y, &g, error)) return false;
+        std::vector<double> zs;
+        if (z && !numbersOf(table, z->asString(), &zs, error)) return false;
+        const std::vector<double>&columns = g.columns, &rows = g.rows;
         std::vector<Json> data;
         if (axis) {
             for (const double v : axis->asString() == "x" ? columns : rows) data.push_back(Json::real(v));
         } else {
             std::vector<double> values(rows.size() * columns.size(), std::nan(""));
-            const auto place = [](const std::vector<double>& all, double v) { return std::size_t(std::lower_bound(all.begin(), all.end(), v) - all.begin()); };
             for (std::size_t row = 0; row < zs.size(); ++row)
-                if (placed(row)) values[place(rows, ys[row]) * columns.size() + place(columns, xs[row])] = zs[row];
+                if (const auto cell = g.cellOf(row)) values[*cell] = zs[row];
             for (std::size_t i = 0; i < rows.size(); ++i) {
                 std::vector<Json> line;
                 for (std::size_t j = 0; j < columns.size(); ++j) line.push_back(number(values[i * columns.size() + j]));
@@ -209,7 +258,46 @@ private:
     }
 };
 
+// The first reference in a value, one to the values of a grid before one to its positions
+const Json* firstReference(const Json& v, bool grids) {
+    if (isTableReference(v)) return (v.members()[0].first == "$grid" && v.members()[0].second.find("z")) == grids ? &v : nullptr;
+    for (const Json& item : v.items())
+        if (const Json* found = firstReference(item, grids)) return found;
+    for (const auto& member : v.members())
+        if (const Json* found = firstReference(member.second, grids)) return found;
+    return nullptr;
+}
+
+const Json* firstReference(const Call& call, bool grids) {
+    for (const Json& a : call.args)
+        if (const Json* found = firstReference(a, grids)) return found;
+    for (const auto& keyword : call.kwargs)
+        if (const Json* found = firstReference(keyword.second, grids)) return found;
+    return nullptr;
+}
+
 }  // namespace
+
+std::optional<CallRows> rowsOf(const Call& call, const std::vector<Table>& tables) {
+    // The calls that draw one point, marker, bar or arrow for each value they are given
+    static const std::set<std::string> kEach = {"plot", "semilogx", "semilogy", "loglog", "step", "scatter", "bar", "barh", "errorbar",
+                                                "stem", "vlines", "hlines", "quiver", "barbs", "pie"};
+    if (const Json* grid = firstReference(call, true)) return Resolver(&tables).rowsOf(*grid);
+    const Json* reference = kEach.count(call.method) ? firstReference(call, false) : nullptr;
+    return reference ? Resolver(&tables).rowsOf(*reference) : std::nullopt;
+}
+
+std::optional<TableRow> rowOf(const Call& call, const std::vector<Table>& tables, std::optional<std::size_t> index, std::size_t count) {
+    const Json* grid = firstReference(call, true);
+    const Json* reference = grid ? grid : firstReference(call, false);
+    if (!reference) return std::nullopt;
+    TableRow out{reference->members()[0].second.find("table")->asString(), std::nullopt};
+    const auto rows = index ? rowsOf(call, tables) : std::nullopt;
+    if (rows && rows->count == count)
+        for (const auto& [row, item] : rows->items)
+            if (item == *index) out.row = row;  // (of two rows in one cell, the last is the cell's)
+    return out;
+}
 
 bool resolveTables(Json* value, const std::vector<Table>& tables, std::string* error) { return Resolver(&tables).replace(value, error); }
 

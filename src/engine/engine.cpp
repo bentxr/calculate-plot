@@ -25,6 +25,7 @@
 #include "engine/offsetbox.hpp"
 #include "engine/patches.hpp"
 #include "engine/path_effects.hpp"
+#include "engine/picking.hpp"
 #include "colors/multivariate.hpp"
 #include "engine/light_source.hpp"
 #include "engine/sankey.hpp"
@@ -167,12 +168,22 @@ public:
     // The calls in their order: false and why at the first that fails, by itself or by what it left behind
     bool runAll(const std::vector<model::Call>& calls, std::string* error) {
         for (const model::Call& call : calls) {
-            if (!run(call, error)) return false;
+            ++depth_;
+            const bool made = run(call, error);
+            --depth_;
+            if (!made) return false;
+            if (depth_ == 0) noteMade(call);  // (what the calls of a block make is the block's)
             const std::string where = (call.on.empty() ? "plt" : call.on) + "." + call.method + ": ";
             if (transforms::singularMatrixSeen()) return *error = where + "Singular matrix", false;
             if (!support::raised().empty()) return *error = where + support::raised(), false;
         }
         return true;
+    }
+
+    // The number of the call that made an artist, if it is one of an Axes' children
+    std::optional<std::size_t> madeBy(const Artist* artist) const {
+        const auto it = madeBy_.find(artist);
+        return it == madeBy_.end() ? std::nullopt : std::optional<std::size_t>(it->second);
     }
 
     // Whether figures can be drawn with these rcParams: a line made without a marker takes rcParams["lines.marker"], and
@@ -1899,6 +1910,19 @@ public:
     Figure* currentFigure() { return figure_.get(); }
 
 private:
+    // The artists that an Axes has since the call are the call's
+    void noteMade(const model::Call& call) {
+        if (!figure_) return;
+        for (const Axes* ax : figure_->allAxes()) {
+            std::size_t& known = noted_[ax];
+            for (; known < ax->children.size(); ++known) madeBy_[ax->children[known].get()] = call.number;
+            known = ax->children.size();  // (some may have been removed)
+        }
+    }
+    int depth_ = 0;  // of blocks
+    std::map<const Artist*, std::size_t> madeBy_;
+    std::map<const Axes*, std::size_t> noted_;  // how many of its children are known
+
     // Python's rules for the arguments given by position: a keyword cannot name one of them again,
     // and there cannot be more than the call has parameters for. (The parameters are listed as far
     // as the calls here take them by position; most < 0: the call counts them itself.)
@@ -18541,6 +18565,122 @@ PointerTexts pointerTexts(const model::Figure& model, double ratio, std::array<d
         for (const auto& p : points) out.texts.push_back(pointerText(figure, ratio, p[0], p[1]));
         return std::string();
     });
+    return out;
+}
+
+ContainedAt contained(const model::Figure& model, double ratio, std::array<double, 2> size, const std::vector<std::array<double, 2>>& points,
+                      const DrawOptions& options) {
+    ContainedAt out;
+    out.error = runFigure(model, options, [&](Figure& figure) {
+        std::string error;
+        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);
+        if (!error.empty()) return error;
+        for (const auto& p : points) {
+            auto e = eventPosition(figure, ratio, p[0], p[1]);
+            e = {std::trunc(e[0]), std::trunc(e[1])};  // (LocationEvent keeps int() of them, which contains reads)
+            std::vector<Contained> here;
+            const auto& all = figure.allAxes();
+            for (std::size_t a = 0; a < all.size(); ++a)
+                for (std::size_t c = 0; c < all[a]->children.size(); ++c)
+                    if (all[a]->children[c]->animated) continue;
+                    else if (auto hit = contains(*all[a]->children[c], *all[a], e[0], e[1])) here.push_back({a, c, std::move(*hit)});
+            out.points.push_back(std::move(here));
+        }
+        return std::string();
+    });
+    return out;
+}
+
+Picked pick(const model::Figure& model, double ratio, std::array<double, 2> size, std::array<double, 2> point, const DrawOptions& options) {
+    Picked out;
+    std::string failed = runFigure(model, options, [&](Figure& figure, const Executor& executor) {
+        std::string error;
+        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);
+        if (!error.empty()) return error;
+        const auto e = eventPosition(figure, ratio, point[0], point[1]);
+        // the Axes under the point, the topmost last; in each, what calls made, by zorder and then as it was added
+        std::vector<Axes*> axes;
+        for (Axes* ax : figure.allAxes())
+            if (ax->visible && ax->patch->containsPoint(e[0], e[1])) axes.push_back(ax);
+        std::stable_sort(axes.begin(), axes.end(), [](const Axes* a, const Axes* b) { return a->zorder < b->zorder; });
+        for (auto ax = axes.rbegin(); ax != axes.rend(); ++ax) {
+            std::vector<Artist*> children;
+            for (const auto& child : (*ax)->children)
+                if (child->visible && !child->animated && executor.madeBy(child.get()))  // (a canvas leaves what is animated undrawn)
+                    children.push_back(child.get());
+            std::stable_sort(children.begin(), children.end(), [](const Artist* a, const Artist* b) { return a->zorder < b->zorder; });
+            for (auto child = children.rbegin(); child != children.rend(); ++child) {
+                const auto hit = nearest(**child, **ax, e[0], e[1]);
+                if (!hit) continue;
+                out.any = true;
+                out.call = *executor.madeBy(*child);
+                out.index = hit->index;
+                out.count = hit->count;
+                if (dynamic_cast<const Patch*>(*child)) {  // a bar: which one of its call's
+                    out.count = 0;
+                    for (const auto& other : (*ax)->children) {
+                        if (other.get() == *child) out.index = out.count;
+                        out.count += dynamic_cast<const Patch*>(other.get()) && executor.madeBy(other.get()) == out.call;
+                    }
+                }
+                return std::string();
+            }
+        }
+        return std::string();
+    });
+    if (!failed.empty()) out = Picked{};
+    out.error = std::move(failed);
+    return out;
+}
+
+LayersItems layerItems(const model::Figure& model, double ratio, std::array<double, 2> size, const std::map<std::size_t, std::size_t>& counts,
+                       const DrawOptions& options) {
+    LayersItems out;
+    std::map<std::size_t, std::string> methods;
+    for (const model::Call& call : model.calls) methods[call.number] = call.method;
+    out.error = runFigure(model, options, [&](Figure& figure, const Executor& executor) {
+        std::string error;
+        drawScreenTrace(figure, ratio, options.locale, options.fontDirectory, &error, size);
+        if (!error.empty()) return error;
+        const auto top = eventPosition(figure, ratio, 0, 0);  // of the canvas' top-left corner
+        for (Axes* ax : figure.allAxes()) {
+            if (!ax->visible) continue;
+            const auto box = ax->bbox->points();
+            // The items of each call here, in one layer: of patches, one each; of lines, one layer each
+            std::map<std::size_t, std::vector<LayerItems>> made;
+            std::set<std::size_t> ofLines;
+            for (const auto& child : ax->children) {
+                const auto call = executor.madeBy(child.get());
+                const auto wanted = call ? counts.find(*call) : counts.end();
+                if (wanted == counts.end() || !child->visible || child->animated) continue;
+                auto items = itemPoints(*child, methods[*call] == "barh");
+                std::vector<LayerItems>& layers = made[*call];
+                if (dynamic_cast<const Patch*>(child.get())) {
+                    if (layers.empty()) layers.push_back({*call, executor.nameOf(ax), {}});
+                    layers[0].at.insert(layers[0].at.end(), items.begin(), items.end());
+                } else if (items.size() == wanted->second) {
+                    static const std::set<std::string> kLines = {"plot", "semilogx", "semilogy", "loglog", "step"};
+                    const bool isLine = dynamic_cast<const Line2D*>(child.get()) != nullptr;
+                    if (isLine && ofLines.insert(*call).second) layers.clear();  // (the markers of a stem, not its stems)
+                    if (layers.empty() || kLines.count(methods[*call])) layers.push_back({*call, executor.nameOf(ax), std::move(items)});
+                }
+            }
+            for (auto& [call, layers] : made)
+                for (LayerItems& layer : layers) {
+                    if (layer.at.size() != counts.at(call)) continue;
+                    for (auto& p : layer.at) {
+                        constexpr double kEdge = 0.5;  // (what is on the edge of the view is in it)
+                        const bool in = ax->polar ? ax->patch->containsPoint(p[0], p[1])
+                                                  : p[0] >= std::min(box[0], box[2]) - kEdge && p[0] <= std::max(box[0], box[2]) + kEdge &&
+                                                        p[1] >= std::min(box[1], box[3]) - kEdge && p[1] <= std::max(box[1], box[3]) + kEdge;
+                        p = in ? std::array<double, 2>{p[0] / ratio, (top[1] - p[1]) / ratio} : std::array<double, 2>{std::nan(""), std::nan("")};
+                    }
+                    out.layers.push_back(std::move(layer));
+                }
+        }
+        return std::string();
+    });
+    if (!out.error.empty()) out.layers.clear();
     return out;
 }
 

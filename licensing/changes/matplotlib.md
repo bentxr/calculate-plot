@@ -602,3 +602,7 @@ it comes from in its first lines. The changes, as a whole:
   "Exceeded cell block limit".
 - The drawing algorithms themselves (src/_backend_agg.h, src/_backend_agg.cpp, src/path_converters.h,
   src/agg_workaround.h, src/array.h, src/mplutils.h) are otherwise unchanged.
+- **What is under a point** (src/engine/picking.cpp, src/agg/path_queries.h): lines.py's segment_hits and Line2D.contains,
+  collections.py's Collection.contains with its pick radius (0 for a QuadMesh), image.py's _ImageBase.contains, and _path.h's
+  point_on_path and point_in_path_collection, translated to C++ (point_on_path as it is). Added: the test of the point against
+  each path's box first, the nearest item of those that are hit, and the inside of markers and cells.

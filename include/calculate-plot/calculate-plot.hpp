@@ -131,6 +131,39 @@ std::string navigate(std::string_view figureFile, const Canvas& canvas, const Ge
 std::vector<std::string> pointerTexts(std::string_view figureFile, const Canvas& canvas, const std::vector<std::pair<double, double>>& points,
                                       const std::string& fontDirectory, std::string* error, const std::vector<Table>* tables = nullptr);
 
+// What is under a point of the drawn figure (logical pixels from the canvas' top-left): the topmost layer there, by the number
+// of its call among the file's calls (those of figureCalls), and, when its data are a table's, the table and the row, from 0, of
+// the point, marker, bar or cell that is nearest. No row where a layer draws no one thing for each (a histogram's bars, a
+// contour), nor for a layer within a block of calls.
+struct Picked {
+    std::size_t call = 0;
+    std::string table;
+    std::optional<std::size_t> row;
+};
+// Nothing, and no error, where there is no layer.
+std::optional<Picked> pick(std::string_view figureFile, const Canvas& canvas, double x, double y, const std::string& fontDirectory,
+                           std::string* error, const std::vector<Table>* tables = nullptr);
+
+// Where the rows of the tables are on the drawn figure: for each layer that draws a point, marker, bar or cell for each row (of
+// plot with several lines, one for each), its rows and the place of each one in logical pixels from the canvas' top-left: a
+// marker's or a cell's middle, a bar's end. NaN when it is outside the view, or has no value.
+struct LayerRows {
+    std::size_t call = 0;
+    std::string axes;  // its name in the file
+    std::string table;
+    std::vector<std::size_t> rows;
+    std::vector<double> x, y;
+};
+std::vector<LayerRows> layerRows(std::string_view figureFile, const Canvas& canvas, const std::string& fontDirectory, std::string* error,
+                                 const std::vector<Table>& tables);
+
+// Which of the points are inside the region with those corners, which need not close it, by the rule of matplotlib's
+// Path.contains_points. A point that is not finite is in none.
+std::vector<bool> inRegion(const std::vector<std::pair<double, double>>& corners, const std::vector<double>& x, const std::vector<double>& y);
+
+// The rows of each layer inside a region of the canvas: `layers` as layerRows gives them, with those points only.
+std::vector<LayerRows> regionRows(const std::vector<LayerRows>& layers, const std::vector<std::pair<double, double>>& corners);
+
 // Editing a figure file. Values are JSON text as figure files write them; whatever is not edited keeps its exact
 // text. Each edit returns the new file, or "" and why when the result would not be a figure file (a call that is
 // not one, an object used before a call names it).
