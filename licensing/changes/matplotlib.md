@@ -416,6 +416,10 @@ it comes from in its first lines. The changes, as a whole:
   with the MarkerStyle(transform=_ScaledRotation) turn, the non-rectilinear data limits of _update_line_limits,
   _update_patch_limits, vlines and hlines; pyplot.polar; PolarAxes.start_pan / drag_pan / can_zoom and format_coord
   in src/engine/navigation.cpp (the toolbar's result as set_rlabel_position / set_rmax calls).
+- **The projection of 3D axes** (src/engine/proj3d.cpp): mpl_toolkits/mplot3d/proj3d.py's world_transformation, _view_axes,
+  _rotation_about_vector, _view_transformation_uvw, _persp_transformation, _ortho_transformation and proj_transform, and
+  axes3d.py's get_proj, _calc_view_axes and _roll_to_vertical with art3d.py's _norm_angle, translated to C++ over
+  arrays of fixed size; np.dot's order of operations is written out.
 - **Delaunay triangulation** (src/tri/delaunay.cpp): src/_qhull_wrapper.cpp's delaunay and delaunay_impl with its
   helpers, without pybind11: the arrays are vectors, the exceptions return values; Qhull's messages go to /dev/null as
   when Python is not verbose. tri/_triangulation.py's Triangulation and src/tri/_tri.cpp's Triangulation

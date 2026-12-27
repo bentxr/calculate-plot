@@ -252,6 +252,37 @@ TEST(Matching, WhatIsRefused) {
     EXPECT_EQ(refusal(points({{"x", same}}), points({{"x", same}}), by(By::Values, {"x"}, {"x"})), std::string("more than ") + (sizeof(void*) == 4 ? "10000000" : "50000000") + " pairs match: a smaller tolerance or more columns would leave fewer");
 }
 
+// The smallest whole number there is, which a real one tells exactly
+TEST(Matching, TheSmallestWholeNumber) {
+    Column whole(ColumnType::Integer);
+    whole.appendInteger(std::numeric_limits<std::int64_t>::min());
+    Table a;
+    std::string error;
+    ASSERT_TRUE(a.addColumn("x", std::move(whole), &error)) << error;
+    const Matching m = by(By::Values, {"x"}, {"x"});
+    EXPECT_EQ(rowsOf(*matchRows(a, points({{"x", {-9223372036854775808.0}}}), m, &error)), (std::vector<Row>{{0, 0}}));
+    EXPECT_EQ(rowsOf(*matchRows(points({{"x", {-9223372036854775808.0}}}), a, m, &error)), (std::vector<Row>{{0, 0}}));
+}
+
+// It says how far it is now and then, not at every row, and stops in the middle when it is told to
+TEST(Matching, SaysHowFarItIsAndStops) {
+    std::vector<double> x(40000);
+    for (std::size_t i = 0; i < x.size(); ++i) x[i] = double(i);
+    const Table t = points({{"x", x}});
+    Matching m = by(By::Values, {"x"}, {"x"});
+    std::vector<double> said;
+    m.progress = [&](double done) { return said.push_back(done), true; };
+    std::string error;
+    EXPECT_EQ(matchRows(t, t, m, &error)->pairs.size(), x.size());
+    EXPECT_EQ(said, (std::vector<double>{0.4096, 0.8192, 1}));
+    said.clear();
+    m.progress = [&](double done) { return said.push_back(done), false; };
+    error = "untouched";
+    EXPECT_FALSE(matchRows(t, t, m, &error).has_value());
+    EXPECT_EQ(error, "");
+    EXPECT_EQ(said, (std::vector<double>{0.4096}));
+}
+
 TEST(Matching, WithinATable) {
     const Table t = table("t", "x,n\n1,a\n5,b\n1.4,c\n1.8,d\n9,e\n5.1,f\n,g\n");
     std::string error;

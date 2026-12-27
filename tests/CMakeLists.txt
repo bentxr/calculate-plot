@@ -76,6 +76,7 @@ add_executable(calculate-plot-tests
     test_notices.cpp
     test_png.cpp
     test_polar.cpp
+    test_proj3d.cpp
     test_rc.cpp
     test_rc_validate.cpp
     test_schema.cpp

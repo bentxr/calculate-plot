@@ -702,6 +702,8 @@
     "src/engine/spectral.hpp",
     "src/engine/polar.cpp",
     "src/engine/polar.hpp",
+    "src/engine/proj3d.cpp",
+    "src/engine/proj3d.hpp",
     "src/tri/delaunay.cpp",
     "src/tri/delaunay.hpp",
     "src/tri/triangulation.cpp",
