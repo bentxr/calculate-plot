@@ -1,5 +1,6 @@
 #include "calculate-plot/tables.hpp"
 
+#include <algorithm>
 #include <limits>
 #include <utility>
 
@@ -89,6 +90,14 @@ std::optional<Column> Column::slice(const std::vector<bool>& mask) const {
     return out;
 }
 
+Column Column::head(std::size_t rows) const {
+    Column out(type_);
+    out.unit = unit;
+    out.description = description;
+    for (std::size_t row = 0; row < std::min(rows, size_); ++row) out.appendFrom(*this, row);
+    return out;
+}
+
 std::vector<std::string> Table::columnNames() const {
     std::vector<std::string> names;
     for (const Named& c : columns_) names.push_back(c.name);
@@ -131,6 +140,13 @@ std::optional<Table> Table::slice(const std::vector<bool>& mask) const {
     Table out;
     out.name = name;
     for (const Named& c : columns_) out.columns_.push_back({c.name, std::make_shared<const Column>(*c.column->slice(mask)), {}});
+    return out;
+}
+
+Table Table::head(std::size_t rows) const {
+    Table out;
+    out.name = name;
+    for (const Named& c : columns_) out.columns_.push_back({c.name, std::make_shared<const Column>(c.column->head(rows)), {}});
     return out;
 }
 

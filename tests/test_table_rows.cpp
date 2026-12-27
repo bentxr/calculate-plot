@@ -88,3 +88,20 @@ TEST(TableRows, AValueWrittenByHand) {
     EXPECT_TRUE(withValue(b, 0, "TRUE")->boolean(0));
     EXPECT_EQ(texts(*withValue(w, 0, "2026-12-26")), "2026-12-26");
 }
+
+TEST(TableRows, TheFirstOnesAreASlice) {
+    Table t = readText("a,b\n1,x\n,\n3,z\n", {}, nullptr);
+    t.name = "t";
+    t.describeColumn("a", "m", "a length");
+    for (std::size_t n = 0; n <= 4; ++n) {
+        std::vector<bool> first(3, false);
+        std::fill_n(first.begin(), std::min<std::size_t>(n, 3), true);
+        const Table head = t.head(n), slice = *t.slice(first);
+        EXPECT_EQ(head.rows(), std::min<std::size_t>(n, 3));
+        EXPECT_EQ(writeCsv(head), writeCsv(slice)) << n;
+        EXPECT_EQ(head.name, "t");
+        EXPECT_EQ(head.column("a")->unit, "m");
+        EXPECT_EQ(head.column("a")->description, "a length");
+        EXPECT_EQ(head.column("b")->type(), t.column("b")->type());
+    }
+}

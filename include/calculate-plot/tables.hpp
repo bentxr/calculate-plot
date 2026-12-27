@@ -55,6 +55,7 @@ public:
 
     // The rows where `mask` is true, or nothing when it has not one value for each row.
     std::optional<Column> slice(const std::vector<bool>& mask) const;
+    Column head(std::size_t rows) const;  // the first rows
 
     std::string unit, description;
 
@@ -143,6 +144,7 @@ public:
     // The rows where `mask` is true, without the subsets, or nothing when it has not one value for each row. Its columns all
     // hold data, those that were derived too.
     std::optional<Table> slice(const std::vector<bool>& mask) const;
+    Table head(std::size_t rows) const;  // its first rows (as slice, without the derived columns' expressions and the subsets)
 
 private:
     std::size_t indexOf(std::string_view columnName) const;  // (the number of columns when there is none)
