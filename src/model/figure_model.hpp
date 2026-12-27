@@ -53,7 +53,8 @@ std::optional<Figure> parseFigure(std::string_view json, std::string* error);
 // The columns and expressions of tables that the figure's calls refer to, replaced by their values: {"$column": {"table":
 // name, "column": name}} and {"$expr": {"table": name, "expression": text}}, each perhaps with "subset": a condition (the
 // name of one, or an expression). A table whose rows are the cells of a grid gives a matrix, {"$grid": {"table": name, "x": name,
-// "y": name, "z": name}}, NaN where no row is, and the positions of its columns or rows, with "axis": "x" or "y" in the place of z. False and why when one is not there or cannot be computed.
+// "y": name, "z": name}}, NaN where no row is, and the positions of its columns or rows, with "axis": "x" or "y" in the place of z. The points of a fitted
+// polynomial are {"$fit": {"x": values, "y": values, "degree": n, "axis": "x" or "y"}}. False and why when one is not there or cannot be computed.
 bool resolveTables(Figure* figure, const std::vector<Table>* tables, std::string* error);
 // The modules of matplotlib that calls may be on: "mpatches", "offsetbox" ...
 const std::set<std::string>& callModules();
@@ -84,6 +85,9 @@ std::optional<TableRow> rowOf(const Call& call, const std::vector<Table>& tables
 // The members of a reference that are names of columns
 bool namesAColumn(const std::string& member);
 bool isTableReference(const support::Json& value);
+bool isFit(const support::Json& v);
+std::string pythonOf(const support::Json& value);  // as an exported script writes it
+std::optional<PolynomialFit> fitOf(const support::Json& fit, const std::vector<Table>& tables, std::string* error);
 
 // A plain Python script that draws the same figure with matplotlib.
 std::string exportPython(const Figure& figure, std::string_view version, const tables::TableCode* tables = nullptr);

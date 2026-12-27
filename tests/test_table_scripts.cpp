@@ -93,6 +93,15 @@ std::vector<Case> cases() {
                            R"("contour", "args": [)" + grid(R"("axis": "x")", "n < 32") + ", " + grid(R"("axis": "y")", "n < 32") + ", " + grid(R"("z": "n")", "n < 32") + R"(], "kwargs": {"colors": "white"})",
                            R"("imshow", "args": [)" + grid(R"("z": "hot")") + R"(], "kwargs": {"extent": [30, 45, 0, 6], "origin": "lower"})", R"("set_xlim", "args": [8, 46])"}),
                    {table("cells", cells + "10,0.5,8,0,true\n")}});  // (a cell twice: the last counts)
+    const auto fit = [](const std::string& x, const std::string& y, int degree) {
+        const std::string of = R"({"$fit": {"x": )" + x + R"(, "y": )" + y + R"(, "degree": )" + std::to_string(degree) + R"(, "axis": )";
+        return of + R"("x"}}, )" + of + R"("y"}})";
+    };
+    all.push_back({"fits",
+                   figure({R"("scatter", "args": [)" + column("ra") + ", " + column("n") + "]", R"("plot", "args": [)" + fit(column("ra"), column("n"), 1) + "]",
+                           R"("plot", "args": [)" + fit(column("ra", "n > 1"), expression("np.log10(flux)", "n > 1"), 2) + R"(], "kwargs": {"linestyle": "--"})",
+                           R"("plot", "args": [)" + fit("[1.5, 3, 4, null, 6]", "[1, 1.5, 0.5, 3, 2]", 3) + "]"}),
+                   {table("stars", kStars)}});
     // what an editor makes: settings, panels, a layer coloured by a derived column and its bar, a subset with an outline, a
     // shape, and another table in the other panel
     all.push_back({"editor",

@@ -9,6 +9,7 @@
 
 #include "support/pyformat.hpp"
 #include "svg/svg_renderer.h"
+#include "tables/fit.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -161,6 +162,16 @@ bool validValue(const Json& v, const std::set<std::string>& known, std::string* 
             if (!valid && error)
                 *error = "{\"$grid\": ...} must be {\"table\": name, \"x\": name, \"y\": name} with \"z\": name or \"axis\": \"x\" or \"y\", perhaps with \"subset\": a condition";
             return valid;
+        }
+        if (v.members()[0].first == "$fit") {  // the polynomial that is fitted to points (resolveTables)
+            const Json& r = v.members()[0].second;
+            const Json *x = r.isObject() ? r.find("x") : nullptr, *y = r.isObject() ? r.find("y") : nullptr;
+            const Json *degree = r.isObject() ? r.find("degree") : nullptr, *axis = r.isObject() ? r.find("axis") : nullptr;
+            const bool valid = v.members().size() == 1 && r.isObject() && r.members().size() == 4 && x && y && degree && degree->isNumber() && degree->isInteger() &&
+                               degree->asNumber() >= 0 && degree->asNumber() <= tables::kHighestDegree && axis && axis->isString() && (axis->asString() == "x" || axis->asString() == "y");
+            if (!valid && error)
+                *error = "{\"$fit\": ...} must be {\"x\": the points' x, \"y\": their y, \"degree\": 0 to " + std::to_string(tables::kHighestDegree) + ", \"axis\": \"x\" or \"y\"}, and nothing else";
+            return valid && validValue(*x, known, error) && validValue(*y, known, error);
         }
         if (v.members()[0].first == "$bytes") {
             // {"$bytes": base64}: a file kept in the figure file, as plt.imread takes it (io.BytesIO)
@@ -357,6 +368,8 @@ std::string python(const Json& v) {
 }
 
 }  // namespace
+
+std::string pythonOf(const Json& value) { return python(value); }
 
 bool isValue(const Json& value, std::string* error) { return validValue(value, {}, error); }
 

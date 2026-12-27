@@ -354,6 +354,15 @@ struct Statistics {
 // Of all the rows, or of those where `subset` is true; nothing when it has not one value for each row.
 std::optional<Statistics> columnStatistics(const Column& column, const std::vector<bool>* subset);
 
+// A polynomial that numpy.polyfit fits to points, but for rounding (a reference {"$fit": ...} of a figure draws it).
+struct PolynomialFit {
+    std::vector<double> coefficients;  // of the highest power first
+    std::size_t points = 0;            // that have both numbers
+    double from = 0, to = 0;           // the least and the largest x
+    double deviation = 0;              // the root of the mean square of what the points are off
+    bool poorlyConditioned = false;    // NumPy warns of it: the places are too few or too close for this degree
+};
+
 // What an expression over `table` may name, to complete what is being typed: the columns and the subsets, then the rest.
 struct ExpressionName {
     enum class Kind { Column, Subset, Function, Constant } kind = Kind::Column;

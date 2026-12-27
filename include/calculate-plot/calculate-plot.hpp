@@ -35,6 +35,8 @@ std::vector<LicenceText> licenceTexts();
 // {"$expr": {"table": "stars", "expression": "np.log10(flux)"}}. A table whose rows are the cells of a grid gives a matrix,
 // {"$grid": {"table": "cells", "x": "a", "y": "b", "z": "value"}}, NaN where no row is, and the positions of its columns or
 // rows, with "axis": "x" or "axis": "y" in the place of "z". The tables are found by their names in `tables`.
+// The polynomial that np.polyfit fits to points is a curve of 200 of them, whose x and y are {"$fit": {"x": the points' x,
+// "y": their y, "degree": 1, "axis": "x"}} and the same with "axis": "y"; the points' are columns, expressions or numbers.
 //
 // Every function may be called from several threads at once, and gives the same answer whatever locale the
 // application set (numbers are read and written with a decimal point, as Python does).
@@ -249,8 +251,11 @@ std::vector<std::string> figureTables(std::string_view figureFile, std::string* 
 // use an object those calls made.
 std::string renameTable(std::string_view figureFile, const std::string& table, const std::string& name, std::string* error);
 std::string removeTable(std::string_view figureFile, const std::string& table, std::string* error);
-// The values that a reference stands for, {"$column": ...}, {"$expr": ...} or {"$grid": ...}, as a figure file would write them.
+// The values that a reference stands for, {"$column": ...}, {"$expr": ...}, {"$grid": ...} or {"$fit": ...}, as a figure file would
+// write them.
 std::string tableValues(std::string_view reference, const std::vector<Table>& tables, std::string* error);
+// The fit that a {"$fit": ...} stands for
+std::optional<PolynomialFit> fitOf(std::string_view reference, const std::vector<Table>& tables, std::string* error);
 // The figure with those values in the place of every reference: the same figure, which needs no tables. One without references
 // comes back as it is.
 std::string withTableValues(std::string_view figureFile, const std::vector<Table>& tables, std::string* error);

@@ -2,6 +2,7 @@
 #include "axes/dates.hpp"
 #include "model/figure_model.hpp"
 #include "support/json_writer.hpp"
+#include "tables/fit.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -19,19 +20,21 @@ bool isTableReference(const Json& v) {
     return v.isObject() && !v.members().empty() && (v.members()[0].first == "$column" || v.members()[0].first == "$expr" || v.members()[0].first == "$grid");
 }
 
+bool isFit(const Json& v) { return v.isObject() && !v.members().empty() && v.members()[0].first == "$fit"; }
+
 namespace {
 
 constexpr std::size_t kCells = 4000000;  // of a grid, at most
 
 bool holdsReference(const Json& v) {
-    if (isTableReference(v)) return true;
+    if (isTableReference(v) || isFit(v)) return true;
     return std::any_of(v.items().begin(), v.items().end(), holdsReference) ||
            std::any_of(v.members().begin(), v.members().end(), [](const auto& m) { return holdsReference(m.second); });
 }
 
-// Calls `replace`, which may refuse, for every reference in *v
+// Calls `replace`, which may refuse, for every reference and every fit in *v (not for those that a fit holds)
 template <typename Replace> bool replaceReferences(Json* v, const Replace& replace, std::string* error) {
-    if (isTableReference(*v)) return replace(v, error);
+    if (isTableReference(*v) || isFit(*v)) return replace(v, error);
     if (!holdsReference(*v)) return true;  // (large data are not copied)
     if (v->isArray()) {
         std::vector<Json> items = v->items();
@@ -102,9 +105,51 @@ public:
 private:
     const std::vector<Table>* tables_;
     std::map<std::pair<std::string, std::string>, std::vector<bool>> rows_;  // by table and subset
+    std::map<std::string, tables::Curve> curves_;  // of the fits, by what they are fitted to (one is asked for by x and by y)
+
+    // The numbers of a list, with NaN for null
+    static bool numbersIn(const Json& v, std::vector<double>* to, std::string* error) {
+        const Json* array = v.isObject() ? v.find("$array") : nullptr;
+        const Json* data = array ? array->find("data") : &v;
+        const auto number = [&](const Json& one) {
+            const Json* special = one.isObject() ? one.find("$float") : nullptr;
+            if (one.isNumber()) to->push_back(one.asNumber());
+            else if (one.isBool()) to->push_back(one.asBool());
+            else if (one.isNull() || special) to->push_back(!special || special->asString() == "nan" ? std::nan("") : special->asString() == "inf" ? HUGE_VAL : -HUGE_VAL);
+            else return false;
+            return true;
+        };
+        if (data->isArray() && std::all_of(data->items().begin(), data->items().end(), number)) return true;
+        return *error = "a fit is made of lists of numbers, not of text, times or anything else", false;
+    }
 
 public:
+    std::optional<PolynomialFit> fit(const Json& v, std::string* error) {
+        const Json& r = v.members()[0].second;
+        std::vector<double> numbers[2];
+        for (const int i : {0, 1}) {
+            Json values = *r.find(i == 0 ? "x" : "y");
+            if (isTableReference(values) && !replace(&values, error)) return std::nullopt;
+            if (!numbersIn(values, &numbers[i], error)) return std::nullopt;
+        }
+        return tables::fitPolynomial(numbers[0], numbers[1], int(r.find("degree")->asNumber()), error);
+    }
+
     bool replace(Json* v, std::string* error) {
+        if (isFit(*v)) {
+            const Json& r = v->members()[0].second;
+            const std::string of = support::toJsonText(Json::array({*r.find("x"), *r.find("y"), *r.find("degree")}));
+            auto known = curves_.find(of);
+            if (known == curves_.end()) {
+                const auto made = fit(*v, error);
+                if (!made) return false;
+                known = curves_.emplace(of, tables::curveOf(*made)).first;
+            }
+            std::vector<Json> data;
+            for (const double at : r.find("axis")->asString() == "x" ? known->second.x : known->second.y) data.push_back(number(at));
+            *v = Json::object({{"$array", Json::object({{"dtype", Json::string("float64")}, {"data", Json::array(std::move(data))}})}});
+            return true;
+        }
         const bool isColumn = v->members()[0].first == "$column", isGrid = v->members()[0].first == "$grid";
         const Json& reference = v->members()[0].second;
         const std::string tableName = reference.find("table")->asString();
@@ -258,8 +303,9 @@ private:
     }
 };
 
-// The first reference in a value, one to the values of a grid before one to its positions
+// The first reference in a value, one to the values of a grid before one to its positions. (A fit is of no row.)
 const Json* firstReference(const Json& v, bool grids) {
+    if (isFit(v)) return nullptr;
     if (isTableReference(v)) return (v.members()[0].first == "$grid" && v.members()[0].second.find("z")) == grids ? &v : nullptr;
     for (const Json& item : v.items())
         if (const Json* found = firstReference(item, grids)) return found;
@@ -299,6 +345,8 @@ std::optional<TableRow> rowOf(const Call& call, const std::vector<Table>& tables
     return out;
 }
 
+std::optional<PolynomialFit> fitOf(const Json& fit, const std::vector<Table>& tables, std::string* error) { return Resolver(&tables).fit(fit, error); }
+
 bool resolveTables(Json* value, const std::vector<Table>& tables, std::string* error) { return Resolver(&tables).replace(value, error); }
 
 bool resolveTables(std::vector<Json>* calls, const std::vector<Table>& tables, bool* any, std::string* error) {
@@ -323,7 +371,15 @@ tables::TableCode codeOfTables(Figure* figure, const std::vector<Table>& tables,
     };
     collect(figure->calls);
     tables::TableCode code(data, std::move(names));
-    const auto replace = [&](Json* v, std::string*) {
+    const std::function<bool(Json*, std::string*)> replace = [&](Json* v, std::string* none) {
+        if (isFit(*v)) {
+            const Json& r = v->members()[0].second;
+            Json x = *r.find("x"), y = *r.find("y");
+            for (Json* one : {&x, &y})
+                if (isTableReference(*one)) replace(one, none);
+            *v = Json::object({{"$ref", Json::string(code.fit(pythonOf(x), pythonOf(y), int(r.find("degree")->asNumber()), r.find("axis")->asString() == "x"))}});
+            return true;
+        }
         const Json& reference = v->members()[0].second;
         const Table& table = *tableNamed(reference.find("table")->asString(), &tables);
         const std::string subset = reference.find("subset") ? reference.find("subset")->asString() : "";

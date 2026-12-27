@@ -562,9 +562,19 @@ std::string tableValues(std::string_view reference, const std::vector<Table>& ta
     error->clear();
     auto value = parseValue(std::string(reference), error);
     if (!value) return std::string();
-    if (!model::isTableReference(*value)) return *error = "the value refers to no table", std::string();
+    if (!model::isTableReference(*value) && !model::isFit(*value)) return *error = "the value refers to no table", std::string();
     if (!model::isValue(*value, error) || !model::resolveTables(&*value, tables, error)) return std::string();
     return support::toJsonText(*value);
+}
+
+std::optional<PolynomialFit> fitOf(std::string_view reference, const std::vector<Table>& tables, std::string* error) {
+    const support::CLocale cLocale;
+    error->clear();
+    const auto value = parseValue(std::string(reference), error);
+    if (!value) return std::nullopt;
+    if (!model::isFit(*value)) return *error = "the value is no fit", std::nullopt;
+    if (!model::isValue(*value, error)) return std::nullopt;
+    return model::fitOf(*value, tables, error);
 }
 
 std::string withTableValues(std::string_view figureFile, const std::vector<Table>& tables, std::string* error) {

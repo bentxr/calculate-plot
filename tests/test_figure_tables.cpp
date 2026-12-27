@@ -187,6 +187,59 @@ TEST(FigureTables, GridsThatCannotBe) {
 }
 
 // The file keeps its references when it is edited or a gesture moves its view
+std::string fit(const std::string& x, const std::string& y, const std::string& degree = "1") {
+    const std::string start = R"({"$fit": {"x": )" + x + R"(, "y": )" + y + R"(, "degree": )" + degree + R"(, "axis": )";
+    return start + R"("x"}}, )" + start + R"("y"}})";
+}
+
+TEST(FigureTables, Fits) {
+    // the rows without a flux are left out, and those of a subset can be chosen
+    const std::string plot = R"("call": "plot", "args": [)", png = R"(], "kwargs": {"color": "C1"})";
+    std::string error;
+    const std::string y = fit(column("ra"), expression("np.log10(flux)")).substr(fit(column("ra"), expression("np.log10(flux)")).find("}}, {") + 4);
+    const auto made = cp::fitOf(y, tables(), &error);
+    ASSERT_TRUE(made) << error;
+    EXPECT_EQ(made->points, 3u);
+    ASSERT_EQ(made->coefficients.size(), 2u);
+    // (1.5, 1), (2.5, 2), (4.5, 3): their mean is (17/6, 2), and the line's slope 9/14
+    EXPECT_NEAR(made->coefficients[0], 9 / 14., 1e-14);
+    EXPECT_NEAR(made->coefficients[1], 2 - 9 / 14. * 17 / 6., 1e-14);
+    const std::string values = cp::tableValues(y, tables(), &error);
+    EXPECT_EQ(values.rfind(R"({"$array":{"dtype":"float64","data":[)", 0), 0u) << values;
+    expectSame(figure(plot + fit(column("ra"), column("n")) + png), cp::withTableValues(figure(plot + fit(column("ra"), column("n")) + png), tables(), &error));
+    // typed numbers, of which some are missing
+    expectSame(figure(plot + fit("[0, 1, null, 4]", "[1, 3, 5, 8]") + png), figure(plot + fit("[0, 1, 4]", R"({"$array": {"dtype": "float64", "data": [1, 3, 8]}})") + png));
+}
+
+TEST(FigureTables, FitsThatCannotBe) {
+    const std::string plot = R"("call": "plot", "args": [)";
+    EXPECT_EQ(refusal(plot + fit(column("ra"), column("n")) + "]"), "");
+    EXPECT_EQ(refusal(plot + fit(column("ra"), column("dec")) + "]"), "plot: table 'stars' has no column 'dec'");
+    EXPECT_EQ(refusal(plot + fit(column("when"), column("n")) + "]"), "plot: a fit is made of lists of numbers, not of text, times or anything else");
+    EXPECT_EQ(refusal(plot + fit(column("ra"), column("n", kBright)) + "]"), "plot: a fit needs as many x as y, not 4 and 2");
+    EXPECT_EQ(refusal(plot + fit("[]", "[]") + "]"), "plot: there is no point to fit");
+    const std::string form = R"(plot: {"$fit": ...} must be {"x": the points' x, "y": their y, "degree": 0 to 20, "axis": "x" or "y"}, and nothing else)";
+    for (const char* degree : {"-1", "21", "1.5", "\"1\""}) EXPECT_EQ(refusal(plot + fit("[1]", "[1]", degree) + "]"), form) << degree;
+    EXPECT_EQ(refusal(plot + R"({"$fit": {"x": [1], "y": [1], "degree": 1}}])"), form);
+    EXPECT_EQ(refusal(plot + R"({"$fit": 1}])"), form);
+    std::string error;
+    EXPECT_FALSE(cp::fitOf("[1]", tables(), &error));
+    EXPECT_EQ(error, "the value is no fit");
+}
+
+TEST(FigureTables, EditsFindWhatIsFitted) {
+    const std::string file = figure(R"("call": "plot", "args": [)" + fit(column("ra", kBright), expression("n * 2", kBright)) + "]");
+    std::string error;
+    EXPECT_EQ(cp::figureTables(file, &error), std::vector<std::string>{"stars"});
+    const std::vector<std::string> columns = cp::figureColumns(file, tables()[0], &error);
+    EXPECT_NE(std::find(columns.begin(), columns.end(), "ra"), columns.end());
+    EXPECT_NE(std::find(columns.begin(), columns.end(), "n"), columns.end());
+    const std::string renamed = cp::renameTable(file, "stars", "suns", &error);
+    EXPECT_EQ(renamed.find("\"stars\""), std::string::npos) << renamed;
+    EXPECT_NE(renamed.find(R"("$fit")"), std::string::npos);
+    EXPECT_EQ(cp::removeTable(file, "stars", &error).find("$fit"), std::string::npos);
+}
+
 TEST(FigureTables, EditsKeepTheReferences) {
     const std::string file = figure(R"("call": "plot", "args": [)" + column("ra") + ", " + column("odd name") + "]");
     std::string error;

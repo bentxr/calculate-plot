@@ -23,6 +23,9 @@ public:
     // The matrix of `z` over the grid of the columns x and y, or the positions along its `axis` ("x" or "y")
     std::string grid(const Table& table, const std::string& x, const std::string& y, const std::string& axis, const std::string& z, const std::string& subset);
 
+    // The places or the values of the polynomial that is fitted to the values of these expressions
+    std::string fit(const std::string& x, const std::string& y, int degree, bool places);
+
     // What the script needs before its calls: the modules csv and pathlib, matplotlib's Path, the lines that make the columns
     bool readsFiles() const { return !files.empty(); }
     // "from matplotlib.path import Path", or ""
@@ -50,6 +53,8 @@ private:
     std::map<const Table*, Used> used_;
     std::string path_, reader_, lines_;  // (the names of matplotlib's Path and of the function that reads a file)
     bool usesPath_ = false, longFields_ = false;
+    std::string fitter_;  // the name of the function that fits, when there is a fit
+    std::map<std::string, std::pair<std::string, std::string>> fits_;  // the names of its places and values, by its call
 
     std::string freeName(const std::string& name, const std::string& prefix, bool plainNames = true);
     Used& used(const Table& table);

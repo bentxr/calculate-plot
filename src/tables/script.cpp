@@ -408,6 +408,18 @@ std::string TableCode::expression(const Table& table, const std::string& text, c
     return texts ? out.text + ".tolist()" : out.text;
 }
 
+std::string TableCode::fit(const std::string& x, const std::string& y, int degree, bool places) {
+    if (fitter_.empty()) fitter_ = freeName("fitted", "polynomial");
+    const std::string call = fitter_ + "(" + x + ", " + y + ", " + std::to_string(degree) + ")";
+    auto known = fits_.find(call);
+    if (known == fits_.end()) {
+        const std::string xs = freeName("x_fit", "line"), ys = freeName("y_fit", "line");
+        lines_ += xs + ", " + ys + " = " + call + "\n";
+        known = fits_.emplace(call, std::make_pair(xs, ys)).first;
+    }
+    return places ? known->second.first : known->second.second;
+}
+
 std::string TableCode::lines() const {
     std::string out;
     if (!files.empty())
@@ -416,6 +428,13 @@ std::string TableCode::lines() const {
                "    with open(pathlib.Path(__file__).with_name(file_name), encoding=\"utf-8\", newline=\"\") as file:\n"
                "        names, *rows = csv.reader(file)\n"
                "    return {name: [row[i] for row in rows] for i, name in enumerate(names)}\n\n\n";
+    if (!fitter_.empty())
+        out += std::string(out.empty() ? "\n" : "") + "def " + fitter_ + "(x, y, degree):\n"
+               "    \"\"\"Points of the polynomial that fits x and y best, by least squares, where both are numbers.\"\"\"\n"
+               "    x, y = np.asarray(x, dtype=float), np.asarray(y, dtype=float)\n"
+               "    used = np.isfinite(x) & np.isfinite(y)\n"
+               "    places = np.linspace(x[used].min(), x[used].max(), 200)\n"
+               "    return places, np.polyval(np.polyfit(x[used], y[used], degree), places)\n\n\n";
     if (longFields_) out += "csv.field_size_limit(2**31 - 1)\n";
     return out + lines_;
 }
