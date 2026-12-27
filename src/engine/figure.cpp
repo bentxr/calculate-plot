@@ -193,7 +193,7 @@ const GridSpec* Figure::existingGrid(int nrows, int ncols) const {
     return nullptr;
 }
 
-std::vector<Axes*> Figure::subplots(int nrows, int ncols, const std::string& sharex, const std::string& sharey, const GridSpec* ratios, bool polar,
+std::vector<Axes*> Figure::subplots(int nrows, int ncols, const std::string& sharex, const std::string& sharey, const GridSpec* ratios, AxesKind kind,
                                     const std::function<void(Axes&)>& each) {
     gridspecs.push_back(std::make_unique<GridSpec>(nrows, ncols));
     gridspecs.back()->figure = this;
@@ -213,9 +213,15 @@ std::vector<Axes*> Figure::subplots(int nrows, int ncols, const std::string& sha
         for (int col = 0; col < ncols; ++col) {
             Axes* const withX = sharedWith(sharex, row, col);
             Axes* const withY = sharedWith(sharey, row, col);
-            Axes* ax = adopt(std::make_unique<Axes>(rc_, *this, gs.cell(row, col), polar));
-            if (withX) ax->share(true, *withX);
-            if (withY) ax->share(false, *withY);
+            Axes* ax = adopt(std::make_unique<Axes>(rc_, *this, gs.cell(row, col), kind));
+            if (ax->three) {
+                if (withX) ax->three->holder(0).shareAfter(true, withX->three->holder(0));
+                if (withY) ax->three->holder(1).shareAfter(true, withY->three->holder(1));
+                if (withX || withY) ax->three->clear();  // (matplotlib shares while it makes them)
+            } else {
+                if (withX) ax->share(true, *withX);
+                if (withY) ax->share(false, *withY);
+            }
             out.push_back(ax);
             if (each) each(*ax);
         }
@@ -227,22 +233,22 @@ std::vector<Axes*> Figure::subplots(int nrows, int ncols, const std::string& sha
     return out;
 }
 
-Axes* Figure::addSubplot(int nrows, int ncols, int num1, int num2, bool polar) {
+Axes* Figure::addSubplot(int nrows, int ncols, int num1, int num2, AxesKind kind) {
     const GridSpec* gs = existingGrid(nrows, ncols);
     if (!gs) {
         gridspecs.push_back(std::make_unique<GridSpec>(nrows, ncols));
         gridspecs.back()->figure = this;
         gs = gridspecs.back().get();
     }
-    return adopt(std::make_unique<Axes>(rc_, *this, SubplotSpec{gs, num1, num2}, polar));
+    return adopt(std::make_unique<Axes>(rc_, *this, SubplotSpec{gs, num1, num2}, kind));
 }
 
-Axes* Figure::addSubplot(const SubplotSpec& spec, bool polar) {
-    return adopt(std::make_unique<Axes>(rc_, *this, spec, polar));
+Axes* Figure::addSubplot(const SubplotSpec& spec, AxesKind kind) {
+    return adopt(std::make_unique<Axes>(rc_, *this, spec, kind));
 }
 
-Axes* Figure::addAxes(double left, double bottom, double width, double height, bool polar) {
-    return adopt(std::make_unique<Axes>(rc_, *this, transforms::Bbox::fromBounds(left, bottom, width, height), std::nullopt, polar));
+Axes* Figure::addAxes(double left, double bottom, double width, double height, AxesKind kind) {
+    return adopt(std::make_unique<Axes>(rc_, *this, transforms::Bbox::fromBounds(left, bottom, width, height), std::nullopt, kind));
 }
 
 Axes* Figure::addAxesBox(const std::array<double, 4>& points) {

@@ -168,7 +168,8 @@ std::vector<double> MaxNLocator::rawTicks(double vmin, double vmax) const {
             if (s < 1 || std::abs(s - std::nearbyint(s)) < 0.001) good.push_back(s);
         stepList = good;
     }
-    const double rawStep = (vmax_ - vmin_) / n;
+    double rawStep = (vmax_ - vmin_) / n;
+    if (ofThreeD) rawStep = rawStep * 23 / 24;
     std::size_t istep = stepList.size() - 1;
     for (std::size_t i = 0; i < stepList.size(); ++i) {
         bool large = stepList[i] >= rawStep;

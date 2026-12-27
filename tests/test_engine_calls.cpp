@@ -3407,6 +3407,45 @@ TEST(ContourCalls, LinesIgnoreHatches) {
     EXPECT_EQ(draw(kSubplots + R"({"on": "axs[0]", "call": "contour", "args": [[[0, 1], [2, 3]]], "kwargs": {"hatches": 5}})").error, "");
 }
 
+#define THREE R"({"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"projection": "3d"}}}, "as": ["fig", "ax"]}, )"
+class ThreeRefusals : public testing::TestWithParam<Refusal> {};
+
+TEST_P(ThreeRefusals, NameTheCallAndTheReason) {
+    EXPECT_EQ(draw(std::string(THREE) + GetParam().call).error, GetParam().error);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    Engine, ThreeRefusals,
+    testing::Values(
+        Refusal{R"({"on": "ax", "call": "view_init", "args": ["up"]})", "ax.view_init: elev must be a finite number"},
+        Refusal{R"({"on": "ax", "call": "view_init", "kwargs": {"vertical_axis": "w"}})",
+                "ax.view_init: 'w' is not a valid value for vertical_axis; supported values are 'x', 'y', 'z'"},
+        Refusal{R"({"on": "ax", "call": "set_proj_type", "args": ["flat"]})",
+                "ax.set_proj_type: 'flat' is not a valid value for proj_type; supported values are 'persp', 'ortho'"},
+        Refusal{R"({"on": "ax", "call": "set_proj_type", "args": ["persp", 0]})", "ax.set_proj_type: focal_length = 0 must be greater than 0"},
+        Refusal{R"({"on": "ax", "call": "set_proj_type", "args": ["ortho", 2]})", "ax.set_proj_type: focal_length = 2 must be None for proj_type = ortho"},
+        Refusal{R"({"on": "ax", "call": "set_box_aspect", "args": [[1, 2]]})", "ax.set_box_aspect: aspect must be three finite numbers"},
+        Refusal{R"({"on": "ax", "call": "set_box_aspect", "args": [[0, 0, 0]]})", "ax.set_box_aspect: aspect must not be three zeros"},
+        Refusal{R"({"on": "ax", "call": "set_box_aspect", "args": [null], "kwargs": {"zoom": 0}})", "ax.set_box_aspect: Argument zoom = 0 must be > 0"},
+        Refusal{R"({"on": "ax", "call": "set_box_aspect", "args": [[1, 0, 1]]})", "Singular matrix"},
+        Refusal{R"({"on": "ax", "call": "set_aspect", "args": [2]})",
+                "ax.set_aspect: 2 is not a valid value for aspect; supported values are 'auto', 'equal', 'equalxy', 'equalyz', 'equalxz'"},
+        Refusal{R"({"on": "ax", "call": "margins", "args": [0.1, 0.2]})",
+                "ax.margins: Must pass a single positional argument for all margins, or one for each margin (x, y, z)."},
+        Refusal{R"({"on": "ax", "call": "margins", "kwargs": {"z": -0.5}})", "ax.margins: margin must be greater than -0.5"},
+        Refusal{R"({"on": "ax", "call": "axis", "args": [[0, 1, 0, 1]]})",
+                "ax.axis: The first argument to axis() must be an iterable of the form [xmin, xmax, ymin, ymax, zmin, zmax]"},
+        Refusal{R"({"on": "ax", "call": "tick_params", "kwargs": {"axis": "w"}})",
+                "ax.tick_params: 'w' is not a valid value for axis; supported values are 'x', 'y', 'z', 'both'"},
+        Refusal{R"({"on": "ax", "call": "set_zscale", "args": ["cubic"]})", "ax.set_zscale: the cubic scale is not supported yet"},
+        Refusal{R"({"on": "ax", "call": "sharez", "args": [{"$ref": "fig"}]})", "ax.sharez: 'other' must be 3D axes of the figure ({\"$ref\": name})"},
+        Refusal{R"({"on": "ax.zaxis", "call": "set_ticks_position", "args": ["top"]})",
+                "ax.zaxis.set_ticks_position: 'top' is not a valid value for position; supported values are 'lower', 'upper', 'both', 'default', 'none'"},
+        Refusal{R"({"on": "ax.xaxis", "call": "set_pane_color", "args": ["no colour"]})", "ax.xaxis.set_pane_color: color must be a colour"},
+        Refusal{R"({"on": "ax", "call": "twinx"})", "ax.twinx: twinx on 3D axes is not supported yet"},
+        Refusal{R"({"on": "ax", "call": "hist", "args": [[1, 2]]})", "ax.hist: hist on 3D axes is not supported yet"}));
+#undef THREE
+
 class PolarRefusals : public testing::TestWithParam<Refusal> {};
 
 TEST_P(PolarRefusals, NameTheCallAndTheReason) {
@@ -3424,8 +3463,8 @@ INSTANTIATE_TEST_SUITE_P(
                 "fig.add_subplot: polar=True, yet projection='rectilinear'. Only one of these arguments should be supplied."},
         Refusal{FIG R"({"on": "fig", "call": "add_axes", "args": [[0.1, 0.1, 0.8, 0.8]], "kwargs": {"projection": "mollweide"}})",
                 "fig.add_axes: the projection 'mollweide' is not supported yet"},
-        Refusal{R"({"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"projection": "3d"}}}})",
-                "plt.subplots: the projection '3d' is not supported yet"},
+        Refusal{R"({"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"projection": "aitoff"}}}})",
+                "plt.subplots: the projection 'aitoff' is not supported yet"},
         Refusal{R"({"call": "subplots", "kwargs": {"subplot_kw": {"$dict": {"wobble": "red"}}}})",
                 "plt.subplots: unsupported keyword wobble"},
         Refusal{R"({"call": "subplot", "args": [111], "kwargs": {"polar": "yes"}})", "plt.subplot: polar must be True or False"},

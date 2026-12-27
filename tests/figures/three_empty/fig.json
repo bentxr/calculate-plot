@@ -1,0 +1,2 @@
+{"version": 1, "calls": [{"call": "figure", "as": ["fig"]},
+ {"on": "fig", "call": "add_subplot", "kwargs": {"projection": "3d"}, "as": ["ax"]}]}

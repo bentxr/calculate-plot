@@ -67,6 +67,7 @@ bool readable(const std::string& key, Kind want, Kind got) {
     if (key == "xtick.minor.ndivs" || key == "ytick.minor.ndivs") return true;  // 'auto' or a number
     if (key == "axes.axisbelow") return true;                                    // 'line', True or False
     if (key == "savefig.facecolor" || key == "savefig.edgecolor") return true;  // 'auto' or a colour, a tuple too
+    if (key.rfind("axes3d.", 0) == 0) return true;                              // a pane's colour, by name or as numbers
     if (key == "hist.bins") return true;                                         // a count, a rule by name, edges
     if (key.rfind("boxplot.", 0) == 0) return true;  // (boxplot passes them to plot and PathPatch, which check them)
     // (their validators give a name or a number, nothing else)
@@ -164,10 +165,10 @@ const std::vector<std::string>& Params::inertKeys() {
     static const std::vector<std::string> keys = {
         "animation.bitrate", "animation.codec", "animation.convert_args", "animation.convert_path",
         "animation.embed_limit", "animation.ffmpeg_args", "animation.ffmpeg_path", "animation.frame_format",
-        "animation.html", "animation.writer", "axes.zmargin", "axes3d.automargin", "axes3d.depthshade",
-        "axes3d.depthshade_minalpha", "axes3d.grid", "axes3d.mouserotationstyle", "axes3d.snap_rotation",
-        "axes3d.trackballborder", "axes3d.trackballsize", "axes3d.xaxis.panecolor", "axes3d.yaxis.panecolor",
-        "axes3d.zaxis.panecolor", "backend_fallback", "docstring.hardcopy", "figure.max_open_warning", "figure.raise_window",
+        "animation.html", "animation.writer", "axes3d.depthshade",
+        "axes3d.depthshade_minalpha", "axes3d.mouserotationstyle", "axes3d.snap_rotation",
+        "axes3d.trackballborder", "axes3d.trackballsize",
+        "backend_fallback", "docstring.hardcopy", "figure.max_open_warning", "figure.raise_window",
         "image.lut", "interactive", "keymap.back",
         "keymap.copy", "keymap.forward", "keymap.fullscreen", "keymap.grid", "keymap.grid_minor", "keymap.help",
         "keymap.home", "keymap.pan", "keymap.quit", "keymap.quit_all", "keymap.save", "keymap.xscale",

@@ -1,0 +1,224 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     8,
+     8
+    ]
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    1
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a1"
+   ]
+  },
+  {
+   "on": "a1",
+   "call": "set_xlabel",
+   "args": [
+    "x"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a1",
+   "call": "set_ylabel",
+   "args": [
+    "a longer label"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a1",
+   "call": "set_zlabel",
+   "args": [
+    "height"
+   ],
+   "kwargs": {
+    "labelpad": 10
+   }
+  },
+  {
+   "on": "a1",
+   "call": "set_title",
+   "args": [
+    "Title"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    2
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a2"
+   ]
+  },
+  {
+   "on": "a2",
+   "call": "set_xlim",
+   "args": [
+    10,
+    -5
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a2",
+   "call": "set_ylim",
+   "args": [
+    1000000.0,
+    1000010.0
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a2",
+   "call": "set_zlim",
+   "args": [
+    1e-07,
+    5e-07
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    3
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a3"
+   ]
+  },
+  {
+   "on": "a3",
+   "call": "set_xticks",
+   "args": [
+    [
+     0,
+     0.5,
+     1
+    ]
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a3",
+   "call": "set_yticks",
+   "args": [
+    [
+     0.2,
+     0.4
+    ]
+   ],
+   "kwargs": {
+    "labels": [
+     "one",
+     "two"
+    ]
+   }
+  },
+  {
+   "on": "a3",
+   "call": "set_zticks",
+   "args": [
+    []
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a3",
+   "call": "grid",
+   "args": [
+    false
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    2,
+    2,
+    4
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a4"
+   ]
+  },
+  {
+   "on": "a4",
+   "call": "set_xlim",
+   "args": [
+    1,
+    1000
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a4",
+   "call": "set_xscale",
+   "args": [
+    "log"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a4",
+   "call": "set_zscale",
+   "args": [
+    "symlog"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a4",
+   "call": "set_zlim",
+   "args": [
+    -100,
+    100
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a4",
+   "call": "set_facecolor",
+   "args": [
+    "lightyellow"
+   ],
+   "kwargs": {}
+  }
+ ]
+}

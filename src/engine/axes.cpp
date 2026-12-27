@@ -1415,6 +1415,7 @@ std::vector<double> Axis::majorTickLocs() {
         thetaTicks(owner, &locs, nullptr);
     } else {
         locator.tickSpace = owner.tickSpace();
+        locator.ofThreeD = axes_.limitMargin.has_value();
         locator.roundNumbers = rc_.text("axes.autolimit_mode") == "round_numbers";
         locs = locator.tickValues(ownerView[0], ownerView[1]);
     }
@@ -1627,6 +1628,10 @@ std::vector<Tick*> Axis::updateTicks() {
     if (ticks.empty()) return {};
     double low = view[0], high = view[1];
     if (low > high) std::swap(low, high);
+    if (axes_.limitMargin.value_or(0) > 0) {  // (a 3D Axes with axes3d.automargin: 1 / 48 * 23 / 24)
+        const double inside = (high - low) * 0.019965277777777776;
+        high -= inside, low += inside;
+    }
     const double lowT = scaleForward(low), highT = scaleForward(high);
     std::vector<Tick*> toDraw;
     for (Tick* t : ticks)
@@ -1691,13 +1696,13 @@ std::optional<transforms::Bbox> Axis::tightbbox(Renderer& renderer, bool forLayo
 
 // --- Axes ----------------------------------------------------------------------------------------
 
-Axes::Axes(const rc::Params& rc, Figure& fig, const SubplotSpec& spec, bool isPolar)
-    : Axes(rc, fig, spec.position(fig.root().subplotpars), spec, isPolar) {}
+Axes::Axes(const rc::Params& rc, Figure& fig, const SubplotSpec& spec, AxesKind kind)
+    : Axes(rc, fig, spec.position(fig.root().subplotpars), spec, kind) {}
 
 Axes::Axes(const rc::Params& rc, Figure& fig, std::shared_ptr<transforms::Bbox> pos, const std::optional<SubplotSpec>& spec,
-           bool isPolar)
+           AxesKind kind)
     : Artist(rc), figure(fig), xmargin(rc.number("axes.xmargin")), ymargin(rc.number("axes.ymargin")), propCycle_(rc.propCycle()) {
-    if (isPolar) polar = std::make_unique<PolarAxesState>();
+    if (kind == AxesKind::Polar) polar = std::make_unique<PolarAxesState>();
     subplotSpec = spec;
     position = std::move(pos);
     originalPosition = std::make_shared<transforms::Bbox>(position->points());
@@ -1796,6 +1801,15 @@ Axes::Axes(const rc::Params& rc, Figure& fig, std::shared_ptr<transforms::Bbox> 
     // the first ticks keep the rcParams of now (a polar Axes is cleared twice: its limits are set then)
     xaxis->resetTicks();
     yaxis->resetTicks();
+    if (kind == AxesKind::ThreeD) {  // Axes3D.__init__: its own axes instead of these, and the pane of set_top_view
+        axisOn = false;
+        aspect = 1.0;
+        for (Axis* axis : {xaxis.get(), yaxis.get()}) axis->autoscaleOn = false;
+        for (auto& s : spines) s->visible = false;
+        three = std::make_unique<Axes3DState>(*this);
+        three->clear();
+        viewLim->setPoints({-0.95 / three->view.distance, -0.95 / three->view.distance, 0.9 / three->view.distance, 0.9 / three->view.distance});
+    }
 }
 
 void Axes::makeTitles() {
@@ -1952,8 +1966,9 @@ void Axes::updateTitlePosition(Renderer& renderer) {
     for (Text* t : titles) {
         t->y = 1.0;
         for (Axes* a : t->text.empty() ? std::vector<Axes*>{} : axs) {
-            Axis& ya = *a->yaxis;
-            ya.tightbbox(renderer, false);  // updates the offset text
+            Axis& ya = a->three ? a->three->axis(1) : *a->yaxis;
+            if (a->three) a->three->tightbbox(1, renderer, false);
+            else ya.tightbbox(renderer, false);  // updates the offset text
             if (ya.offsetText.visible && !ya.offsetText.text.empty()) {
                 // a title that meets a y axis' offset text goes above it
                 const auto bb = ya.offsetText.windowExtent(renderer).points();
@@ -2299,6 +2314,7 @@ void Axes::unstaleViewLim() {
 }
 
 void Axes::autoscaleView(bool scalex, bool scaley) {
+    if (limitMargin) return scalex ? autoscaleHeld() : void();
     const auto handle = [&](bool scale, Axis& axis, bool isX, double margin) {
         if (!(scale && axis.autoscaleOn)) return;
         const std::vector<Axes*>& siblings = shared_[isX ? 0 : 1]->members;
@@ -2460,7 +2476,7 @@ void Axes::labelOuter(bool x, bool removeInnerTicks) {
             break;
         }
     const GridSpec& gs = *ss.gridspec;
-    Axis& axis = x ? *xaxis : *yaxis;
+    Axis& axis = three ? three->axis(x ? 0 : 1) : x ? *xaxis : *yaxis;
     // SubplotSpec.is_first_row / is_last_row / is_first_col / is_last_col
     const int c1 = std::min(ss.num1 % gs.ncols, ss.num2 % gs.ncols);
     const int c2 = std::max(ss.num1 % gs.ncols, ss.num2 % gs.ncols);
@@ -2471,13 +2487,13 @@ void Axes::labelOuter(bool x, bool removeInnerTicks) {
     // first column, the right one unless in the last column.
     const bool keep1 = x ? last : first, keep2 = x ? first : last;  // label1: bottom, left
     const auto remove = [&](bool label1) {
-        if (axis.labelPosition == (x ? label1 ? "bottom" : "top" : label1 ? "left" : "right")) axis.label.text.clear();  // set_xlabel("")
+        if (!three && axis.labelPosition == (x ? label1 ? "bottom" : "top" : label1 ? "left" : "right")) axis.label.text.clear();  // set_xlabel("")
         TickParams p;
         (label1 ? p.label1On : p.label2On) = false;
         if (removeInnerTicks) (label1 ? p.tick1On : p.tick2On) = false;
         axis.setTickParams("both", false, p);
         // offsetText.get_position(): (1, 0) on x, (0, 0.5) on y until the first draw
-        const double at = x ? axis.offsetText.y : axis.offsetText.x;
+        const double at = x ? axis.offsetText.y : axis.offsetText.x;  // (3D axes: both are x axes, (1, 0))
         if (at == (label1 ? 0 : 1)) axis.offsetText.visible = false;
     };
     // matplotlib's order: x top then bottom, y left then right
@@ -2488,6 +2504,33 @@ void Axes::labelOuter(bool x, bool removeInnerTicks) {
         if (!keep1) remove(true);
         if (!keep2) remove(false);
     }
+}
+
+// Axes3D._set_lim3d's margin around the limits, of their length in the scale's coordinates (log's and logit's limits in range)
+std::pair<double, double> Axes::widenedLimits(const Axis& axis, double lower, double upper, double margin) const {
+    if (axis.logScale() || axis.scale() == "logit") {
+        const double least = std::isfinite(minpos[0]) ? minpos[0] : axis.logScale() ? 1e-300 : 1e-7;
+        if (lower <= 0) lower = least;
+        if (axis.logScale() && upper <= 0) upper = least;
+        if (!axis.logScale() && upper >= 1) upper = 1 - least;
+    }
+    const double from = axis.scaleForward(lower), to = axis.scaleForward(upper), delta = (to - from) * margin;
+    if (!std::isfinite(delta)) return {lower, upper};
+    return {axis.scaleInverse(from - delta), axis.scaleInverse(to + delta)};
+}
+
+// (unlike autoscaleView, only its own data counts, and no artist holds the margins back)
+void Axes::autoscaleHeld() {
+    Axis& axis = *xaxis;
+    if (!axis.autoscaleOn) return;
+    const auto d = dataLim->points();
+    auto [v0, v1] = axis.locatorNonsingular(d[0], d[2]);
+    std::tie(v0, v1) = widenedLimits(axis, v0, v1, std::max(xmargin, 0.0));
+    if (!tight) std::tie(v0, v1) = axis.locatorViewLimits(v0, v1);
+    const auto view = axis.viewInterval();
+    if ((v0 > v1) != (view[0] > view[1]) && v0 != v1) std::swap(v0, v1);
+    std::tie(v0, v1) = widenedLimits(axis, v0, v1, 1.0 / 48);
+    axis.setLim(v0, v1, std::nullopt);
 }
 
 void Axes::updateTransScale() {
@@ -2758,7 +2801,7 @@ void Axes::applyAspect() {
         // aspect * get_data_ratio() (PolarAxes.get_data_ratio: 1)
         const auto tx = bound(*xaxis), ty = bound(*yaxis);
         const double xsize = std::max(std::fabs(tx[1] - tx[0]), 1e-30), ysize = std::max(std::fabs(ty[1] - ty[0]), 1e-30);
-        setActivePosition(shrunk(*aspect * (polar ? 1.0 : ysize / xsize), original));
+        setActivePosition(shrunk(*aspect * (polar || three ? 1.0 : ysize / xsize), original));
         return;
     }
     // adjustable 'datalim': the box shrinks to the box aspect, if any; then the data limits grow to the aspect
@@ -2984,6 +3027,11 @@ std::optional<transforms::Bbox> Axes::tightbbox(Renderer& renderer, bool forLayo
     std::vector<transforms::Bbox> sized;
     for (const auto& b : bb)
         if (b.width() != 0 || b.height() != 0) sized.push_back(b);
+    if (three && three->axisOn) {  // Axes3D.get_tightbbox: with the boxes of its axes
+        sized = {unionOf(sized)};
+        for (std::size_t i = 0; i < 3; ++i)
+            if (const auto b = three->tightbbox(i, renderer, forLayoutOnly)) sized.push_back(*b);
+    }
     return unionOf(sized);
 }
 
@@ -2995,6 +3043,12 @@ void Axes::draw(Renderer& renderer) {
     }
     if (polar) beforePolarDraw(*this);  // PolarAxes.draw, then Axes.draw
     unstaleViewLim();
+    if (three) {  // Axes3D.draw: the patch, the panes, grids and axes, then the rest as any Axes
+        patch->draw(renderer);
+        applyAspect();
+        three->project();
+        three->drawAxes(renderer);
+    }
     renderer.openGroup("axes", gid);
     applyAspect();
     // get_children without the patch: children, spines, axes, titles; sorted by zorder (stable)

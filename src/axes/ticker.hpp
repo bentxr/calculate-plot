@@ -40,6 +40,7 @@ struct MaxNLocator {
     int minNTicks = 2;
     bool roundNumbers = false;
     std::optional<double> tickSpace;  // the axis' get_tick_space() before int() (see tickSpaceCount), when the locator has an axis
+    bool ofThreeD = false;            // the axis is one of a 3D Axes, whose limits have a margin that is not to make the steps larger
 
     static MaxNLocator autoLocator();
     void setSteps(const std::vector<double>& steps);

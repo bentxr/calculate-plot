@@ -1,0 +1,116 @@
+{
+ "version": 1,
+ "rc": {
+  "axes3d.automargin": true,
+  "axes.zmargin": 0.2,
+  "axes3d.grid": true,
+  "axes3d.xaxis.panecolor": "#ffcccc",
+  "axes3d.yaxis.panecolor": [
+   0.8,
+   1.0,
+   0.8,
+   0.4
+  ],
+  "axes3d.zaxis.panecolor": "lightblue",
+  "grid.color": "green",
+  "grid.linestyle": ":",
+  "grid.linewidth": 1.2,
+  "axes.linewidth": 1.5,
+  "xtick.major.width": 2,
+  "ytick.major.width": 0.5,
+  "axes.edgecolor": "navy"
+ },
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     8,
+     4
+    ],
+    "layout": "constrained"
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    1,
+    2,
+    1
+   ],
+   "kwargs": {
+    "projection": "3d",
+    "proj_type": "ortho"
+   },
+   "as": [
+    "a"
+   ]
+  },
+  {
+   "on": "a",
+   "call": "set_xlim",
+   "args": [
+    0,
+    10
+   ]
+  },
+  {
+   "on": "a",
+   "call": "set_yscale",
+   "args": [
+    "log"
+   ]
+  },
+  {
+   "on": "a",
+   "call": "set_ylim",
+   "args": [
+    1,
+    100
+   ]
+  },
+  {
+   "on": "a",
+   "call": "set_xlabel",
+   "args": [
+    "x label"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    1,
+    2,
+    2
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "b"
+   ]
+  },
+  {
+   "on": "b",
+   "call": "set_aspect",
+   "args": [
+    "equalxy"
+   ],
+   "kwargs": {
+    "adjustable": "datalim"
+   }
+  },
+  {
+   "on": "b",
+   "call": "set_title",
+   "args": [
+    "b"
+   ]
+  }
+ ]
+}

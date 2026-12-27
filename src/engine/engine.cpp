@@ -280,10 +280,10 @@ public:
                 const Json* rect = call.args.empty() ? keyword(call, "arg") : &call.args[0];
                 if (!rect || rect->isNull()) rect = keyword(call, "position");
                 if (!rect || rect->isNull()) {
-                    bool isPolar = false;
-                    if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), "plt.axes", &isPolar, error)) return false;
+                    AxesKind projected = AxesKind::Rectilinear;
+                    if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), "plt.axes", &projected, error)) return false;
                     gcf();
-                    current_ = figure_->addSubplot(1, 1, 0, 0, isPolar);
+                    current_ = figure_->addSubplot(1, 1, 0, 0, projected);
                     return axesProperties(*current_, axesKeywords(call, {"projection", "polar", "arg", "position"}), "plt.axes", error) && nameResult(call, current_, error);
                 }
                 gcf();
@@ -293,7 +293,7 @@ public:
                 // pyplot.polar(*args, **kwargs): plot on the current Axes when the figure has one (polar or not, as
                 // matplotlib still allows), else on axes(projection='polar')
                 Figure& f = gcf();
-                if (f.allAxes().empty()) current_ = f.addSubplot(1, 1, 0, 0, true);
+                if (f.allAxes().empty()) current_ = f.addSubplot(1, 1, 0, 0, AxesKind::Polar);
                 model::Call c = call;
                 c.on = "plt";
                 c.method = "plot";
@@ -366,6 +366,11 @@ public:
         if (dot != std::string::npos) {  // ax.xaxis, ax.yaxis
             const auto owner = axes_.find(call.on.substr(0, dot));
             const std::string attribute = call.on.substr(dot + 1);
+            if (owner != axes_.end() && owner->second->three && (attribute == "xaxis" || attribute == "yaxis" || attribute == "zaxis")) {
+                bool handled = false;
+                const std::size_t which = std::size_t(attribute[0] - 'x');
+                return threeAxisCall(*owner->second, which, call, &handled, error) && (handled || axisCall(owner->second->three->axis(which), call, error));
+            }
             if (owner != axes_.end() && (attribute == "xaxis" || attribute == "yaxis"))
                 return axisCall(attribute == "xaxis" ? *owner->second->xaxis : *owner->second->yaxis, call, error);
         }
@@ -2393,21 +2398,22 @@ private:
     // plt.subplots(nrows=1, ncols=1, **fig_kw) -> fig, ax (one Axes; grids of Axes come later)
     // Figure._process_projection_requirements(projection=, polar=): a PolarAxes or a rectilinear Axes; matplotlib's
     // errors for an unknown projection or two that disagree
-    bool projectionOf(const Json* projection, const Json* polarFlag, const std::string& where, bool* isPolar, std::string* error) {
-        *isPolar = false;
+    bool projectionOf(const Json* projection, const Json* polarFlag, const std::string& where, AxesKind* kind, std::string* error) {
+        *kind = AxesKind::Rectilinear;
         if (polarFlag && !polarFlag->isNull()) {
             if (!polarFlag->isBool()) return *error = where + ": polar must be True or False", false;
-            *isPolar = polarFlag->asBool();
+            if (polarFlag->asBool()) *kind = AxesKind::Polar;
         }
         const bool named = projection && !projection->isNull();
         if (named && !projection->isString()) return *error = where + ": projection must be a name", false;
-        if (*isPolar && named && projection->asString() != "polar")
+        if (*kind == AxesKind::Polar && named && projection->asString() != "polar")
             return *error = where + ": polar=True, yet projection=" + repr(*projection) + ". Only one of these arguments should be supplied.", false;
-        if (!named || *isPolar) return true;
+        if (!named || *kind == AxesKind::Polar) return true;
         const std::string name = projection->asString();
-        if (name == "polar") return *isPolar = true, true;
+        if (name == "polar") return *kind = AxesKind::Polar, true;
+        if (name == "3d") return *kind = AxesKind::ThreeD, true;
         if (name == "rectilinear") return true;
-        if (name == "aitoff" || name == "hammer" || name == "lambert" || name == "mollweide" || name == "3d")
+        if (name == "aitoff" || name == "hammer" || name == "lambert" || name == "mollweide")
             return *error = where + ": the projection '" + name + "' is not supported yet", false;
         return *error = where + ": Unknown projection " + repr(*projection), false;
     }
@@ -2421,7 +2427,8 @@ private:
             if (std::none_of(own.begin(), own.end(), [&](const char* n) { return kw.first == n; })) given.emplace_back(kw.first, &kw.second);
         return given;
     }
-    bool axesProperties(Axes& ax, const AxesKeywords& given, const std::string& where, std::string* error) {
+    bool axesProperties(Axes& ax, const AxesKeywords& asked, const std::string& where, std::string* error) {
+        AxesKeywords given = asked;
         const auto does = [&](const std::string& method, const Json& v) {
             model::Call c;
             c.on = where.substr(0, where.find('.')), c.method = method, c.args = {v};
@@ -2429,12 +2436,17 @@ private:
         };
         const std::pair<const char*, const char*> first[] = {{"sharex", "sharex"}, {"sharey", "sharey"}, {"box_aspect", "set_box_aspect"}, {"facecolor", "set_facecolor"},
                                                              {"frameon", "set_frame_on"}, {"xscale", "set_xscale"}, {"yscale", "set_yscale"}};
+        if (ax.three) {
+            AxesKeywords others = asked;
+            if (!threeMade(ax, &others, where, error)) return false;
+            given = others;
+        }
         for (const auto& [name, method] : first)
             for (const auto& [key, v] : given)
                 if (key == name && !v->isNull() && !does(method, *v)) return false;
         for (const auto& [key, v] : given) {
             if (key == "label" || std::any_of(std::begin(first), std::end(first), [&, k = key](const auto& f) { return k == f.first; })) continue;
-            if (!axesSetters().count(key)) return *error = where + ": unsupported keyword " + key, false;
+            if (!axesSetters().count(key) && !(ax.three && key[0] == 'z')) return *error = where + ": unsupported keyword " + key, false;
             if (!does("set_" + key, *v)) return false;
         }
         return true;
@@ -2444,7 +2456,8 @@ private:
     // height_ratios=, subplot_kw=); plt.subplots' others go to the figure (`options`), Figure.subplots has none
     struct SubplotsArguments {
         int nrows = 1, ncols = 1;
-        bool squeeze = true, polar = false;
+        bool squeeze = true;
+        AxesKind projected = AxesKind::Rectilinear;
         std::string sharex = "none", sharey = "none";
         AxesKeywords properties;  // (of subplot_kw)
         GridSpec ratios{1, 1};  // (width_ratios and height_ratios: the grid's)
@@ -2459,7 +2472,7 @@ private:
                 return false;
             }
         bool& squeeze = out->squeeze;
-        bool& polarSubplots = out->polar;
+        AxesKind& projected = out->projected;
         std::string& sharex = out->sharex;
         std::string& sharey = out->sharey;
         GridSpec& ratios = out->ratios;
@@ -2495,7 +2508,7 @@ private:
                     else if (key == "polar") polarFlag = &item;
                     else out->properties.emplace_back(key, &item);
                 }
-                if (!projectionOf(projection, polarFlag, where, &polarSubplots, error)) return false;
+                if (!projectionOf(projection, polarFlag, where, &projected, error)) return false;
             } else if (!figureOptions) {
                 return *error = where + ": FigureBase.subplots() got an unexpected keyword argument '" + name + "'", false;
             } else if (!figureKeyword(name, value, *figureOptions, where, error)) {
@@ -2551,7 +2564,7 @@ private:
         if (!figure_->subplotpars.valid(error)) return *error = "plt.subplots: " + *error, false;
         if (!figureLayout("plt.subplots", error)) return false;
         bool taken = true;
-        const std::vector<Axes*> made = figure_->subplots(nrows, ncols, k.sharex, k.sharey, &k.ratios, k.polar, [&](Axes& ax) {
+        const std::vector<Axes*> made = figure_->subplots(nrows, ncols, k.sharex, k.sharey, &k.ratios, k.projected, [&](Axes& ax) {
             taken = taken && axesProperties(ax, k.properties, "plt.subplots", error);
         });
         if (!taken) return false;
@@ -2576,7 +2589,7 @@ private:
         SubplotsArguments k;
         if (!subplotsArguments(call, where, nullptr, &k, error)) return false;
         bool taken = true;
-        const std::vector<Axes*> made = fig().subplots(k.nrows, k.ncols, k.sharex, k.sharey, &k.ratios, k.polar, [&](Axes& ax) {
+        const std::vector<Axes*> made = fig().subplots(k.nrows, k.ncols, k.sharex, k.sharey, &k.ratios, k.projected, [&](Axes& ax) {
             taken = taken && axesProperties(ax, k.properties, where, error);
         });
         if (!taken) return false;
@@ -2868,9 +2881,9 @@ private:
                         if (p) projection = p;
                         if (q) polar = q;
                     }
-                bool isPolar = false;
-                if (!projectionOf(projection, polar, where, &isPolar, error)) return false;
-                Axes* ax = fig.addSubplot(gs.span(e.slice[0], e.slice[1], e.slice[2], e.slice[3]), isPolar);
+                AxesKind projected = AxesKind::Rectilinear;
+                if (!projectionOf(projection, polar, where, &projected, error)) return false;
+                Axes* ax = fig.addSubplot(gs.span(e.slice[0], e.slice[1], e.slice[2], e.slice[3]), projected);
                 current_ = ax;
                 if (!axesProperties(*ax, others, where, error)) return false;
                 made.emplace_back(*e.name, ax);
@@ -3484,11 +3497,11 @@ private:
     // Figure.add_axes(rect): (left, bottom, width, height), finite, not negative in size; the new Axes is current
     bool addAxes(const model::Call& call, const Json* rect, std::string* error) {
         const std::string where = (call.on.empty() ? "plt" : call.on) + "." + call.method + ": ";
-        bool isPolar = false;
+        AxesKind projected = AxesKind::Rectilinear;
         if (call.method == "add_axes") {
             if (call.args.size() != 1) return *error = where + "a rect (left, bottom, width, height) is supported so far", false;
         }
-        if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where.substr(0, where.size() - 2), &isPolar, error))
+        if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where.substr(0, where.size() - 2), &projected, error))
             return false;
         const Json* seq = rect ? sequence(*rect) : nullptr;
         double r[4];
@@ -3498,16 +3511,16 @@ private:
         for (double v : r)
             if (!std::isfinite(v)) return *error = where + "all entries in rect must be finite not " + repr(*rect), false;
         if (r[2] < 0 || r[3] < 0) return *error = where + "Width and height specified must be non-negative", false;
-        current_ = fig().addAxes(r[0], r[1], r[2], r[3], isPolar);
+        current_ = fig().addAxes(r[0], r[1], r[2], r[3], projected);
         return axesProperties(*current_, axesKeywords(call, {"projection", "polar", "rect", "arg", "position"}), where.substr(0, where.size() - 2), error) &&
                nameResult(call, current_, error);
     }
 
     // plt.subplot(*args): the figure's Axes of that grid and cells, else a new one; either is current
     bool subplot(const model::Call& call, std::string* error) {
-        bool isPolar = false;
+        AxesKind projected = AxesKind::Rectilinear;
         const AxesKeywords others = axesKeywords(call, {"projection", "polar"});
-        if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), "plt.subplot", &isPolar, error)) return false;
+        if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), "plt.subplot", &projected, error)) return false;
         std::optional<SubplotSpec> ss;
         if (subplotSpecArgument(call, &ss, "plt.subplot", error)) {
             // plt.subplot(gs[...]): the figure's Axes of those cells of that grid (SubplotSpec.__eq__), else a new one
@@ -3516,14 +3529,14 @@ private:
             Axes* found = nullptr;
             for (Axes* a : f.allAxes())
                 if (a->subplotSpec && a->subplotSpec->gridspec == ss->gridspec && a->subplotSpec->num1 == ss->num1 &&
-                    a->subplotSpec->num2 == ss->num2 && (call.kwargs.empty() || bool(a->polar) == isPolar)) {
+                    a->subplotSpec->num2 == ss->num2 && (call.kwargs.empty() || a->kind() == projected)) {
                     found = a;
                     break;
                 }
             if (!found && !gridParamsValid(*ss->gridspec, "plt.subplot", error)) return false;
             // (it compares the keywords each was made with)
             if (found && !others.empty()) return *error = "plt.subplot: keywords for a place that has an Axes are not supported yet", false;
-            current_ = found ? found : f.addSubplot(*ss, isPolar);
+            current_ = found ? found : f.addSubplot(*ss, projected);
             return axesProperties(*current_, others, "plt.subplot", error) && nameResult(call, current_, error);
         }
         int spec[4];
@@ -3541,14 +3554,14 @@ private:
                         break;
                     }
                 // (with keywords, only an Axes of the projection they ask for: _projection_init)
-                if (a->subplotSpec->gridspec == first && (call.kwargs.empty() || bool(a->polar) == isPolar)) {
+                if (a->subplotSpec->gridspec == first && (call.kwargs.empty() || a->kind() == projected)) {
                     found = a;
                     break;
                 }
             }
         // (it compares the keywords each was made with)
         if (found && !others.empty()) return *error = "plt.subplot: keywords for a place that has an Axes are not supported yet", false;
-        current_ = found ? found : f.addSubplot(spec[0], spec[1], spec[2], spec[3], isPolar);
+        current_ = found ? found : f.addSubplot(spec[0], spec[1], spec[2], spec[3], projected);
         return axesProperties(*current_, others, "plt.subplot", error) && nameResult(call, current_, error);
     }
 
@@ -3565,18 +3578,18 @@ private:
             return nameValue(call.as, Named::of(made, nullptr), where, error);
         }
         if (call.method == "add_subplot") {
-            bool isPolar = false;
-            if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where, &isPolar, error)) return false;
+            AxesKind projected = AxesKind::Rectilinear;
+            if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where, &projected, error)) return false;
             const AxesKeywords others = axesKeywords(call, {"projection", "polar"});
             std::optional<SubplotSpec> ss;
             if (subplotSpecArgument(call, &ss, where, error)) {  // add_subplot(gs[...])
                 if (!ss || !gridParamsValid(*ss->gridspec, where, error)) return false;
-                current_ = fig().addSubplot(*ss, isPolar);
+                current_ = fig().addSubplot(*ss, projected);
                 return axesProperties(*current_, others, where, error) && nameResult(call, current_, error);
             }
             int spec[4];
             if (!subplotSpecOf(call, spec, error)) return false;
-            current_ = fig().addSubplot(spec[0], spec[1], spec[2], spec[3], isPolar);
+            current_ = fig().addSubplot(spec[0], spec[1], spec[2], spec[3], projected);
             return axesProperties(*current_, others, where, error) && nameResult(call, current_, error);
         }
         if (call.method == "gca") return noArguments(call, error) && nameResult(call, &gca(), error);
@@ -3777,12 +3790,12 @@ private:
         const auto [row, col] = cells[1];
         if (rows < 1 || cols < 1) return *error = where + ": the shape must be positive", false;
         if (row < 0 || row >= rows || col < 0 || col >= cols) return *error = where + ": loc must be a cell of the grid, counted from 0", false;
-        bool isPolar = false;
-        if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where, &isPolar, error)) return false;
+        AxesKind projected = AxesKind::Rectilinear;
+        if (!projectionOf(keyword(call, "projection"), keyword(call, "polar"), where, &projected, error)) return false;
         gcf();
         // (gs[row:row + rowspan, col:col + colspan]: a slice ends where the grid does)
         const int lastRow = std::min(row + span[0], rows) - 1, lastCol = std::min(col + span[1], cols) - 1;
-        current_ = fig().addSubplot(rows, cols, row * cols + col, lastRow * cols + lastCol, isPolar);
+        current_ = fig().addSubplot(rows, cols, row * cols + col, lastRow * cols + lastCol, projected);
         return nameResult(call, current_, error);
     }
 
@@ -4167,10 +4180,420 @@ private:
             if (m != "set_xlabel" && m != "set_ylabel" && m != "tick_params")
                 return *error = where + ": " + m + " on a secondary axis is not supported yet", false;
         }
+        if (ax.three) return threeCall(ax, call, error);
         bool handled = false;
         if (!polarCall(ax, call, &handled, error)) return false;
         if (handled) return true;
         return axesCallOn(ax, call, error);
+    }
+
+    // The calls on an Axes3D: its own, those on one of its axes (made on the x axis of the Axes that holds it), and those of any Axes
+    // that say nothing of the data. The others are refused.
+    bool threeCall(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string &m = call.method, where = call.on + "." + m;
+        Axes3DState& three = *ax.three;
+        if (m == "view_init" || m == "set_proj_type" || m == "set_box_aspect" || m == "shareview") return threeView(ax, call, error);
+        if (m == "set_axis_off" || m == "set_axis_on") return noArguments(call, error) && (three.axisOn = m == "set_axis_on", true);
+        if (m == "grid") {
+            const Json* on = call.args.empty() ? keyword(call, "visible") : &call.args[0];
+            if (call.args.size() > 1) return *error = where + ": too many positional arguments", false;
+            return three.drawGrid = !on || truthy(*on) || call.kwargs.size() > (keyword(call, "visible") ? 1u : 0u), true;
+        }
+        if (m == "set") {
+            if (!call.args.empty()) return *error = where + ": set() takes 1 positional argument but " + std::to_string(call.args.size() + 1) + " were given", false;
+            for (const auto& [name, value] : call.kwargs) {
+                model::Call one;
+                one.on = call.on, one.method = "set_" + name, one.args = {value};
+                if (!positionalArguments(one, error) || !axesCall(ax, one, error)) return false;
+            }
+            return true;
+        }
+        if (m == "set_title") {
+            if (!axesCallOn(ax, call, error)) return false;
+            return ax.title->y *= 0.92, true;  // (one placed by the drawing is placed again)
+        }
+        if (m == "set_aspect") return threeAspect(ax, call, error);
+        if (m == "axis") return threeAxis(ax, call, error);
+        if (m == "margins" || m == "autoscale") return threeAutoscale(ax, call, error);
+        if (m == "sharex" || m == "sharey" || m == "sharez") {
+            const Json* o = argument(call, 0, "other");
+            Axes* other = o ? axesOf(*o) : nullptr;
+            if (!other || !other->three || call.args.size() + call.kwargs.size() != 1) return *error = where + ": 'other' must be 3D axes of the figure ({\"$ref\": name})", false;
+            const std::size_t i = std::size_t(m[5] - 'x');
+            Axes& mine = three.holder(i);
+            if (mine.sharedWith[0] && mine.sharedWith[0] != &other->three->holder(i)) return *error = where + ": " + m[5] + "-axis is already shared", false;
+            if (mine.shared(true).members.size() > 1 && !mine.sharedWith[0]) return *error = where + ": sharing an axis that others share already is not supported yet", false;
+            return mine.shareAfter(true, other->three->holder(i)), true;
+        }
+        for (std::size_t i = 0; i < 3; ++i) {
+            const std::string name = threeAxisMethod(m, "xyz"[i]);
+            if (!name.empty()) return heldCall(ax, i, name, call, error);
+        }
+        static const std::set<std::string> each = {"tick_params", "locator_params", "ticklabel_format", "minorticks_on", "minorticks_off",
+                                                   "set_autoscale_on", "autoscale_view"};
+        if (each.count(m)) {
+            // the axes it names, one after another; minorticks_on and minorticks_off know of x and y alone
+            model::Call rest = call;
+            std::string which = "both";
+            const bool byAxis = m == "tick_params" || m == "locator_params" || m == "ticklabel_format";
+            if (byAxis) {
+                const Json* axis = keyword(call, "axis");
+                if (!axis && m != "ticklabel_format" && call.args.size() == 1) axis = &call.args[0], rest.args.clear();
+                if (axis) {
+                    which = axis->isString() ? axis->asString() : "";
+                    if (which != "x" && which != "y" && which != "z" && which != "both")
+                        return *error = where + ": " + repr(*axis) + " is not a valid value for axis; supported values are 'x', 'y', 'z', 'both'", false;
+                }
+                rest.kwargs.erase(std::remove_if(rest.kwargs.begin(), rest.kwargs.end(), [](const auto& kw) { return kw.first == "axis"; }), rest.kwargs.end());
+            }
+            for (std::size_t i = 0; i < (m == "minorticks_on" || m == "minorticks_off" ? 2u : 3u); ++i) {
+                if (which != "both" && which[0] != "xyz"[i]) continue;
+                model::Call one = rest;
+                if (byAxis) one.kwargs.insert(one.kwargs.begin(), {"axis", Json::string("x")});
+                if (m == "autoscale_view") {
+                    const Json* on = argument(call, i + 1, i == 0 ? "scalex" : i == 1 ? "scaley" : "scalez");
+                    if (on && !truthy(*on)) continue;
+                    one.args.clear(), one.kwargs.clear();
+                    if (const Json* tight = argument(call, 0, "tight")) one.kwargs.emplace_back("tight", *tight);
+                }
+                if (m == "tick_params" && i > 0) {  // y and z take the sides of a y axis, whose first is an x axis' bottom
+                    one.kwargs.clear();
+                    one.kwargs.emplace_back("axis", Json::string("x"));
+                    for (const auto& kw : rest.kwargs) {
+                        const std::string& k = kw.first;
+                        if (k == "top" || k == "bottom" || k == "labeltop" || k == "labelbottom") continue;
+                        one.kwargs.emplace_back(k == "left" ? "bottom" : k == "right" ? "top" : k == "labelleft" ? "labelbottom" : k == "labelright" ? "labeltop" : k, kw.second);
+                    }
+                }
+                if (!axesCallOn(three.holder(i), one, error)) return false;
+                for (std::size_t k = 0; k < 3; ++k) three.holder(k).tight = three.holder(i).tight;  // (one _tight for all)
+            }
+            return true;
+        }
+        static const std::set<std::string> plain = {"set_position", "reset_position", "set_facecolor", "set_anchor", "set_subplotspec"};
+        if (plain.count(m)) return axesCallOn(ax, call, error);
+        if (artistSetters().count(m)) return axesCallOn(ax, call, error);
+        return *error = where + ": " + m + " on 3D axes is not supported yet", false;
+    }
+
+    // The name that a method of one axis of an Axes3D has on the x axis of an Axes, or none: set_zlim3d is set_xlim
+    static std::string threeAxisMethod(const std::string& m, char axis) {
+        static const std::set<std::string> known = {"set_xlabel", "set_xlim", "set_xticks", "set_xticklabels", "set_xscale", "set_xbound", "set_xmargin",
+                                                    "set_xinverted", "invert_xaxis", "set_autoscalex_on", "get_xticklabels", "get_xmajorticklabels",
+                                                    "get_xminorticklabels", "get_xticklines", "get_xgridlines", "xaxis_date"};
+        for (const char* before : {"set_", "invert_", "set_autoscale", "get_", ""}) {
+            const std::size_t at = std::strlen(before);
+            if (m.size() <= at || m.compare(0, at, before) != 0 || m[at] != axis) continue;
+            std::string name = m;
+            name[at] = 'x';
+            if (name == "set_xlim3d") name = "set_xlim";
+            if (known.count(name)) return name;
+        }
+        return "";
+    }
+
+    // A call on the axis that `ax` holds in another Axes
+    bool heldCall(Axes& ax, std::size_t which, const std::string& name, const model::Call& call, std::string* error) {
+        Axes3DState& three = *ax.three;
+        Axes& holder = three.holder(which);
+        const std::string letter(1, "xyz"[which]);
+        model::Call same = call;
+        same.method = name;
+        for (auto& [key, value] : same.kwargs) {
+            if (key == letter + "min") key = "xmin";
+            else if (key == letter + "max") key = "xmax";
+            else if (key == letter + "label") key = "xlabel";
+            else if (name == "set_xlim" && which > 0 && key == "bottom") key = "left";
+            else if (name == "set_xlim" && which > 0 && key == "top") key = "right";
+        }
+        // z, whose data is empty, first takes the limits that x and y have then: those are above 0
+        if (name == "set_xscale" && which == 2 && holder.dataLim->points() == std::array<double, 4>{0, 0, 1, 1}) {
+            const Json* value = argument(call, 0, "value");
+            if (value && !(value->isString() && value->asString() == "linear")) three.marginsOfXY(holder);
+        }
+        const bool limits = name == "set_xlim" || name == "set_xbound";
+        if (!axesCall(holder, same, error)) {
+            const std::string mine = call.on + "." + name;
+            if (error->compare(0, mine.size(), mine) == 0) error->replace(0, mine.size(), call.on + "." + call.method);
+            return false;
+        }
+        if (limits) {
+            const auto v = holder.xaxis->viewInterval();
+            if (*holder.limitMargin > 0) {
+                const auto wide = holder.widenedLimits(*holder.xaxis, v[0], v[1], *holder.limitMargin);
+                holder.xaxis->setLim(wide.first, wide.second, std::nullopt);
+            }
+            if (name == "set_xlim") {
+                const Json* automatic = keyword(call, "auto");
+                if (!(automatic && truthy(*automatic))) three.restore[which].reset();
+            }
+        }
+        if (name == "invert_xaxis") three.restore[which].reset();
+        return true;
+    }
+
+    // Axes3D.view_init, set_proj_type, set_box_aspect and shareview
+    bool threeView(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string &m = call.method, where = call.on + "." + m;
+        Axes3DState& three = *ax.three;
+        const auto number = [&](const Json* v, double* out) { return !v || v->isNull() || readFinite(*v, out); };
+        if (m == "shareview") {
+            const Json* o = argument(call, 0, "other");
+            Axes* other = o ? axesOf(*o) : nullptr;
+            if (!other || !other->three || call.args.size() + call.kwargs.size() != 1) return *error = where + ": 'other' must be 3D axes of the figure ({\"$ref\": name})", false;
+            if (three.viewOf && three.viewOf != other->three.get()) return *error = where + ": view angles are already shared", false;
+            three.shareView(*other->three);
+            three.setView(other->three->view.elev, other->three->view.azim, other->three->view.roll, other->three->view.vertical, true);
+            return true;
+        }
+        if (m == "view_init") {
+            static const std::vector<const char*> names = {"elev", "azim", "roll", "vertical_axis", "share"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            std::array<double, 3> angles = three.initial;
+            for (std::size_t i = 0; i < 3; ++i)
+                if (!number(argument(call, i, names[i]), &angles[i])) return *error = where + ": " + names[i] + " must be a finite number", false;
+            int up = 2;
+            if (const Json* axis = argument(call, 3, "vertical_axis")) {
+                const std::string name = axis->isString() ? axis->asString() : "";
+                if (name != "x" && name != "y" && name != "z") return *error = where + ": " + repr(*axis) + " is not a valid value for vertical_axis; supported values are 'x', 'y', 'z'", false;
+                up = name[0] - 'x';
+            }
+            bool share = false;
+            if (!truthOf(call, names, "share", where, &share, error)) return false;
+            return three.setView(angles[0], angles[1], angles[2], up, share), true;
+        }
+        if (m == "set_proj_type") {
+            static const std::vector<const char*> names = {"proj_type", "focal_length"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json *type = argument(call, 0, "proj_type"), *focal = argument(call, 1, "focal_length");
+            const std::string name = type && type->isString() ? type->asString() : "";
+            if (name != "persp" && name != "ortho")
+                return *error = where + ": " + (type ? repr(*type) : "None") + " is not a valid value for proj_type; supported values are 'persp', 'ortho'", false;
+            const bool given = focal && !focal->isNull();
+            double length = 1;
+            if (given && !readNumber(*focal, &length)) return *error = where + ": focal_length must be a number", false;
+            const double infinite = std::numeric_limits<double>::infinity();
+            if (name == "ortho") {
+                if (given && length != infinite) return *error = where + ": focal_length = " + repr(*focal) + " must be None for proj_type = ortho", false;
+                length = infinite;
+            } else if (!(length > 0)) {
+                return *error = where + ": focal_length = " + repr(*focal) + " must be greater than 0", false;
+            }
+            return three.view.focalLength = length, true;
+        }
+        static const std::vector<const char*> names = {"aspect", "zoom"};
+        if (!onlyNamed(call, names, where, error)) return false;
+        const Json *aspect = argument(call, 0, "aspect"), *zoom = keyword(call, "zoom");
+        if (!aspect && call.args.empty()) aspect = keyword(call, "aspect");
+        double by = 1;
+        if (zoom && !readFinite(*zoom, &by)) return *error = where + ": zoom must be a finite number", false;
+        if (by <= 0) return *error = where + ": Argument zoom = " + repr(*zoom) + " must be > 0", false;
+        std::optional<proj3d::Vec3> sides;
+        if (aspect && !aspect->isNull()) {
+            const Json* list = sequence(*aspect);
+            sides.emplace();
+            if (!list || list->size() != 3 || !readFinite((*list)[0], &(*sides)[0]) || !readFinite((*list)[1], &(*sides)[1]) || !readFinite((*list)[2], &(*sides)[2]))
+                return *error = where + ": aspect must be three finite numbers", false;
+            if ((*sides)[0] == 0 && (*sides)[1] == 0 && (*sides)[2] == 0) return *error = where + ": aspect must not be three zeros", false;
+        }
+        return three.setBoxAspect(sides, by), true;
+    }
+
+    // Axes3D.set_aspect(aspect, adjustable=None, anchor=None, share=False): the last two have no effect
+    bool threeAspect(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        static const std::vector<const char*> names = {"aspect", "adjustable", "anchor", "share"};
+        if (!onlyNamed(call, names, where, error)) return false;
+        const Json *aspect = argument(call, 0, "aspect"), *adjustable = argument(call, 1, "adjustable");
+        const std::string how = !adjustable || adjustable->isNull() ? "box" : adjustable->isString() ? adjustable->asString() : "";
+        if (how != "box" && how != "datalim") return *error = where + ": " + repr(*adjustable) + " is not a valid value for adjustable; supported values are 'box', 'datalim'", false;
+        static const std::map<std::string, std::vector<std::size_t>> equal = {{"auto", {}}, {"equal", {0, 1, 2}}, {"equalxy", {0, 1}}, {"equalyz", {1, 2}}, {"equalxz", {0, 2}}};
+        const auto it = equal.find(aspect && aspect->isString() ? aspect->asString() : "");
+        if (it == equal.end())
+            return *error = where + ": " + (aspect ? repr(*aspect) : "None") + " is not a valid value for aspect; supported values are 'auto', 'equal', 'equalxy', 'equalyz', 'equalxz'", false;
+        ax.three->setAspect(it->first, it->second, how == "datalim");
+        return true;
+    }
+
+    // Axes3D.margins(*margins, x=None, y=None, z=None, tight=True) and autoscale(enable=True, axis='both', tight=None)
+    bool threeAutoscale(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        Axes3DState& three = *ax.three;
+        const char* const letters[] = {"x", "y", "z"};
+        std::array<bool, 3> scale{true, true, true};
+        const Json* tight = keyword(call, "tight");
+        if (call.method == "margins") {
+            std::array<const Json*, 3> given{};
+            for (const auto& kw : call.kwargs)
+                if (kw.first != "x" && kw.first != "y" && kw.first != "z" && kw.first != "tight") return *error = where + ": Axes3D.margins() got an unexpected keyword argument '" + kw.first + "'", false;
+            for (std::size_t i = 0; i < 3; ++i) {
+                const Json* v = keyword(call, letters[i]);
+                given[i] = v && !v->isNull() ? v : nullptr;
+            }
+            if (!call.args.empty()) {
+                if (given[0] || given[1] || given[2]) return *error = where + ": Cannot pass both positional and keyword arguments for x, y, and/or z.", false;
+                if (call.args.size() != 1 && call.args.size() != 3) return *error = where + ": Must pass a single positional argument for all margins, or one for each margin (x, y, z).", false;
+                for (std::size_t i = 0; i < 3; ++i) given[i] = &call.args[call.args.size() == 1 ? 0 : i];
+            }
+            if (!given[0] && !given[1] && !given[2]) return true;
+            std::array<double, 3> margin{};
+            for (std::size_t i = 0; i < 3; ++i) {
+                scale[i] = given[i] != nullptr;
+                if (given[i] && !readFinite(*given[i], &margin[i])) return *error = where + ": the margin must be a finite number", false;
+                if (margin[i] <= -0.5) return *error = where + ": margin must be greater than -0.5", false;
+            }
+            for (std::size_t i = 0; i < 3; ++i)
+                if (scale[i]) three.holder(i).xmargin = margin[i];
+            if (!tight || !tight->isNull())
+                for (std::size_t i = 0; i < 3; ++i) three.holder(i).tight = !tight || truthy(*tight);
+        } else {
+            static const std::vector<const char*> names = {"enable", "axis", "tight"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json *enable = argument(call, 0, "enable"), *axis = argument(call, 1, "axis");
+            tight = argument(call, 2, "tight");
+            if (axis && !axis->isString()) return *error = where + ": axis must be 'x', 'y', 'z' or 'both'", false;
+            if (!(enable && enable->isNull())) {
+                const bool on = !enable || truthy(*enable);
+                for (std::size_t i = 0; i < 3; ++i) {
+                    scale[i] = !axis || axis->asString() == "both" || axis->asString() == letters[i];
+                    if (scale[i]) three.axis(i).autoscaleOn = on;
+                    scale[i] = scale[i] && on;
+                }
+            }
+            if (tight && !tight->isNull() && (scale[0] || scale[1] || scale[2]))
+                for (std::size_t i = 0; i < 3; ++i) three.holder(i).tight = truthy(*tight);
+        }
+        for (std::size_t i = 0; i < 3; ++i)
+            if (scale[i]) three.holder(i).requestAutoscaleView(true, false);
+        return true;
+    }
+
+    // Axes.axis on an Axes3D: 'on', 'off', 'equal', 'tight', 'scaled', 'auto', or the limits of the three axes
+    bool threeAxis(Axes& ax, const model::Call& call, std::string* error) {
+        const std::string where = call.on + "." + call.method;
+        Axes3DState& three = *ax.three;
+        if (call.args.size() > 1) return *error = where + ": too many positional arguments", false;
+        if (!call.as.empty()) return *error = where + ": naming the result is not supported yet", false;
+        const Json* arg = call.args.empty() || call.args[0].isNull() ? nullptr : &call.args[0];
+        if (arg && (arg->isString() || arg->isBool())) {
+            std::string option = arg->isBool() ? arg->asBool() ? "on" : "off" : arg->asString();
+            for (char& c : option) c = char(std::tolower(static_cast<unsigned char>(c)));
+            if (!call.kwargs.empty()) return *error = where + ": Axes3D.axis() got an unexpected keyword argument '" + call.kwargs[0].first + "'", false;
+            if (option == "on" || option == "off") return three.axisOn = option == "on", true;
+            if (option != "equal" && option != "tight" && option != "scaled" && option != "auto")
+                return *error = where + ": " + (option == "image" || option == "square" ? "'" + option + "' on 3D axes is not supported yet" : "Unrecognized string " + repr(*arg) + " to axis; try 'on' or 'off'"), false;
+            const auto scaled = [&](bool tight) {
+                for (std::size_t i = 0; i < 3; ++i) three.holder(i).autoscaleViewNow(tight, true, false);
+            };
+            const auto automatic = [&](bool on) {
+                for (std::size_t i = 0; i < 3; ++i) three.axis(i).autoscaleOn = on;
+            };
+            automatic(true);
+            three.setAspect("auto", {}, false);
+            scaled(false);
+            if (option == "equal" || option == "scaled") three.setAspect("equal", {0, 1, 2}, option == "equal");
+            if (option == "tight") scaled(true);
+            if (option == "tight" || option == "scaled") automatic(false);
+            return true;
+        }
+        std::array<const Json*, 6> given{};
+        if (arg) {
+            const Json* list = sequence(*arg);
+            if (!list || list->size() != 6) return *error = where + ": The first argument to axis() must be an iterable of the form [xmin, xmax, ymin, ymax, zmin, zmax]", false;
+            for (std::size_t i = 0; i < 6; ++i) given[i] = &(*list)[i];
+        }
+        static const std::array<const char*, 6> names = {"xmin", "xmax", "ymin", "ymax", "zmin", "zmax"};
+        for (const auto& [name, value] : call.kwargs) {
+            const auto at = std::find(names.begin(), names.end(), name);
+            if (arg || at == names.end()) return *error = where + ": Axes3D.axis() got an unexpected keyword argument '" + name + "'", false;
+            given[std::size_t(at - names.begin())] = &value;
+        }
+        for (std::size_t i = 0; i < 3; ++i) {
+            model::Call limits;
+            limits.on = call.on, limits.method = std::string("set_") + "xyz"[i] + "lim";
+            const Json *low = given[2 * i], *high = given[2 * i + 1];
+            if ((!low || low->isNull()) && (!high || high->isNull())) continue;
+            limits.args = {low ? *low : Json(), high ? *high : Json()};
+            if (!threeCall(ax, limits, error)) return false;
+        }
+        return true;
+    }
+
+    // What an Axes3D is made with, before the properties of any Axes: `given` keeps the others
+    bool threeMade(Axes& ax, AxesKeywords* given, const std::string& where, std::string* error) {
+        Axes3DState& three = *ax.three;
+        static const std::set<std::string> own = {"elev", "azim", "roll", "proj_type", "focal_length", "box_aspect", "computed_zorder", "sharex", "sharey", "sharez", "shareview"};
+        model::Call view, type, box;
+        view.on = type.on = box.on = where.substr(0, where.rfind('.'));
+        view.method = "view_init", type.method = "set_proj_type", box.method = "set_box_aspect";
+        AxesKeywords rest;
+        std::array<Axes*, 3> with{};
+        Axes* viewed = nullptr;
+        for (const auto& [key, v] : *given) {
+            if (!own.count(key)) {
+                rest.emplace_back(key, v);
+            } else if (key == "elev" || key == "azim" || key == "roll") {
+                view.kwargs.emplace_back(key, *v);
+            } else if (key == "proj_type" || key == "focal_length") {
+                type.kwargs.emplace_back(key, *v);
+            } else if (key == "box_aspect") {
+                box.args = {*v};
+            } else if (key == "computed_zorder") {
+                three.computedZorder = truthy(*v);
+            } else if (!v->isNull()) {
+                Axes* other = axesOf(*v);
+                if (!other || !other->three) return *error = where + ": " + key + " must be 3D axes of the figure ({\"$ref\": name})", false;
+                (key == "shareview" ? viewed : with[std::size_t(key[5] - 'x')]) = other;
+            }
+        }
+        if (!threeView(ax, view, error)) return false;
+        three.initial = {three.view.elev, three.view.azim, three.view.roll};
+        if (!keyword(type, "proj_type")) type.kwargs.emplace_back("proj_type", Json::string("persp"));
+        if (!threeView(ax, type, error) || (!box.args.empty() && !threeView(ax, box, error))) return false;
+        if (viewed) three.shareView(*viewed->three);
+        for (std::size_t i = 0; i < 3; ++i)
+            if (with[i]) three.holder(i).shareAfter(true, with[i]->three->holder(i));
+        three.clear();
+        return *given = std::move(rest), true;
+    }
+
+    // set_ticks_position, set_label_position, set_pane_color and set_rotate_label of an axis of an Axes3D
+    bool threeAxisCall(Axes& ax, std::size_t which, const model::Call& call, bool* handled, std::string* error) {
+        const std::string &m = call.method, where = call.on + "." + m;
+        Axes3DState::AxisOptions& o = ax.three->options[which];
+        *handled = true;
+        if (m == "set_ticks_position" || m == "set_label_position") {
+            const Json* position = argument(call, 0, "position");
+            const std::string p = position && position->isString() ? position->asString() : "";
+            if (p != "lower" && p != "upper" && p != "both" && p != "default" && p != "none")
+                return *error = where + ": " + (position ? repr(*position) : "None") + " is not a valid value for position; supported values are 'lower', 'upper', 'both', 'default', 'none'", false;
+            return (m == "set_ticks_position" ? o.tickPosition : o.labelPosition) = p, true;
+        }
+        if (m == "set_rotate_label") {
+            const Json* on = argument(call, 0, "val");
+            if (!on) return *error = where + ": missing 1 required positional argument: 'val'", false;
+            return o.rotateLabel = on->isNull() ? std::nullopt : std::optional<bool>(truthy(*on)), true;
+        }
+        if (m == "set_pane_color") {
+            static const std::vector<const char*> names = {"color", "alpha"};
+            if (!onlyNamed(call, names, where, error)) return false;
+            const Json *c = argument(call, 0, "color"), *a = argument(call, 1, "alpha");
+            colors::Spec spec;
+            double alpha = 1;
+            const bool given = a && !a->isNull();
+            if (!c || !color(*c, &spec)) return *error = where + ": color must be a colour", false;
+            if (given && !readFinite(*a, &alpha)) return *error = where + ": alpha must be a number", false;
+            const auto rgba = colors::toRgba(spec, given ? std::optional<double>(alpha) : std::nullopt, rc_, error);
+            if (!rgba) return *error = where + ": " + *error, false;
+            return ax.three->setPaneColor(which, *rgba), true;
+        }
+        if (m == "set_tick_params" && which > 0) {  // (its first side is an x axis' bottom, however it is called)
+            model::Call same = call;
+            for (auto& [key, value] : same.kwargs) key = key == "left" ? "bottom" : key == "right" ? "top" : key == "labelleft" ? "labelbottom" : key == "labelright" ? "labeltop" : key;
+            return axisCall(ax.three->axis(which), same, error);
+        }
+        *handled = false;
+        return true;
     }
 
     // PolarAxes' own methods (an AttributeError on another Axes); set_rlim, set_rscale and set_rticks are set_ylim,
@@ -15429,6 +15852,12 @@ private:
             if (name == "spines") {
                 *out = Named();
                 out->kind = Kind::Spines, out->axes = &ax;
+                return true;
+            }
+            if (ax.three && (name == "xaxis" || name == "yaxis" || name == "zaxis")) {
+                *out = Named();
+                Axes& holder = ax.three->holder(std::size_t(name[0] - 'x'));
+                out->kind = Kind::Axis, out->axes = &holder, out->axis = holder.xaxis.get();
                 return true;
             }
             if (name == "xaxis" || name == "yaxis") {

@@ -1,0 +1,508 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     10,
+     10
+    ]
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    1
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a0"
+   ]
+  },
+  {
+   "on": "a0.xaxis",
+   "call": "set_ticks_position",
+   "args": [
+    "both"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a0.yaxis",
+   "call": "set_ticks_position",
+   "args": [
+    "upper"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a0.zaxis",
+   "call": "set_ticks_position",
+   "args": [
+    "lower"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a0",
+   "call": "set_xlabel",
+   "args": [
+    "x label"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    2
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a1"
+   ]
+  },
+  {
+   "on": "a1.xaxis",
+   "call": "set_label_position",
+   "args": [
+    "both"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a1.yaxis",
+   "call": "set_label_position",
+   "args": [
+    "lower"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a1.zaxis",
+   "call": "set_label_position",
+   "args": [
+    "upper"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a1",
+   "call": "set",
+   "args": [],
+   "kwargs": {
+    "xlabel": "x label",
+    "ylabel": "y label",
+    "zlabel": "z label"
+   }
+  },
+  {
+   "on": "a1.zaxis",
+   "call": "set_ticks_position",
+   "args": [
+    "none"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    3
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a2"
+   ]
+  },
+  {
+   "on": "a2.xaxis",
+   "call": "set_pane_color",
+   "args": [
+    "tab:orange",
+    0.3
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a2.zaxis",
+   "call": "set_pane_color",
+   "args": [
+    [
+     0.2,
+     0.4,
+     0.6,
+     0.5
+    ]
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a2.zaxis",
+   "call": "set_rotate_label",
+   "args": [
+    false
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a2",
+   "call": "set_zlabel",
+   "args": [
+    "not rotated"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a2.xaxis",
+   "call": "set_rotate_label",
+   "args": [
+    true
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a2",
+   "call": "set_xlabel",
+   "args": [
+    "x"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    4
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a3"
+   ]
+  },
+  {
+   "on": "a3",
+   "call": "tick_params",
+   "args": [],
+   "kwargs": {
+    "axis": "both",
+    "labelsize": 6,
+    "colors": "red",
+    "pad": 8
+   }
+  },
+  {
+   "on": "a3",
+   "call": "tick_params",
+   "args": [
+    "y"
+   ],
+   "kwargs": {
+    "labelleft": false
+   }
+  },
+  {
+   "on": "a3",
+   "call": "tick_params",
+   "args": [
+    "z"
+   ],
+   "kwargs": {
+    "labelright": true,
+    "rotation": 30
+   }
+  },
+  {
+   "on": "a3.yaxis",
+   "call": "set_tick_params",
+   "args": [],
+   "kwargs": {
+    "labelright": true
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    5
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a4"
+   ]
+  },
+  {
+   "on": "a4",
+   "call": "minorticks_on",
+   "args": [],
+   "kwargs": {}
+  },
+  {
+   "on": "a4",
+   "call": "locator_params",
+   "args": [],
+   "kwargs": {
+    "axis": "z",
+    "nbins": 3
+   }
+  },
+  {
+   "on": "a4",
+   "call": "set_zticks",
+   "args": [
+    [
+     0.1,
+     0.3
+    ]
+   ],
+   "kwargs": {
+    "minor": true
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    6
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a5"
+   ]
+  },
+  {
+   "on": "a5",
+   "call": "set_zlim",
+   "args": [
+    1000000,
+    1000300
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a5",
+   "call": "set_ylim",
+   "args": [
+    1e-09,
+    3e-09
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a5",
+   "call": "ticklabel_format",
+   "args": [],
+   "kwargs": {
+    "axis": "x",
+    "style": "sci",
+    "scilimits": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "on": "a5",
+   "call": "view_init",
+   "args": [
+    30,
+    30
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    7
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a6"
+   ]
+  },
+  {
+   "on": "a6",
+   "call": "set_zticks",
+   "args": [
+    [
+     0,
+     0.5,
+     1
+    ]
+   ],
+   "kwargs": {
+    "labels": [
+     "low",
+     "mid",
+     "high"
+    ]
+   }
+  },
+  {
+   "on": "a6",
+   "call": "set_xticks",
+   "args": [
+    []
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a6",
+   "call": "set_yticklabels",
+   "args": [
+    []
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    8
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a7"
+   ]
+  },
+  {
+   "on": "a7",
+   "call": "margins",
+   "args": [],
+   "kwargs": {
+    "x": 0.3,
+    "z": 0.1
+   }
+  },
+  {
+   "on": "a7",
+   "call": "autoscale",
+   "args": [],
+   "kwargs": {
+    "axis": "x",
+    "tight": true
+   }
+  },
+  {
+   "on": "a7",
+   "call": "set_zmargin",
+   "args": [
+    0.4
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a7",
+   "call": "set_xbound",
+   "args": [
+    0.2,
+    0.9
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a7",
+   "call": "invert_yaxis",
+   "args": [],
+   "kwargs": {}
+  },
+  {
+   "on": "a7",
+   "call": "set_xlim3d",
+   "args": [
+    0.9,
+    0.1
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    9
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a8"
+   ]
+  },
+  {
+   "on": "a8",
+   "call": "set_zscale",
+   "args": [
+    "log"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a8",
+   "call": "set_yscale",
+   "args": [
+    "logit"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a8",
+   "call": "set_zticks",
+   "args": [
+    [
+     0.1,
+     0.5
+    ]
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a8",
+   "call": "grid",
+   "args": [],
+   "kwargs": {
+    "visible": false,
+    "color": "r"
+   }
+  }
+ ]
+}

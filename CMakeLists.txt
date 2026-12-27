@@ -106,6 +106,7 @@ add_library(calculate-plot STATIC
     src/engine/streamplot.cpp
     src/engine/table.cpp
     src/engine/spectral.cpp
+    src/engine/axes3d.cpp
     src/engine/polar.cpp
     src/engine/proj3d.cpp
     src/engine/light_source.cpp

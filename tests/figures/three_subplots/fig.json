@@ -1,0 +1,53 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "subplots",
+   "args": [
+    2,
+    2
+   ],
+   "kwargs": {
+    "sharex": true,
+    "sharey": "row",
+    "subplot_kw": {
+     "$dict": {
+      "projection": "3d",
+      "elev": 20
+     }
+    },
+    "figsize": [
+     7,
+     7
+    ]
+   },
+   "as": [
+    "fig",
+    "axs"
+   ]
+  },
+  {
+   "on": "axs[0, 1]",
+   "call": "set_xlim",
+   "args": [
+    0,
+    4
+   ]
+  },
+  {
+   "on": "axs[1, 0]",
+   "call": "set_ylim",
+   "args": [
+    0,
+    4
+   ]
+  },
+  {
+   "on": "axs[1, 1]",
+   "call": "set_xlabel",
+   "args": [
+    "shared"
+   ]
+  }
+ ]
+}

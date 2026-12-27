@@ -11,6 +11,8 @@
 #include "engine/collections.hpp"
 #include "engine/gridspec.hpp"
 #include "engine/lines.hpp"
+#include "engine/axes3d.hpp"
+#include "engine/axes_kind.hpp"
 #include "engine/polar.hpp"
 #include "engine/text.hpp"
 #include "engine/tickers.hpp"
@@ -318,6 +320,7 @@ private:
                                   const std::vector<transforms::Bbox>& bboxes2);
     std::vector<Tick*> majorTicks(std::size_t count);
     std::vector<Tick*> minorTicks(std::size_t count);
+    friend class Axes3DState;
     std::string offsetString() const;
     bool builtInScalar() const;  // whether the major formatter is the scale's own ScalarFormatter
     Axes& axes_;
@@ -340,11 +343,11 @@ struct SharedAxes {
 
 class Axes : public Artist {
 public:
-    // a subplot: its cells' position; `polar`: a PolarAxes (projection='polar')
-    Axes(const rc::Params& rc, Figure& figure, const SubplotSpec& spec, bool polar = false);
+    // a subplot: its cells' position; `kind`: its projection
+    Axes(const rc::Params& rc, Figure& figure, const SubplotSpec& spec, AxesKind kind = AxesKind::Rectilinear);
     // Axes(fig, rect): at a position of its own (Figure.add_axes), with no subplot spec when `spec` is unset
     Axes(const rc::Params& rc, Figure& figure, std::shared_ptr<transforms::Bbox> position,
-         const std::optional<SubplotSpec>& spec, bool polar = false);
+         const std::optional<SubplotSpec>& spec, AxesKind kind = AxesKind::Rectilinear);
     void draw(Renderer& renderer) override;
 
     Figure& figure;
@@ -356,6 +359,10 @@ public:
     transforms::TransformPtr transAxes, transLimits, transData, xaxisTransform, yaxisTransform;
     std::unique_ptr<Patch> patch;      // a Rectangle (a polar Axes': a Wedge)
     std::unique_ptr<Spine> spines[4];  // left, right, bottom, top (polar: polar, start, end, inner)
+    AxesKind kind() const { return polar ? AxesKind::Polar : three ? AxesKind::ThreeD : AxesKind::Rectilinear; }
+    std::unique_ptr<Axes3DState> three;    // an Axes3D's own state (projection='3d')
+    // of an Axes that holds an axis of a 3D one: what the limits given to it add at each end, of their length (those of the data add 1/48)
+    std::optional<double> limitMargin;
     std::unique_ptr<PolarAxesState> polar;  // a PolarAxes' own state; none for a rectilinear Axes
     // get_xaxis_transform(which) / get_yaxis_transform(which): 'tick1', 'tick2' or 'grid'
     transforms::TransformPtr axisTransform(bool x, const std::string& which);
@@ -470,6 +477,8 @@ public:
     std::array<double, 2> anchor{0.5, 0.5};
     // apply_aspect(): the active position from the original one and the aspect
     void applyAspect();
+    std::pair<double, double> widenedLimits(const Axis& axis, double lower, double upper, double margin) const;
+    void autoscaleHeld();  // Axes3D._autoscale_axis
     // set_box_aspect: the height of the Axes' box over its width (adjustable then 'datalim'); unset: none
     std::optional<double> boxAspect;
     // a colorbar's _ColorbarAxesLocator: the position apply_aspect starts from, from the original one (it may
@@ -537,6 +546,7 @@ private:
     void makeTitles();  // the three empty titles
     void setTitleOffsetTrans(double points);
     void updateTitlePosition(Renderer& renderer);
+    friend class Axes3DState;
     void autoscaleView(bool scalex, bool scaley);
     void updateTransScale();
     bool autotitlepos_ = true;

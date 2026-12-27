@@ -1,0 +1,321 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     9,
+     9
+    ]
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    1
+   ],
+   "kwargs": {
+    "projection": "3d",
+    "elev": 15,
+    "azim": -100,
+    "roll": 5
+   },
+   "as": [
+    "a0"
+   ]
+  },
+  {
+   "on": "a0",
+   "call": "view_init",
+   "args": [],
+   "kwargs": {
+    "azim": -40
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    2
+   ],
+   "kwargs": {
+    "projection": "3d",
+    "proj_type": "ortho",
+    "box_aspect": [
+     2,
+     1,
+     1
+    ]
+   },
+   "as": [
+    "a1"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    3
+   ],
+   "kwargs": {
+    "projection": "3d",
+    "focal_length": 0.4,
+    "computed_zorder": false,
+    "xlabel": "xx",
+    "zlim": [
+     0,
+     5
+    ],
+    "title": "made"
+   },
+   "as": [
+    "a2"
+   ]
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    4
+   ],
+   "kwargs": {
+    "projection": "3d",
+    "sharex": {
+     "$ref": "a2"
+    },
+    "sharez": {
+     "$ref": "a2"
+    }
+   },
+   "as": [
+    "a3"
+   ]
+  },
+  {
+   "on": "a3",
+   "call": "set_xlim",
+   "args": [
+    2,
+    4
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a3",
+   "call": "set_zlim",
+   "args": [],
+   "kwargs": {
+    "bottom": -1,
+    "top": 3
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    5
+   ],
+   "kwargs": {
+    "projection": "3d",
+    "shareview": {
+     "$ref": "a0"
+    }
+   },
+   "as": [
+    "a4"
+   ]
+  },
+  {
+   "on": "a4",
+   "call": "view_init",
+   "args": [
+    10,
+    20
+   ],
+   "kwargs": {
+    "share": true
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    6
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a5"
+   ]
+  },
+  {
+   "on": "a5",
+   "call": "shareview",
+   "args": [
+    {
+     "$ref": "a1"
+    }
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a5",
+   "call": "sharey",
+   "args": [
+    {
+     "$ref": "a3"
+    }
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a5",
+   "call": "set_ylim",
+   "args": [],
+   "kwargs": {
+    "ymin": 5,
+    "ymax": 7
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    7
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a6"
+   ]
+  },
+  {
+   "on": "a6",
+   "call": "set_title",
+   "args": [
+    "low"
+   ],
+   "kwargs": {
+    "y": 1.0
+   }
+  },
+  {
+   "on": "a6",
+   "call": "view_init",
+   "args": [
+    20,
+    20
+   ],
+   "kwargs": {
+    "vertical_axis": "x"
+   }
+  },
+  {
+   "on": "a6",
+   "call": "set_box_aspect",
+   "args": [
+    [
+     1,
+     2,
+     3
+    ]
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    8
+   ],
+   "kwargs": {
+    "projection": "3d",
+    "facecolor": "lightblue"
+   },
+   "as": [
+    "a7"
+   ]
+  },
+  {
+   "on": "a7",
+   "call": "set_axis_off",
+   "args": [],
+   "kwargs": {}
+  },
+  {
+   "on": "a7",
+   "call": "set_title",
+   "args": [
+    "off"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    9
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a8"
+   ]
+  },
+  {
+   "on": "a8",
+   "call": "sharez",
+   "args": [
+    {
+     "$ref": "a3"
+    }
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a8",
+   "call": "invert_zaxis",
+   "args": [],
+   "kwargs": {}
+  },
+  {
+   "on": "a8",
+   "call": "set",
+   "args": [],
+   "kwargs": {
+    "xlabel": "by set",
+    "zlabel": "z",
+    "ylim": [
+     3,
+     1
+    ]
+   }
+  }
+ ]
+}

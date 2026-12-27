@@ -1,0 +1,352 @@
+{
+ "version": 1,
+ "calls": [
+  {
+   "call": "figure",
+   "as": [
+    "fig"
+   ],
+   "kwargs": {
+    "figsize": [
+     9,
+     9
+    ]
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    1
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a0"
+   ]
+  },
+  {
+   "on": "a0",
+   "call": "set_xlim",
+   "args": [
+    0,
+    3
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a0",
+   "call": "set_ylim",
+   "args": [
+    0,
+    2
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a0",
+   "call": "set_aspect",
+   "args": [
+    "equal"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    2
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a1"
+   ]
+  },
+  {
+   "on": "a1",
+   "call": "set_xlim",
+   "args": [
+    0,
+    3
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a1",
+   "call": "set_ylim",
+   "args": [
+    0,
+    2
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a1",
+   "call": "set_aspect",
+   "args": [
+    "equal"
+   ],
+   "kwargs": {
+    "adjustable": "datalim"
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    3
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a2"
+   ]
+  },
+  {
+   "on": "a2",
+   "call": "set_zlim",
+   "args": [
+    0,
+    3
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a2",
+   "call": "set_aspect",
+   "args": [
+    "equalxz"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    4
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a3"
+   ]
+  },
+  {
+   "on": "a3",
+   "call": "set_zlim",
+   "args": [
+    0,
+    3
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a3",
+   "call": "set_aspect",
+   "args": [
+    "equalyz"
+   ],
+   "kwargs": {
+    "adjustable": "datalim"
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    5
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a4"
+   ]
+  },
+  {
+   "on": "a4",
+   "call": "set_xlim",
+   "args": [
+    0,
+    3
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a4",
+   "call": "set_aspect",
+   "args": [
+    "equalxy"
+   ],
+   "kwargs": {
+    "adjustable": "datalim"
+   }
+  },
+  {
+   "on": "a4",
+   "call": "set_ylim",
+   "args": [
+    0,
+    9
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a4",
+   "call": "set_aspect",
+   "args": [
+    "auto"
+   ],
+   "kwargs": {
+    "adjustable": "datalim"
+   }
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    6
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a5"
+   ]
+  },
+  {
+   "on": "a5",
+   "call": "axis",
+   "args": [
+    "equal"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    7
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a6"
+   ]
+  },
+  {
+   "on": "a6",
+   "call": "axis",
+   "args": [
+    [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6
+    ]
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a6",
+   "call": "set_aspect",
+   "args": [
+    "equal"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a6",
+   "call": "set_aspect",
+   "args": [
+    "auto"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    8
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a7"
+   ]
+  },
+  {
+   "on": "a7",
+   "call": "axis",
+   "args": [],
+   "kwargs": {
+    "xmin": -3,
+    "zmax": 4
+   }
+  },
+  {
+   "on": "a7",
+   "call": "axis",
+   "args": [
+    "scaled"
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "fig",
+   "call": "add_subplot",
+   "args": [
+    3,
+    3,
+    9
+   ],
+   "kwargs": {
+    "projection": "3d"
+   },
+   "as": [
+    "a8"
+   ]
+  },
+  {
+   "on": "a8",
+   "call": "margins",
+   "args": [
+    0.2
+   ],
+   "kwargs": {}
+  },
+  {
+   "on": "a8",
+   "call": "axis",
+   "args": [
+    "tight"
+   ],
+   "kwargs": {}
+  }
+ ]
+}

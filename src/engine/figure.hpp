@@ -5,6 +5,7 @@
 // Licence: LICENSES/Matplotlib.txt. Changes: licensing/changes/matplotlib.md
 #pragma once
 
+#include "engine/axes_kind.hpp"
 #include "engine/constrained_layout.hpp"
 #include "engine/tight_layout.hpp"
 
@@ -138,16 +139,16 @@ public:
     // Figure.subplots(nrows, ncols, sharex=, sharey=): the axes in row-major order. The sharing is
     // "none", "all", "row" or "col". `each` is called with every Axes as it is made (subplot_kw).
     std::vector<Axes*> subplots(int nrows, int ncols, const std::string& sharex = "none",
-                                const std::string& sharey = "none", const GridSpec* ratios = nullptr, bool polar = false,
+                                const std::string& sharey = "none", const GridSpec* ratios = nullptr, AxesKind kind = AxesKind::Rectilinear,
                                 const std::function<void(Axes&)>& each = nullptr);
     // Figure.add_subplot(nrows, ncols, index): an Axes in cells num1 ... num2 (row-major, from 0) of a
     // grid of that shape: the one an Axes of the figure already uses (GridSpec._check_gridspec_exists),
     // or a new one.
-    // (`polar`: projection='polar', a PolarAxes)
-    Axes* addSubplot(int nrows, int ncols, int num1, int num2, bool polar = false);
-    Axes* addSubplot(const SubplotSpec& spec, bool polar = false);  // add_subplot(ss): another Axes in those cells
+    // (`kind`: its projection)
+    Axes* addSubplot(int nrows, int ncols, int num1, int num2, AxesKind kind = AxesKind::Rectilinear);
+    Axes* addSubplot(const SubplotSpec& spec, AxesKind kind = AxesKind::Rectilinear);  // add_subplot(ss): another Axes in those cells
     // Figure.add_axes((left, bottom, width, height)): an Axes at that position, in figure fractions
-    Axes* addAxes(double left, double bottom, double width, double height, bool polar = false);
+    Axes* addAxes(double left, double bottom, double width, double height, AxesKind kind = AxesKind::Rectilinear);
     Axes* addAxesBox(const std::array<double, 4>& points);  // add_axes(Bbox): the box itself as the position
 
     // delaxes(ax): the Axes leaves the figure, kept for the names that calls gave it; false if it is not in it
