@@ -22,6 +22,7 @@ from matplotlib import artist, axis, collections, contour, image, legend, lines,
 from matplotlib.axes import Axes  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.projections.polar import PolarAxes  # noqa: E402
+from mpl_toolkits.mplot3d import Axes3D  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 assert matplotlib.__version__ == "3.11.2"
@@ -149,6 +150,34 @@ CALLS = [
     ("polar", "set_rmax", PolarAxes.set_rmax, None),
     ("polar", "set_rorigin", PolarAxes.set_rorigin, None),
     ("polar", "set_rlabel_position", PolarAxes.set_rlabel_position, None),
+    # of 3D axes: those they have of their own, and those that take other data there
+    ("3d", "plot", Axes3D.plot, lines.Line2D),
+    ("3d", "scatter", Axes3D.scatter, collections.PathCollection),
+    ("3d", "stem", Axes3D.stem, None),
+    ("3d", "errorbar", Axes3D.errorbar, lines.Line2D),
+    ("3d", "bar", Axes3D.bar, patches.Rectangle),
+    ("3d", "bar3d", Axes3D.bar3d, collections.PolyCollection),
+    ("3d", "fill_between", Axes3D.fill_between, collections.PolyCollection),
+    ("3d", "plot_surface", Axes3D.plot_surface, collections.PolyCollection),
+    ("3d", "plot_wireframe", Axes3D.plot_wireframe, collections.LineCollection),
+    ("3d", "plot_trisurf", Axes3D.plot_trisurf, collections.PolyCollection),
+    ("3d", "contour", Axes3D.contour, None),
+    ("3d", "contourf", Axes3D.contourf, None),
+    ("3d", "tricontour", Axes3D.tricontour, None),
+    ("3d", "tricontourf", Axes3D.tricontourf, None),
+    ("3d", "quiver", Axes3D.quiver, collections.LineCollection),
+    ("3d", "voxels", Axes3D.voxels, collections.PolyCollection),
+    ("3d", "text", Axes3D.text, text.Text),
+    ("3d", "text2D", Axes3D.text2D, text.Text),
+    ("3d", "view_init", Axes3D.view_init, None),
+    ("3d", "set_proj_type", Axes3D.set_proj_type, None),
+    ("3d", "set_aspect", Axes3D.set_aspect, None),
+    ("3d", "set_box_aspect", Axes3D.set_box_aspect, None),
+    ("3d", "set_zlabel", Axes3D.set_zlabel, text.Text),
+    ("3d", "set_zlim", Axes3D.set_zlim, None),
+    ("3d", "set_zscale", Axes3D.set_zscale, None),
+    ("3d", "set_zticks", Axes3D.set_zticks, text.Text),
+    ("3d", "invert_zaxis", Axes3D.invert_zaxis, None),
     # what is made apart, and then put on the axes: shapes, a text in a corner, the outline of a text or a line
     ("mpatches", "Rectangle", patches.Rectangle.__init__, patches.Patch),
     ("mpatches", "Circle", patches.Circle.__init__, patches.Patch),
@@ -184,6 +213,16 @@ HANDED_ON = {
                            {"name": "alpha", "positional": False, "valid": "float", "kind": "number"}],
     "AnchoredText": lambda: [{"name": "frameon", "positional": False, "valid": "bool", "default": True, "kind": "bool"}],
     "locator_params": lambda: [{"name": "nbins", "positional": False, "valid": "int", "kind": "integer"}],
+}
+GRID_LINES = ("rcount", "ccount", "rstride", "cstride")
+HANDED_ON_3D = {
+    "plot_surface": lambda: documented_of(Axes3D.plot_surface, *GRID_LINES, "color", "cmap", "facecolors", "shade"),
+    "plot_wireframe": lambda: documented_of(Axes3D.plot_wireframe, *GRID_LINES),
+    "plot_trisurf": lambda: documented_of(Axes3D.plot_trisurf, "cmap", "shade"),
+    "contour": lambda: HANDED_ON["contour"](),
+    "contourf": lambda: HANDED_ON["contourf"](),
+    "tricontour": lambda: HANDED_ON["tricontour"](),
+    "tricontourf": lambda: HANDED_ON["tricontourf"](),
 }
 # What each call draws, argument by argument: what an editor fills with a column, an expression or typed values.
 # (name, what it is: "rows", a value for each row; "sample", values of any number; "samples", one or more of those, in a list;
@@ -232,6 +271,21 @@ ROLES = {
     "annotate": [("text", "one"), ("xy", "point"), ("xytext", "point", "?")],
     "text": [("x", "one"), ("y", "one"), ("s", "one")], "arrow": [("x", "one"), ("y", "one"), ("dx", "one"), ("dy", "one")],
 }
+XYZ = [("x", "rows"), ("y", "rows"), ("z", "rows")]
+MESH = [("X", "matrix"), ("Y", "matrix"), ("Z", "matrix")]
+ROLES_3D = {
+    "plot": [("xs", "rows"), ("ys", "rows"), ("zs", "rows")],
+    "scatter": [("xs", "rows"), ("ys", "rows"), ("zs", "rows", "?"), ("s", "rows", "?"), ("c", "rows", "?")],
+    "stem": XYZ,
+    "errorbar": XYZ + [("zerr", "rows"), ("yerr", "rows", "?"), ("xerr", "rows", "?")],
+    "bar": [("left", "rows"), ("height", "rows"), ("zs", "rows", "?")],
+    "bar3d": XYZ + [("dx", "rows"), ("dy", "rows"), ("dz", "rows")],
+    "fill_between": [("x1", "rows"), ("y1", "rows"), ("z1", "rows"), ("x2", "rows"), ("y2", "rows"), ("z2", "rows"), ("where", "rows", "?")],
+    "plot_surface": MESH, "plot_wireframe": MESH, "contour": MESH, "contourf": MESH,
+    "plot_trisurf": [("X", "rows"), ("Y", "rows"), ("Z", "rows")], "tricontour": XYZ, "tricontourf": XYZ,
+    "quiver": [("X", "rows"), ("Y", "rows"), ("Z", "rows"), ("U", "rows"), ("V", "rows"), ("W", "rows")],
+    "text": [("x", "one"), ("y", "one"), ("z", "one"), ("s", "one")],
+}
 # Properties no editor can set from a figure file (objects, callbacks, internal state)
 HIDDEN = {"agg_filter", "animated", "clip_box", "clip_path", "figure", "gid", "in_layout", "mouseover", "path_effects",
           "picker", "pickradius", "rasterized", "sketch_params", "snap", "transform", "url", "data", "xdata", "ydata",
@@ -270,7 +324,7 @@ def plain(v):
         return v
     if isinstance(v, (list, tuple)):
         return [plain(x) for x in v]
-    return repr(v)
+    return re.sub(r" at 0x[0-9a-f]+", "", repr(v))  # (the same in every run)
 
 
 def documented_types(function):
@@ -311,17 +365,21 @@ def documented(function, *leave_out):
     return [{"name": name, "positional": False, "valid": valid, **kind(valid)} for name, valid in documented_types(function).items() if name not in leave_out]
 
 
+def documented_of(function, *names):
+    return [p for p in documented(function) if p["name"] in names]
+
+
 def mapped():
     """What a collection takes for the colours of its values."""
     return [{**p, "positional": False} for p in parameters(Axes.pcolormesh) if p["name"] in ("cmap", "norm", "vmin", "vmax")]
 
 
-def roles(name, function):
+def roles(name, function, table):
     signature = list(inspect.signature(function).parameters.values())[1:]
     names = [p.name for p in signature]
     var = any(p.kind is p.VAR_POSITIONAL for p in signature)
     out = []
-    for at, (role, shape, *left) in enumerate(ROLES[name]):
+    for at, (role, shape, *left) in enumerate(table[name]):
         entry = {"name": role, "shape": shape}
         known = signature[names.index(role)] if role in names else None
         # by its place: *args, or a parameter that may be given so; the others by name
@@ -330,8 +388,9 @@ def roles(name, function):
             entry["keyword"] = True
         if (known is None and var and "?" not in left) or (known is not None and known.kind is known.POSITIONAL_OR_KEYWORD):
             place = at if known is None else names.index(role)
-            assert place == at, (name, role)
-            entry["position"] = place
+            assert place == at or "?" in left, (name, role)
+            if place == at:
+                entry["position"] = place
         if not left:
             entry["required"] = True
         if "<" in left:
@@ -358,9 +417,10 @@ def properties(cls):
 def main():
     calls = []
     for on, name, function, cls in CALLS:
-        entry = {"on": on, "call": name, "parameters": parameters(function) + (HANDED_ON[name]() if name in HANDED_ON else [])}
-        if on == "axes" and name in ROLES:
-            entry["roles"] = roles(name, function)
+        handed, drawn = (HANDED_ON_3D, ROLES_3D) if on == "3d" else (HANDED_ON, ROLES if on == "axes" else {})
+        entry = {"on": on, "call": name, "parameters": parameters(function) + (handed[name]() if name in handed else [])}
+        if name in drawn:
+            entry["roles"] = roles(name, function, drawn)
         if cls is not None:
             entry["artist"] = cls.__name__
             own = {p["name"] for p in entry["parameters"]}
@@ -377,7 +437,8 @@ def main():
     }
     (ROOT / "data" / "schema.json").write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n")
     n = sum(len(c["parameters"]) + len(c.get("properties", [])) for c in calls)
-    assert set(ROLES) <= {c["call"] for c in calls if "roles" in c}
+    for on, drawn in (("axes", ROLES), ("3d", ROLES_3D)):
+        assert set(drawn) == {c["call"] for c in calls if "roles" in c and c["on"] == on}
     print(len(calls), "calls,", n, "parameters and properties")
 
 

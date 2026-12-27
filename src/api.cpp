@@ -74,7 +74,11 @@ const std::map<std::string, std::string>& leastArguments() {
         {"set_theta_zero_location", "[\"N\"]"}, {"set_theta_direction", "[1]"}, {"set_theta_offset", "[0]"}, {"set_thetamin", "[0]"}, {"set_thetamax", "[90]"},
         {"set_thetagrids", "[[0, 90], [\"a\", \"b\"]]"}, {"set_rgrids", "[[1, 2], [\"a\", \"b\"]]"}, {"set_rmin", "[0]"}, {"set_rmax", "[1]"}, {"set_rorigin", "[0]"}, {"set_rlabel_position", "[0]"},
         {"set_major_formatter", "[{\"$new\": \"NullFormatter\"}]"},
-        {"set_minor_formatter", "[{\"$new\": \"NullFormatter\"}]"}};
+        {"set_minor_formatter", "[{\"$new\": \"NullFormatter\"}]"},
+        // of 3D axes, where they are others or have no roles
+        {"3d.voxels", R"([{"$array": {"dtype": "bool", "data": [[[true, false]]]}}])"}, {"3d.text", "[0, 0, 0, \"a\"]"}, {"3d.text2D", "[0, 0, \"a\"]"}, {"3d.set_proj_type", "[\"persp\"]"},
+        {"3d.set_aspect", "[\"equal\"]"}, {"3d.set_box_aspect", "[[1, 1, 1]]"}, {"3d.set_zlabel", "[\"a\"]"}, {"3d.set_zscale", "[\"log\"]"},
+        {"3d.set_zticks", "[[0, 1], [\"a\", \"b\"]]"}};
     return args;
 }
 
@@ -92,7 +96,8 @@ std::string probe(const std::string& on, const std::string& call, const std::str
         used = on == "patheffects" ? R"(, {"on": "ax", "call": "plot", "args": [[1, 2]], "kwargs": {"path_effects": [{"$ref": "made"}]}})"
                                    : std::string(R"(, {"on": "ax", "call": ")") + (on == "mpatches" ? "add_patch" : "add_artist") + R"(", "args": [{"$ref": "made"}]})";
     } else if (on != "plt") {
-        setup = R"({"call": "subplots", "as": ["fig", "ax"])" + std::string(on == "polar" ? R"(, "kwargs": {"subplot_kw": {"$dict": {"projection": "polar"}}})" : "") + "}, ";
+        setup = R"({"call": "subplots", "as": ["fig", "ax"])" +
+                (on == "polar" || on == "3d" ? R"(, "kwargs": {"subplot_kw": {"$dict": {"projection": ")" + on + R"("}}})" : std::string()) + "}, ";
         // what is made from a layer the figure file names
         const std::string grid = R"([[[0, 1, 2], [1, 3, 1], [0, 1, 0]]])";
         if (call == "colorbar") setup += R"({"on": "ax", "call": "imshow", "args": )" + grid + R"(, "as": "im"}, )";
@@ -102,7 +107,7 @@ std::string probe(const std::string& on, const std::string& call, const std::str
         if (call == "bar_label") setup += R"({"on": "ax", "call": "bar", "args": [[1, 2], [1, 2]], "as": "bars"}, )";
         // (indicate_inset_zoom shows an inset Axes the figure file names)
         if (call == "indicate_inset_zoom") setup += R"({"on": "ax", "call": "inset_axes", "args": [[0.5, 0.5, 0.4, 0.4]], "as": "ins"}, )";
-        receiver = on == "figure" ? R"("on": "fig", )" : on == "axes" || on == "polar" ? R"("on": "ax", )" : R"("on": "ax.xaxis", )";
+        receiver = on == "figure" ? R"("on": "fig", )" : on == "axes" || on == "polar" || on == "3d" ? R"("on": "ax", )" : R"("on": "ax.xaxis", )";
     }
     return R"({"version": 1, "calls": [)" + setup + "{" + receiver + R"("call": ")" + call + R"(", "args": )" + args +
            R"(, "kwargs": )" + kwargs + "}" + used + "]}";
@@ -112,7 +117,7 @@ std::string probe(const std::string& on, const std::string& call, const std::str
 // without numbers in their least arguments are given some.)
 std::string withDates(const std::string& call, const std::string& needed) {
     static const std::map<std::string, std::string> given = {
-        {"axhline", "[0]"}, {"axvline", "[0]"}, {"set_xlim", "[0, 1]"}, {"set_ylim", "[0, 1]"}};
+        {"axhline", "[0]"}, {"axvline", "[0]"}, {"set_xlim", "[0, 1]"}, {"set_ylim", "[0, 1]"}, {"set_zlim", "[0, 1]"}};
     const auto it = given.find(call);
     const std::string args = it != given.end() ? it->second : needed;
     const auto parsed = support::parseJson(args, nullptr);
@@ -149,11 +154,11 @@ std::string sample(const Json& entry) {
         {"fontfeatures", "[\"-liga\"]"}, {"cmap", "\"magma\""},          {"norm", "\"symlog\""},
         {"NFFT", "8"},                {"pad_to", "16"},                  {"noverlap", "2"},
         {"extent", "[0, 4, 0, 4]"},   {"detrend", "{\"$func\": \"mlab.detrend_mean\"}"},
-        {"right", "0.75"},            {"bottom", "0.25"},                {"top", "0.75"},
+        {"vertical_axis", "\"y\""},   {"right", "0.75"},            {"bottom", "0.25"},                {"top", "0.75"},
         {"bins", "4"},                {"range", "[0, 3]"},               {"weights", "[1, 2, 1]"},
         {"cellText", "[[\"1\"]]"}, {"cellColours", "[[\"C1\"]]"}, {"rowLabels", "[\"a\"]"}, {"colLabels", "[\"a\"]"}, {"rowColours", "[\"C1\"]"},
         {"colColours", "[\"C1\"]"}, {"colWidths", "[0.5]"},       {"ticks", "[0, 1]"},                {"scilimits", "[0, 0]"},
-        {"fontsize", "10"},
+        {"fontsize", "10"},         {"labelpad", "4"},              {"levels", "3"},               {"labels", "[\"a\", \"b\"]"},
         {"label", "\"a\""},          {"xytext", "[1, 1]"},              {"textcoords", "\"offset points\""},
         {"functions", "{\"$tuple\": [{\"$lambda\": \"x\"}, {\"$lambda\": \"x\"}]}"}};
     const Json* choices = entry.find("choices");
@@ -257,7 +262,9 @@ std::string schema(const std::string& fontDirectory) {
         const Json* roles = call.find("roles");
         const Arguments needed = roles ? roleArguments(name, *roles, "", "number") : Arguments{};
         std::string args = "[]", kwargs;
-        if (name == "text") args = on == "figure" ? "[0.5, 0.5, \"a\"]" : "[0, 0, \"a\"]";
+        if (const auto own = leastArguments().find(on + "." + name); own != leastArguments().end()) args = own->second;
+        else if (on == "3d" && roles) std::tie(args, kwargs) = std::tie(needed.args, needed.kwargs);
+        else if (name == "text") args = on == "figure" ? "[0.5, 0.5, \"a\"]" : "[0, 0, \"a\"]";
         else if (const auto it = leastArguments().find(name); it != leastArguments().end()) args = it->second;
         else if (roles) std::tie(args, kwargs) = std::tie(needed.args, needed.kwargs);
         const std::string dated = withDates(name, args);

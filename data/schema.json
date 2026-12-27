@@ -9487,7 +9487,7 @@
      "positional": false,
      "valid": "callable, default: `numpy.mean`",
      "kind": "other",
-     "default": "<function mean at 0x7f55db90c1f0>"
+     "default": "<function mean>"
     },
     {
      "name": "mincnt",
@@ -12407,7 +12407,7 @@
      "positional": false,
      "valid": "callable, default: `.mlab.detrend_none` (no detrending)",
      "kind": "other",
-     "default": "<function detrend_none at 0x7f55db5e6f00>"
+     "default": "<function detrend_none>"
     },
     {
      "name": "usevlines",
@@ -13256,14 +13256,14 @@
       "mean",
       "linear"
      ],
-     "default": "<function detrend_none at 0x7f55db5e6f00>"
+     "default": "<function detrend_none>"
     },
     {
      "name": "window",
      "positional": false,
      "valid": "callable or ndarray, default: `.window_hanning`",
      "kind": "other",
-     "default": "<function window_hanning at 0x7f55db5e6560>"
+     "default": "<function window_hanning>"
     },
     {
      "name": "noverlap",
@@ -17086,6 +17086,4694 @@
      "required": true
     }
    ]
+  },
+  {
+   "on": "3d",
+   "call": "plot",
+   "parameters": [
+    {
+     "name": "xs",
+     "positional": true,
+     "valid": "1D array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "ys",
+     "positional": true,
+     "valid": "1D array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "zdir",
+     "positional": false,
+     "valid": "{'x', 'y', 'z'}, default: 'z'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z"
+     ],
+     "default": "z"
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ],
+   "roles": [
+    {
+     "name": "xs",
+     "shape": "rows",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "ys",
+     "shape": "rows",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "zs",
+     "shape": "rows",
+     "position": 2,
+     "required": true
+    }
+   ],
+   "artist": "Line2D",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "dash_capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "dash_joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "drawstyle",
+     "valid": "{'default', 'steps', 'steps-pre', 'steps-mid', 'steps-post'}, default: 'default'",
+     "kind": "choice",
+     "choices": [
+      "default",
+      "steps",
+      "steps-pre",
+      "steps-mid",
+      "steps-post"
+     ],
+     "aliases": [
+      "ds"
+     ]
+    },
+    {
+     "name": "fillstyle",
+     "valid": "{'full', 'left', 'right', 'bottom', 'top', 'none'}",
+     "kind": "choice",
+     "choices": [
+      "full",
+      "left",
+      "right",
+      "bottom",
+      "top",
+      "none"
+     ]
+    },
+    {
+     "name": "gapcolor",
+     "valid": ":mpltype:`color` or None",
+     "kind": "colour"
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq)",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float",
+     "kind": "number",
+     "aliases": [
+      "lw"
+     ]
+    },
+    {
+     "name": "marker",
+     "valid": "marker style string, `~.path.Path` or `~.markers.MarkerStyle`",
+     "kind": "other"
+    },
+    {
+     "name": "markeredgecolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "mec"
+     ]
+    },
+    {
+     "name": "markeredgewidth",
+     "valid": "float",
+     "kind": "number",
+     "aliases": [
+      "mew"
+     ]
+    },
+    {
+     "name": "markerfacecolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "mfc"
+     ]
+    },
+    {
+     "name": "markerfacecoloralt",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "mfcalt"
+     ]
+    },
+    {
+     "name": "markersize",
+     "valid": "float",
+     "kind": "number",
+     "aliases": [
+      "ms"
+     ]
+    },
+    {
+     "name": "solid_capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "solid_joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "scatter",
+   "parameters": [
+    {
+     "name": "xs",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "ys",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "zs",
+     "positional": true,
+     "valid": "float or array-like, default: 0",
+     "kind": "number",
+     "default": 0
+    },
+    {
+     "name": "zdir",
+     "positional": true,
+     "valid": "{'x', 'y', 'z', '-x', '-y', '-z'}, default: 'z'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z",
+      "-x",
+      "-y",
+      "-z"
+     ],
+     "default": "z"
+    },
+    {
+     "name": "s",
+     "positional": true,
+     "valid": "float or array-like, default: 20",
+     "kind": "number",
+     "default": 20
+    },
+    {
+     "name": "c",
+     "positional": true,
+     "valid": ":mpltype:`color`, sequence, or sequence of colors, optional",
+     "kind": "colour",
+     "default": null
+    },
+    {
+     "name": "depthshade",
+     "positional": true,
+     "valid": "bool, default: :rc:`axes3d.depthshade`",
+     "kind": "bool",
+     "default": null
+    },
+    {
+     "name": "depthshade_minalpha",
+     "positional": false,
+     "valid": "float, default: :rc:`axes3d.depthshade_minalpha`",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "roles": [
+    {
+     "name": "xs",
+     "shape": "rows",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "ys",
+     "shape": "rows",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "zs",
+     "shape": "rows",
+     "keyword": true,
+     "position": 2
+    },
+    {
+     "name": "s",
+     "shape": "rows",
+     "keyword": true
+    },
+    {
+     "name": "c",
+     "shape": "rows",
+     "keyword": true
+    }
+   ],
+   "artist": "PathCollection",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "array-like or float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color` or list of RGBA tuples",
+     "kind": "colour"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'face'",
+     "kind": "colour",
+     "aliases": [
+      "ec",
+      "edgecolors"
+     ]
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "facecolors",
+      "fc"
+     ]
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'edge'",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "dashes",
+      "linestyles",
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or list of floats",
+     "kind": "number",
+     "aliases": [
+      "linewidths",
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "stem",
+   "parameters": [
+    {
+     "name": "x",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "y",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "z",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "linefmt",
+     "positional": false,
+     "valid": "str, default: 'C0-'",
+     "kind": "other",
+     "default": "C0-"
+    },
+    {
+     "name": "markerfmt",
+     "positional": false,
+     "valid": "str, default: 'C0o'",
+     "kind": "other",
+     "default": "C0o"
+    },
+    {
+     "name": "basefmt",
+     "positional": false,
+     "valid": "str, default: 'C3-'",
+     "kind": "other",
+     "default": "C3-"
+    },
+    {
+     "name": "bottom",
+     "positional": false,
+     "valid": "float, default: 0",
+     "kind": "number",
+     "default": 0
+    },
+    {
+     "name": "label",
+     "positional": false,
+     "valid": "str, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "orientation",
+     "positional": false,
+     "valid": "{'x', 'y', 'z'}, default: 'z'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z"
+     ],
+     "default": "z"
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "roles": [
+    {
+     "name": "x",
+     "shape": "rows",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "y",
+     "shape": "rows",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "z",
+     "shape": "rows",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "errorbar",
+   "parameters": [
+    {
+     "name": "x",
+     "positional": true,
+     "valid": "float or array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "y",
+     "positional": true,
+     "valid": "float or array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "z",
+     "positional": true,
+     "valid": "float or array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "zerr",
+     "positional": true,
+     "valid": "float or array-like, shape (N,) or (2, N), optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "yerr",
+     "positional": true,
+     "valid": "float or array-like, shape (N,) or (2, N), optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "xerr",
+     "positional": true,
+     "valid": "float or array-like, shape (N,) or (2, N), optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "fmt",
+     "positional": true,
+     "valid": "str, default: ''",
+     "kind": "other",
+     "default": ""
+    },
+    {
+     "name": "barsabove",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "errorevery",
+     "positional": true,
+     "valid": "int or (int, int), default: 1",
+     "kind": "other",
+     "default": 1
+    },
+    {
+     "name": "ecolor",
+     "positional": true,
+     "valid": ":mpltype:`color`, optional",
+     "kind": "colour",
+     "default": null
+    },
+    {
+     "name": "elinewidth",
+     "positional": true,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "capsize",
+     "positional": true,
+     "valid": "float, default: :rc:`errorbar.capsize`",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "capthick",
+     "positional": true,
+     "valid": "float, default: None",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "xlolims",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "xuplims",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "ylolims",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "yuplims",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "zlolims",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "zuplims",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "axlim_clip",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "roles": [
+    {
+     "name": "x",
+     "shape": "rows",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "y",
+     "shape": "rows",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "z",
+     "shape": "rows",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    },
+    {
+     "name": "zerr",
+     "shape": "rows",
+     "keyword": true,
+     "position": 3,
+     "required": true
+    },
+    {
+     "name": "yerr",
+     "shape": "rows",
+     "keyword": true,
+     "position": 4
+    },
+    {
+     "name": "xerr",
+     "shape": "rows",
+     "keyword": true,
+     "position": 5
+    }
+   ],
+   "artist": "Line2D",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "dash_capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "dash_joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "drawstyle",
+     "valid": "{'default', 'steps', 'steps-pre', 'steps-mid', 'steps-post'}, default: 'default'",
+     "kind": "choice",
+     "choices": [
+      "default",
+      "steps",
+      "steps-pre",
+      "steps-mid",
+      "steps-post"
+     ],
+     "aliases": [
+      "ds"
+     ]
+    },
+    {
+     "name": "fillstyle",
+     "valid": "{'full', 'left', 'right', 'bottom', 'top', 'none'}",
+     "kind": "choice",
+     "choices": [
+      "full",
+      "left",
+      "right",
+      "bottom",
+      "top",
+      "none"
+     ]
+    },
+    {
+     "name": "gapcolor",
+     "valid": ":mpltype:`color` or None",
+     "kind": "colour"
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq)",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float",
+     "kind": "number",
+     "aliases": [
+      "lw"
+     ]
+    },
+    {
+     "name": "marker",
+     "valid": "marker style string, `~.path.Path` or `~.markers.MarkerStyle`",
+     "kind": "other"
+    },
+    {
+     "name": "markeredgecolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "mec"
+     ]
+    },
+    {
+     "name": "markeredgewidth",
+     "valid": "float",
+     "kind": "number",
+     "aliases": [
+      "mew"
+     ]
+    },
+    {
+     "name": "markerfacecolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "mfc"
+     ]
+    },
+    {
+     "name": "markerfacecoloralt",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "mfcalt"
+     ]
+    },
+    {
+     "name": "markersize",
+     "valid": "float",
+     "kind": "number",
+     "aliases": [
+      "ms"
+     ]
+    },
+    {
+     "name": "solid_capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "solid_joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "bar",
+   "parameters": [
+    {
+     "name": "left",
+     "positional": true,
+     "valid": "1D array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "height",
+     "positional": true,
+     "valid": "1D array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "zs",
+     "positional": true,
+     "valid": "float or 1D array-like, default: 0",
+     "kind": "number",
+     "default": 0
+    },
+    {
+     "name": "zdir",
+     "positional": true,
+     "valid": "{'x', 'y', 'z'}, default: 'z'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z"
+     ],
+     "default": "z"
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "roles": [
+    {
+     "name": "left",
+     "shape": "rows",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "height",
+     "shape": "rows",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "zs",
+     "shape": "rows",
+     "keyword": true,
+     "position": 2
+    }
+   ],
+   "artist": "Rectangle",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or None",
+     "kind": "colour",
+     "aliases": [
+      "ec"
+     ]
+    },
+    {
+     "name": "edgegapcolor",
+     "valid": ":mpltype:`color` or None",
+     "kind": "colour"
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or None",
+     "kind": "colour",
+     "aliases": [
+      "fc"
+     ]
+    },
+    {
+     "name": "fill",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or 'edge' or None",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq)",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or None",
+     "kind": "number",
+     "aliases": [
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "bar3d",
+   "parameters": [
+    {
+     "name": "x",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "y",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "z",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "dx",
+     "positional": true,
+     "valid": "float or array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "dy",
+     "positional": true,
+     "valid": "float or array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "dz",
+     "positional": true,
+     "valid": "float or array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "color",
+     "positional": true,
+     "valid": "sequence of colors, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "zsort",
+     "positional": true,
+     "valid": "{'average', 'min', 'max'}, default: 'average'",
+     "kind": "choice",
+     "choices": [
+      "average",
+      "min",
+      "max"
+     ],
+     "default": "average"
+    },
+    {
+     "name": "shade",
+     "positional": true,
+     "valid": "bool, default: True",
+     "kind": "bool",
+     "default": true
+    },
+    {
+     "name": "lightsource",
+     "positional": true,
+     "valid": "`~matplotlib.colors.LightSource`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "roles": [
+    {
+     "name": "x",
+     "shape": "rows",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "y",
+     "shape": "rows",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "z",
+     "shape": "rows",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    },
+    {
+     "name": "dx",
+     "shape": "rows",
+     "keyword": true,
+     "position": 3,
+     "required": true
+    },
+    {
+     "name": "dy",
+     "shape": "rows",
+     "keyword": true,
+     "position": 4,
+     "required": true
+    },
+    {
+     "name": "dz",
+     "shape": "rows",
+     "keyword": true,
+     "position": 5,
+     "required": true
+    }
+   ],
+   "artist": "PolyCollection",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "array-like or float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'face'",
+     "kind": "colour",
+     "aliases": [
+      "ec",
+      "edgecolors"
+     ]
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "facecolors",
+      "fc"
+     ]
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'edge'",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "dashes",
+      "linestyles",
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or list of floats",
+     "kind": "number",
+     "aliases": [
+      "linewidths",
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "fill_between",
+   "parameters": [
+    {
+     "name": "x1",
+     "positional": true,
+     "valid": "float or 1D array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "y1",
+     "positional": true,
+     "valid": "float or 1D array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "z1",
+     "positional": true,
+     "valid": "float or 1D array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "x2",
+     "positional": true,
+     "valid": "float or 1D array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "y2",
+     "positional": true,
+     "valid": "float or 1D array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "z2",
+     "positional": true,
+     "valid": "float or 1D array-like",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "where",
+     "positional": false,
+     "valid": "array of bool (length N), optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "mode",
+     "positional": false,
+     "valid": "{'quad', 'polygon', 'auto'}, default: 'auto'",
+     "kind": "choice",
+     "choices": [
+      "quad",
+      "polygon",
+      "auto"
+     ],
+     "default": "auto"
+    },
+    {
+     "name": "facecolors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour",
+     "default": null
+    },
+    {
+     "name": "shade",
+     "positional": false,
+     "valid": "bool, default: None",
+     "kind": "bool",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ],
+   "roles": [
+    {
+     "name": "x1",
+     "shape": "rows",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "y1",
+     "shape": "rows",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "z1",
+     "shape": "rows",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    },
+    {
+     "name": "x2",
+     "shape": "rows",
+     "keyword": true,
+     "position": 3,
+     "required": true
+    },
+    {
+     "name": "y2",
+     "shape": "rows",
+     "keyword": true,
+     "position": 4,
+     "required": true
+    },
+    {
+     "name": "z2",
+     "shape": "rows",
+     "keyword": true,
+     "position": 5,
+     "required": true
+    },
+    {
+     "name": "where",
+     "shape": "rows",
+     "keyword": true
+    }
+   ],
+   "artist": "PolyCollection",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "array-like or float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color` or list of RGBA tuples",
+     "kind": "colour"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'face'",
+     "kind": "colour",
+     "aliases": [
+      "ec",
+      "edgecolors"
+     ]
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "facecolors",
+      "fc"
+     ]
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'edge'",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "dashes",
+      "linestyles",
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or list of floats",
+     "kind": "number",
+     "aliases": [
+      "linewidths",
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "plot_surface",
+   "parameters": [
+    {
+     "name": "X",
+     "positional": true,
+     "valid": "2D arrays",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Y",
+     "positional": true,
+     "valid": "2D arrays",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Z",
+     "positional": true,
+     "valid": "2D arrays",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "`~matplotlib.colors.Normalize`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "lightsource",
+     "positional": false,
+     "valid": "`~matplotlib.colors.LightSource`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "rcount",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    },
+    {
+     "name": "ccount",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    },
+    {
+     "name": "rstride",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    },
+    {
+     "name": "cstride",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    },
+    {
+     "name": "color",
+     "positional": false,
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "Colormap, optional",
+     "kind": "other"
+    },
+    {
+     "name": "facecolors",
+     "positional": false,
+     "valid": "list of :mpltype:`color`",
+     "kind": "other"
+    },
+    {
+     "name": "shade",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool"
+    }
+   ],
+   "roles": [
+    {
+     "name": "X",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "Y",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "Z",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    }
+   ],
+   "artist": "PolyCollection",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "array-like or float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'face'",
+     "kind": "colour",
+     "aliases": [
+      "ec",
+      "edgecolors"
+     ]
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "facecolors",
+      "fc"
+     ]
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'edge'",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "dashes",
+      "linestyles",
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or list of floats",
+     "kind": "number",
+     "aliases": [
+      "linewidths",
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "plot_wireframe",
+   "parameters": [
+    {
+     "name": "X",
+     "positional": true,
+     "valid": "2D arrays",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Y",
+     "positional": true,
+     "valid": "2D arrays",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Z",
+     "positional": true,
+     "valid": "2D arrays",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "rcount",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    },
+    {
+     "name": "ccount",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    },
+    {
+     "name": "rstride",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    },
+    {
+     "name": "cstride",
+     "positional": false,
+     "valid": "int",
+     "kind": "integer"
+    }
+   ],
+   "roles": [
+    {
+     "name": "X",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "Y",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "Z",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    }
+   ],
+   "artist": "LineCollection",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "array-like or float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "colors",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'face'",
+     "kind": "colour",
+     "aliases": [
+      "ec",
+      "edgecolors"
+     ]
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "facecolors",
+      "fc"
+     ]
+    },
+    {
+     "name": "gapcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or None",
+     "kind": "colour"
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'edge'",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "dashes",
+      "linestyles",
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or list of floats",
+     "kind": "number",
+     "aliases": [
+      "linewidths",
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "plot_trisurf",
+   "parameters": [
+    {
+     "name": "color",
+     "positional": false,
+     "default": null
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "`~matplotlib.colors.Normalize`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "lightsource",
+     "positional": false,
+     "valid": "`~matplotlib.colors.LightSource`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "shade",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool"
+    }
+   ],
+   "roles": [
+    {
+     "name": "X",
+     "shape": "rows",
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "Y",
+     "shape": "rows",
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "Z",
+     "shape": "rows",
+     "position": 2,
+     "required": true
+    }
+   ],
+   "artist": "PolyCollection",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "array-like or float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'face'",
+     "kind": "colour",
+     "aliases": [
+      "ec",
+      "edgecolors"
+     ]
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "facecolors",
+      "fc"
+     ]
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'edge'",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "dashes",
+      "linestyles",
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or list of floats",
+     "kind": "number",
+     "aliases": [
+      "linewidths",
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "contour",
+   "parameters": [
+    {
+     "name": "X",
+     "positional": true,
+     "valid": "array-like,",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Y",
+     "positional": true,
+     "valid": "array-like,",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Z",
+     "positional": true,
+     "valid": "array-like,",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "extend3d",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "stride",
+     "positional": false,
+     "valid": "int, default: 5",
+     "kind": "other",
+     "default": 5
+    },
+    {
+     "name": "zdir",
+     "positional": false,
+     "valid": "{'x', 'y', 'z'}, default: 'z'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z"
+     ],
+     "default": "z"
+    },
+    {
+     "name": "offset",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "levels",
+     "positional": false,
+     "valid": "int or array-like, optional",
+     "kind": "other"
+    },
+    {
+     "name": "corner_mask",
+     "positional": false,
+     "valid": "bool, default: :rc:`contour.corner_mask`",
+     "kind": "bool"
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other"
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "colorizer",
+     "positional": false,
+     "valid": "`~matplotlib.colorizer.Colorizer` or None, default: None",
+     "kind": "other"
+    },
+    {
+     "name": "origin",
+     "positional": false,
+     "valid": "{*None*, 'upper', 'lower', 'image'}, default: None",
+     "kind": "choice",
+     "choices": [
+      "upper",
+      "lower",
+      "image"
+     ]
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "(x0, x1, y0, y1), optional",
+     "kind": "other"
+    },
+    {
+     "name": "locator",
+     "positional": false,
+     "valid": "ticker.Locator subclass, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}, default: 'neither'",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "antialiased",
+     "positional": false,
+     "valid": "bool, optional",
+     "kind": "bool"
+    },
+    {
+     "name": "nchunk",
+     "positional": false,
+     "valid": "int >= 0, optional",
+     "kind": "other"
+    },
+    {
+     "name": "linewidths",
+     "positional": false,
+     "valid": "float or array-like, default: :rc:`contour.linewidth`",
+     "kind": "number"
+    },
+    {
+     "name": "linestyles",
+     "positional": false,
+     "valid": "{*None*, 'solid', 'dashed', 'dashdot', 'dotted'}, optional",
+     "kind": "choice",
+     "choices": [
+      "solid",
+      "dashed",
+      "dashdot",
+      "dotted"
+     ]
+    },
+    {
+     "name": "negative_linestyles",
+     "positional": false,
+     "valid": "{*None*, 'solid', 'dashed', 'dashdot', 'dotted'},                        optional",
+     "kind": "choice",
+     "choices": [
+      "solid",
+      "dashed",
+      "dashdot",
+      "dotted"
+     ]
+    },
+    {
+     "name": "algorithm",
+     "positional": false,
+     "valid": "{'mpl2005', 'mpl2014', 'serial', 'threaded'}, optional",
+     "kind": "choice",
+     "choices": [
+      "mpl2005",
+      "mpl2014",
+      "serial",
+      "threaded"
+     ]
+    }
+   ],
+   "roles": [
+    {
+     "name": "X",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "Y",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "Z",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "contourf",
+   "parameters": [
+    {
+     "name": "X",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Y",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Z",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "zdir",
+     "positional": false,
+     "valid": "{'x', 'y', 'z'}, default: 'z'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z"
+     ],
+     "default": "z"
+    },
+    {
+     "name": "offset",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "levels",
+     "positional": false,
+     "valid": "int or array-like, optional",
+     "kind": "other"
+    },
+    {
+     "name": "corner_mask",
+     "positional": false,
+     "valid": "bool, default: :rc:`contour.corner_mask`",
+     "kind": "bool"
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other"
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "colorizer",
+     "positional": false,
+     "valid": "`~matplotlib.colorizer.Colorizer` or None, default: None",
+     "kind": "other"
+    },
+    {
+     "name": "origin",
+     "positional": false,
+     "valid": "{*None*, 'upper', 'lower', 'image'}, default: None",
+     "kind": "choice",
+     "choices": [
+      "upper",
+      "lower",
+      "image"
+     ]
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "(x0, x1, y0, y1), optional",
+     "kind": "other"
+    },
+    {
+     "name": "locator",
+     "positional": false,
+     "valid": "ticker.Locator subclass, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}, default: 'neither'",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "antialiased",
+     "positional": false,
+     "valid": "bool, optional",
+     "kind": "bool"
+    },
+    {
+     "name": "nchunk",
+     "positional": false,
+     "valid": "int >= 0, optional",
+     "kind": "other"
+    },
+    {
+     "name": "hatches",
+     "positional": false,
+     "valid": "list[str], optional",
+     "kind": "other"
+    },
+    {
+     "name": "algorithm",
+     "positional": false,
+     "valid": "{'mpl2005', 'mpl2014', 'serial', 'threaded'}, optional",
+     "kind": "choice",
+     "choices": [
+      "mpl2005",
+      "mpl2014",
+      "serial",
+      "threaded"
+     ]
+    }
+   ],
+   "roles": [
+    {
+     "name": "X",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "Y",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "Z",
+     "shape": "matrix",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "tricontour",
+   "parameters": [
+    {
+     "name": "extend3d",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "stride",
+     "positional": false,
+     "valid": "int, default: 5",
+     "kind": "other",
+     "default": 5
+    },
+    {
+     "name": "zdir",
+     "positional": false,
+     "valid": "{'x', 'y', 'z'}, default: 'z'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z"
+     ],
+     "default": "z"
+    },
+    {
+     "name": "offset",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "levels",
+     "positional": false,
+     "valid": "int or array-like, optional",
+     "kind": "other"
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other"
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "origin",
+     "positional": false,
+     "valid": "{*None*, 'upper', 'lower', 'image'}, default: None",
+     "kind": "choice",
+     "choices": [
+      "upper",
+      "lower",
+      "image"
+     ]
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "(x0, x1, y0, y1), optional",
+     "kind": "other"
+    },
+    {
+     "name": "locator",
+     "positional": false,
+     "valid": "ticker.Locator subclass, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}, default: 'neither'",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "antialiased",
+     "positional": false,
+     "valid": "bool, optional",
+     "kind": "bool"
+    },
+    {
+     "name": "linewidths",
+     "positional": false,
+     "valid": "float or array-like, default: :rc:`contour.linewidth`",
+     "kind": "number"
+    },
+    {
+     "name": "linestyles",
+     "positional": false,
+     "valid": "{*None*, 'solid', 'dashed', 'dashdot', 'dotted'}, optional",
+     "kind": "choice",
+     "choices": [
+      "solid",
+      "dashed",
+      "dashdot",
+      "dotted"
+     ]
+    }
+   ],
+   "roles": [
+    {
+     "name": "x",
+     "shape": "rows",
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "y",
+     "shape": "rows",
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "z",
+     "shape": "rows",
+     "position": 2,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "tricontourf",
+   "parameters": [
+    {
+     "name": "zdir",
+     "positional": false,
+     "valid": "{'x', 'y', 'z'}, default: 'z'",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z"
+     ],
+     "default": "z"
+    },
+    {
+     "name": "offset",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "levels",
+     "positional": false,
+     "valid": "int or array-like, optional",
+     "kind": "other"
+    },
+    {
+     "name": "colors",
+     "positional": false,
+     "valid": ":mpltype:`color` or list of :mpltype:`color`, optional",
+     "kind": "colour"
+    },
+    {
+     "name": "alpha",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number"
+    },
+    {
+     "name": "cmap",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Colormap`, default: :rc:`image.cmap`",
+     "kind": "other"
+    },
+    {
+     "name": "norm",
+     "positional": false,
+     "valid": "str or `~matplotlib.colors.Normalize`, optional",
+     "kind": "other"
+    },
+    {
+     "name": "vmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "vmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number"
+    },
+    {
+     "name": "origin",
+     "positional": false,
+     "valid": "{*None*, 'upper', 'lower', 'image'}, default: None",
+     "kind": "choice",
+     "choices": [
+      "upper",
+      "lower",
+      "image"
+     ]
+    },
+    {
+     "name": "extent",
+     "positional": false,
+     "valid": "(x0, x1, y0, y1), optional",
+     "kind": "other"
+    },
+    {
+     "name": "locator",
+     "positional": false,
+     "valid": "ticker.Locator subclass, optional",
+     "kind": "other"
+    },
+    {
+     "name": "extend",
+     "positional": false,
+     "valid": "{'neither', 'both', 'min', 'max'}, default: 'neither'",
+     "kind": "choice",
+     "choices": [
+      "neither",
+      "both",
+      "min",
+      "max"
+     ]
+    },
+    {
+     "name": "antialiased",
+     "positional": false,
+     "valid": "bool, optional",
+     "kind": "bool"
+    },
+    {
+     "name": "hatches",
+     "positional": false,
+     "valid": "list[str], optional",
+     "kind": "other"
+    }
+   ],
+   "roles": [
+    {
+     "name": "x",
+     "shape": "rows",
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "y",
+     "shape": "rows",
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "z",
+     "shape": "rows",
+     "position": 2,
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "quiver",
+   "parameters": [
+    {
+     "name": "X",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Y",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "Z",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "U",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "V",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "W",
+     "positional": true,
+     "valid": "array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "length",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number",
+     "default": 1
+    },
+    {
+     "name": "arrow_length_ratio",
+     "positional": false,
+     "valid": "float, default: 0.3",
+     "kind": "number",
+     "default": 0.3
+    },
+    {
+     "name": "pivot",
+     "positional": false,
+     "valid": "{'tail', 'middle', 'tip'}, default: 'tail'",
+     "kind": "choice",
+     "choices": [
+      "tail",
+      "middle",
+      "tip"
+     ],
+     "default": "tail"
+    },
+    {
+     "name": "normalize",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "data",
+     "positional": false,
+     "valid": "indexable object, optional",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "roles": [
+    {
+     "name": "X",
+     "shape": "rows",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "Y",
+     "shape": "rows",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "Z",
+     "shape": "rows",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    },
+    {
+     "name": "U",
+     "shape": "rows",
+     "keyword": true,
+     "position": 3,
+     "required": true
+    },
+    {
+     "name": "V",
+     "shape": "rows",
+     "keyword": true,
+     "position": 4,
+     "required": true
+    },
+    {
+     "name": "W",
+     "shape": "rows",
+     "keyword": true,
+     "position": 5,
+     "required": true
+    }
+   ],
+   "artist": "LineCollection",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "array-like or float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "colors",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'face'",
+     "kind": "colour",
+     "aliases": [
+      "ec",
+      "edgecolors"
+     ]
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "facecolors",
+      "fc"
+     ]
+    },
+    {
+     "name": "gapcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or None",
+     "kind": "colour"
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'edge'",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "dashes",
+      "linestyles",
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or list of floats",
+     "kind": "number",
+     "aliases": [
+      "linewidths",
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "voxels",
+   "parameters": [
+    {
+     "name": "facecolors",
+     "positional": false,
+     "valid": "array-like, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "edgecolors",
+     "positional": false,
+     "valid": "array-like, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "shade",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool",
+     "default": true
+    },
+    {
+     "name": "lightsource",
+     "positional": false,
+     "valid": "`~matplotlib.colors.LightSource`, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ],
+   "artist": "PolyCollection",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "array-like or float or None",
+     "kind": "number"
+    },
+    {
+     "name": "capstyle",
+     "valid": "`.CapStyle` or {'butt', 'projecting', 'round'}",
+     "kind": "choice",
+     "choices": [
+      "butt",
+      "projecting",
+      "round"
+     ]
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color` or list of RGBA tuples",
+     "kind": "colour"
+    },
+    {
+     "name": "edgecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'face'",
+     "kind": "colour",
+     "aliases": [
+      "ec",
+      "edgecolors"
+     ]
+    },
+    {
+     "name": "facecolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "facecolors",
+      "fc"
+     ]
+    },
+    {
+     "name": "hatch",
+     "valid": "{'/', '\\\\', '|', '-', '+', 'x', 'o', 'O', '.', '*'}",
+     "kind": "choice",
+     "choices": [
+      "/",
+      "\\\\",
+      "|",
+      "-",
+      "+",
+      "x",
+      "o",
+      "O",
+      ".",
+      "*"
+     ]
+    },
+    {
+     "name": "hatch_linewidth",
+     "valid": "unknown",
+     "kind": "other"
+    },
+    {
+     "name": "hatchcolor",
+     "valid": ":mpltype:`color` or list of :mpltype:`color` or 'edge'",
+     "kind": "colour"
+    },
+    {
+     "name": "joinstyle",
+     "valid": "`.JoinStyle` or {'miter', 'round', 'bevel'}",
+     "kind": "choice",
+     "choices": [
+      "miter",
+      "round",
+      "bevel"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "linestyle",
+     "valid": "{'-', '--', '-.', ':', '', ...} or (offset, on-off-seq) or list thereof",
+     "kind": "choice",
+     "choices": [
+      "-",
+      "--",
+      "-.",
+      ":",
+      ""
+     ],
+     "aliases": [
+      "dashes",
+      "linestyles",
+      "ls"
+     ]
+    },
+    {
+     "name": "linewidth",
+     "valid": "float or list of floats",
+     "kind": "number",
+     "aliases": [
+      "linewidths",
+      "lw"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "text",
+   "parameters": [
+    {
+     "name": "x",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "y",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "z",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "s",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    },
+    {
+     "name": "zdir",
+     "positional": true,
+     "valid": "{'x', 'y', 'z', 3-tuple}, optional",
+     "kind": "choice",
+     "choices": [
+      "x",
+      "y",
+      "z"
+     ],
+     "default": null
+    },
+    {
+     "name": "axlim_clip",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ],
+   "roles": [
+    {
+     "name": "x",
+     "shape": "one",
+     "keyword": true,
+     "position": 0,
+     "required": true
+    },
+    {
+     "name": "y",
+     "shape": "one",
+     "keyword": true,
+     "position": 1,
+     "required": true
+    },
+    {
+     "name": "z",
+     "shape": "one",
+     "keyword": true,
+     "position": 2,
+     "required": true
+    },
+    {
+     "name": "s",
+     "shape": "one",
+     "keyword": true,
+     "position": 3,
+     "required": true
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "text2D",
+   "parameters": [
+    {
+     "name": "x",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "y",
+     "positional": true,
+     "valid": "float",
+     "kind": "number",
+     "required": true
+    },
+    {
+     "name": "s",
+     "positional": true,
+     "valid": "str",
+     "kind": "text",
+     "required": true
+    },
+    {
+     "name": "fontdict",
+     "positional": true,
+     "valid": "dict, default: None",
+     "kind": "other",
+     "default": null
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "view_init",
+   "parameters": [
+    {
+     "name": "elev",
+     "positional": true,
+     "valid": "float, default: None",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "azim",
+     "positional": true,
+     "valid": "float, default: None",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "roll",
+     "positional": true,
+     "valid": "float, default: None",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "vertical_axis",
+     "positional": true,
+     "valid": "{\"z\", \"x\", \"y\"}, default: \"z\"",
+     "kind": "other",
+     "default": "z"
+    },
+    {
+     "name": "share",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "set_proj_type",
+   "parameters": [
+    {
+     "name": "proj_type",
+     "positional": true,
+     "valid": "{'persp', 'ortho'}",
+     "kind": "choice",
+     "choices": [
+      "persp",
+      "ortho"
+     ],
+     "required": true
+    },
+    {
+     "name": "focal_length",
+     "positional": true,
+     "valid": "float, default: None",
+     "kind": "number",
+     "default": null
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "set_aspect",
+   "parameters": [
+    {
+     "name": "aspect",
+     "positional": true,
+     "valid": "{'auto', 'equal', 'equalxy', 'equalxz', 'equalyz'}",
+     "kind": "choice",
+     "choices": [
+      "auto",
+      "equal",
+      "equalxy",
+      "equalxz",
+      "equalyz"
+     ],
+     "required": true
+    },
+    {
+     "name": "adjustable",
+     "positional": true,
+     "valid": "{'box', 'datalim'}, default: 'box'",
+     "kind": "choice",
+     "choices": [
+      "box",
+      "datalim"
+     ],
+     "default": null
+    },
+    {
+     "name": "anchor",
+     "positional": true,
+     "valid": "None or str or 2-tuple of float, optional",
+     "kind": "other",
+     "default": "<deprecated parameter>"
+    },
+    {
+     "name": "share",
+     "positional": true,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": "<deprecated parameter>"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "set_box_aspect",
+   "parameters": [
+    {
+     "name": "aspect",
+     "positional": true,
+     "valid": "3-tuple of floats or None",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "zoom",
+     "positional": false,
+     "valid": "float, default: 1",
+     "kind": "number",
+     "default": 1
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "set_zlabel",
+   "parameters": [
+    {
+     "name": "zlabel",
+     "positional": true,
+     "required": true
+    },
+    {
+     "name": "fontdict",
+     "positional": true,
+     "default": null
+    },
+    {
+     "name": "labelpad",
+     "positional": true,
+     "default": null
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "set_zlim",
+   "parameters": [
+    {
+     "name": "bottom",
+     "positional": true,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "top",
+     "positional": true,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "emit",
+     "positional": false,
+     "valid": "bool, default: True",
+     "kind": "bool",
+     "default": true
+    },
+    {
+     "name": "auto",
+     "positional": false,
+     "valid": "bool or None, default: False",
+     "kind": "bool",
+     "default": false
+    },
+    {
+     "name": "view_margin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "zmin",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    },
+    {
+     "name": "zmax",
+     "positional": false,
+     "valid": "float, optional",
+     "kind": "number",
+     "default": null
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "set_zscale",
+   "parameters": [
+    {
+     "name": "value",
+     "positional": true,
+     "valid": "{\"linear\", \"log\", \"symlog\", \"logit\", ...}",
+     "kind": "other",
+     "required": true
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "set_zticks",
+   "parameters": [
+    {
+     "name": "ticks",
+     "positional": true,
+     "valid": "1D array-like",
+     "kind": "other",
+     "required": true
+    },
+    {
+     "name": "labels",
+     "positional": true,
+     "valid": "list of str, optional",
+     "kind": "other",
+     "default": null
+    },
+    {
+     "name": "minor",
+     "positional": false,
+     "valid": "bool, default: False",
+     "kind": "bool",
+     "default": false
+    }
+   ],
+   "artist": "Text",
+   "properties": [
+    {
+     "name": "alpha",
+     "valid": "float or None",
+     "kind": "number"
+    },
+    {
+     "name": "backgroundcolor",
+     "valid": ":mpltype:`color`",
+     "kind": "colour"
+    },
+    {
+     "name": "clip_on",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "color",
+     "valid": ":mpltype:`color`",
+     "kind": "colour",
+     "aliases": [
+      "c"
+     ]
+    },
+    {
+     "name": "fontfamily",
+     "valid": "{FONTNAME, 'serif', 'sans-serif', 'cursive', 'fantasy', 'monospace'}",
+     "kind": "choice",
+     "choices": [
+      "serif",
+      "sans-serif",
+      "cursive",
+      "fantasy",
+      "monospace"
+     ],
+     "aliases": [
+      "family",
+      "fontname"
+     ]
+    },
+    {
+     "name": "fontfeatures",
+     "valid": "list of str, or tuple of str, or None",
+     "kind": "other"
+    },
+    {
+     "name": "fontsize",
+     "valid": "float or {'xx-small', 'x-small', 'small', 'medium', 'large', 'x-large', 'xx-large'}",
+     "kind": "number",
+     "aliases": [
+      "size"
+     ]
+    },
+    {
+     "name": "fontstretch",
+     "valid": "{a numeric value in range 0-1000, 'ultra-condensed', 'extra-condensed', 'condensed', 'semi-condensed', 'normal', 'semi-expanded', 'expanded', 'extra-expanded', 'ultra-expanded'}",
+     "kind": "choice",
+     "choices": [
+      "ultra-condensed",
+      "extra-condensed",
+      "condensed",
+      "semi-condensed",
+      "normal",
+      "semi-expanded",
+      "expanded",
+      "extra-expanded",
+      "ultra-expanded"
+     ],
+     "aliases": [
+      "stretch"
+     ]
+    },
+    {
+     "name": "fontstyle",
+     "valid": "{'normal', 'italic', 'oblique'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "italic",
+      "oblique"
+     ],
+     "aliases": [
+      "style"
+     ]
+    },
+    {
+     "name": "fontvariant",
+     "valid": "{'normal', 'small-caps'}",
+     "kind": "choice",
+     "choices": [
+      "normal",
+      "small-caps"
+     ],
+     "aliases": [
+      "variant"
+     ]
+    },
+    {
+     "name": "fontweight",
+     "valid": "{a numeric value in range 0-1000, 'ultralight', 'light', 'normal', 'regular', 'book', 'medium', 'roman', 'semibold', 'demibold', 'demi', 'bold', 'heavy', 'extra bold', 'black'}",
+     "kind": "choice",
+     "choices": [
+      "ultralight",
+      "light",
+      "normal",
+      "regular",
+      "book",
+      "medium",
+      "roman",
+      "semibold",
+      "demibold",
+      "demi",
+      "bold",
+      "heavy",
+      "extra bold",
+      "black"
+     ],
+     "aliases": [
+      "weight"
+     ]
+    },
+    {
+     "name": "horizontalalignment",
+     "valid": "{'left', 'center', 'right'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "center",
+      "right"
+     ],
+     "aliases": [
+      "ha"
+     ]
+    },
+    {
+     "name": "label",
+     "valid": "object",
+     "kind": "text"
+    },
+    {
+     "name": "language",
+     "valid": "str or None",
+     "kind": "other"
+    },
+    {
+     "name": "linespacing",
+     "valid": "'normal' or float, default: 'normal'",
+     "kind": "other"
+    },
+    {
+     "name": "multialignment",
+     "valid": "{'left', 'right', 'center'}",
+     "kind": "choice",
+     "choices": [
+      "left",
+      "right",
+      "center"
+     ],
+     "aliases": [
+      "ma"
+     ]
+    },
+    {
+     "name": "rotation",
+     "valid": "float or {'vertical', 'horizontal'}",
+     "kind": "number"
+    },
+    {
+     "name": "verticalalignment",
+     "valid": "{'baseline', 'bottom', 'center', 'center_baseline', 'top'}",
+     "kind": "choice",
+     "choices": [
+      "baseline",
+      "bottom",
+      "center",
+      "center_baseline",
+      "top"
+     ],
+     "aliases": [
+      "va"
+     ]
+    },
+    {
+     "name": "visible",
+     "valid": "bool",
+     "kind": "bool"
+    },
+    {
+     "name": "zorder",
+     "valid": "float",
+     "kind": "number"
+    }
+   ]
+  },
+  {
+   "on": "3d",
+   "call": "invert_zaxis",
+   "parameters": []
   },
   {
    "on": "mpatches",

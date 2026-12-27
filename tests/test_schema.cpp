@@ -38,7 +38,7 @@ std::map<std::string, Json> flags() {
 
 TEST(Schema, EveryCallIsOneTheEngineMakes) {
     const auto& calls = schemaJson().find("calls")->items();
-    EXPECT_EQ(calls.size(), 131u);
+    EXPECT_EQ(calls.size(), 158u);
     for (const Json& call : calls)
         for (const Json& p : call.find("parameters")->items()) {
             if (p.find("required")) {
@@ -91,6 +91,15 @@ TEST(Schema, PropertiesSayWhetherTheyAreTaken) {
     is("axes.table.cellText", true);
     is("axes.quiverkey.labelpos", true);
     is("polar.set_rmax.rmax", true);
+    // of 3D axes, also where 2D ones have a call of the same name
+    is("3d.plot_surface.rcount", true);
+    is("3d.plot_surface.cmap", true);
+    is("3d.scatter.depthshade", true);
+    is("3d.contour.levels", true);
+    is("3d.view_init.elev", true);
+    is("3d.view_init.vertical_axis", true);
+    is("3d.voxels.shade", true);
+    is("3d.set_zlim.view_margin", false);
 }
 
 TEST(Schema, WhatCannotBeToldIsCounted) {
@@ -103,10 +112,10 @@ TEST(Schema, WhatCannotBeToldIsCounted) {
         else ++refused, refuseds += key + "\n";
     }
     std::printf("schema: %d taken, %d not supported yet, %d not told\n", taken, refused, unknown);
-    EXPECT_EQ(taken + refused + unknown, 2106);
-    EXPECT_EQ(taken, 1780) << takens;
-    EXPECT_EQ(refused, 131) << refuseds;
-    EXPECT_EQ(unknown, 195) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
+    EXPECT_EQ(taken + refused + unknown, 2615);
+    EXPECT_EQ(taken, 2256) << takens;
+    EXPECT_EQ(refused, 134) << refuseds;
+    EXPECT_EQ(unknown, 225) << unknowns;  // objects and dicts a figure file does not hold (data, fontdict, prop...)
 }
 
 // Each call says whether its data take dates ({"$datetime": ...}), as the engine answers a probe
@@ -120,7 +129,8 @@ TEST(Schema, CallsSayWhetherTheirDataTakeDates) {
     EXPECT_EQ(withDates, (std::set<std::string>{
         "axes.axhline", "axes.axhspan", "axes.axvline", "axes.axvspan", "axes.bar", "axes.barh", "axes.errorbar", "axes.eventplot", "axes.fill",
         "axes.fill_between", "axes.fill_betweenx", "axes.hist", "axes.hlines", "axes.loglog", "axes.plot", "axes.scatter",
-        "axes.semilogx", "axes.semilogy", "axes.set_xlim", "axes.set_ylim", "axes.stairs", "axes.step", "axes.vlines"}));
+        "axes.semilogx", "axes.semilogy", "axes.set_xlim", "axes.set_ylim", "axes.stairs", "axes.step", "axes.vlines",
+        "3d.set_zlim"}));
 }
 
 // What an editor fills with a column, an expression or typed values: the roles of each call that draws data, with the
@@ -128,8 +138,9 @@ TEST(Schema, CallsSayWhetherTheirDataTakeDates) {
 TEST(Schema, CallsSayTheRolesOfTheirData) {
     std::string without, roleless, untaken, all;
     for (const Json& call : schemaJson().find("calls")->items()) {
-        if (call.find("on")->asString() != "axes") continue;
-        const std::string name = call.find("call")->asString();
+        const std::string on = call.find("on")->asString();
+        if (on != "axes" && on != "3d") continue;
+        const std::string name = (on == "3d" ? "3d." : "") + call.find("call")->asString();
         const Json* roles = call.find("roles");
         for (const Json& p : call.find("parameters")->items())
             if (p.find("name")->asString() == "data" && !roles) without += name + "\n";
@@ -151,4 +162,6 @@ TEST(Schema, CallsSayTheRolesOfTheirData) {
     EXPECT_EQ(untaken, "");
     EXPECT_NE(all.find("scatter: x y s c\n"), std::string::npos) << all;
     EXPECT_NE(all.find("contour: X Y Z\n"), std::string::npos) << all;
+    EXPECT_NE(all.find("3d.scatter: xs ys zs s c\n"), std::string::npos) << all;
+    EXPECT_NE(all.find("3d.quiver: X Y Z U V W\n"), std::string::npos) << all;
 }
