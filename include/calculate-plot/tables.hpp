@@ -95,10 +95,19 @@ struct Subset {
     int depth = 0;  // how many subsets it is made of, one within another
 };
 
+// Something said of a whole table, as a line of a file's header says it: the value is a text, and names may repeat.
+struct Parameter {
+    std::string name, value, unit, description;
+    friend bool operator==(const Parameter& a, const Parameter& b) {
+        return a.name == b.name && a.value == b.value && a.unit == b.unit && a.description == b.description;
+    }
+};
+
 // (A copy costs little, whatever the number of rows: the columns are shared.)
 class Table {
 public:
     std::string name;
+    std::vector<Parameter> parameters;
 
     std::size_t rows() const { return columns_.empty() ? 0 : columns_[0].column->size(); }
     std::vector<std::string> columnNames() const;
@@ -124,8 +133,8 @@ public:
     // The derived columns, then the subsets, whose expressions name the column.
     std::vector<std::string> columnUsers(std::string_view columnName) const;
 
-    // To a table with other data for `before`: its units and descriptions, where there are none here, its derived columns,
-    // its subsets and its order of columns. False, with the reason in *error, when one does not fit, and then nothing changes.
+    // To a table with other data for `before`: its parameters, units and descriptions, where there are none here, its derived
+    // columns, its subsets and its order of columns. False, with the reason in *error, when one does not fit, and then nothing changes.
     bool makeAsIn(const Table& before, std::string* error);
 
     // The column of that exact name, or nullptr. It stays valid until the table changes.

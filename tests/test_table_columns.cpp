@@ -229,6 +229,23 @@ TEST(TableColumns, WhatWasMadeOfOtherData) {
     EXPECT_EQ(error, "'rows': the subset has 3 rows, the table has 1");
 }
 
+// What is said of the whole table stays with its copies, and with its rows chosen
+TEST(TableColumns, ParametersOfTheTable) {
+    Table before = stars();
+    before.parameters = {{"EPOCH", "2016.0", "yr", "of the positions"}};
+    EXPECT_EQ(Table(before).parameters, before.parameters);
+    EXPECT_EQ(before.head(1).parameters, before.parameters);
+    EXPECT_EQ(before.slice(std::vector<bool>(before.rows(), true))->parameters, before.parameters);
+    std::string error;
+    Table now = stars();
+    ASSERT_TRUE(now.makeAsIn(before, &error)) << error;
+    EXPECT_EQ(now.parameters, before.parameters);
+    Table own = stars();
+    own.parameters = {{"EPOCH", "2000.0", "yr", ""}};
+    ASSERT_TRUE(own.makeAsIn(before, &error)) << error;
+    EXPECT_EQ(own.parameters[0].value, "2000.0");
+}
+
 // --- Another type
 
 namespace {

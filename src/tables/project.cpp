@@ -1,7 +1,8 @@
 // Project files: a zip archive with
 //   document.json      {"format": "calculate-plot project", "version": 1, "tables": [{"name", "rows", "columns": [{"name",
 //                      "type": "integer" | "real" | "boolean" | "text" | "time", "unit", "description", "missing": whether any
-//                      row is, "expression": of a derived column only}], "subsets": [{"name", "expression"}, or without "expression" when it has a file]}],
+//                      row is, "expression": of a derived column only}], "subsets": [{"name", "expression"}, or without "expression" when it has a file],
+//                      "parameters": [{"name", "value", "unit", "description"}], of a table that has any}],
 //                      "figures": [{"name"}]}
 //   tables/T/column-C  if any row is missing, a bit for each row, the first the lowest of its byte, 0 where missing; then the
 //                      values, little-endian: 8 bytes each (a time's are nanoseconds since 1970), a byte for a boolean, and for
@@ -183,6 +184,14 @@ private:
             std::uint64_t(rowCount->asInteger()) > tables::kMostInArchive || (columns->empty() && rowCount->asInteger() != 0))
             return fail("document.json");
         t->name = *name;
+        if (const Json* parameters = described.find("parameters")) {
+            if (!parameters->isArray()) return fail("document.json");
+            for (const Json& p : parameters->items()) {
+                const std::string *parameter = stringIn(p, "name"), *value = stringIn(p, "value"), *unit = stringIn(p, "unit"), *description = stringIn(p, "description");
+                if (!parameter || !value || !unit || !description) return fail("document.json");
+                t->parameters.push_back({*parameter, *value, *unit, *description});
+            }
+        }
         const std::size_t rows = std::size_t(rowCount->asInteger());
         std::string bytes, why;
         for (std::size_t i = 0; i < columns->size(); ++i) {
@@ -252,8 +261,13 @@ std::string writeProject(const Project& project, std::string* error) {
             else fits = fits && archive.add(tablePath(i, "subset-", subsets.size()), bits(s.rows.size(), [&](std::size_t row) { return bool(s.rows[row]); }));
             subsets.push_back(Json::object(std::move(described)));
         }
-        tables.push_back(Json::object({{"name", Json::string(t.name)}, {"rows", Json::integer((long long)t.rows())}, {"columns", Json::array(std::move(columns))},
-                                       {"subsets", Json::array(std::move(subsets))}}));
+        std::vector<std::pair<std::string, Json>> described = {{"name", Json::string(t.name)}, {"rows", Json::integer((long long)t.rows())}, {"columns", Json::array(std::move(columns))},
+                                                               {"subsets", Json::array(std::move(subsets))}};
+        std::vector<Json> parameters;
+        for (const Parameter& p : t.parameters)
+            parameters.push_back(Json::object({{"name", Json::string(p.name)}, {"value", Json::string(p.value)}, {"unit", Json::string(p.unit)}, {"description", Json::string(p.description)}}));
+        if (!parameters.empty()) described.emplace_back("parameters", Json::array(std::move(parameters)));
+        tables.push_back(Json::object(std::move(described)));
     }
     for (const Project::Figure& f : project.figures) {
         fits = fits && archive.add(figurePath(figures.size()), f.file);

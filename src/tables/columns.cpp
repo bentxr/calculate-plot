@@ -101,6 +101,7 @@ bool TableMaker::makeAll(const Table& before, std::string* error) {
         if (now && now->unit.empty() && now->description.empty() && !(c.column->unit.empty() && c.column->description.empty()))
             t_.describeColumn(c.name, c.column->unit, c.column->description);
     }
+    if (t_.parameters.empty()) t_.parameters = before.parameters;
     // in the order they had, and what is new after them
     std::map<std::string, std::size_t> places;
     for (const Table::Named& c : before.columns_) places.emplace(c.name, places.size());

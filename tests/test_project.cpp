@@ -220,6 +220,29 @@ TEST(ProjectFiles, DerivedColumns) {
     EXPECT_NE(refusal(one("7")), "");
 }
 
+TEST(ProjectFiles, ParametersOfATable) {
+    Project p = example();
+    p.tables[0].parameters = {{"EPOCH", "2016.0", "yr", "of the positions"}, {"COMMENT", "one", "", ""}, {"COMMENT", "two \xce\x94\n", "", ""}};
+    p.tables[1].parameters = {{"", "", "", ""}};  // of a table without columns, and one that says nothing
+    std::string error;
+    const auto got = readProject(writeProject(p, &error), &error);
+    ASSERT_TRUE(got.has_value()) << error;
+    expectEqual(*got, p);
+    EXPECT_EQ(got->tables[0].parameters, p.tables[0].parameters);
+    EXPECT_EQ(got->tables[1].parameters, p.tables[1].parameters);
+    // a file that has none is as it was before there were any
+    tables::ZipReader r;
+    std::string document;
+    const std::string bytes = writeProject(example(), &error);
+    ASSERT_TRUE(r.open(bytes, &error) && r.read("document.json", &document, &error)) << error;
+    EXPECT_EQ(document.find("parameters"), std::string::npos);
+    const auto with = [](const std::string& parameters) { return refusal(documentOf(R"({"name": "t", "rows": 0, "columns": [], "subsets": [], "parameters": )" + parameters + "}")); };
+    EXPECT_EQ(with("[]"), "");
+    EXPECT_EQ(with(R"([{"name": "a", "value": "1", "unit": "", "description": ""}])"), "");
+    for (const char* wrong : {"7", "[7]", R"([{"name": "a", "value": 1, "unit": "", "description": ""}])", R"([{"name": "a", "value": "1", "unit": ""}])"})
+        EXPECT_EQ(with(wrong), "this project file is damaged: document.json") << wrong;
+}
+
 TEST(ProjectFiles, TruncatedOrChanged) {
     std::string error;
     const std::string bytes = writeProject(example(), &error);

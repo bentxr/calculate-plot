@@ -139,6 +139,7 @@ std::optional<Table> Table::slice(const std::vector<bool>& mask) const {
     if (mask.size() != rows()) return std::nullopt;
     Table out;
     out.name = name;
+    out.parameters = parameters;
     for (const Named& c : columns_) out.columns_.push_back({c.name, std::make_shared<const Column>(*c.column->slice(mask)), {}});
     return out;
 }
@@ -146,6 +147,7 @@ std::optional<Table> Table::slice(const std::vector<bool>& mask) const {
 Table Table::head(std::size_t rows) const {
     Table out;
     out.name = name;
+    out.parameters = parameters;
     for (const Named& c : columns_) out.columns_.push_back({c.name, std::make_shared<const Column>(c.column->head(rows)), {}});
     return out;
 }
