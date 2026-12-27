@@ -5691,6 +5691,7 @@ private:
         std::string marker;
         if (!markerFromJson(rc_.value("scatter.marker"), &marker, error)) return *error = where + ": " + *error, false;
         std::optional<double> alpha;
+        std::vector<double> alphas;
         std::vector<double> linewidths;
         bool linewidthsGiven = false;
         std::optional<double> zorder, vmin, vmax;
@@ -5740,11 +5741,7 @@ private:
             } else if (name == "marker") {
                 if (!markerOf(value, &marker, error)) return *error = where + ": " + *error, false;
             } else if (name == "alpha") {
-                double a = 0;
-                if (!value.isNull()) {
-                    if (!readAlpha(value, &a)) return *error = where + ": alpha must be a number from 0 to 1", false;
-                    alpha = a;
-                }
+                if (!value.isNull() && !readAlphas(value, &alpha, &alphas, error)) return *error = where + ": " + *error, false;
             } else if (name == "linewidths" || name == "linewidth" || name == "lw") {
                 double one = 0;
                 if (readNumber(value, &one)) linewidths = {one};
@@ -5856,6 +5853,7 @@ private:
         collection->maskedOffsets = true;  // np.ma.column_stack([x, y])
         collection->offsetTransform = ownTransform ? ownTransform : ax.transData;
         collection->pathEffects = effects;
+        if (!alphas.empty()) collection->setAlphas(alphas);
         if (alpha) collection->setAlpha(alpha);
         if (mapped) {  // set_cmap, set_norm(Normalize()), set_array(c), _scale_norm
             colors::Colormap cmap;
@@ -9000,9 +8998,6 @@ private:
         colors::Colormap cmap;
         if (!colorizer(&cmap, &col->norm, keyword(call, "cmap"), keyword(call, "norm"), nullptr, false, where, &normObject, error)) return false;
         col->cmap = cmap;
-        double a = 1.0;
-        if (const Json* al = keyword(call, "alpha"); al && !al->isNull() && !readAlpha(*al, &a))
-            return *error = where + ": alpha must be a number from 0 to 1", false;
         col->setLinewidths({0.25});
         col->setEdgecolor(ColorArg{ColorArg::None, {}});
         std::string ecLower = ec ? ec->asString() : std::string("none");  // ec.lower()
@@ -9012,7 +9007,7 @@ private:
             if (!aa->isBool()) return *error = where + ": antialiased must be True or False", false;
             col->setAntialiaseds({aa->asBool()});
         }
-        col->setAlpha(a);
+        col->setAlpha(1.0);  // (the one given comes with the keywords)
         std::optional<double> vmin, vmax;
         if (!meshKeywords(*col, call, {"shading", "antialiased", "antialiaseds", "cmap", "norm", "facecolors", "triangles", "mask", "x", "y", "c"},
                           where, &vmin, &vmax, error))
@@ -11752,6 +11747,24 @@ private:
         return true;
     }
 
+    // Artist._set_alpha_for_array of a collection: a number, or an array of them (flat or of rows), one for each element
+    bool readAlphas(const Json& v, std::optional<double>* one, std::vector<double>* each, std::string* error) {
+        double n = 0;
+        one->reset(), each->clear();
+        if (readNumber(v, &n)) {
+            if (!(0 <= n && n <= 1)) return *error = "alpha must be a number from 0 to 1", false;
+            *one = n;
+            return true;
+        }
+        ImageArray a;
+        std::string why;
+        if (!numbers(v, each) && !v.isString() && arrayOf(v, &a, &why) && a.channels == 0) *each = a.data;
+        if (each->empty()) return *error = "alpha must be a number from 0 to 1, or an array of them", false;
+        for (const double x : *each)
+            if (!(0 <= x && x <= 1)) return *error = "alpha must be between 0 and 1, inclusive", false;
+        return true;
+    }
+
     // set_alpha of an image: a number in [0, 1], a 2-D array of them, or None
     bool imageAlpha(ImageBase& im, const Json* alpha, const std::string& where, std::string* error) {
         if (!alpha || alpha->isNull()) return true;
@@ -12116,8 +12129,11 @@ private:
                 if (!takeTransform(c, value, where, error)) return false;
             } else if (name == "alpha") {
                 if (value.isNull()) continue;
-                if (!readAlpha(value, &v)) return *error = where + ": alpha must be a number from 0 to 1 (arrays are not supported yet)", false;
-                c.setAlpha(v);
+                std::optional<double> one;
+                std::vector<double> each;
+                if (!readAlphas(value, &one, &each, error)) return *error = where + ": " + *error, false;
+                if (one) c.setAlpha(one);
+                else c.setAlphas(each);
             } else if (name == "edgecolors" || name == "edgecolor" || name == "ec") {
                 if (value.isString() && value.asString() == "none") c.setEdgecolor(ColorArg{ColorArg::None, {}});
                 else if (value.isString() && value.asString() == "face") c.setEdgecolor(ColorArg{ColorArg::Face, {}});
@@ -13704,10 +13720,12 @@ private:
             if (!colorizer(&cmap, &mesh->norm, keyword(call, "cmap"), keyword(call, "norm"), nullptr, false, where, &normObject, error)) return false;
             mesh->cmap = cmap;
             mesh->setEdgecolor(ColorArg{ColorArg::None, {}});
-            double a = 0;
             if (const Json* al = keyword(call, "alpha"); al && !al->isNull()) {
-                if (!readAlpha(*al, &a)) return *error = where + ": alpha must be a number from 0 to 1", false;
-                mesh->setAlpha(a);
+                std::optional<double> one;
+                std::vector<double> each;
+                if (!readAlphas(*al, &one, &each, error)) return *error = where + ": " + *error, false;
+                if (one) mesh->setAlpha(one);
+                else mesh->setAlphas(each);
             }
             if (C.channels == 0 && !scaleNorm(*mesh, normObject, vmin, vmax, where, error)) return false;
             xl = coords[0][0], xr = xl, yb = coords[0][1], yt = yb;
@@ -17641,8 +17659,11 @@ private:
             if (!seq) flags = {truthy(v)};
             c.setAntialiaseds(flags);
         } else if (name == "alpha") {
-            if (!v.isNull() && !readAlpha(v, &n)) return *error = where + ": alpha must be a number from 0 to 1 (arrays are not supported yet)", false;
-            c.setAlpha(v.isNull() ? std::nullopt : std::optional<double>(n));
+            std::optional<double> one;
+            std::vector<double> each;
+            if (!v.isNull() && !readAlphas(v, &one, &each, error)) return *error = where + ": " + *error, false;
+            if (each.empty()) c.setAlpha(one);
+            else c.setAlphas(each);
         } else if (name == "hatch") {
             if (!v.isNull() && !v.isString()) return *error = where + ": hatch must be a string", false;
             c.hatch = v.isNull() ? std::nullopt : std::optional<std::string>(v.asString());

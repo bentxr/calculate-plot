@@ -51,6 +51,8 @@ public:
     static std::optional<Dashes> namedDashes(const std::string& style, const rc::Params& rc);  // none for a name that is not one
     void setDashPatterns(std::vector<Dashes> patterns);  // the same, of mlines._get_dash_patterns' result
     void setAlpha(std::optional<double> a);       // _set_alpha_for_array with a scalar
+    void setAlphas(std::vector<double> a);        // and with an array: one for each element
+    std::vector<double> alphas;                   // (none: `alpha` is for all)
     void draw(Renderer& renderer) override;
     // get_datalim: the box of the data (offsets through the offset transform) and its minpos.
     struct DataLim {

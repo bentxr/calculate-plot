@@ -1,0 +1,2669 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="460.8pt" height="345.6pt" viewBox="0 0 460.8 345.6" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>calculate-plot</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 345.6 
+L 460.8 345.6 
+L 460.8 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 57.6 119.740235 
+L 162.635294 119.740235 
+L 162.635294 41.472 
+L 57.6 41.472 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="QuadMesh_1">
+    <path d="M 57.6 119.740235 
+L 83.858824 119.740235 
+L 83.858824 93.650824 
+L 57.6 93.650824 
+L 57.6 119.740235 
+" clip-path="url(#p8a9d4320da)" style="fill: #e7e419; fill-opacity: 0.73; stroke: #000000; stroke-opacity: 0.73"/>
+    <path d="M 83.858824 119.740235 
+L 110.117647 119.740235 
+L 110.117647 93.650824 
+L 83.858824 93.650824 
+L 83.858824 119.740235 
+" clip-path="url(#p8a9d4320da)" style="fill: #fde725; fill-opacity: 0.41; stroke: #000000; stroke-opacity: 0.41"/>
+    <path d="M 110.117647 119.740235 
+L 136.376471 119.740235 
+L 136.376471 93.650824 
+L 110.117647 93.650824 
+L 110.117647 119.740235 
+" clip-path="url(#p8a9d4320da)" style="fill: #22a785; fill-opacity: 0.54; stroke: #000000; stroke-opacity: 0.54"/>
+    <path d="M 136.376471 119.740235 
+L 162.635294 119.740235 
+L 162.635294 93.650824 
+L 136.376471 93.650824 
+L 136.376471 119.740235 
+" clip-path="url(#p8a9d4320da)" style="fill: #32648e; fill-opacity: 0.68; stroke: #000000; stroke-opacity: 0.68"/>
+    <path d="M 57.6 93.650824 
+L 83.858824 93.650824 
+L 83.858824 67.561412 
+L 57.6 67.561412 
+L 57.6 93.650824 
+" clip-path="url(#p8a9d4320da)" style="fill: #440154; fill-opacity: 0.19; stroke: #000000; stroke-opacity: 0.19"/>
+    <path d="M 83.858824 93.650824 
+L 110.117647 93.650824 
+L 110.117647 67.561412 
+L 83.858824 67.561412 
+L 83.858824 93.650824 
+" clip-path="url(#p8a9d4320da)" style="fill: #7fd34e; fill-opacity: 0.55; stroke: #000000; stroke-opacity: 0.55"/>
+    <path d="M 110.117647 93.650824 
+L 136.376471 93.650824 
+L 136.376471 67.561412 
+L 110.117647 67.561412 
+L 110.117647 93.650824 
+" clip-path="url(#p8a9d4320da)" style="fill: #1fa187; fill-opacity: 0.81; stroke: #000000; stroke-opacity: 0.81"/>
+    <path d="M 136.376471 93.650824 
+L 162.635294 93.650824 
+L 162.635294 67.561412 
+L 136.376471 67.561412 
+L 136.376471 93.650824 
+" clip-path="url(#p8a9d4320da)" style="fill: #d0e11c; fill-opacity: 0.27; stroke: #000000; stroke-opacity: 0.27"/>
+    <path d="M 57.6 67.561412 
+L 83.858824 67.561412 
+L 83.858824 41.472 
+L 57.6 41.472 
+L 57.6 67.561412 
+" clip-path="url(#p8a9d4320da)" style="fill: #25848e; fill-opacity: 0.8; stroke: #000000; stroke-opacity: 0.8"/>
+    <path d="M 83.858824 67.561412 
+L 110.117647 67.561412 
+L 110.117647 41.472 
+L 83.858824 41.472 
+L 83.858824 67.561412 
+" clip-path="url(#p8a9d4320da)" style="fill: #d8e219; fill-opacity: 0.69; stroke: #000000; stroke-opacity: 0.69"/>
+    <path d="M 110.117647 67.561412 
+L 136.376471 67.561412 
+L 136.376471 41.472 
+L 110.117647 41.472 
+L 110.117647 67.561412 
+" clip-path="url(#p8a9d4320da)" style="fill: #31678e; fill-opacity: 0.84; stroke: #000000; stroke-opacity: 0.84"/>
+    <path d="M 136.376471 67.561412 
+L 162.635294 67.561412 
+L 162.635294 41.472 
+L 136.376471 41.472 
+L 136.376471 67.561412 
+" clip-path="url(#p8a9d4320da)" style="fill: #efe51c; fill-opacity: 0.34; stroke: #000000; stroke-opacity: 0.34"/>
+   </g>
+   <g id="matplotlib.axis_1">
+    <g id="xtick_1">
+     <g id="line2d_1">
+      <defs>
+       <path id="m8d4cb97ff0" d="M 0 0 
+L 0 3.5 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="57.6" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_1">
+      <!-- 0 -->
+      <g transform="translate(54.41875 134.337892) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-13" d="M 2034 4250 
+Q 1547 4250 1301 3770 
+Q 1056 3291 1056 2328 
+Q 1056 1369 1301 889 
+Q 1547 409 2034 409 
+Q 2525 409 2770 889 
+Q 3016 1369 3016 2328 
+Q 3016 3291 2770 3770 
+Q 2525 4250 2034 4250 
+z
+M 2034 4750 
+Q 2819 4750 3233 4129 
+Q 3647 3509 3647 2328 
+Q 3647 1150 3233 529 
+Q 2819 -91 2034 -91 
+Q 1250 -91 836 529 
+Q 422 1150 422 2328 
+Q 422 3509 836 4129 
+Q 1250 4750 2034 4750 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_2">
+     <g id="line2d_2">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="110.117647" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_2">
+      <!-- 2 -->
+      <g transform="translate(106.936397 134.337892) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-15" d="M 1228 531 
+L 3431 531 
+L 3431 0 
+L 469 0 
+L 469 531 
+Q 828 903 1448 1529 
+Q 2069 2156 2228 2338 
+Q 2531 2678 2651 2914 
+Q 2772 3150 2772 3378 
+Q 2772 3750 2511 3984 
+Q 2250 4219 1831 4219 
+Q 1534 4219 1204 4116 
+Q 875 4013 500 3803 
+L 500 4441 
+Q 881 4594 1212 4672 
+Q 1544 4750 1819 4750 
+Q 2544 4750 2975 4387 
+Q 3406 4025 3406 3419 
+Q 3406 3131 3298 2873 
+Q 3191 2616 2906 2266 
+Q 2828 2175 2409 1742 
+Q 1991 1309 1228 531 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_3">
+     <g id="line2d_3">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="162.635294" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_3">
+      <!-- 4 -->
+      <g transform="translate(159.454044 134.337892) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-17" d="M 2419 4116 
+L 825 1625 
+L 2419 1625 
+L 2419 4116 
+z
+M 2253 4666 
+L 3047 4666 
+L 3047 1625 
+L 3713 1625 
+L 3713 1100 
+L 3047 1100 
+L 3047 0 
+L 2419 0 
+L 2419 1100 
+L 313 1100 
+L 313 1709 
+L 2253 4666 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-17"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_2">
+    <g id="ytick_1">
+     <g id="line2d_4">
+      <defs>
+       <path id="m777255e130" d="M 0 0 
+L -3.5 0 
+" style="stroke: #000000; stroke-width: 0.8"/>
+      </defs>
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_4">
+      <!-- 0 -->
+      <g transform="translate(44.2375 123.539063) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_2">
+     <g id="line2d_5">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="93.650824" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_5">
+      <!-- 1 -->
+      <g transform="translate(44.2375 97.449652) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-14" d="M 794 531 
+L 1825 531 
+L 1825 4091 
+L 703 3866 
+L 703 4441 
+L 1819 4666 
+L 2450 4666 
+L 2450 531 
+L 3481 531 
+L 3481 0 
+L 794 0 
+L 794 531 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-14"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_3">
+     <g id="line2d_6">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="67.561412" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_6">
+      <!-- 2 -->
+      <g transform="translate(44.2375 71.36024) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_4">
+     <g id="line2d_7">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="41.472" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_7">
+      <!-- 3 -->
+      <g transform="translate(44.2375 45.270828) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-16" d="M 2597 2516 
+Q 3050 2419 3304 2112 
+Q 3559 1806 3559 1356 
+Q 3559 666 3084 287 
+Q 2609 -91 1734 -91 
+Q 1441 -91 1130 -33 
+Q 819 25 488 141 
+L 488 750 
+Q 750 597 1062 519 
+Q 1375 441 1716 441 
+Q 2309 441 2620 675 
+Q 2931 909 2931 1356 
+Q 2931 1769 2642 2001 
+Q 2353 2234 1838 2234 
+L 1294 2234 
+L 1294 2753 
+L 1863 2753 
+Q 2328 2753 2575 2939 
+Q 2822 3125 2822 3475 
+Q 2822 3834 2567 4026 
+Q 2313 4219 1838 4219 
+Q 1578 4219 1281 4162 
+Q 984 4106 628 3988 
+L 628 4550 
+Q 988 4650 1302 4700 
+Q 1616 4750 1894 4750 
+Q 2613 4750 3031 4423 
+Q 3450 4097 3450 3541 
+Q 3450 3153 3228 2886 
+Q 3006 2619 2597 2516 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-16"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_3">
+    <path d="M 57.6 119.740235 
+L 57.6 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 162.635294 119.740235 
+L 162.635294 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 57.6 119.740235 
+L 162.635294 119.740235 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 57.6 41.472 
+L 162.635294 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_7">
+    <path d="M 183.642353 119.740235 
+L 288.677647 119.740235 
+L 288.677647 41.472 
+L 183.642353 41.472 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="QuadMesh_2">
+    <path d="M 183.642353 119.740235 
+L 209.901176 119.740235 
+L 209.901176 93.650824 
+L 183.642353 93.650824 
+L 183.642353 119.740235 
+" clip-path="url(#p4fb4148721)" style="fill: #000004; fill-opacity: 0.36; stroke: #000004; stroke-opacity: 0.36"/>
+    <path d="M 209.901176 119.740235 
+L 236.16 119.740235 
+L 236.16 93.650824 
+L 209.901176 93.650824 
+L 209.901176 119.740235 
+" clip-path="url(#p4fb4148721)" style="fill: #feac76; fill-opacity: 0.93; stroke: #feac76; stroke-opacity: 0.93"/>
+    <path d="M 236.16 119.740235 
+L 262.418824 119.740235 
+L 262.418824 93.650824 
+L 236.16 93.650824 
+L 236.16 119.740235 
+" clip-path="url(#p4fb4148721)" style="fill: #feac76; fill-opacity: 0.91; stroke: #feac76; stroke-opacity: 0.91"/>
+    <path d="M 262.418824 119.740235 
+L 288.677647 119.740235 
+L 288.677647 93.650824 
+L 262.418824 93.650824 
+L 262.418824 119.740235 
+" clip-path="url(#p4fb4148721)" style="fill: #942c80; fill-opacity: 0.51; stroke: #942c80; stroke-opacity: 0.51"/>
+    <path d="M 183.642353 93.650824 
+L 209.901176 93.650824 
+L 209.901176 67.561412 
+L 183.642353 67.561412 
+L 183.642353 93.650824 
+" clip-path="url(#p4fb4148721)" style="fill: #000004; fill-opacity: 0.64; stroke: #000004; stroke-opacity: 0.64"/>
+    <path d="M 209.901176 93.650824 
+L 236.16 93.650824 
+L 236.16 67.561412 
+L 209.901176 67.561412 
+L 209.901176 93.650824 
+" clip-path="url(#p4fb4148721)" style="fill: #1d1147; fill-opacity: 0.7; stroke: #1d1147; stroke-opacity: 0.7"/>
+    <path d="M 236.16 93.650824 
+L 262.418824 93.650824 
+L 262.418824 67.561412 
+L 236.16 67.561412 
+L 236.16 93.650824 
+" clip-path="url(#p4fb4148721)" style="fill: #e75263; fill-opacity: 0.81; stroke: #e75263; stroke-opacity: 0.81"/>
+    <path d="M 262.418824 93.650824 
+L 288.677647 93.650824 
+L 288.677647 67.561412 
+L 262.418824 67.561412 
+L 262.418824 93.650824 
+" clip-path="url(#p4fb4148721)" style="fill: #491078; fill-opacity: 0.98; stroke: #491078; stroke-opacity: 0.98"/>
+    <path d="M 183.642353 67.561412 
+L 209.901176 67.561412 
+L 209.901176 41.472 
+L 183.642353 41.472 
+L 183.642353 67.561412 
+" clip-path="url(#p4fb4148721)" style="fill: #fcfdbf; fill-opacity: 0.03; stroke: #fcfdbf; stroke-opacity: 0.03"/>
+    <path d="M 209.901176 67.561412 
+L 236.16 67.561412 
+L 236.16 41.472 
+L 209.901176 41.472 
+L 209.901176 67.561412 
+" clip-path="url(#p4fb4148721)" style="fill: #d6456c; fill-opacity: 0.36; stroke: #d6456c; stroke-opacity: 0.36"/>
+    <path d="M 236.16 67.561412 
+L 262.418824 67.561412 
+L 262.418824 41.472 
+L 236.16 41.472 
+L 236.16 67.561412 
+" clip-path="url(#p4fb4148721)" style="fill: #1d1147; fill-opacity: 0.6; stroke: #1d1147; stroke-opacity: 0.6"/>
+    <path d="M 262.418824 67.561412 
+L 288.677647 67.561412 
+L 288.677647 41.472 
+L 262.418824 41.472 
+L 262.418824 67.561412 
+" clip-path="url(#p4fb4148721)" style="fill: #f05f5e; fill-opacity: 0.3; stroke: #f05f5e; stroke-opacity: 0.3"/>
+   </g>
+   <g id="matplotlib.axis_3">
+    <g id="xtick_4">
+     <g id="line2d_8">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="183.642353" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_8">
+      <!-- 0 -->
+      <g transform="translate(180.461103 134.337892) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_5">
+     <g id="line2d_9">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="236.16" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_9">
+      <!-- 2 -->
+      <g transform="translate(232.97875 134.337892) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_6">
+     <g id="line2d_10">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="288.677647" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_10">
+      <!-- 4 -->
+      <g transform="translate(285.496397 134.337892) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-17"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_4">
+    <g id="ytick_5">
+     <g id="line2d_11">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_11">
+      <!-- 0 -->
+      <g transform="translate(170.279853 123.539063) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_6">
+     <g id="line2d_12">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="93.650824" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_12">
+      <!-- 1 -->
+      <g transform="translate(170.279853 97.449652) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_7">
+     <g id="line2d_13">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="67.561412" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_13">
+      <!-- 2 -->
+      <g transform="translate(170.279853 71.36024) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_8">
+     <g id="line2d_14">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="41.472" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_14">
+      <!-- 3 -->
+      <g transform="translate(170.279853 45.270828) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-16"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_8">
+    <path d="M 183.642353 119.740235 
+L 183.642353 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 288.677647 119.740235 
+L 288.677647 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 183.642353 119.740235 
+L 288.677647 119.740235 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 183.642353 41.472 
+L 288.677647 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_12">
+    <path d="M 309.684706 119.740235 
+L 414.72 119.740235 
+L 414.72 41.472 
+L 309.684706 41.472 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="QuadMesh_3">
+    <g clip-path="url(#p07e972dade)">
+     <filter id="colorAdd">
+      <feComposite in="SourceGraphic" in2="BackgroundImage" operator="arithmetic" k2="1" k3="1"/>
+     </filter>
+     <filter id="colorMat">
+      <feColorMatrix type="matrix" values="1 0 0 0 0 
+0 1 0 0 0 
+0 0 1 0 0 
+1 1 1 1 0 
+0 0 0 0 1 "/>
+     </filter>
+     <defs>
+      <linearGradient id="GR0_0" gradientUnits="userSpaceOnUse" x1="309.684706" y1="119.740235" x2="322.729139" y2="106.611099">
+       <stop offset="1" style="stop-color: #3d7278; stop-opacity: 0.38"/>
+       <stop offset="0" style="stop-color: #2fb47c; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR0_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="119.740235" x2="322.899097" y2="106.611099">
+       <stop offset="1" style="stop-color: #3d7278; stop-opacity: 0.39"/>
+       <stop offset="0" style="stop-color: #482173; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR0_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="106.695529" x2="322.814118" y2="119.740235">
+       <stop offset="1" style="stop-color: #3d7278; stop-opacity: 0.485"/>
+       <stop offset="0" style="stop-color: #3e8179; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,106.695529 L 309.684706,119.740235 335.943529,119.740235 Z" fill="#3d7278" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,106.695529 L 309.684706,119.740235 335.943529,119.740235 Z" fill="url(#GR0_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,106.695529 L 309.684706,119.740235 335.943529,119.740235 Z" fill="url(#GR0_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,106.695529 L 309.684706,119.740235 335.943529,119.740235 Z" fill="url(#GR0_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR1_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="119.740235" x2="322.899097" y2="106.611099">
+       <stop offset="1" style="stop-color: #3d597e; stop-opacity: 0.39"/>
+       <stop offset="0" style="stop-color: #482173; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="93.650824" x2="322.899097" y2="106.77996">
+       <stop offset="1" style="stop-color: #3d597e; stop-opacity: 0.75"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="106.695529" x2="335.943529" y2="106.695529">
+       <stop offset="1" style="stop-color: #3d597e; stop-opacity: 0.485"/>
+       <stop offset="0" style="stop-color: #3e8179; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,106.695529 L 335.943529,119.740235 335.943529,93.650824 Z" fill="#3d597e" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,106.695529 L 335.943529,119.740235 335.943529,93.650824 Z" fill="url(#GR1_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,106.695529 L 335.943529,119.740235 335.943529,93.650824 Z" fill="url(#GR1_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,106.695529 L 335.943529,119.740235 335.943529,93.650824 Z" fill="url(#GR1_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR2_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="93.650824" x2="322.899097" y2="106.77996">
+       <stop offset="1" style="stop-color: #408f7b; stop-opacity: 0.75"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2_1" gradientUnits="userSpaceOnUse" x1="309.684706" y1="93.650824" x2="322.729139" y2="106.77996">
+       <stop offset="1" style="stop-color: #408f7b; stop-opacity: 0.42"/>
+       <stop offset="0" style="stop-color: #52c569; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="106.695529" x2="322.814118" y2="93.650824">
+       <stop offset="1" style="stop-color: #408f7b; stop-opacity: 0.485"/>
+       <stop offset="0" style="stop-color: #3e8179; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,106.695529 L 335.943529,93.650824 309.684706,93.650824 Z" fill="#408f7b" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,106.695529 L 335.943529,93.650824 309.684706,93.650824 Z" fill="url(#GR2_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,106.695529 L 335.943529,93.650824 309.684706,93.650824 Z" fill="url(#GR2_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,106.695529 L 335.943529,93.650824 309.684706,93.650824 Z" fill="url(#GR2_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR3_0" gradientUnits="userSpaceOnUse" x1="309.684706" y1="93.650824" x2="322.729139" y2="106.77996">
+       <stop offset="1" style="stop-color: #40a875; stop-opacity: 0.42"/>
+       <stop offset="0" style="stop-color: #52c569; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR3_1" gradientUnits="userSpaceOnUse" x1="309.684706" y1="119.740235" x2="322.729139" y2="106.611099">
+       <stop offset="1" style="stop-color: #40a875; stop-opacity: 0.38"/>
+       <stop offset="0" style="stop-color: #2fb47c; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR3_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="106.695529" x2="309.684706" y2="106.695529">
+       <stop offset="1" style="stop-color: #40a875; stop-opacity: 0.485"/>
+       <stop offset="0" style="stop-color: #3e8179; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,106.695529 L 309.684706,93.650824 309.684706,119.740235 Z" fill="#40a875" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,106.695529 L 309.684706,93.650824 309.684706,119.740235 Z" fill="url(#GR3_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,106.695529 L 309.684706,93.650824 309.684706,119.740235 Z" fill="url(#GR3_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,106.695529 L 309.684706,93.650824 309.684706,119.740235 Z" fill="url(#GR3_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR4_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="119.740235" x2="348.987962" y2="106.611099">
+       <stop offset="1" style="stop-color: #8c7c53; stop-opacity: 0.39"/>
+       <stop offset="0" style="stop-color: #482173; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR4_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="119.740235" x2="349.15792" y2="106.611099">
+       <stop offset="1" style="stop-color: #8c7c53; stop-opacity: 0.13"/>
+       <stop offset="0" style="stop-color: #f1e51d; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR4_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="106.695529" x2="349.072941" y2="119.740235">
+       <stop offset="1" style="stop-color: #8c7c53; stop-opacity: 0.4175"/>
+       <stop offset="0" style="stop-color: #6a6e69; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,106.695529 L 335.943529,119.740235 362.202353,119.740235 Z" fill="#8c7c53" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,106.695529 L 335.943529,119.740235 362.202353,119.740235 Z" fill="url(#GR4_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,106.695529 L 335.943529,119.740235 362.202353,119.740235 Z" fill="url(#GR4_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,106.695529 L 335.943529,119.740235 362.202353,119.740235 Z" fill="url(#GR4_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR5_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="119.740235" x2="349.15792" y2="106.611099">
+       <stop offset="1" style="stop-color: #89895a; stop-opacity: 0.13"/>
+       <stop offset="0" style="stop-color: #f1e51d; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR5_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="93.650824" x2="349.15792" y2="106.77996">
+       <stop offset="1" style="stop-color: #89895a; stop-opacity: 0.4"/>
+       <stop offset="0" style="stop-color: #3f4788; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR5_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="106.695529" x2="362.202353" y2="106.695529">
+       <stop offset="1" style="stop-color: #89895a; stop-opacity: 0.4175"/>
+       <stop offset="0" style="stop-color: #6a6e69; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,106.695529 L 362.202353,119.740235 362.202353,93.650824 Z" fill="#89895a" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,106.695529 L 362.202353,119.740235 362.202353,93.650824 Z" fill="url(#GR5_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,106.695529 L 362.202353,119.740235 362.202353,93.650824 Z" fill="url(#GR5_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,106.695529 L 362.202353,119.740235 362.202353,93.650824 Z" fill="url(#GR5_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR6_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="93.650824" x2="349.15792" y2="106.77996">
+       <stop offset="1" style="stop-color: #495f80; stop-opacity: 0.4"/>
+       <stop offset="0" style="stop-color: #3f4788; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR6_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="93.650824" x2="348.987962" y2="106.77996">
+       <stop offset="1" style="stop-color: #495f80; stop-opacity: 0.75"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR6_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="106.695529" x2="349.072941" y2="93.650824">
+       <stop offset="1" style="stop-color: #495f80; stop-opacity: 0.4175"/>
+       <stop offset="0" style="stop-color: #6a6e69; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,106.695529 L 362.202353,93.650824 335.943529,93.650824 Z" fill="#495f80" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,106.695529 L 362.202353,93.650824 335.943529,93.650824 Z" fill="url(#GR6_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,106.695529 L 362.202353,93.650824 335.943529,93.650824 Z" fill="url(#GR6_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,106.695529 L 362.202353,93.650824 335.943529,93.650824 Z" fill="url(#GR6_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR7_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="93.650824" x2="348.987962" y2="106.77996">
+       <stop offset="1" style="stop-color: #4c5379; stop-opacity: 0.75"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR7_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="119.740235" x2="348.987962" y2="106.611099">
+       <stop offset="1" style="stop-color: #4c5379; stop-opacity: 0.39"/>
+       <stop offset="0" style="stop-color: #482173; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR7_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="106.695529" x2="335.943529" y2="106.695529">
+       <stop offset="1" style="stop-color: #4c5379; stop-opacity: 0.4175"/>
+       <stop offset="0" style="stop-color: #6a6e69; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,106.695529 L 335.943529,93.650824 335.943529,119.740235 Z" fill="#4c5379" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,106.695529 L 335.943529,93.650824 335.943529,119.740235 Z" fill="url(#GR7_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,106.695529 L 335.943529,93.650824 335.943529,119.740235 Z" fill="url(#GR7_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,106.695529 L 335.943529,93.650824 335.943529,119.740235 Z" fill="url(#GR7_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR8_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="119.740235" x2="375.246786" y2="106.611099">
+       <stop offset="1" style="stop-color: #7ab75b; stop-opacity: 0.13"/>
+       <stop offset="0" style="stop-color: #f1e51d; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR8_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="119.740235" x2="375.416744" y2="106.611099">
+       <stop offset="1" style="stop-color: #7ab75b; stop-opacity: 1"/>
+       <stop offset="0" style="stop-color: #20a486; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR8_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="106.695529" x2="375.331765" y2="119.740235">
+       <stop offset="1" style="stop-color: #7ab75b; stop-opacity: 0.6275"/>
+       <stop offset="0" style="stop-color: #5c9a6d; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,106.695529 L 362.202353,119.740235 388.461176,119.740235 Z" fill="#7ab75b" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,106.695529 L 362.202353,119.740235 388.461176,119.740235 Z" fill="url(#GR8_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,106.695529 L 362.202353,119.740235 388.461176,119.740235 Z" fill="url(#GR8_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,106.695529 L 362.202353,119.740235 388.461176,119.740235 Z" fill="url(#GR8_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR9_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="119.740235" x2="375.416744" y2="106.611099">
+       <stop offset="1" style="stop-color: #349c7f; stop-opacity: 1"/>
+       <stop offset="0" style="stop-color: #20a486; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR9_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="93.650824" x2="375.416744" y2="106.77996">
+       <stop offset="1" style="stop-color: #349c7f; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #1f978b; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR9_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="106.695529" x2="388.461176" y2="106.695529">
+       <stop offset="1" style="stop-color: #349c7f; stop-opacity: 0.6275"/>
+       <stop offset="0" style="stop-color: #5c9a6d; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,106.695529 L 388.461176,119.740235 388.461176,93.650824 Z" fill="#349c7f" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,106.695529 L 388.461176,119.740235 388.461176,93.650824 Z" fill="url(#GR9_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,106.695529 L 388.461176,119.740235 388.461176,93.650824 Z" fill="url(#GR9_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,106.695529 L 388.461176,119.740235 388.461176,93.650824 Z" fill="url(#GR9_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GRa_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="93.650824" x2="375.416744" y2="106.77996">
+       <stop offset="1" style="stop-color: #3e7d80; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #1f978b; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRa_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="93.650824" x2="375.246786" y2="106.77996">
+       <stop offset="1" style="stop-color: #3e7d80; stop-opacity: 0.4"/>
+       <stop offset="0" style="stop-color: #3f4788; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRa_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="106.695529" x2="375.331765" y2="93.650824">
+       <stop offset="1" style="stop-color: #3e7d80; stop-opacity: 0.6275"/>
+       <stop offset="0" style="stop-color: #5c9a6d; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,106.695529 L 388.461176,93.650824 362.202353,93.650824 Z" fill="#3e7d80" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,106.695529 L 388.461176,93.650824 362.202353,93.650824 Z" fill="url(#GRa_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,106.695529 L 388.461176,93.650824 362.202353,93.650824 Z" fill="url(#GRa_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,106.695529 L 388.461176,93.650824 362.202353,93.650824 Z" fill="url(#GRa_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GRb_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="93.650824" x2="375.246786" y2="106.77996">
+       <stop offset="1" style="stop-color: #84985c; stop-opacity: 0.4"/>
+       <stop offset="0" style="stop-color: #3f4788; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRb_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="119.740235" x2="375.246786" y2="106.611099">
+       <stop offset="1" style="stop-color: #84985c; stop-opacity: 0.13"/>
+       <stop offset="0" style="stop-color: #f1e51d; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRb_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="106.695529" x2="362.202353" y2="106.695529">
+       <stop offset="1" style="stop-color: #84985c; stop-opacity: 0.6275"/>
+       <stop offset="0" style="stop-color: #5c9a6d; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,106.695529 L 362.202353,93.650824 362.202353,119.740235 Z" fill="#84985c" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,106.695529 L 362.202353,93.650824 362.202353,119.740235 Z" fill="url(#GRb_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,106.695529 L 362.202353,93.650824 362.202353,119.740235 Z" fill="url(#GRb_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,106.695529 L 362.202353,93.650824 362.202353,119.740235 Z" fill="url(#GRb_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GRc_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="119.740235" x2="401.505609" y2="106.611099">
+       <stop offset="1" style="stop-color: #346781; stop-opacity: 1"/>
+       <stop offset="0" style="stop-color: #20a486; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRc_1" gradientUnits="userSpaceOnUse" x1="414.72" y1="119.740235" x2="401.675567" y2="106.611099">
+       <stop offset="1" style="stop-color: #346781; stop-opacity: 0.05"/>
+       <stop offset="0" style="stop-color: #472c7a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRc_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="106.695529" x2="401.590588" y2="119.740235">
+       <stop offset="1" style="stop-color: #346781; stop-opacity: 0.57"/>
+       <stop offset="0" style="stop-color: #336683; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,106.695529 L 388.461176,119.740235 414.72,119.740235 Z" fill="#346781" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,106.695529 L 388.461176,119.740235 414.72,119.740235 Z" fill="url(#GRc_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,106.695529 L 388.461176,119.740235 414.72,119.740235 Z" fill="url(#GRc_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,106.695529 L 388.461176,119.740235 414.72,119.740235 Z" fill="url(#GRc_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GRd_0" gradientUnits="userSpaceOnUse" x1="414.72" y1="119.740235" x2="401.675567" y2="106.611099">
+       <stop offset="1" style="stop-color: #40427f; stop-opacity: 0.05"/>
+       <stop offset="0" style="stop-color: #472c7a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRd_1" gradientUnits="userSpaceOnUse" x1="414.72" y1="93.650824" x2="401.675567" y2="106.77996">
+       <stop offset="1" style="stop-color: #40427f; stop-opacity: 0.25"/>
+       <stop offset="0" style="stop-color: #46337f; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRd_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="106.695529" x2="414.72" y2="106.695529">
+       <stop offset="1" style="stop-color: #40427f; stop-opacity: 0.57"/>
+       <stop offset="0" style="stop-color: #336683; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,106.695529 L 414.72,119.740235 414.72,93.650824 Z" fill="#40427f" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,106.695529 L 414.72,119.740235 414.72,93.650824 Z" fill="url(#GRd_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,106.695529 L 414.72,119.740235 414.72,93.650824 Z" fill="url(#GRd_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,106.695529 L 414.72,119.740235 414.72,93.650824 Z" fill="url(#GRd_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GRe_0" gradientUnits="userSpaceOnUse" x1="414.72" y1="93.650824" x2="401.675567" y2="106.77996">
+       <stop offset="1" style="stop-color: #336684; stop-opacity: 0.25"/>
+       <stop offset="0" style="stop-color: #46337f; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRe_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="93.650824" x2="401.505609" y2="106.77996">
+       <stop offset="1" style="stop-color: #336684; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #1f978b; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRe_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="106.695529" x2="401.590588" y2="93.650824">
+       <stop offset="1" style="stop-color: #336684; stop-opacity: 0.57"/>
+       <stop offset="0" style="stop-color: #336683; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,106.695529 L 414.72,93.650824 388.461176,93.650824 Z" fill="#336684" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,106.695529 L 414.72,93.650824 388.461176,93.650824 Z" fill="url(#GRe_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,106.695529 L 414.72,93.650824 388.461176,93.650824 Z" fill="url(#GRe_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,106.695529 L 414.72,93.650824 388.461176,93.650824 Z" fill="url(#GRe_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GRf_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="93.650824" x2="401.505609" y2="106.77996">
+       <stop offset="1" style="stop-color: #268b86; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #1f978b; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRf_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="119.740235" x2="401.505609" y2="106.611099">
+       <stop offset="1" style="stop-color: #268b86; stop-opacity: 1"/>
+       <stop offset="0" style="stop-color: #20a486; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GRf_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="106.695529" x2="388.461176" y2="106.695529">
+       <stop offset="1" style="stop-color: #268b86; stop-opacity: 0.57"/>
+       <stop offset="0" style="stop-color: #336683; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,106.695529 L 388.461176,93.650824 388.461176,119.740235 Z" fill="#268b86" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,106.695529 L 388.461176,93.650824 388.461176,119.740235 Z" fill="url(#GRf_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,106.695529 L 388.461176,93.650824 388.461176,119.740235 Z" fill="url(#GRf_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,106.695529 L 388.461176,93.650824 388.461176,119.740235 Z" fill="url(#GRf_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR10_0" gradientUnits="userSpaceOnUse" x1="309.684706" y1="93.650824" x2="322.729139" y2="80.521687">
+       <stop offset="1" style="stop-color: #4f9774; stop-opacity: 0.42"/>
+       <stop offset="0" style="stop-color: #52c569; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR10_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="93.650824" x2="322.899097" y2="80.521687">
+       <stop offset="1" style="stop-color: #4f9774; stop-opacity: 0.75"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR10_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="80.606118" x2="322.814118" y2="93.650824">
+       <stop offset="1" style="stop-color: #4f9774; stop-opacity: 0.76"/>
+       <stop offset="0" style="stop-color: #6a9766; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,80.606118 L 309.684706,93.650824 335.943529,93.650824 Z" fill="#4f9774" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,80.606118 L 309.684706,93.650824 335.943529,93.650824 Z" fill="url(#GR10_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,80.606118 L 309.684706,93.650824 335.943529,93.650824 Z" fill="url(#GR10_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,80.606118 L 309.684706,93.650824 335.943529,93.650824 Z" fill="url(#GR10_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR11_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="93.650824" x2="322.899097" y2="80.521687">
+       <stop offset="1" style="stop-color: #81a15a; stop-opacity: 0.75"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR11_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="67.561412" x2="322.899097" y2="80.690549">
+       <stop offset="1" style="stop-color: #81a15a; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #eae51a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR11_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="80.606118" x2="335.943529" y2="80.606118">
+       <stop offset="1" style="stop-color: #81a15a; stop-opacity: 0.76"/>
+       <stop offset="0" style="stop-color: #6a9766; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,80.606118 L 335.943529,93.650824 335.943529,67.561412 Z" fill="#81a15a" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,80.606118 L 335.943529,93.650824 335.943529,67.561412 Z" fill="url(#GR11_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,80.606118 L 335.943529,93.650824 335.943529,67.561412 Z" fill="url(#GR11_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,80.606118 L 335.943529,93.650824 335.943529,67.561412 Z" fill="url(#GR11_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR12_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="67.561412" x2="322.899097" y2="80.690549">
+       <stop offset="1" style="stop-color: #869758; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #eae51a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR12_1" gradientUnits="userSpaceOnUse" x1="309.684706" y1="67.561412" x2="322.729139" y2="80.690549">
+       <stop offset="1" style="stop-color: #869758; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #3e4a89; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR12_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="80.606118" x2="322.814118" y2="67.561412">
+       <stop offset="1" style="stop-color: #869758; stop-opacity: 0.76"/>
+       <stop offset="0" style="stop-color: #6a9766; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,80.606118 L 335.943529,67.561412 309.684706,67.561412 Z" fill="#869758" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,80.606118 L 335.943529,67.561412 309.684706,67.561412 Z" fill="url(#GR12_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,80.606118 L 335.943529,67.561412 309.684706,67.561412 Z" fill="url(#GR12_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,80.606118 L 335.943529,67.561412 309.684706,67.561412 Z" fill="url(#GR12_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR13_0" gradientUnits="userSpaceOnUse" x1="309.684706" y1="67.561412" x2="322.729139" y2="80.690549">
+       <stop offset="1" style="stop-color: #538d73; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #3e4a89; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR13_1" gradientUnits="userSpaceOnUse" x1="309.684706" y1="93.650824" x2="322.729139" y2="80.521687">
+       <stop offset="1" style="stop-color: #538d73; stop-opacity: 0.42"/>
+       <stop offset="0" style="stop-color: #52c569; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR13_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="80.606118" x2="309.684706" y2="80.606118">
+       <stop offset="1" style="stop-color: #538d73; stop-opacity: 0.76"/>
+       <stop offset="0" style="stop-color: #6a9766; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,80.606118 L 309.684706,67.561412 309.684706,93.650824 Z" fill="#538d73" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,80.606118 L 309.684706,67.561412 309.684706,93.650824 Z" fill="url(#GR13_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,80.606118 L 309.684706,67.561412 309.684706,93.650824 Z" fill="url(#GR13_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,80.606118 L 309.684706,67.561412 309.684706,93.650824 Z" fill="url(#GR13_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR14_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="93.650824" x2="348.987962" y2="80.521687">
+       <stop offset="1" style="stop-color: #4b6d7e; stop-opacity: 0.75"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR14_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="93.650824" x2="349.15792" y2="80.521687">
+       <stop offset="1" style="stop-color: #4b6d7e; stop-opacity: 0.4"/>
+       <stop offset="0" style="stop-color: #3f4788; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR14_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="80.606118" x2="349.072941" y2="93.650824">
+       <stop offset="1" style="stop-color: #4b6d7e; stop-opacity: 0.6775"/>
+       <stop offset="0" style="stop-color: #719862; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,80.606118 L 335.943529,93.650824 362.202353,93.650824 Z" fill="#4b6d7e" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,80.606118 L 335.943529,93.650824 362.202353,93.650824 Z" fill="url(#GR14_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,80.606118 L 335.943529,93.650824 362.202353,93.650824 Z" fill="url(#GR14_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,80.606118 L 335.943529,93.650824 362.202353,93.650824 Z" fill="url(#GR14_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR15_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="93.650824" x2="349.15792" y2="80.521687">
+       <stop offset="1" style="stop-color: #5f8f6c; stop-opacity: 0.4"/>
+       <stop offset="0" style="stop-color: #3f4788; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR15_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="67.561412" x2="349.15792" y2="80.690549">
+       <stop offset="1" style="stop-color: #5f8f6c; stop-opacity: 0.67"/>
+       <stop offset="0" style="stop-color: #6ccd5a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR15_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="80.606118" x2="362.202353" y2="80.606118">
+       <stop offset="1" style="stop-color: #5f8f6c; stop-opacity: 0.6775"/>
+       <stop offset="0" style="stop-color: #719862; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,80.606118 L 362.202353,93.650824 362.202353,67.561412 Z" fill="#5f8f6c" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,80.606118 L 362.202353,93.650824 362.202353,67.561412 Z" fill="url(#GR15_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,80.606118 L 362.202353,93.650824 362.202353,67.561412 Z" fill="url(#GR15_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,80.606118 L 362.202353,93.650824 362.202353,67.561412 Z" fill="url(#GR15_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR16_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="67.561412" x2="349.15792" y2="80.690549">
+       <stop offset="1" style="stop-color: #97c347; stop-opacity: 0.67"/>
+       <stop offset="0" style="stop-color: #6ccd5a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR16_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="67.561412" x2="348.987962" y2="80.690549">
+       <stop offset="1" style="stop-color: #97c347; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #eae51a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR16_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="80.606118" x2="349.072941" y2="67.561412">
+       <stop offset="1" style="stop-color: #97c347; stop-opacity: 0.6775"/>
+       <stop offset="0" style="stop-color: #719862; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,80.606118 L 362.202353,67.561412 335.943529,67.561412 Z" fill="#97c347" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,80.606118 L 362.202353,67.561412 335.943529,67.561412 Z" fill="url(#GR16_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,80.606118 L 362.202353,67.561412 335.943529,67.561412 Z" fill="url(#GR16_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,80.606118 L 362.202353,67.561412 335.943529,67.561412 Z" fill="url(#GR16_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR17_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="67.561412" x2="348.987962" y2="80.690549">
+       <stop offset="1" style="stop-color: #84a259; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #eae51a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR17_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="93.650824" x2="348.987962" y2="80.521687">
+       <stop offset="1" style="stop-color: #84a259; stop-opacity: 0.75"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR17_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="80.606118" x2="335.943529" y2="80.606118">
+       <stop offset="1" style="stop-color: #84a259; stop-opacity: 0.6775"/>
+       <stop offset="0" style="stop-color: #719862; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,80.606118 L 335.943529,67.561412 335.943529,93.650824 Z" fill="#84a259" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,80.606118 L 335.943529,67.561412 335.943529,93.650824 Z" fill="url(#GR17_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,80.606118 L 335.943529,67.561412 335.943529,93.650824 Z" fill="url(#GR17_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,80.606118 L 335.943529,67.561412 335.943529,93.650824 Z" fill="url(#GR17_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR18_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="93.650824" x2="375.246786" y2="80.521687">
+       <stop offset="1" style="stop-color: #366e81; stop-opacity: 0.4"/>
+       <stop offset="0" style="stop-color: #3f4788; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR18_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="93.650824" x2="375.416744" y2="80.521687">
+       <stop offset="1" style="stop-color: #366e81; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #1f978b; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR18_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="80.606118" x2="375.331765" y2="93.650824">
+       <stop offset="1" style="stop-color: #366e81; stop-opacity: 0.735"/>
+       <stop offset="0" style="stop-color: #436b70; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,80.606118 L 362.202353,93.650824 388.461176,93.650824 Z" fill="#366e81" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,80.606118 L 362.202353,93.650824 388.461176,93.650824 Z" fill="url(#GR18_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,80.606118 L 362.202353,93.650824 388.461176,93.650824 Z" fill="url(#GR18_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,80.606118 L 362.202353,93.650824 388.461176,93.650824 Z" fill="url(#GR18_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR19_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="93.650824" x2="375.416744" y2="80.521687">
+       <stop offset="1" style="stop-color: #375770; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #1f978b; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR19_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="67.561412" x2="375.416744" y2="80.690549">
+       <stop offset="1" style="stop-color: #375770; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR19_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="80.606118" x2="388.461176" y2="80.606118">
+       <stop offset="1" style="stop-color: #375770; stop-opacity: 0.735"/>
+       <stop offset="0" style="stop-color: #436b70; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,80.606118 L 388.461176,93.650824 388.461176,67.561412 Z" fill="#375770" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,80.606118 L 388.461176,93.650824 388.461176,67.561412 Z" fill="url(#GR19_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,80.606118 L 388.461176,93.650824 388.461176,67.561412 Z" fill="url(#GR19_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,80.606118 L 388.461176,93.650824 388.461176,67.561412 Z" fill="url(#GR19_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR1a_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="67.561412" x2="375.416744" y2="80.690549">
+       <stop offset="1" style="stop-color: #51695f; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1a_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="67.561412" x2="375.246786" y2="80.690549">
+       <stop offset="1" style="stop-color: #51695f; stop-opacity: 0.67"/>
+       <stop offset="0" style="stop-color: #6ccd5a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1a_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="80.606118" x2="375.331765" y2="67.561412">
+       <stop offset="1" style="stop-color: #51695f; stop-opacity: 0.735"/>
+       <stop offset="0" style="stop-color: #436b70; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,80.606118 L 388.461176,67.561412 362.202353,67.561412 Z" fill="#51695f" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,80.606118 L 388.461176,67.561412 362.202353,67.561412 Z" fill="url(#GR1a_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,80.606118 L 388.461176,67.561412 362.202353,67.561412 Z" fill="url(#GR1a_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,80.606118 L 388.461176,67.561412 362.202353,67.561412 Z" fill="url(#GR1a_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR1b_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="67.561412" x2="375.246786" y2="80.690549">
+       <stop offset="1" style="stop-color: #4f8071; stop-opacity: 0.67"/>
+       <stop offset="0" style="stop-color: #6ccd5a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1b_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="93.650824" x2="375.246786" y2="80.521687">
+       <stop offset="1" style="stop-color: #4f8071; stop-opacity: 0.4"/>
+       <stop offset="0" style="stop-color: #3f4788; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1b_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="80.606118" x2="362.202353" y2="80.606118">
+       <stop offset="1" style="stop-color: #4f8071; stop-opacity: 0.735"/>
+       <stop offset="0" style="stop-color: #436b70; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,80.606118 L 362.202353,67.561412 362.202353,93.650824 Z" fill="#4f8071" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,80.606118 L 362.202353,67.561412 362.202353,93.650824 Z" fill="url(#GR1b_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,80.606118 L 362.202353,67.561412 362.202353,93.650824 Z" fill="url(#GR1b_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,80.606118 L 362.202353,67.561412 362.202353,93.650824 Z" fill="url(#GR1b_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR1c_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="93.650824" x2="401.505609" y2="80.521687">
+       <stop offset="1" style="stop-color: #3d677a; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #1f978b; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1c_1" gradientUnits="userSpaceOnUse" x1="414.72" y1="93.650824" x2="401.675567" y2="80.521687">
+       <stop offset="1" style="stop-color: #3d677a; stop-opacity: 0.25"/>
+       <stop offset="0" style="stop-color: #46337f; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1c_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="80.606118" x2="401.590588" y2="93.650824">
+       <stop offset="1" style="stop-color: #3d677a; stop-opacity: 0.6425"/>
+       <stop offset="0" style="stop-color: #536a65; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,80.606118 L 388.461176,93.650824 414.72,93.650824 Z" fill="#3d677a" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,80.606118 L 388.461176,93.650824 414.72,93.650824 Z" fill="url(#GR1c_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,80.606118 L 388.461176,93.650824 414.72,93.650824 Z" fill="url(#GR1c_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,80.606118 L 388.461176,93.650824 414.72,93.650824 Z" fill="url(#GR1c_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR1d_0" gradientUnits="userSpaceOnUse" x1="414.72" y1="93.650824" x2="401.675567" y2="80.521687">
+       <stop offset="1" style="stop-color: #6a7d5e; stop-opacity: 0.25"/>
+       <stop offset="0" style="stop-color: #46337f; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1d_1" gradientUnits="userSpaceOnUse" x1="414.72" y1="67.561412" x2="401.675567" y2="80.690549">
+       <stop offset="1" style="stop-color: #6a7d5e; stop-opacity: 0.45"/>
+       <stop offset="0" style="stop-color: #a5db36; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1d_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="80.606118" x2="414.72" y2="80.606118">
+       <stop offset="1" style="stop-color: #6a7d5e; stop-opacity: 0.6425"/>
+       <stop offset="0" style="stop-color: #536a65; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,80.606118 L 414.72,93.650824 414.72,67.561412 Z" fill="#6a7d5e" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,80.606118 L 414.72,93.650824 414.72,67.561412 Z" fill="url(#GR1d_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,80.606118 L 414.72,93.650824 414.72,67.561412 Z" fill="url(#GR1d_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,80.606118 L 414.72,93.650824 414.72,67.561412 Z" fill="url(#GR1d_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR1e_0" gradientUnits="userSpaceOnUse" x1="414.72" y1="67.561412" x2="401.675567" y2="80.690549">
+       <stop offset="1" style="stop-color: #6a6d4f; stop-opacity: 0.45"/>
+       <stop offset="0" style="stop-color: #a5db36; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1e_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="67.561412" x2="401.505609" y2="80.690549">
+       <stop offset="1" style="stop-color: #6a6d4f; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1e_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="80.606118" x2="401.590588" y2="67.561412">
+       <stop offset="1" style="stop-color: #6a6d4f; stop-opacity: 0.6425"/>
+       <stop offset="0" style="stop-color: #536a65; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,80.606118 L 414.72,67.561412 388.461176,67.561412 Z" fill="#6a6d4f" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,80.606118 L 414.72,67.561412 388.461176,67.561412 Z" fill="url(#GR1e_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,80.606118 L 414.72,67.561412 388.461176,67.561412 Z" fill="url(#GR1e_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,80.606118 L 414.72,67.561412 388.461176,67.561412 Z" fill="url(#GR1e_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR1f_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="67.561412" x2="401.505609" y2="80.690549">
+       <stop offset="1" style="stop-color: #3d566c; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1f_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="93.650824" x2="401.505609" y2="80.521687">
+       <stop offset="1" style="stop-color: #3d566c; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #1f978b; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR1f_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="80.606118" x2="388.461176" y2="80.606118">
+       <stop offset="1" style="stop-color: #3d566c; stop-opacity: 0.6425"/>
+       <stop offset="0" style="stop-color: #536a65; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,80.606118 L 388.461176,67.561412 388.461176,93.650824 Z" fill="#3d566c" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,80.606118 L 388.461176,67.561412 388.461176,93.650824 Z" fill="url(#GR1f_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,80.606118 L 388.461176,67.561412 388.461176,93.650824 Z" fill="url(#GR1f_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,80.606118 L 388.461176,67.561412 388.461176,93.650824 Z" fill="url(#GR1f_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR20_0" gradientUnits="userSpaceOnUse" x1="309.684706" y1="67.561412" x2="322.729139" y2="54.432275">
+       <stop offset="1" style="stop-color: #858857; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #3e4a89; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR20_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="67.561412" x2="322.899097" y2="54.432275">
+       <stop offset="1" style="stop-color: #858857; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #eae51a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR20_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="54.516706" x2="322.814118" y2="67.561412">
+       <stop offset="1" style="stop-color: #858857; stop-opacity: 0.875"/>
+       <stop offset="0" style="stop-color: #676862; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,54.516706 L 309.684706,67.561412 335.943529,67.561412 Z" fill="#858857" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,54.516706 L 309.684706,67.561412 335.943529,67.561412 Z" fill="url(#GR20_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,54.516706 L 309.684706,67.561412 335.943529,67.561412 Z" fill="url(#GR20_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,54.516706 L 309.684706,67.561412 335.943529,67.561412 Z" fill="url(#GR20_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR21_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="67.561412" x2="322.899097" y2="54.432275">
+       <stop offset="1" style="stop-color: #7f9459; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #eae51a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR21_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="41.472" x2="322.899097" y2="54.601137">
+       <stop offset="1" style="stop-color: #7f9459; stop-opacity: 0.8"/>
+       <stop offset="0" style="stop-color: #2e6f8e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR21_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="54.516706" x2="335.943529" y2="54.516706">
+       <stop offset="1" style="stop-color: #7f9459; stop-opacity: 0.875"/>
+       <stop offset="0" style="stop-color: #676862; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,54.516706 L 335.943529,67.561412 335.943529,41.472 Z" fill="#7f9459" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,54.516706 L 335.943529,67.561412 335.943529,41.472 Z" fill="url(#GR21_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,54.516706 L 335.943529,67.561412 335.943529,41.472 Z" fill="url(#GR21_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,54.516706 L 335.943529,67.561412 335.943529,41.472 Z" fill="url(#GR21_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR22_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="41.472" x2="322.899097" y2="54.601137">
+       <stop offset="1" style="stop-color: #48496d; stop-opacity: 0.8"/>
+       <stop offset="0" style="stop-color: #2e6f8e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR22_1" gradientUnits="userSpaceOnUse" x1="309.684706" y1="41.472" x2="322.729139" y2="54.601137">
+       <stop offset="1" style="stop-color: #48496d; stop-opacity: 0.83"/>
+       <stop offset="0" style="stop-color: #450457; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR22_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="54.516706" x2="322.814118" y2="41.472">
+       <stop offset="1" style="stop-color: #48496d; stop-opacity: 0.875"/>
+       <stop offset="0" style="stop-color: #676862; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,54.516706 L 335.943529,41.472 309.684706,41.472 Z" fill="#48496d" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,54.516706 L 335.943529,41.472 309.684706,41.472 Z" fill="url(#GR22_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,54.516706 L 335.943529,41.472 309.684706,41.472 Z" fill="url(#GR22_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,54.516706 L 335.943529,41.472 309.684706,41.472 Z" fill="url(#GR22_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR23_0" gradientUnits="userSpaceOnUse" x1="309.684706" y1="41.472" x2="322.729139" y2="54.601137">
+       <stop offset="1" style="stop-color: #4e3d6b; stop-opacity: 0.83"/>
+       <stop offset="0" style="stop-color: #450457; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR23_1" gradientUnits="userSpaceOnUse" x1="309.684706" y1="67.561412" x2="322.729139" y2="54.432275">
+       <stop offset="1" style="stop-color: #4e3d6b; stop-opacity: 0.98"/>
+       <stop offset="0" style="stop-color: #3e4a89; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR23_2" gradientUnits="userSpaceOnUse" x1="322.814118" y1="54.516706" x2="309.684706" y2="54.516706">
+       <stop offset="1" style="stop-color: #4e3d6b; stop-opacity: 0.875"/>
+       <stop offset="0" style="stop-color: #676862; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 322.814118,54.516706 L 309.684706,41.472 309.684706,67.561412 Z" fill="#4e3d6b" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 322.814118,54.516706 L 309.684706,41.472 309.684706,67.561412 Z" fill="url(#GR23_0)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,54.516706 L 309.684706,41.472 309.684706,67.561412 Z" fill="url(#GR23_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 322.814118,54.516706 L 309.684706,41.472 309.684706,67.561412 Z" fill="url(#GR23_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR24_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="67.561412" x2="348.987962" y2="54.432275">
+       <stop offset="1" style="stop-color: #a7d13f; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #eae51a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR24_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="67.561412" x2="349.15792" y2="54.432275">
+       <stop offset="1" style="stop-color: #a7d13f; stop-opacity: 0.67"/>
+       <stop offset="0" style="stop-color: #6ccd5a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR24_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="54.516706" x2="349.072941" y2="67.561412">
+       <stop offset="1" style="stop-color: #a7d13f; stop-opacity: 0.72"/>
+       <stop offset="0" style="stop-color: #a0c24a; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,54.516706 L 335.943529,67.561412 362.202353,67.561412 Z" fill="#a7d13f" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,54.516706 L 335.943529,67.561412 362.202353,67.561412 Z" fill="url(#GR24_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,54.516706 L 335.943529,67.561412 362.202353,67.561412 Z" fill="url(#GR24_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,54.516706 L 335.943529,67.561412 362.202353,67.561412 Z" fill="url(#GR24_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR25_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="67.561412" x2="349.15792" y2="54.432275">
+       <stop offset="1" style="stop-color: #aed243; stop-opacity: 0.67"/>
+       <stop offset="0" style="stop-color: #6ccd5a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR25_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="41.472" x2="349.15792" y2="54.601137">
+       <stop offset="1" style="stop-color: #aed243; stop-opacity: 0.52"/>
+       <stop offset="0" style="stop-color: #fde725; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR25_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="54.516706" x2="362.202353" y2="54.516706">
+       <stop offset="1" style="stop-color: #aed243; stop-opacity: 0.72"/>
+       <stop offset="0" style="stop-color: #a0c24a; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,54.516706 L 362.202353,67.561412 362.202353,41.472 Z" fill="#aed243" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,54.516706 L 362.202353,67.561412 362.202353,41.472 Z" fill="url(#GR25_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,54.516706 L 362.202353,67.561412 362.202353,41.472 Z" fill="url(#GR25_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,54.516706 L 362.202353,67.561412 362.202353,41.472 Z" fill="url(#GR25_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR26_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="41.472" x2="349.15792" y2="54.601137">
+       <stop offset="1" style="stop-color: #99b354; stop-opacity: 0.52"/>
+       <stop offset="0" style="stop-color: #fde725; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR26_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="41.472" x2="348.987962" y2="54.601137">
+       <stop offset="1" style="stop-color: #99b354; stop-opacity: 0.8"/>
+       <stop offset="0" style="stop-color: #2e6f8e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR26_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="54.516706" x2="349.072941" y2="41.472">
+       <stop offset="1" style="stop-color: #99b354; stop-opacity: 0.72"/>
+       <stop offset="0" style="stop-color: #a0c24a; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,54.516706 L 362.202353,41.472 335.943529,41.472 Z" fill="#99b354" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,54.516706 L 362.202353,41.472 335.943529,41.472 Z" fill="url(#GR26_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,54.516706 L 362.202353,41.472 335.943529,41.472 Z" fill="url(#GR26_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,54.516706 L 362.202353,41.472 335.943529,41.472 Z" fill="url(#GR26_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR27_0" gradientUnits="userSpaceOnUse" x1="335.943529" y1="41.472" x2="348.987962" y2="54.601137">
+       <stop offset="1" style="stop-color: #92b250; stop-opacity: 0.8"/>
+       <stop offset="0" style="stop-color: #2e6f8e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR27_1" gradientUnits="userSpaceOnUse" x1="335.943529" y1="67.561412" x2="348.987962" y2="54.432275">
+       <stop offset="1" style="stop-color: #92b250; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #eae51a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR27_2" gradientUnits="userSpaceOnUse" x1="349.072941" y1="54.516706" x2="335.943529" y2="54.516706">
+       <stop offset="1" style="stop-color: #92b250; stop-opacity: 0.72"/>
+       <stop offset="0" style="stop-color: #a0c24a; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 349.072941,54.516706 L 335.943529,41.472 335.943529,67.561412 Z" fill="#92b250" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 349.072941,54.516706 L 335.943529,41.472 335.943529,67.561412 Z" fill="url(#GR27_0)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,54.516706 L 335.943529,41.472 335.943529,67.561412 Z" fill="url(#GR27_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 349.072941,54.516706 L 335.943529,41.472 335.943529,67.561412 Z" fill="url(#GR27_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR28_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="67.561412" x2="375.246786" y2="54.432275">
+       <stop offset="1" style="stop-color: #637955; stop-opacity: 0.67"/>
+       <stop offset="0" style="stop-color: #6ccd5a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR28_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="67.561412" x2="375.416744" y2="54.432275">
+       <stop offset="1" style="stop-color: #637955; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR28_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="54.516706" x2="375.331765" y2="67.561412">
+       <stop offset="1" style="stop-color: #637955; stop-opacity: 0.6375"/>
+       <stop offset="0" style="stop-color: #7a9c52; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,54.516706 L 362.202353,67.561412 388.461176,67.561412 Z" fill="#637955" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,54.516706 L 362.202353,67.561412 388.461176,67.561412 Z" fill="url(#GR28_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,54.516706 L 362.202353,67.561412 388.461176,67.561412 Z" fill="url(#GR28_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,54.516706 L 362.202353,67.561412 388.461176,67.561412 Z" fill="url(#GR28_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR29_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="67.561412" x2="375.416744" y2="54.432275">
+       <stop offset="1" style="stop-color: #54735e; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR29_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="41.472" x2="375.416744" y2="54.601137">
+       <stop offset="1" style="stop-color: #54735e; stop-opacity: 0.47"/>
+       <stop offset="0" style="stop-color: #3dbc74; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR29_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="54.516706" x2="388.461176" y2="54.516706">
+       <stop offset="1" style="stop-color: #54735e; stop-opacity: 0.6375"/>
+       <stop offset="0" style="stop-color: #7a9c52; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,54.516706 L 388.461176,67.561412 388.461176,41.472 Z" fill="#54735e" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,54.516706 L 388.461176,67.561412 388.461176,41.472 Z" fill="url(#GR29_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,54.516706 L 388.461176,67.561412 388.461176,41.472 Z" fill="url(#GR29_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,54.516706 L 388.461176,67.561412 388.461176,41.472 Z" fill="url(#GR29_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR2a_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="41.472" x2="375.416744" y2="54.601137">
+       <stop offset="1" style="stop-color: #92c04e; stop-opacity: 0.47"/>
+       <stop offset="0" style="stop-color: #3dbc74; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2a_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="41.472" x2="375.246786" y2="54.601137">
+       <stop offset="1" style="stop-color: #92c04e; stop-opacity: 0.52"/>
+       <stop offset="0" style="stop-color: #fde725; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2a_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="54.516706" x2="375.331765" y2="41.472">
+       <stop offset="1" style="stop-color: #92c04e; stop-opacity: 0.6375"/>
+       <stop offset="0" style="stop-color: #7a9c52; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,54.516706 L 388.461176,41.472 362.202353,41.472 Z" fill="#92c04e" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,54.516706 L 388.461176,41.472 362.202353,41.472 Z" fill="url(#GR2a_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,54.516706 L 388.461176,41.472 362.202353,41.472 Z" fill="url(#GR2a_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,54.516706 L 388.461176,41.472 362.202353,41.472 Z" fill="url(#GR2a_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR2b_0" gradientUnits="userSpaceOnUse" x1="362.202353" y1="41.472" x2="375.246786" y2="54.601137">
+       <stop offset="1" style="stop-color: #a1c645; stop-opacity: 0.52"/>
+       <stop offset="0" style="stop-color: #fde725; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2b_1" gradientUnits="userSpaceOnUse" x1="362.202353" y1="67.561412" x2="375.246786" y2="54.432275">
+       <stop offset="1" style="stop-color: #a1c645; stop-opacity: 0.67"/>
+       <stop offset="0" style="stop-color: #6ccd5a; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2b_2" gradientUnits="userSpaceOnUse" x1="375.331765" y1="54.516706" x2="362.202353" y2="54.516706">
+       <stop offset="1" style="stop-color: #a1c645; stop-opacity: 0.6375"/>
+       <stop offset="0" style="stop-color: #7a9c52; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 375.331765,54.516706 L 362.202353,41.472 362.202353,67.561412 Z" fill="#a1c645" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 375.331765,54.516706 L 362.202353,41.472 362.202353,67.561412 Z" fill="url(#GR2b_0)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,54.516706 L 362.202353,41.472 362.202353,67.561412 Z" fill="url(#GR2b_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 375.331765,54.516706 L 362.202353,41.472 362.202353,67.561412 Z" fill="url(#GR2b_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR2c_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="67.561412" x2="401.505609" y2="54.432275">
+       <stop offset="1" style="stop-color: #6a744f; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2c_1" gradientUnits="userSpaceOnUse" x1="414.72" y1="67.561412" x2="401.675567" y2="54.432275">
+       <stop offset="1" style="stop-color: #6a744f; stop-opacity: 0.45"/>
+       <stop offset="0" style="stop-color: #a5db36; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2c_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="54.516706" x2="401.590588" y2="67.561412">
+       <stop offset="1" style="stop-color: #6a744f; stop-opacity: 0.63"/>
+       <stop offset="0" style="stop-color: #568063; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,54.516706 L 388.461176,67.561412 414.72,67.561412 Z" fill="#6a744f" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,54.516706 L 388.461176,67.561412 414.72,67.561412 Z" fill="url(#GR2c_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,54.516706 L 388.461176,67.561412 414.72,67.561412 Z" fill="url(#GR2c_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,54.516706 L 388.461176,67.561412 414.72,67.561412 Z" fill="url(#GR2c_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR2d_0" gradientUnits="userSpaceOnUse" x1="414.72" y1="67.561412" x2="401.675567" y2="54.432275">
+       <stop offset="1" style="stop-color: #649762; stop-opacity: 0.45"/>
+       <stop offset="0" style="stop-color: #a5db36; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2d_1" gradientUnits="userSpaceOnUse" x1="414.72" y1="41.472" x2="401.675567" y2="54.601137">
+       <stop offset="1" style="stop-color: #649762; stop-opacity: 0.71"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2d_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="54.516706" x2="414.72" y2="54.516706">
+       <stop offset="1" style="stop-color: #649762; stop-opacity: 0.63"/>
+       <stop offset="0" style="stop-color: #568063; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,54.516706 L 414.72,67.561412 414.72,41.472 Z" fill="#649762" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,54.516706 L 414.72,67.561412 414.72,41.472 Z" fill="url(#GR2d_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,54.516706 L 414.72,67.561412 414.72,41.472 Z" fill="url(#GR2d_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,54.516706 L 414.72,67.561412 414.72,41.472 Z" fill="url(#GR2d_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR2e_0" gradientUnits="userSpaceOnUse" x1="414.72" y1="41.472" x2="401.675567" y2="54.601137">
+       <stop offset="1" style="stop-color: #418c77; stop-opacity: 0.71"/>
+       <stop offset="0" style="stop-color: #30698e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2e_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="41.472" x2="401.505609" y2="54.601137">
+       <stop offset="1" style="stop-color: #418c77; stop-opacity: 0.47"/>
+       <stop offset="0" style="stop-color: #3dbc74; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2e_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="54.516706" x2="401.590588" y2="41.472">
+       <stop offset="1" style="stop-color: #418c77; stop-opacity: 0.63"/>
+       <stop offset="0" style="stop-color: #568063; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,54.516706 L 414.72,41.472 388.461176,41.472 Z" fill="#418c77" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,54.516706 L 414.72,41.472 388.461176,41.472 Z" fill="url(#GR2e_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,54.516706 L 414.72,41.472 388.461176,41.472 Z" fill="url(#GR2e_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,54.516706 L 414.72,41.472 388.461176,41.472 Z" fill="url(#GR2e_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR2f_0" gradientUnits="userSpaceOnUse" x1="388.461176" y1="41.472" x2="401.505609" y2="54.601137">
+       <stop offset="1" style="stop-color: #486a64; stop-opacity: 0.47"/>
+       <stop offset="0" style="stop-color: #3dbc74; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2f_1" gradientUnits="userSpaceOnUse" x1="388.461176" y1="67.561412" x2="401.505609" y2="54.432275">
+       <stop offset="1" style="stop-color: #486a64; stop-opacity: 0.89"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR2f_2" gradientUnits="userSpaceOnUse" x1="401.590588" y1="54.516706" x2="388.461176" y2="54.516706">
+       <stop offset="1" style="stop-color: #486a64; stop-opacity: 0.63"/>
+       <stop offset="0" style="stop-color: #568063; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 401.590588,54.516706 L 388.461176,41.472 388.461176,67.561412 Z" fill="#486a64" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 401.590588,54.516706 L 388.461176,41.472 388.461176,67.561412 Z" fill="url(#GR2f_0)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,54.516706 L 388.461176,41.472 388.461176,67.561412 Z" fill="url(#GR2f_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 401.590588,54.516706 L 388.461176,41.472 388.461176,67.561412 Z" fill="url(#GR2f_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_5">
+    <g id="xtick_7">
+     <g id="line2d_15">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="309.684706" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_15">
+      <!-- 0 -->
+      <g transform="translate(306.503456 134.337892) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_8">
+     <g id="line2d_16">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="362.202353" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_16">
+      <!-- 2 -->
+      <g transform="translate(359.021103 134.337892) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_9">
+     <g id="line2d_17">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="414.72" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_17">
+      <!-- 4 -->
+      <g transform="translate(411.53875 134.337892) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-17"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_6">
+    <g id="ytick_9">
+     <g id="line2d_18">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="119.740235" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_18">
+      <!-- 0 -->
+      <g transform="translate(296.322206 123.539063) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_10">
+     <g id="line2d_19">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="93.650824" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_19">
+      <!-- 1 -->
+      <g transform="translate(296.322206 97.449652) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_11">
+     <g id="line2d_20">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="67.561412" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_20">
+      <!-- 2 -->
+      <g transform="translate(296.322206 71.36024) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_12">
+     <g id="line2d_21">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="41.472" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_21">
+      <!-- 3 -->
+      <g transform="translate(296.322206 45.270828) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-16"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_13">
+    <path d="M 309.684706 119.740235 
+L 309.684706 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_14">
+    <path d="M 414.72 119.740235 
+L 414.72 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 309.684706 119.740235 
+L 414.72 119.740235 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 309.684706 41.472 
+L 414.72 41.472 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="patch_17">
+    <path d="M 57.6 213.662118 
+L 162.635294 213.662118 
+L 162.635294 135.393882 
+L 57.6 135.393882 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="PolyQuadMesh_1">
+    <path d="M 57.6 213.662118 
+L 57.6 174.528 
+L 92.611765 174.528 
+L 92.611765 213.662118 
+L 57.6 213.662118 
+z
+" clip-path="url(#p265112d407)" style="fill: #24878e; fill-opacity: 0.17"/>
+    <path d="M 92.611765 213.662118 
+L 92.611765 174.528 
+L 127.623529 174.528 
+L 127.623529 213.662118 
+L 92.611765 213.662118 
+z
+" clip-path="url(#p265112d407)" style="fill: #440154; fill-opacity: 0.02"/>
+    <path d="M 127.623529 213.662118 
+L 127.623529 174.528 
+L 162.635294 174.528 
+L 162.635294 213.662118 
+L 127.623529 213.662118 
+z
+" clip-path="url(#p265112d407)" style="fill: #e2e418; fill-opacity: 0.12"/>
+    <path d="M 57.6 174.528 
+L 57.6 135.393882 
+L 92.611765 135.393882 
+L 92.611765 174.528 
+L 57.6 174.528 
+z
+" clip-path="url(#p265112d407)" style="fill: #3a548c; fill-opacity: 0.59"/>
+    <path d="M 92.611765 174.528 
+L 92.611765 135.393882 
+L 127.623529 135.393882 
+L 127.623529 174.528 
+L 92.611765 174.528 
+z
+" clip-path="url(#p265112d407)" style="fill: #20a386; fill-opacity: 0.36"/>
+    <path d="M 127.623529 174.528 
+L 127.623529 135.393882 
+L 162.635294 135.393882 
+L 162.635294 174.528 
+L 127.623529 174.528 
+z
+" clip-path="url(#p265112d407)" style="fill: #fde725; fill-opacity: 0.26"/>
+   </g>
+   <g id="matplotlib.axis_7">
+    <g id="xtick_10">
+     <g id="line2d_22">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="57.6" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_22">
+      <!-- 0 -->
+      <g transform="translate(54.41875 228.259774) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_11">
+     <g id="line2d_23">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="92.611765" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_23">
+      <!-- 1 -->
+      <g transform="translate(89.430515 228.259774) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_12">
+     <g id="line2d_24">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="127.623529" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_24">
+      <!-- 2 -->
+      <g transform="translate(124.442279 228.259774) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_13">
+     <g id="line2d_25">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="162.635294" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_25">
+      <!-- 3 -->
+      <g transform="translate(159.454044 228.259774) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-16"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_8">
+    <g id="ytick_13">
+     <g id="line2d_26">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_26">
+      <!-- 0 -->
+      <g transform="translate(44.2375 217.460946) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_14">
+     <g id="line2d_27">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="174.528" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_27">
+      <!-- 1 -->
+      <g transform="translate(44.2375 178.326828) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_15">
+     <g id="line2d_28">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="135.393882" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_28">
+      <!-- 2 -->
+      <g transform="translate(44.2375 139.19271) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_18">
+    <path d="M 57.6 213.662118 
+L 57.6 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 162.635294 213.662118 
+L 162.635294 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_20">
+    <path d="M 57.6 213.662118 
+L 162.635294 213.662118 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 57.6 135.393882 
+L 162.635294 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_5">
+   <g id="patch_22">
+    <path d="M 183.642353 213.662118 
+L 288.677647 213.662118 
+L 288.677647 135.393882 
+L 183.642353 135.393882 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="PathCollection_1">
+    <defs>
+     <path id="C0_0_fd38c33c2a" d="M 0 4.743416 
+C 1.257969 4.743416 2.464584 4.24362 3.354102 3.354102 
+C 4.24362 2.464584 4.743416 1.257969 4.743416 -0 
+C 4.743416 -1.257969 4.24362 -2.464584 3.354102 -3.354102 
+C 2.464584 -4.24362 1.257969 -4.743416 0 -4.743416 
+C -1.257969 -4.743416 -2.464584 -4.24362 -3.354102 -3.354102 
+C -4.24362 -2.464584 -4.743416 -1.257969 -4.743416 0 
+C -4.743416 1.257969 -4.24362 2.464584 -3.354102 3.354102 
+C -2.464584 4.24362 -1.257969 4.743416 0 4.743416 
+z
+"/>
+    </defs>
+    <g clip-path="url(#pab38006206)">
+     <use xlink:href="#C0_0_fd38c33c2a" x="188.416684" y="210.104471" style="fill: #440154; fill-opacity: 0.1; stroke: #000000; stroke-opacity: 0.1"/>
+    </g>
+    <g clip-path="url(#pab38006206)">
+     <use xlink:href="#C0_0_fd38c33c2a" x="220.245561" y="192.316235" style="fill: #31688e; fill-opacity: 0.4; stroke: #000000; stroke-opacity: 0.4"/>
+    </g>
+    <g clip-path="url(#pab38006206)">
+     <use xlink:href="#C0_0_fd38c33c2a" x="252.074439" y="174.528" style="fill: #35b779; fill-opacity: 0.7; stroke: #000000; stroke-opacity: 0.7"/>
+    </g>
+    <g clip-path="url(#pab38006206)">
+     <use xlink:href="#C0_0_fd38c33c2a" x="283.903316" y="156.739765" style="fill: #fde725; stroke: #000000"/>
+    </g>
+   </g>
+   <g id="PathCollection_2">
+    <defs>
+     <path id="C1_0_2ac0a8a012" d="M 0 3 
+C 0.795609 3 1.55874 2.683901 2.12132 2.12132 
+C 2.683901 1.55874 3 0.795609 3 -0 
+C 3 -0.795609 2.683901 -1.55874 2.12132 -2.12132 
+C 1.55874 -2.683901 0.795609 -3 0 -3 
+C -0.795609 -3 -1.55874 -2.683901 -2.12132 -2.12132 
+C -2.683901 -1.55874 -3 -0.795609 -3 0 
+C -3 0.795609 -2.683901 1.55874 -2.12132 2.12132 
+C -1.55874 2.683901 -0.795609 3 0 3 
+z
+"/>
+    </defs>
+    <g clip-path="url(#pab38006206)">
+     <use xlink:href="#C1_0_2ac0a8a012" x="188.416684" y="192.316235" style="fill: #440154; fill-opacity: 0.1; stroke: #440154; stroke-opacity: 0.1"/>
+    </g>
+    <g clip-path="url(#pab38006206)">
+     <use xlink:href="#C1_0_2ac0a8a012" x="220.245561" y="174.528" style="fill: #31688e; fill-opacity: 0.4; stroke: #31688e; stroke-opacity: 0.4"/>
+    </g>
+    <g clip-path="url(#pab38006206)">
+     <use xlink:href="#C1_0_2ac0a8a012" x="283.903316" y="138.951529" style="fill: #fde725; stroke: #fde725"/>
+    </g>
+   </g>
+   <g id="matplotlib.axis_9">
+    <g id="xtick_14">
+     <g id="line2d_29">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="188.416684" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_29">
+      <!-- 0 -->
+      <g transform="translate(185.235434 228.259774) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_15">
+     <g id="line2d_30">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="252.074439" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_30">
+      <!-- 2 -->
+      <g transform="translate(248.893189 228.259774) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_10">
+    <g id="ytick_16">
+     <g id="line2d_31">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="210.104471" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_31">
+      <!-- 0 -->
+      <g transform="translate(170.279853 213.903299) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_17">
+     <g id="line2d_32">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="174.528" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_32">
+      <!-- 2 -->
+      <g transform="translate(170.279853 178.326828) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_18">
+     <g id="line2d_33">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="138.951529" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_33">
+      <!-- 4 -->
+      <g transform="translate(170.279853 142.750358) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-17"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_23">
+    <path d="M 183.642353 213.662118 
+L 183.642353 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_24">
+    <path d="M 288.677647 213.662118 
+L 288.677647 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_25">
+    <path d="M 183.642353 213.662118 
+L 288.677647 213.662118 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_26">
+    <path d="M 183.642353 135.393882 
+L 288.677647 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_6">
+   <g id="patch_27">
+    <path d="M 309.684706 213.662118 
+L 414.72 213.662118 
+L 414.72 135.393882 
+L 309.684706 135.393882 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="PathCollection_3">
+    <defs>
+     <path id="C2_0_4a8e23469c" d="M 0 3.872983 
+C 1.027127 3.872983 2.012324 3.464901 2.738613 2.738613 
+C 3.464901 2.012324 3.872983 1.027127 3.872983 -0 
+C 3.872983 -1.027127 3.464901 -2.012324 2.738613 -2.738613 
+C 2.012324 -3.464901 1.027127 -3.872983 0 -3.872983 
+C -1.027127 -3.872983 -2.012324 -3.464901 -2.738613 -2.738613 
+C -3.464901 -2.012324 -3.872983 -1.027127 -3.872983 0 
+C -3.872983 1.027127 -3.464901 2.012324 -2.738613 2.738613 
+C -2.012324 3.464901 -1.027127 3.872983 0 3.872983 
+z
+"/>
+    </defs>
+    <g clip-path="url(#p7874bc8e0e)">
+     <use xlink:href="#C2_0_4a8e23469c" x="314.459037" y="210.104471" style="fill: #ff0000; fill-opacity: 0.1; stroke: #ff0000; stroke-opacity: 0.1"/>
+    </g>
+    <g clip-path="url(#p7874bc8e0e)">
+     <use xlink:href="#C2_0_4a8e23469c" x="346.287914" y="192.316235" style="fill: #ff0000; fill-opacity: 0.4; stroke: #ff0000; stroke-opacity: 0.4"/>
+    </g>
+    <g clip-path="url(#p7874bc8e0e)">
+     <use xlink:href="#C2_0_4a8e23469c" x="378.116791" y="174.528" style="fill: #ff0000; fill-opacity: 0.7; stroke: #ff0000; stroke-opacity: 0.7"/>
+    </g>
+    <g clip-path="url(#p7874bc8e0e)">
+     <use xlink:href="#C2_0_4a8e23469c" x="409.945668" y="156.739765" style="fill: #ff0000; stroke: #ff0000"/>
+    </g>
+   </g>
+   <g id="PathCollection_4">
+    <path d="M 311.459037 195.316235 
+L 317.459037 189.316235 
+M 311.459037 189.316235 
+L 317.459037 195.316235 
+" clip-path="url(#p7874bc8e0e)" style="fill: #ff0000; fill-opacity: 0.1; stroke: #ff0000; stroke-opacity: 0.1; stroke-width: 1.5"/>
+    <path d="M 343.287914 177.528 
+L 349.287914 171.528 
+M 343.287914 171.528 
+L 349.287914 177.528 
+" clip-path="url(#p7874bc8e0e)" style="fill: #008000; fill-opacity: 0.4; stroke: #008000; stroke-opacity: 0.4; stroke-width: 1.5"/>
+    <path d="M 375.116791 159.739765 
+L 381.116791 153.739765 
+M 375.116791 153.739765 
+L 381.116791 159.739765 
+" clip-path="url(#p7874bc8e0e)" style="fill: #0000ff; fill-opacity: 0.7; stroke: #0000ff; stroke-opacity: 0.7; stroke-width: 1.5"/>
+    <path d="M 406.945668 141.951529 
+L 412.945668 135.951529 
+M 406.945668 135.951529 
+L 412.945668 141.951529 
+" clip-path="url(#p7874bc8e0e)" style="stroke: #000000; stroke-width: 1.5"/>
+   </g>
+   <g id="matplotlib.axis_11">
+    <g id="xtick_16">
+     <g id="line2d_34">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="314.459037" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_34">
+      <!-- 0 -->
+      <g transform="translate(311.277787 228.259774) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_17">
+     <g id="line2d_35">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="378.116791" y="213.662118" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_35">
+      <!-- 2 -->
+      <g transform="translate(374.935541 228.259774) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_12">
+    <g id="ytick_19">
+     <g id="line2d_36">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="210.104471" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_36">
+      <!-- 0 -->
+      <g transform="translate(296.322206 213.903299) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_20">
+     <g id="line2d_37">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="174.528" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_37">
+      <!-- 2 -->
+      <g transform="translate(296.322206 178.326828) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_21">
+     <g id="line2d_38">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="138.951529" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_38">
+      <!-- 4 -->
+      <g transform="translate(296.322206 142.750358) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-17"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_28">
+    <path d="M 309.684706 213.662118 
+L 309.684706 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_29">
+    <path d="M 414.72 213.662118 
+L 414.72 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_30">
+    <path d="M 309.684706 213.662118 
+L 414.72 213.662118 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_31">
+    <path d="M 309.684706 135.393882 
+L 414.72 135.393882 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="legend_1">
+    <g id="patch_32">
+     <path d="M 316.684706 158.394664 
+L 355.033143 158.394664 
+Q 357.033143 158.394664 357.033143 156.394664 
+L 357.033143 142.393882 
+Q 357.033143 140.393882 355.033143 140.393882 
+L 316.684706 140.393882 
+Q 314.684706 140.393882 314.684706 142.393882 
+L 314.684706 156.394664 
+Q 314.684706 158.394664 316.684706 158.394664 
+z
+" style="fill: #ffffff; opacity: 0.8; stroke: #cccccc; stroke-linejoin: miter"/>
+    </g>
+    <g id="PathCollection_5">
+     <path d="M 328.684706 153.240303 
+C 329.711833 153.240303 330.69703 152.832221 331.423319 152.105933 
+C 332.149607 151.379644 332.557689 150.394447 332.557689 149.36732 
+C 332.557689 148.340193 332.149607 147.354996 331.423319 146.628707 
+C 330.69703 145.902418 329.711833 145.494337 328.684706 145.494337 
+C 327.657579 145.494337 326.672382 145.902418 325.946093 146.628707 
+C 325.219804 147.354996 324.811723 148.340193 324.811723 149.36732 
+C 324.811723 150.394447 325.219804 151.379644 325.946093 152.105933 
+C 326.672382 152.832221 327.657579 153.240303 328.684706 153.240303 
+z
+" style="fill: #ff0000; fill-opacity: 0.1; stroke: #ff0000; stroke-opacity: 0.1"/>
+    </g>
+    <g id="text_39">
+     <!-- p -->
+     <g transform="translate(346.684706 151.99232) scale(0.1 -0.1)">
+      <defs>
+       <path id="DejaVuSans-53" d="M 1159 525 
+L 1159 -1331 
+L 581 -1331 
+L 581 3500 
+L 1159 3500 
+L 1159 2969 
+Q 1341 3281 1617 3432 
+Q 1894 3584 2278 3584 
+Q 2916 3584 3314 3078 
+Q 3713 2572 3713 1747 
+Q 3713 922 3314 415 
+Q 2916 -91 2278 -91 
+Q 1894 -91 1617 61 
+Q 1341 213 1159 525 
+z
+M 3116 1747 
+Q 3116 2381 2855 2742 
+Q 2594 3103 2138 3103 
+Q 1681 3103 1420 2742 
+Q 1159 2381 1159 1747 
+Q 1159 1113 1420 752 
+Q 1681 391 2138 391 
+Q 2594 391 2855 752 
+Q 3116 1113 3116 1747 
+z
+" transform="scale(0.015625)"/>
+      </defs>
+      <use xlink:href="#DejaVuSans-53"/>
+     </g>
+    </g>
+   </g>
+  </g>
+  <g id="axes_7">
+   <g id="patch_33">
+    <path d="M 57.6 307.584 
+L 162.635294 307.584 
+L 162.635294 229.315765 
+L 57.6 229.315765 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="PolyCollection_1">
+    <path d="M 157.860963 232.873412 
+L 62.374332 232.873412 
+L 62.374332 304.026353 
+z
+" clip-path="url(#p6526d32b29)" style="fill: #fde725; fill-opacity: 0.2"/>
+    <path d="M 62.374332 304.026353 
+L 157.860963 304.026353 
+L 157.860963 232.873412 
+z
+" clip-path="url(#p6526d32b29)" style="fill: #440154; fill-opacity: 0.8"/>
+   </g>
+   <g id="matplotlib.axis_13">
+    <g id="xtick_18">
+     <g id="line2d_39">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="62.374332" y="307.584" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_40">
+      <!-- 0.0 -->
+      <g transform="translate(54.422769 322.181656) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-11" d="M 684 794 
+L 1344 794 
+L 1344 0 
+L 684 0 
+L 684 794 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_19">
+     <g id="line2d_40">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="110.117647" y="307.584" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_41">
+      <!-- 0.5 -->
+      <g transform="translate(102.166085 322.181656) scale(0.1 -0.1)">
+       <defs>
+        <path id="DejaVuSans-18" d="M 691 4666 
+L 3169 4666 
+L 3169 4134 
+L 1269 4134 
+L 1269 2991 
+Q 1406 3038 1543 3061 
+Q 1681 3084 1819 3084 
+Q 2600 3084 3056 2656 
+Q 3513 2228 3513 1497 
+Q 3513 744 3044 326 
+Q 2575 -91 1722 -91 
+Q 1428 -91 1123 -41 
+Q 819 9 494 109 
+L 494 744 
+Q 775 591 1075 516 
+Q 1375 441 1709 441 
+Q 2250 441 2565 725 
+Q 2881 1009 2881 1497 
+Q 2881 1984 2565 2268 
+Q 2250 2553 1709 2553 
+Q 1456 2553 1204 2497 
+Q 953 2441 691 2322 
+L 691 4666 
+z
+" transform="scale(0.015625)"/>
+       </defs>
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-18" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_20">
+     <g id="line2d_41">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="157.860963" y="307.584" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_42">
+      <!-- 1.0 -->
+      <g transform="translate(149.9094 322.181656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_14">
+    <g id="ytick_22">
+     <g id="line2d_42">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="304.026353" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_43">
+      <!-- 0.0 -->
+      <g transform="translate(34.696875 307.825181) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_23">
+     <g id="line2d_43">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="268.449882" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_44">
+      <!-- 0.5 -->
+      <g transform="translate(34.696875 272.24871) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-18" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_24">
+     <g id="line2d_44">
+      <g>
+       <use xlink:href="#m777255e130" x="57.6" y="232.873412" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_45">
+      <!-- 1.0 -->
+      <g transform="translate(34.696875 236.67224) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_34">
+    <path d="M 57.6 307.584 
+L 57.6 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_35">
+    <path d="M 162.635294 307.584 
+L 162.635294 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_36">
+    <path d="M 57.6 307.584 
+L 162.635294 307.584 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_37">
+    <path d="M 57.6 229.315765 
+L 162.635294 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_8">
+   <g id="patch_38">
+    <path d="M 183.642353 307.584 
+L 288.677647 307.584 
+L 288.677647 229.315765 
+L 183.642353 229.315765 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="TriMesh_1">
+    <g clip-path="url(#pad6b7393b2)">
+     <defs>
+      <linearGradient id="GR30_0" gradientUnits="userSpaceOnUse" x1="283.903316" y1="232.873412" x2="188.416684" y2="232.873412">
+       <stop offset="1" style="stop-color: #7d8b50; stop-opacity: 1"/>
+       <stop offset="0" style="stop-color: #fde725; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR30_1" gradientUnits="userSpaceOnUse" x1="188.416684" y1="232.873412" x2="222.507599" y2="278.623123">
+       <stop offset="1" style="stop-color: #7d8b50; stop-opacity: 0.1"/>
+       <stop offset="0" style="stop-color: #35b779; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR30_2" gradientUnits="userSpaceOnUse" x1="188.416684" y1="304.026353" x2="188.416684" y2="232.873412">
+       <stop offset="1" style="stop-color: #7d8b50; stop-opacity: 0.2"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 188.416684,304.026353 L 283.903316,232.873412 188.416684,232.873412 Z" fill="#7d8b50" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 188.416684,304.026353 L 283.903316,232.873412 188.416684,232.873412 Z" fill="url(#GR30_0)" shape-rendering="crispEdges"/>
+      <path d="M 188.416684,304.026353 L 283.903316,232.873412 188.416684,232.873412 Z" fill="url(#GR30_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 188.416684,304.026353 L 283.903316,232.873412 188.416684,232.873412 Z" fill="url(#GR30_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+     <defs>
+      <linearGradient id="GR31_0" gradientUnits="userSpaceOnUse" x1="188.416684" y1="304.026353" x2="283.903316" y2="304.026353">
+       <stop offset="1" style="stop-color: #7b7058; stop-opacity: 0.2"/>
+       <stop offset="0" style="stop-color: #440154; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR31_1" gradientUnits="userSpaceOnUse" x1="283.903316" y1="304.026353" x2="249.812401" y2="258.276641">
+       <stop offset="1" style="stop-color: #7b7058; stop-opacity: 0.8"/>
+       <stop offset="0" style="stop-color: #31688e; stop-opacity: 0"/>
+      </linearGradient>
+      <linearGradient id="GR31_2" gradientUnits="userSpaceOnUse" x1="283.903316" y1="232.873412" x2="283.903316" y2="304.026353">
+       <stop offset="1" style="stop-color: #7b7058; stop-opacity: 1"/>
+       <stop offset="0" style="stop-color: #fde725; stop-opacity: 0"/>
+      </linearGradient>
+     </defs>
+     <path d="M 283.903316,232.873412 L 188.416684,304.026353 283.903316,304.026353 Z" fill="#7b7058" fill-opacity="1" shape-rendering="crispEdges"/>
+     <g stroke="none" stroke-width="0" shape-rendering="crispEdges" filter="url(#colorMat)">
+      <path d="M 283.903316,232.873412 L 188.416684,304.026353 283.903316,304.026353 Z" fill="url(#GR31_0)" shape-rendering="crispEdges"/>
+      <path d="M 283.903316,232.873412 L 188.416684,304.026353 283.903316,304.026353 Z" fill="url(#GR31_1)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+      <path d="M 283.903316,232.873412 L 188.416684,304.026353 283.903316,304.026353 Z" fill="url(#GR31_2)" filter="url(#colorAdd)" shape-rendering="crispEdges"/>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_15">
+    <g id="xtick_21">
+     <g id="line2d_45">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="188.416684" y="307.584" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_46">
+      <!-- 0.0 -->
+      <g transform="translate(180.465122 322.181656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_22">
+     <g id="line2d_46">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="236.16" y="307.584" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_47">
+      <!-- 0.5 -->
+      <g transform="translate(228.208438 322.181656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-18" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_23">
+     <g id="line2d_47">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="283.903316" y="307.584" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_48">
+      <!-- 1.0 -->
+      <g transform="translate(275.951753 322.181656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_16">
+    <g id="ytick_25">
+     <g id="line2d_48">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="304.026353" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_49">
+      <!-- 0.0 -->
+      <g transform="translate(160.739228 307.825181) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_26">
+     <g id="line2d_49">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="268.449882" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_50">
+      <!-- 0.5 -->
+      <g transform="translate(160.739228 272.24871) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-18" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_27">
+     <g id="line2d_50">
+      <g>
+       <use xlink:href="#m777255e130" x="183.642353" y="232.873412" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_51">
+      <!-- 1.0 -->
+      <g transform="translate(160.739228 236.67224) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-14"/>
+       <use xlink:href="#DejaVuSans-11" transform="translate(63.625 0)"/>
+       <use xlink:href="#DejaVuSans-13" transform="translate(95.40625 0)"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_39">
+    <path d="M 183.642353 307.584 
+L 183.642353 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_40">
+    <path d="M 288.677647 307.584 
+L 288.677647 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_41">
+    <path d="M 183.642353 307.584 
+L 288.677647 307.584 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_42">
+    <path d="M 183.642353 229.315765 
+L 288.677647 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+  <g id="axes_9">
+   <g id="patch_43">
+    <path d="M 309.684706 307.584 
+L 414.72 307.584 
+L 414.72 229.315765 
+L 309.684706 229.315765 
+z
+" style="fill: #ffffff"/>
+   </g>
+   <g id="PathCollection_6">
+    <defs>
+     <path id="C3_0_df2b1364f4" d="M 0 7.071068 
+C 1.875269 7.071068 3.673985 6.326016 5 5 
+C 6.326016 3.673985 7.071068 1.875269 7.071068 -0 
+C 7.071068 -1.875269 6.326016 -3.673985 5 -5 
+C 3.673985 -6.326016 1.875269 -7.071068 0 -7.071068 
+C -1.875269 -7.071068 -3.673985 -6.326016 -5 -5 
+C -6.326016 -3.673985 -7.071068 -1.875269 -7.071068 0 
+C -7.071068 1.875269 -6.326016 3.673985 -5 5 
+C -3.673985 6.326016 -1.875269 7.071068 0 7.071068 
+z
+"/>
+    </defs>
+    <g clip-path="url(#pab48abffe8)">
+     <use xlink:href="#C3_0_df2b1364f4" x="314.459037" y="304.026353" style="fill: #1f77b4; fill-opacity: 0.1; stroke: #1f77b4; stroke-opacity: 0.1"/>
+    </g>
+    <g clip-path="url(#pab48abffe8)">
+     <use xlink:href="#C3_0_df2b1364f4" x="346.287914" y="280.308706" style="fill: #1f77b4; fill-opacity: 0.9; stroke: #1f77b4; stroke-opacity: 0.9"/>
+    </g>
+    <g clip-path="url(#pab48abffe8)">
+     <use xlink:href="#C3_0_df2b1364f4" x="378.116791" y="256.591059" style="fill: #1f77b4; fill-opacity: 0.1; stroke: #1f77b4; stroke-opacity: 0.1"/>
+    </g>
+    <g clip-path="url(#pab48abffe8)">
+     <use xlink:href="#C3_0_df2b1364f4" x="409.945668" y="232.873412" style="fill: #1f77b4; fill-opacity: 0.9; stroke: #1f77b4; stroke-opacity: 0.9"/>
+    </g>
+   </g>
+   <g id="matplotlib.axis_17">
+    <g id="xtick_24">
+     <g id="line2d_51">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="314.459037" y="307.584" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_52">
+      <!-- 0 -->
+      <g transform="translate(311.277787 322.181656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="xtick_25">
+     <g id="line2d_52">
+      <g>
+       <use xlink:href="#m8d4cb97ff0" x="378.116791" y="307.584" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_53">
+      <!-- 2 -->
+      <g transform="translate(374.935541 322.181656) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="matplotlib.axis_18">
+    <g id="ytick_28">
+     <g id="line2d_53">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="304.026353" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_54">
+      <!-- 0 -->
+      <g transform="translate(296.322206 307.825181) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-13"/>
+      </g>
+     </g>
+    </g>
+    <g id="ytick_29">
+     <g id="line2d_54">
+      <g>
+       <use xlink:href="#m777255e130" x="309.684706" y="256.591059" style="stroke: #000000; stroke-width: 0.8"/>
+      </g>
+     </g>
+     <g id="text_55">
+      <!-- 2 -->
+      <g transform="translate(296.322206 260.389887) scale(0.1 -0.1)">
+       <use xlink:href="#DejaVuSans-15"/>
+      </g>
+     </g>
+    </g>
+   </g>
+   <g id="patch_44">
+    <path d="M 309.684706 307.584 
+L 309.684706 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_45">
+    <path d="M 414.72 307.584 
+L 414.72 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_46">
+    <path d="M 309.684706 307.584 
+L 414.72 307.584 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+   <g id="patch_47">
+    <path d="M 309.684706 229.315765 
+L 414.72 229.315765 
+" style="fill: none; stroke: #000000; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square"/>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p8a9d4320da">
+   <rect x="57.6" y="41.472" width="105.035294" height="78.268235"/>
+  </clipPath>
+  <clipPath id="p4fb4148721">
+   <rect x="183.642353" y="41.472" width="105.035294" height="78.268235"/>
+  </clipPath>
+  <clipPath id="p07e972dade">
+   <rect x="309.684706" y="41.472" width="105.035294" height="78.268235"/>
+  </clipPath>
+  <clipPath id="p265112d407">
+   <rect x="57.6" y="135.393882" width="105.035294" height="78.268235"/>
+  </clipPath>
+  <clipPath id="pab38006206">
+   <rect x="183.642353" y="135.393882" width="105.035294" height="78.268235"/>
+  </clipPath>
+  <clipPath id="p7874bc8e0e">
+   <rect x="309.684706" y="135.393882" width="105.035294" height="78.268235"/>
+  </clipPath>
+  <clipPath id="p6526d32b29">
+   <rect x="57.6" y="229.315765" width="105.035294" height="78.268235"/>
+  </clipPath>
+  <clipPath id="pad6b7393b2">
+   <rect x="183.642353" y="229.315765" width="105.035294" height="78.268235"/>
+  </clipPath>
+  <clipPath id="pab48abffe8">
+   <rect x="309.684706" y="229.315765" width="105.035294" height="78.268235"/>
+  </clipPath>
+ </defs>
+</svg>

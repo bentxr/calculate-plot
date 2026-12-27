@@ -49,7 +49,13 @@ Collection::Collection(const rc::Params& rc, CollectionDefaults defaults) : Arti
 std::vector<colors::Rgba> Collection::toRgbaArray(const ColorArg& c) const {
     if (c.kind == ColorArg::None) return {};
     std::vector<colors::Rgba> out;
-    for (const auto& spec : c.colors) out.push_back(*colors::toRgba(spec, alpha, rc_, nullptr));
+    // an alpha for each element: one colour is given to all of them. (Other counts that differ: see updateScalarMappable.)
+    if (!alphas.empty() && c.colors.size() == 1) {
+        for (const double a : alphas) out.push_back(*colors::toRgba(c.colors[0], a, rc_, nullptr));
+        return out;
+    }
+    for (std::size_t i = 0; i < c.colors.size(); ++i)
+        out.push_back(*colors::toRgba(c.colors[i], alphas.empty() ? alpha : alphas[i % alphas.size()], rc_, nullptr));
     return out;
 }
 
@@ -143,8 +149,17 @@ void Collection::broadcastLinestyles() {
     for (std::size_t k = 0; k < dashes.size(); ++k) linestyles_.push_back(scaleDashes(dashes[k], widths[k], rc_));
 }
 
+void Collection::setAlphas(std::vector<double> a) {
+    setAlpha(std::nullopt);
+    alphas = std::move(a);
+    applyFacecolor();
+    applyEdgecolor();
+    applyHatchcolor();
+}
+
 void Collection::setAlpha(std::optional<double> a) {
     alpha = a;
+    alphas.clear();
     applyFacecolor();
     applyEdgecolor();
     applyHatchcolor();
@@ -376,7 +391,7 @@ std::vector<colors::Rgba> Collection::hatchcolors() const {
     // get_hatchcolor(): 'edge' follows the edges, or the kind's default edge colour without them
     if (!hatchIsEdge_) return hatchcolors_;
     const auto edges = edgecolors();
-    if (edges.empty()) return {*colors::toRgba(rc_.text(defaults_.edgecolorKey), alpha, rc_, nullptr)};
+    if (edges.empty()) return toRgbaArray(ColorArg::of(rc_.text(defaults_.edgecolorKey)));
     return edges;
 }
 
@@ -386,6 +401,7 @@ void Collection::updateFrom(const Collection& o) {
     pathEffects = o.pathEffects;
     visible = o.visible;
     alpha = o.alpha;
+    alphas = o.alphas;
     clipBox = o.clipBox;
     clipOn = o.clipOn;
     clipPath = o.clipPath;
@@ -422,7 +438,17 @@ bool Collection::updateScalarMappable(std::string* error) {
         }
     }
     std::vector<colors::Rgba> mapped;
-    if (rgbChannels) {
+    if (!alphas.empty()) {
+        for (const ColorArg* c : {&originalFacecolor_, &originalEdgecolor_})
+            if (c->colors.size() > 1 && c->colors.size() != alphas.size())
+                return *error = "The number of colors must match the number of alpha values if there are more than one of each.", false;
+        if (rgbChannels || (array && array->data.size() != alphas.size()))
+            return *error = "the alpha array must have a value for each of the data", false;
+    }
+    if (!alphas.empty() && array) {
+        colors::MaskedArray normed;
+        if (!(*norm)(*array, &normed, error) || !(*cmap)(normed, &alphas, false, &mapped, error)) return false;
+    } else if (rgbChannels) {
         // Colorizer._pass_image_data(x, alpha): RGB gets the alpha (1 without one); RGBA keeps its own; NaN
         // anywhere makes the cell transparent black; floats must lie in [0, 1]; uint8 is divided by 255 in float32
         for (colors::Rgba c : rgbData) {
